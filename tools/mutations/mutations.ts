@@ -3798,6 +3798,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the snabbdom bridge gives a thunk that skipped its view no listener",
+    file: "bridges/snabbdom.ts",
+    from: "    listenerKept,\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "drawn, skipped, then drawn again, its element's listener runs the handlers of the view drawn last"
+      ]
+    ]
+  },
+  {
     name: "the snabbdom bridge keeps a removed element among the controlled ones",
     file: "bridges/snabbdom.ts",
     from: "      if (vnode.elm instanceof Element) controlled.delete(vnode.elm)\n",

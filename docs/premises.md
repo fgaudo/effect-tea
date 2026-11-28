@@ -127,6 +127,11 @@ afresh) is none of its own.
   source (`eventlisteners.js`, `thunk.js`). Its test, in `bridges/snabbdom-testing.test.ts`, draws trees of thunks,
   lists, comments and text with snabbdom, calls each listener by an event, and fails with a thunk drawn as its
   function's node.
+- **snabbdom keeps an element's listener in the field `listener` of its vnode, and a patch that changes the element's
+  `on` reuses the listener it finds in that field of the vnode drawn before**: so the bridge to snabbdom gives a `thunk` that skipped its view the listener of the vnode it took
+  (`listenerKept`), and the element's one listener runs the handlers of the vnode drawn last. snabbdom's types do not
+  declare the field: it is read in its source (`eventlisteners.js`). Its test, in `bridges/snabbdom.test.ts`, fails
+  with a listener kept elsewhere.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
   controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state

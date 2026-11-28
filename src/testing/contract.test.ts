@@ -1890,6 +1890,25 @@ describe("a message applied while a release holds the effects of the step before
   })
 })
 
+/**
+ * Runs `effect`, and says how it ended: `"success"`, the site of the `ProgramDefect` it died of, what else it failed
+ * with, or `"hung"` once it has run for three seconds. A tool that never ends does so in an uninterruptible region,
+ * which no timeout of Effect's can end: only a failing test reaches the bound, which a correct run, done in a few
+ * milliseconds, never comes near, and which lies under the timeout of a test.
+ */
+const endedWithin = async (effect: Effect.Effect<unknown>) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const hung = new Promise<"hung">((resolve) => {
+    timer = setTimeout(() => resolve("hung"), 3_000)
+  })
+  const ended = await Promise.race([Effect.runPromiseExit(effect), hung])
+  clearTimeout(timer)
+  if (ended === "hung") return ended
+  if (Exit.isSuccess(ended)) return "success"
+  const failure = Cause.squash(ended.cause)
+  return failure instanceof ProgramDefect ? failure.where : String(failure)
+}
+
 // The end of the run stops every fiber it still runs, commands and subscriptions, all at once: a release may wait for
 // what another gives, either way.
 describe("an end where the release of a fiber waits for the release of another", () => {
@@ -1936,21 +1955,6 @@ describe("an end where the release of a fiber waits for the release of another",
     makeModel: (state) => state
   })
 
-  /**
-   * Runs `effect`, and says how it ended, or `"hung"` once it has run for three seconds. A tool that never ends does so
-   * in an uninterruptible region, which no timeout of Effect's can end: only a failing test reaches the bound, which
-   * a correct run, done in a few milliseconds, never comes near, and which lies under the timeout of a test.
-   */
-  const endedWithin = async (effect: Effect.Effect<unknown>) => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const hung = new Promise<"hung">((resolve) => {
-      timer = setTimeout(() => resolve("hung"), 3_000)
-    })
-    const ended = await Promise.race([Effect.runPromiseExit(effect), hung])
-    clearTimeout(timer)
-    return ended === "hung" ? ended : Exit.isSuccess(ended) ? "success" : String(Cause.squash(ended.cause))
-  }
-
   // The scenario ends once the command and the subscription both run.
   const driven = (waiting: Waiting) =>
     endedWithin(Effect.flatMap(gates, (given) =>
@@ -1989,6 +1993,91 @@ describe("an end where the release of a fiber waits for the release of another",
 
   test("rehearse ends too, as the run does, failing on the command still under way, whose release waits for the subscription's", async () => {
     expect(await rehearsed("command")).toContain("Commands still under way when the scenario ended: Hold")
+  })
+})
+
+// Found by the bug hunt of 28 November 2026. The form above, where `Close` takes `k` away while `Hold` is under way:
+// the job of `Close` waits for the release of `k`, which waits for `Hold`'s, which only the end gives. The run's end
+// stops its fiber of effects in that job, then everything at once. A call of `rehearse` waits for the job whole, and
+// the rehearsal finishes the jobs before its end, so neither ever comes (`applying` and `finish` in `stage.ts`).
+describe("a key taken away while its release waits for the release of a command under way", () => {
+  type Door = Readonly<{ open: boolean }>
+  type Gates = Readonly<{ started: Deferred.Deferred<void>; released: Deferred.Deferred<void> }>
+  const gates = Effect.all({ started: Deferred.make<void>(), released: Deferred.make<void>() })
+  // The model of a closed door throws where `dies` is given.
+  const door = ({ released, started }: Gates, dies: boolean): Program<{
+    state: Door
+    model: Door
+    message: "Go" | "Tick" | "Close"
+    command: "Hold"
+    commandServices: Scope.Scope
+    key: "k"
+  }> => ({
+    init: { state: { open: true } },
+    update: (message) => (state) =>
+      message === "Go" ? { state, commands: ["Hold"] } : message === "Close" ? { state: { open: false } } : { state },
+    runCommand: () =>
+      Effect.addFinalizer(() => Deferred.succeed(released, undefined)).pipe(
+        Effect.andThen(Deferred.succeed(started, undefined)),
+        Effect.andThen(Effect.never)
+      ),
+    subscriptions: ({ open }) => open ? ["k" as const] : [],
+    listen: () =>
+      Channel.succeed<"Go" | "Tick" | "Close">("Tick").pipe(
+        Channel.concatWith(() => Channel.never),
+        Channel.ensuring(Deferred.await(released))
+      ),
+    makeModel: (state) => {
+      if (dies && !state.open) throw new Error("A model of a closed door")
+      return state
+    }
+  })
+  // `Go`, `Hold` under way, then `Close`; where the model dies, the scenario waits for the end.
+  const driven = (dies: boolean) =>
+    endedWithin(Effect.flatMap(gates, (given) =>
+      drive(
+        door(given, dies),
+        Effect.fnUntraced(function*(driver) {
+          yield* driver.send(() => Opt.some("Go"))
+          yield* Deferred.await(given.started)
+          yield* driver.send(() => Opt.some("Close"))
+          if (dies) return yield* Effect.never
+        })
+      )))
+  // The same, where the send of `Close` is joined, or forked and left once the door is closed.
+  const rehearsed = (dies: boolean, joined: boolean) =>
+    endedWithin(Effect.flatMap(gates, (given) =>
+      rehearse(
+        door(given, dies),
+        Effect.fnUntraced(function*(rehearsal) {
+          yield* rehearsal.hearNext((key) => key === "k")
+          yield* rehearsal.send(() => Opt.some("Go"))
+          yield* Effect.forkDetach(rehearsal.run(() => true))
+          yield* Deferred.await(given.started)
+          const closing = Effect.exit(rehearsal.send(() => Opt.some("Close")))
+          if (joined) {
+            yield* closing
+            return
+          }
+          yield* Effect.forkChild(closing)
+          while ((yield* rehearsal.state).open) yield* Effect.yieldNow
+        })
+      )))
+
+  test("the run dies of a model that throws as it stops the key, its end stopping the command the release waits for", async () => {
+    expect(await driven(true)).toBe("render")
+  })
+
+  test.failing("rehearse fails with that defect too, where the send that stops the key waits for its job", async () => {
+    expect(await rehearsed(true, true)).toBe("render")
+  })
+
+  test("the run ends once whoever runs it stops it, while the job that stops the key waits for the release", async () => {
+    expect(await driven(false)).toBe("success")
+  })
+
+  test.failing("rehearse ends too, failing on the command still under way, where the scenario returns while that job waits", async () => {
+    expect(await rehearsed(false, false)).toContain("Commands still under way when the scenario ended: Hold")
   })
 })
 

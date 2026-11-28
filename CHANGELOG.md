@@ -3,6 +3,12 @@
 Versions follow [semantic versioning](https://semver.org): before 1.0, a breaking change raises the minor
 version, and everything else, features included, the patch version.
 
+## 0.11.1 (unreleased)
+
+### Fixed
+
+- `drawInto`: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
+
 ## 0.11.0 (2026-11-28)
 
 ### Added

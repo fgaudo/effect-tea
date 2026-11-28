@@ -36,14 +36,44 @@ the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they 
 and one not taken then goes to `docs/rejected.md`.
 
 Those found before the reading of the promises for 0.11.0 were weighed on 27 November 2026, and the last of them taken
-on 28 November 2026. The one the reading found was weighed and rejected that day (`docs/rejected.md`). None open.
+on 28 November 2026. The one the reading found was weighed and rejected that day (`docs/rejected.md`).
+
+- The sweep of interruptions in `contract.test.ts` interrupts a run whose one waiting job is the first state's. A
+  message sent before `run` that takes a key away adds a stop inside `waited` (`engine.ts`), on the fiber that starts
+  the effects; a row of the sweep for such a program, interrupted at each yield, would show whether a region there is
+  held.
+- The property of trees of `bridges/snabbdom-testing.test.ts` draws each tree twice with the same arguments, so it
+  never draws again a `thunk` that skipped its view, where the bug of the thunk's listener was. Trees drawn by
+  `drawInto` over a sequence of models, each thunk's arguments kept or changed, with every event fired after each draw
+  and compared with `messagesSentBy` of the last model, would reach it.
 
 ## Next, in order
 
-None. The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
+- **Step 128. `rehearse` ends where a release waits for a command that only its end stops.** Fable 5.2, `high`: the
+  design has constraints that pull apart, and one form of it was tried and dropped. Depends on nothing.
+  - The bug, found by the hunt of 28 November 2026: a step takes a key away while a command is under way, and the
+    subscription's release waits for the command's. The run's end stops its fiber of effects in the middle of that job,
+    then every fiber at once, and ends ("Running", "How the run ends": what the effects of a step had not started yet is
+    not started). `rehearse` hangs: a call waits for the job whole once its message is applied (`applying` in
+    `src/testing/stage.ts`, which `dispatch` calls for a `send`), and a scenario that returns waits for the jobs offered before its end (`finish` in
+    `Stage.play`), so the end that would stop the command never comes. With a defect of the program it hangs too, where
+    its doc comment says the rehearsal fails with the defect. Two `test.failing` of `src/testing/contract.test.ts`,
+    "a key taken away while its release waits for the release of a command under way", hold it; a send of that message
+    joined with no defect waiting for ever is what the doc comment of `Rehearsal` says, and stays.
+  - The precedent: `docs/rejected.md`, "`rehearse`, owning what the test starts, in other forms", is to be reopened
+    where the form taken "leaves a release waiting for ever", which these tests show. And `e4331a4` tried a call
+    "raced throughout" with a death first: it broke the contracts that `rehearse` applies a message whose release or
+    model dies whole, its commands owed, as the run does. A fix keeps those contracts, and every row of
+    `contract.test.ts`.
+  - Done when the two tests lose their mark, `change-engine`'s checks pass (`mutations` included, with a mutation for
+    each check the fix adds), the search passes, and the reader of the step ("How the steps run") finds nothing. The
+    fix names the cell of the table of the actors it was in, and adds the generator that would have found it
+    (`docs/premises.md`, the rule of fixes).
+
+The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
 121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
 (`git log --grep "The promises read again for 0.11.0"`). The next readings start from those two commits, and are due
-before the release that follows 0.11.0. 0.11.0 is prepared and tagged ("For the owner").
+before the release that follows 0.11.0, 0.11.1, which step 128 comes before.
 
 ## For the owner
 
@@ -54,9 +84,8 @@ owner does it.
   interrupted as it begins may leave a program that applies messages and reports none of their defects. It holds the
   bug that the review of step 121 found too: a run stopped from a listener may end inside the step, and lose the
   defect of a later listener.
-- **0.11.0** is tagged `v0.11.0`, on the commit `release 0.11.0` of 28 November 2026, and waits for the owner to push
-  the commit and the tag, and to publish the package. The owner's application on 0.10.0 was brought to it by an agent
-  from the changelog alone, and the projects of the earlier readers' checks ran on it as they were.
+- **0.11.0** is published. It holds the bug of the hunt of 28 November 2026 in the bridge to snabbdom, which 0.11.1
+  fixes: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months, as the owner
   decided on 20 November 2026: only then may 1.0 be decided, with what its users have asked of the API, after a
   reading of the promises and a review of the premises over everything. Until then, releases stay at 0.x.

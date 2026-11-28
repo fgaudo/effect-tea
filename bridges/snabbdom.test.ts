@@ -21,12 +21,14 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Stream from "effect/Stream"
-import { h, init, propsModule, type VNode } from "snabbdom"
+import { eventListenersModule, h, init, propsModule, thunk, type VNode } from "snabbdom"
 import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
 import { view as counterView } from "../examples/counter/view-snabbdom.ts"
 import { form } from "../examples/form/form.ts"
 import { Storage } from "../examples/form/storage.ts"
 import { view as formView } from "../examples/form/view-snabbdom.ts"
+import { list, type Message as ListMessage, type Model as ListModel } from "../examples/list/list.ts"
+import type * as Stopwatch from "../examples/list/stopwatch.ts"
 import { Scanner, Server, ServerError, stocktake } from "../examples/stocktake/stocktake.ts"
 import { view as stocktakeView } from "../examples/stocktake/view.ts"
 import { Bell, Phase, timer } from "../examples/timer/timer.ts"
@@ -704,6 +706,45 @@ describe("the counts of the stocktake", () => {
   })
 })
 
+// A view of the program of `examples/list`, each stopwatch drawn by a thunk whose own element is its one button.
+const stopwatchButton = (model: Stopwatch.Model, dispatch: Dispatch<Stopwatch.Message>): VNode => {
+  const { watch } = model
+  return watch._tag === "Running"
+    ? h("button", { on: { click: () => dispatch(watch.stop) } }, "Stop")
+    : h("button", { on: { click: () => dispatch(watch.start) } }, "Start")
+}
+
+const listView: View<ListModel, ListMessage> = (model, dispatch) =>
+  h("main", [
+    h("button", { on: { click: () => dispatch(model.add) } }, "Add a stopwatch"),
+    h(
+      "ul",
+      model.stopwatches.map(({ id, model }) =>
+        thunk("button", String(id), stopwatchButton, [model, forwardTo(dispatch, "Stopwatch", id)])
+      )
+    )
+  ])
+
+describe("a thunk whose own element has a listener", () => {
+  test("drawn, skipped, then drawn again, its element's listener runs the handlers of the view drawn last", async () => {
+    const ignored: Array<unknown> = []
+    mount(drawInto, listView, start(list, { onIgnored: ({ message }) => void ignored.push(message) }))
+    settle()
+    button("Add a stopwatch").click()
+    await drawn()
+    // The first stopwatch's thunk skips its view here: its model and its dispatch are the very same.
+    button("Add a stopwatch").click()
+    await drawn()
+    const [, first] = document.querySelectorAll("button")
+    first!.click()
+    await drawn()
+    first!.click()
+    await drawn()
+    const texts = [...document.querySelectorAll("button")].map((found) => found.textContent)
+    expect({ texts, ignored }).toEqual({ texts: ["Add a stopwatch", "Start", "Start"], ignored: [] })
+  })
+})
+
 // The premises of the bridge on snabbdom (`docs/premises.md`), each checked on snabbdom alone: its README describes the
 // reuse of keyed elements only, and says that `update` runs as an element is updated, nothing of the vnodes it skips.
 describe("snabbdom, as the bridge rests on it", () => {
@@ -725,5 +766,20 @@ describe("snabbdom, as the bridge rests on it", () => {
     const drawn = element<HTMLInputElement>("input")
     patch(first, h("main", [h("input")]))
     expect(updated).toContain(drawn)
+  })
+
+  test("snabbdom keeps an element's listener in the field listener of its vnode, and a patch that changes the element's on reuses the listener it finds in that field of the vnode drawn before", () => {
+    document.body.innerHTML = "<div id=\"app\"></div>"
+    const clicked: Array<string> = []
+    const patch = init([eventListenersModule])
+    const first: VNode & { listener?: unknown } = h("button", { on: { click: () => void clicked.push("first") } })
+    patch(element("#app"), first)
+    const next: VNode & { listener?: unknown } = h("button", { on: { click: () => void clicked.push("next") } })
+    patch(first, next)
+    element<HTMLButtonElement>("button").click()
+    expect({ kept: first.listener !== undefined && next.listener === first.listener, clicked }).toEqual({
+      kept: true,
+      clicked: ["next"]
+    })
   })
 })

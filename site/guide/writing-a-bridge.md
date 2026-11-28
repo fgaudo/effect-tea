@@ -30,6 +30,9 @@ view returns, and gives each controlled element its value back (see [a controlle
 
 {@includeCode ../../bridges/snabbdom.ts#draw}
 
+snabbdom's `thunk` does not carry an element's listener over a view it skips, so the bridge adds a module that does,
+`listenerKept`.
+
 **The first place of the renderer** is the line that draws: `patch(tree, view(model, dispatch))`. There, snabbdom
 patches the tree drawn before into the one the view returned. The bridge to React reads the model there instead, with
 `useSyncExternalStore(app.subscribe, app.model)` in `Draw`, and React calls the view as it renders.

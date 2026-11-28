@@ -2,7 +2,7 @@
 // The bridge is given the handle of a program that was started, an `App`: it draws `app.model()` as it is called, and
 // again once `app.subscribe` tells it of a new state. A view draws native controlled elements: a `value` or a `checked` in
 // `props`, the model's, and a listener that calls `dispatch` itself, with the value the element holds. The bridge keeps
-// two rules beside snabbdom, each with a test that fails without it:
+// three rules beside snabbdom, each with a test that fails without it:
 // - A controlled prop is compared with the element. snabbdom's props module sets `value` only where it differs from the
 //   vnode drawn before, and `checked` likewise, so after each draw every element drawn with either is given the vnode's
 //   where the element itself differs from it: what the user typed and the state rejected is taken back.
@@ -12,6 +12,8 @@
 //   listener the browser calls, are drawn once. A listener called while a patch runs (a browser calls `blur` as a patch
 //   removes the focused element, and the DOM calls `blur` and `focus` as an `insert` hook focuses one) is drawn after
 //   that patch, since no microtask runs while the patch is on the stack.
+// - An element keeps one listener, which runs the handlers of the vnode drawn last, through a `thunk` that skipped its
+//   view too (`listenerKept`).
 // Checked with snabbdom 3.6.4, the start of its peer range; the daily job runs its tests with the newest snabbdom 3.
 /**
  * The bridge to snabbdom: draws a program with snabbdom 3.6.4 or a newer 3.x, which you install beside the package.
@@ -76,6 +78,19 @@ const giveBack = (controlled: Map<Element, Controlled>): void => {
 }
 // #endregion controlled
 
+// A `thunk` that skips its view takes the vnode drawn last but not its listener, and snabbdom's module of listeners,
+// seeing the same `on`, gives it none: the thunk's next draw would leave on the element the listener of an older draw.
+// So the listener goes on with the vnode, in the field that snabbdom keeps it in and does not declare
+// (`docs/premises.md`).
+type Listened = VNode & { listener?: unknown }
+const listenerKept: Module = {
+  update: (old: Listened, vnode: Listened) => {
+    if (vnode.listener === undefined && vnode.data?.on !== undefined && old.data?.on === vnode.data.on) {
+      vnode.listener = old.listener
+    }
+  }
+}
+
 /**
  * Draws the model of the current state of `app` into `root` with `view`, patching the tree it drew before, and returns
  * what stops it: for a program that was started.
@@ -128,6 +143,7 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
     datasetModule,
     styleModule,
     eventListenersModule,
+    listenerKept,
     controlledModule(controlled)
   ])
   // A child of the bridge's own, which the first patch replaces with the view's top element: so `root` keeps its
