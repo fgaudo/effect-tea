@@ -69,6 +69,29 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
     each check the fix adds), the search passes, and the reader of the step ("How the steps run") finds nothing. The
     fix names the cell of the table of the actors it was in, and adds the generator that would have found it
     (`docs/premises.md`, the rule of fixes).
+- **Step 129. The scheduler of the tests reads the loop of the next Effect, or no loop at all.** Opus 5.5, `high`: a
+  tool that the search rests on, and a measure that decides whether a premise stays. Depends on a release of Effect
+  that holds commit `ddc5b589c6cb` of Effect-TS/effect (#11051), which the job `newest` or `next-minor` of
+  `effect-latest.yml` shows by failing: until then, "proceed with the roadmap" passes over it, since `main` of Effect
+  may change again.
+  - The fact: on 29 November 2026 the job `unreleased` failed at that build (issue fgaudo/effect-tea#1). The commit
+    starts a fiber forked with no `startImmediately` through `yieldNow` on its parent's dispatcher, where it had a
+    `scheduleTask` of its own. Two tests fail: "a fiber started inline yields with no task ready, …" of
+    `test/scheduled.test.ts`, whose prioritized schedules reach `p c1 c2 c3 c4` and no longer `c1 c2 c3 c4 p`, and "a
+    fiber whose run ends interrupts its children before they go on, …" of `test/effect-scheduler.test.ts`, whose child
+    takes one step more. The premise is the scheduler's ("Every fiber of a run asks the `Scheduler` it is given…" in
+    `docs/premises.md`), open: no promise fell, so no patch, no range, and no request to Effect. The typecheck passed
+    there; `test:node` and `interleavings` did not run, and run first.
+  - Before the scheduler is fitted to the new loop, a scheduler over the documented contract alone is measured: tasks
+    with no fiber read behind them, `shouldYield` answered by the strategy, no reading of `runLoop`, so no premise. It
+    loses the `queued` resumptions and the fibers' identity. The bugs that the search found, from the git history, are
+    put back one at a time: if it finds each, it replaces `controlled`, and the premise goes with its tests; if it
+    misses one, that bug is the reason the premise stays, written in its entry. Between the two, `inline` resumptions
+    alone may go, the part that copies Effect's budget and broke first.
+  - Done when the tests and ten runs of the search pass at that Effect, the lockfile upgraded to it (`upgrade-effect`,
+    "Upgrading Effect") where the scheduler still reads the loop, the premise's entry and its tests say what Effect does
+    now or are gone, `change-engine`'s checks pass, and the measure is in the commit, with the design not taken in
+    `docs/rejected.md`.
 
 The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
 121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
