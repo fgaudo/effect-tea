@@ -168,13 +168,16 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
     renamed 0.12.0; and `change-api`'s checks pass (`inference`, `api`, `smoke` under the three compilers,
     `comments`), with `change-engine`'s for `compose.ts`.
 - **Step 131. A type of options holds what can be given, and nothing else: `Refused` goes.** Opus 5.5, `high`: the
-  types of every function that declares or makes a program. Depends on step 130, and on the owner's sentence ("For
-  the owner"): until it is changed, "proceed with the roadmap" passes over this step.
+  types of every function that declares or makes a program. Depends on step 130, which takes the `Refused` of `Id`
+  and may take the two of `ByIdForm`.
   - The fact: the owner's report of 1 December 2026, as a user. `child` lists `there`, an option of `childWhen`, and
     `flags` for a program that has none: an editor offers each, and each is an error once written. The members are
     typed by the rule that refuses them (`Refused` in `src/compose.ts`, 17 sites today, and `FlagsOption` in
-    `src/program.ts`), by the sentence of value 2 that a refusal by the types says what to write instead. Step 114
-    chose them (`docs/rejected.md`, "A child alone, always there or not, declared by one function, …").
+    `src/program.ts`), by what value 2 said until that day, that a refusal by the types says what to write instead.
+    Step 114 chose them (`docs/rejected.md`, "A child alone, always there or not, declared by one function, …"). The
+    owner had value 2 written again on 1 December 2026 ("Deciding" in `AGENTS.md`): a type holds only what can be
+    given, the compiler refuses by its own error, the doc comment says what to write, and a type names a rule only
+    where the mistake would compile without it. The step brings the types to it.
   - The form: a piece or an option that a program does not take is absent from the type. The compiler refuses it by
     its own error, a property that does not exist, as it refuses by its own error a piece that is missing: named,
     a piece is required, and not named, it is not there. What to write instead is in the doc comment of the export,
@@ -183,16 +186,16 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
   - Site by site, since the compiler checks a property too many only in an object written in place, and not against
     an empty type. Each refusal has its test of the types, as a user writes it, seen to fail without what refuses it.
     Where the type left is empty, the parameter goes: the options of `rehearse` for a program without flags. A site
-    where the absence lets a mistake of a form of the guide compile keeps its member, with the reason in
-    `docs/rejected.md`. The tests of options that are no literal (`keyedAlways`, `keyedSometimes`) go: no page shows
-    the form.
+    where the absence lets a mistake of a form of the guide compile keeps its member, as value 2 says, with the reason
+    in a comment at the member. The tests of options that are no literal (`keyedAlways`, `keyedSometimes`) go: no page
+    shows the form.
   - Not touched: the members that a clash of names requires (`NoClash`, `NoKeyClash`) and the member typed `never` of
     a defect. They offer nothing to write, and refuse what would compile without them.
   - Reasoned, with no compiler run: what the errors read like once the members are gone is seen in the step. The cost
     known beforehand is one: a program that gives `update` and names no `message` is told that `update` does not exist,
     where today it is told to name its messages.
-  - Done when no type of the API has a member that no program gives, but those kept with a reason; `AGENTS.md`, the
-    doc comments and `skills/effect-tea/SKILL.md` say where a refusal says what to write; the changelog has its entry;
+  - Done when no type of the API has a member that no program gives, but those kept with a reason; the doc comments
+    and `skills/effect-tea/SKILL.md` say what to write where the compiler's error does not; the changelog has its entry;
     `docs/rejected.md` has the members typed by their rule, with what would reopen them; and `change-api`'s checks
     pass, the smoke test's count explained where it moved.
 
@@ -212,12 +215,6 @@ owner does it.
   defect of a later listener.
 - **0.11.0** is published. It holds the bug of the hunt of 28 November 2026 in the bridge to snabbdom, which the next
   release fixes: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
-- **What a refusal by the types says** ("Deciding" in `AGENTS.md`, value 2). "A refusal by the types or by a defect
-  says what to write instead" is what gave the API its members typed by a rule. Step 131 waits for the sentence to
-  change, as to: "A refusal by a defect says what to write instead. One by the types is the compiler's own, of a type
-  that holds only what can be given, and the doc comment of the export says what to write." For a user: an editor no
-  longer offers an option that cannot be given, and the error of one written all the same no longer names the rule.
-  It can be undone, at the cost of step 131 again.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months, as the owner
   decided on 20 November 2026: only then may 1.0 be decided, with what its users have asked of the API, after a
   reading of the promises and a review of the premises over everything. Until then, releases stay at 0.x.

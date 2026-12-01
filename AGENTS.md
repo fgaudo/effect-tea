@@ -52,11 +52,14 @@ changing an invariant, a premise or the API if that is what it takes.
 
 1. **Correct.** Every behaviour of a program written as the guide teaches is defined, and nothing fails in silence.
 2. **A mistake that would leave the library's behaviour undefined is refused.** One that only exposes users to their
-   own bugs is allowed. A refusal comes from the types or the shape of the API first; where they cannot give one, from
-   a defect as the program is made (`make`); last, from a rule that nothing checks, listed in "Guarantees", under "What
-   is left to you". A refusal by the types or by a defect says what to write instead. Three things are axioms, never
-   checked: the functions of a program are pure, a user's values are immutable (none that a user gives the library, or
-   takes from it, is mutated once made, nested objects included), and a model holds no function.
+   own bugs is allowed. A refusal comes from the shape of the API first: what a program cannot give is not there to
+   write, and a type holds only what can be given. Then from the types, by the compiler's own error; where they cannot
+   give one, from a defect as the program is made (`make`); last, from a rule that nothing checks, listed in
+   "Guarantees", under "What is left to you". A defect says what to write instead. For a refusal by the types, the doc
+   comment of the export says it: a type names a rule, in a member that no program gives, only where the mistake would
+   compile without it. No refusal depends on the order in which a program writes the keys of an object. Three things
+   are axioms, never checked: the functions of a program are pure, a user's values are immutable (none that a user
+   gives the library, or takes from it, is mutated once made, nested objects included), and a model holds no function.
 3. **The public API is small, clear and symmetric.** Few concepts. Small is counted in concepts, not in exports: two
    functions of one plain signature each are smaller than one whose signature a conditional type chooses. One word for
    each concept, and one concept for each word: the guide's glossary is the dictionary. A name says what the thing is
