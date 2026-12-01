@@ -49,26 +49,71 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
 
 ## Next, in order
 
-- **Step 128. `rehearse` ends where a release waits for a command that only its end stops.** Fable 5.2, `high`: the
-  design has constraints that pull apart, and one form of it was tried and dropped. Depends on nothing.
+- **Step 128. A testing tool ends as the run ends: `rehearse` hangs where a release waits for what only the end
+  stops.** Fable 5.2, `high`: the design has constraints that pull apart, one form of it was tried and dropped, and
+  the one below is reasoned and not spiked. Depends on nothing.
   - The bug, found by the hunt of 28 November 2026: a step takes a key away while a command is under way, and the
     subscription's release waits for the command's. The run's end stops its fiber of effects in the middle of that job,
-    then every fiber at once, and ends ("Running", "How the run ends": what the effects of a step had not started yet is
-    not started). `rehearse` hangs: a call waits for the job whole once its message is applied (`applying` in
-    `src/testing/stage.ts`, which `dispatch` calls for a `send`), and a scenario that returns waits for the jobs offered before its end (`finish` in
-    `Stage.play`), so the end that would stop the command never comes. With a defect of the program it hangs too, where
-    its doc comment says the rehearsal fails with the defect. Two `test.failing` of `src/testing/contract.test.ts`,
-    "a key taken away while its release waits for the release of a command under way", hold it; a send of that message
-    joined with no defect waiting for ever is what the doc comment of `Rehearsal` says, and stays.
-  - The precedent: `docs/rejected.md`, "`rehearse`, owning what the test starts, in other forms", is to be reopened
-    where the form taken "leaves a release waiting for ever", which these tests show. And `e4331a4` tried a call
-    "raced throughout" with a death first: it broke the contracts that `rehearse` applies a message whose release or
-    model dies whole, its commands owed, as the run does. A fix keeps those contracts, and every row of
-    `contract.test.ts`.
-  - Done when the two tests lose their mark, `change-engine`'s checks pass (`mutations` included, with a mutation for
-    each check the fix adds), the search passes, and the reader of the step ("How the steps run") finds nothing. The
-    fix names the cell of the table of the actors it was in, and adds the generator that would have found it
-    (`docs/premises.md`, the rule of fixes).
+    then every fiber at once, and ends ("Running", "How the run ends"). `rehearse` hangs: a call waits for the job
+    whole once its message is applied (`applying` in `src/testing/stage.ts`), and a scenario that returns waits for the
+    jobs offered before its end (`finish` in `Stage.play`), so the end that would stop the command never comes. With a
+    defect of the program it hangs too, where its doc comment says the rehearsal fails with the defect. Two
+    `test.failing` of `src/testing/contract.test.ts`, "a key taken away while its release waits for the release of a
+    command under way", hold it.
+  - The cause, reasoned on 1 December 2026 from `engine.ts`, `run.ts`, `testing/stage.ts`, `testing/rehearse.ts` and the
+    contracts, with nothing run: the machine had no runtime that day, so the step spikes the form before it writes it.
+    A tool decides when a command runs and when a message is heard (`docs/invariants.md`, "The testing tools behave
+    like the engine"). The stage decides one thing more, which the run decides otherwise: when the engine ends. The run
+    ends at a death, at once, and when whoever runs it interrupts it (`startWith` in `run.ts`: the effects, then `died`,
+    in one scope). The stage writes an end of its own (`play`: a scope, `finish`, `engine.stop`, `undelivered`, the
+    close), reaches it only once its scenario has ended, does every job until then, after a death too, and finishes
+    the jobs before it stops. Each hang is a job that only the end would cut, awaited before that end. The same holds
+    where the release waits for a subscription that a `hearNext` runs and whose key stays, with no command under way:
+    no test holds that one yet.
+  - The form, in four parts.
+    1. One function runs an engine and ends it: the effects started, `began` called, a death awaited, then the end (the
+       mark, the fiber of effects stopped, every other fiber at once, their releases awaited), and the same end where
+       it is interrupted. It is the line of `startWith`, moved to where `start`, `drive`, `rehearse` and `simulate` all
+       go through it. The end tells a tool once more (`Told`), once the fiber of effects is stopped and before the
+       other fibers are: the jobs not done will not be. A call that waits for one may hold what a release waits for.
+    2. `Stage.play` keeps no scope, no `finish`, no stop and no close. It forks that run as `drive` forks `run`, begins
+       the scenario once the effects have started or the run has ended, marks the end with its read of the ledger when
+       the scenario ends, interrupts the fork and waits for it. A scenario goes on after a death, as today, and its
+       calls fail with the defect.
+    3. A call whose message is applied waits for its job, or for the end that cuts it: told by (1), it fails with the
+       defects where the engine died, and is interrupted otherwise. This takes the place of "for the job whole, though
+       another fiber dies".
+    4. A scenario that returns stops the engine at once, as whoever runs a program stops its run. What `finish` held is
+       kept without the wait: a command of a message sent before the end fails the rehearsal though no job reached it.
+       The commands of a step are known in its thunk (`Arrived`), the first step's as the engine is made.
+  - What a test can notice, each with its entry of the changelog. A rehearsal ends where it hung. Once the scenario
+    returns, what a message sent from a fiber it did not join had still to do is not done: what it stopped is released
+    at the end, with the rest, and its commands fail the rehearsal as before. So the sentence of `rehearse`'s doc
+    comment "Once the scenario returns, the rehearsal finishes what the messages sent before still had to do" goes. And
+    after a defect the engine is stopped, so `pending` gains nothing more: the commands of the step that the death cut
+    may never be pending, as the run may never start them.
+  - The contracts that change, and why this is not the form dropped. "rehearse applies the message whose release dies
+    whole, as the run does, its commands owed", and its twin of a model that dies, keep the state and the failure and
+    lose `pending`. Their twins of the run assert `onApplied` alone, and say that the step goes on "until the end of
+    the run stops its fiber of effects": the commands owed were the tool's, never the run's. `e4331a4` dropped "raced
+    throughout", where a call returned at a death and the engine went on, so that `pending` changed after the call.
+    Here the engine has stopped once a call fails: nothing changes after it. Every other row of `contract.test.ts`
+    stays, and a row that fails for another reason stops the step, with a report.
+  - Weighed, and not taken: each goes to `docs/rejected.md` with the step. The scenario interrupted at a death, as
+    `drive`'s is: what the test's own code did between the death and its interruption would be the scheduler's. A
+    check of the register before each start of a job (`perform`), so that `pending` after a death is one thing: a
+    check of the engine for what the guide leaves unspecified, taken only if the spike shows a test that the
+    scheduler decides. And `finish` skipped only where a command is under way: it leaves the hang on a subscription's
+    release.
+  - Done when the two tests lose their mark; a row for the release that waits for a subscription's, seen to hang
+    before the fix, passes; `change-engine`'s checks pass (`mutations` included, those of `finish` gone and one for
+    each check the fix adds), and the search; `docs/invariants.md` says how a tool ends and how a call waits, the
+    entry "`rehearse`, owning what the test starts, in other forms" of `docs/rejected.md` says what reopened it, and
+    the doc comments of `rehearse` and of `Rehearsal` say what holds; and the reader of the step ("How the steps run")
+    finds nothing. The fix names its cell of the table of the actors, the scenario of a testing tool during the end,
+    and adds the generator that would have found it (`docs/premises.md`, the rule of fixes): a program whose release
+    waits for the release of another fiber, a key taken away while that fiber runs, and a scenario that returns, or a
+    model that dies, meanwhile.
 - **Step 129. The scheduler of the tests reads the loop of the next Effect, or no loop at all.** Opus 5.5, `high`: a
   tool that the search rests on, and a measure that decides whether a premise stays. Depends on a release of Effect
   that holds commit `ddc5b589c6cb` of Effect-TS/effect (#11051), which the job `newest` or `next-minor` of
@@ -92,11 +137,69 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
     "Upgrading Effect") where the scheduler still reads the loop, the premise's entry and its tests say what Effect does
     now or are gone, `change-engine`'s checks pass, and the measure is in the commit, with the design not taken in
     `docs/rejected.md`.
+- **Step 130. The options of `childById` are read in any order: `listening` lists the ids that listen.** Opus 5.5,
+  `high`: the types of an export, probed under three compilers before they are written. Depends on nothing.
+  - The fact: the owner's report of 1 December 2026, as a user of the library. A `listening` that takes the id, written
+    before `ids`, does not compile, and the same options in the other order do, where the order of an object's keys
+    means nothing. TypeScript types the functions of an object in the order written, and fixes a type parameter at the
+    first function that takes it as a parameter. So an option whose parameter is typed by what another option returns
+    is read in order, and the default of `Id`, `Refused<"listening is written after ids or flags, …">`, names the rule
+    without removing it. Reasoned from `src/compose.ts`, with no compiler run that day.
+  - The form: no option takes an id. `listening: (state) => Iterable<Id>` lists the ids of the children that listen,
+    among those that are there, as `ids` lists those that are there: `there` is to `ids` what the `listening` of
+    `child` is to this one. `Id` comes from `ids` or `flags` alone (`NoInfer` in `listening`), and has no default. An
+    id listed that is not there, or listed twice, listens no more than a child that is there, once: no defect. Without
+    `listening`, every child listens, as today.
+  - Probed first, with TypeScript 5.9, 6.0 and 7.0, as a signature with no body: both orders of the keys compile and
+    give one type, in the call of `withChildren` and apart from it; literal ids are kept as today. Then whether the
+    two forms are a conditional type over `P` alone, `ids` for a program without flags and `flags` for one with them:
+    `docs/rejected.md` found that the `Id` of `ids` did not reach `listening` under it ("A child alone, …, and
+    children by id by overloads or by a conditional type"), which no longer needs it. Where it holds, `ByIdForm` and
+    the two optional lists go, with their two `Refused`.
+  - If the probe fails, `listening` is that of `child`, `(state) => boolean`, for all the children of the declaration,
+    as `tell` gives one value for all: it loses a row that listens alone, which no example writes. The form not taken
+    goes to `docs/rejected.md`, as does `(state, id) => boolean`, with what would reopen it.
+  - What one state costs is measured against today's, at 1,000 and 10,000 children (`bun run bench`): one call and a
+    lookup for each id listed, with no set made for a state whose list is the very same.
+  - Done when a test of the types has both orders, for `ids` and for `flags`, in place of "a listening that takes the
+    id is written after the ids or flags that give it"; the tests of `compose.test.ts` hold a child that listens alone,
+    an id listed that is not there and one listed twice; the doc comment of `childById` and "Composition" say the new
+    form, under the page's ceiling; the changelog has its `**Breaking**` entry with its `Upgrade:`, in a section
+    renamed 0.12.0; and `change-api`'s checks pass (`inference`, `api`, `smoke` under the three compilers,
+    `comments`), with `change-engine`'s for `compose.ts`.
+- **Step 131. A type of options holds what can be given, and nothing else: `Refused` goes.** Opus 5.5, `high`: the
+  types of every function that declares or makes a program. Depends on step 130, and on the owner's sentence ("For
+  the owner"): until it is changed, "proceed with the roadmap" passes over this step.
+  - The fact: the owner's report of 1 December 2026, as a user. `child` lists `there`, an option of `childWhen`, and
+    `flags` for a program that has none: an editor offers each, and each is an error once written. The members are
+    typed by the rule that refuses them (`Refused` in `src/compose.ts`, 17 sites today, and `FlagsOption` in
+    `src/program.ts`), by the sentence of value 2 that a refusal by the types says what to write instead. Step 114
+    chose them (`docs/rejected.md`, "A child alone, always there or not, declared by one function, …").
+  - The form: a piece or an option that a program does not take is absent from the type. The compiler refuses it by
+    its own error, a property that does not exist, as it refuses by its own error a piece that is missing: named,
+    a piece is required, and not named, it is not there. What to write instead is in the doc comment of the export,
+    which says it already for most: each is read, and completed where it does not. `start` refuses so today the
+    `flags` of a program without them.
+  - Site by site, since the compiler checks a property too many only in an object written in place, and not against
+    an empty type. Each refusal has its test of the types, as a user writes it, seen to fail without what refuses it.
+    Where the type left is empty, the parameter goes: the options of `rehearse` for a program without flags. A site
+    where the absence lets a mistake of a form of the guide compile keeps its member, with the reason in
+    `docs/rejected.md`. The tests of options that are no literal (`keyedAlways`, `keyedSometimes`) go: no page shows
+    the form.
+  - Not touched: the members that a clash of names requires (`NoClash`, `NoKeyClash`) and the member typed `never` of
+    a defect. They offer nothing to write, and refuse what would compile without them.
+  - Reasoned, with no compiler run: what the errors read like once the members are gone is seen in the step. The cost
+    known beforehand is one: a program that gives `update` and names no `message` is told that `update` does not exist,
+    where today it is told to name its messages.
+  - Done when no type of the API has a member that no program gives, but those kept with a reason; `AGENTS.md`, the
+    doc comments and `skills/effect-tea/SKILL.md` say where a refusal says what to write; the changelog has its entry;
+    `docs/rejected.md` has the members typed by their rule, with what would reopen them; and `change-api`'s checks
+    pass, the smoke test's count explained where it moved.
 
 The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
 121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
 (`git log --grep "The promises read again for 0.11.0"`). The next readings start from those two commits, and are due
-before the release that follows 0.11.0, 0.11.1, which step 128 comes before.
+before the release that follows 0.11.0, which steps 128, 130 and 131 come before: 0.12.0, since step 130 breaks.
 
 ## For the owner
 
@@ -107,8 +210,14 @@ owner does it.
   interrupted as it begins may leave a program that applies messages and reports none of their defects. It holds the
   bug that the review of step 121 found too: a run stopped from a listener may end inside the step, and lose the
   defect of a later listener.
-- **0.11.0** is published. It holds the bug of the hunt of 28 November 2026 in the bridge to snabbdom, which 0.11.1
-  fixes: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
+- **0.11.0** is published. It holds the bug of the hunt of 28 November 2026 in the bridge to snabbdom, which the next
+  release fixes: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
+- **What a refusal by the types says** ("Deciding" in `AGENTS.md`, value 2). "A refusal by the types or by a defect
+  says what to write instead" is what gave the API its members typed by a rule. Step 131 waits for the sentence to
+  change, as to: "A refusal by a defect says what to write instead. One by the types is the compiler's own, of a type
+  that holds only what can be given, and the doc comment of the export says what to write." For a user: an editor no
+  longer offers an option that cannot be given, and the error of one written all the same no longer names the rule.
+  It can be undone, at the cost of step 131 again.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months, as the owner
   decided on 20 November 2026: only then may 1.0 be decided, with what its users have asked of the API, after a
   reading of the promises and a review of the premises over everything. Until then, releases stay at 0.x.
