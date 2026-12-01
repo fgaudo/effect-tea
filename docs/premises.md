@@ -23,7 +23,9 @@ afresh) is none of its own.
   inside the step only where it is resumed there; those of "an end that whoever runs the program makes during a step
   begins inside it", where whoever runs it, so resumed by a listener, interrupts the run, whose end then runs on the
   same stack (`Fiber.interrupt` runs a fiber that waits where it is interrupted, read in the source, `interruptUnsafe`);
-  and those of `rehearse` refusing a command's answer and a subscription's message once it has ended. Should it fall,
+  that of "a call of a stage waits for a job asked for once the engine has ended", where the end that a death begins
+  runs on the stack of the call that applied the message, before the call asks for its job; and those of `rehearse`
+  refusing a command's answer and a subscription's message once it has ended. Should it fall,
   `bun run mutations` reports those mutations as survivors, and the library stays correct. Read in the source
   (`Deferred.doneUnsafe` resumes each waiter on the caller's stack, `internal/effect.ts`). Its test fails with the
   `Deferred` completed by a fiber of its own. Open, and not asked: when a waiter resumes is a turn of the scheduler, and

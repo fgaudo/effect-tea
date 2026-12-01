@@ -8,6 +8,7 @@
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as FiberMap from "effect/FiberMap"
 import * as FiberSet from "effect/FiberSet"
@@ -172,9 +173,12 @@ type Job<Command, K> = Readonly<{
  * What the thunk tells a testing tool of a step, as it stands (`stepped`). `Arrived` for each message: dropped or dead
  * at once, ignored once `onIgnored` has heard it, applied once `onApplied` has heard it and its state is current; never
  * for one whose step a defect stopped before. `Listened` once the keys of a new state are the active ones, the first
- * state's as the engine is made, with the starts that went and those that came.
+ * state's as the engine is made, with the starts that went and those that came. `First` as the engine is made, once
+ * the keys of the first state are the active ones, with the commands of the first step: the job of a step told
+ * `First`, or `Arrived` as applied, starts its commands in the order told.
  */
 export type Stepped<State, Command, K, Event = unknown> =
+  | Readonly<{ _tag: "First"; commands: ReadonlyArray<Command> }>
   | Readonly<{ _tag: "Arrived"; arrived: Core.Arrived<State, Command, Event> }>
   | Readonly<{
     _tag: "Listened"
@@ -205,7 +209,7 @@ export interface Engine<State, Message, R = never, K = never> {
   /**
    * Starts the effects in the scope it is run in: it does the jobs that waited, in the order of the states, then forks
    * the fiber of effects, which does the later ones. The scope's end stops the engine, interrupts its fibers and waits
-   * for them, whose defects are in the register. Run once.
+   * for them, whose defects are in the register. Run once, by `run`, and by the tests of the engine (`make`).
    */
   readonly effects: Effect.Effect<void, never, Exclude<R, Scope.Scope> | Scope.Scope>
   /**
@@ -214,10 +218,17 @@ export interface Engine<State, Message, R = never, K = never> {
    */
   readonly died: Effect.Effect<void>
   /**
-   * Applies nothing sent once no step is under way, then interrupts the fiber of effects and waits for it to end. The
-   * end of the run does it first, before whoever runs the engine stops what sends to it.
+   * Runs the engine, and ends it: how the run and each testing tool that plays a program do both, so that a tool ends
+   * as the run ends. Called in a region nothing interrupts, whose `restore` it is given: the effects are started,
+   * `began` is called once they are, on that stack, and a death is awaited, all where `restore` lets whoever runs the
+   * engine interrupt it. However that ends, of a death or of an interruption, the end follows: the mark, the fiber of
+   * effects stopped, then every other fiber at once, their releases awaited. It gives what the effects ended with, an
+   * interruption or nothing, since what the fibers died of is in the register. Run once.
    */
-  readonly stop: Effect.Effect<void>
+  readonly run: (
+    restore: <A, E, R1>(effect: Effect.Effect<A, E, R1>) => Effect.Effect<A, E, R1>,
+    began?: () => void
+  ) => Effect.Effect<Exit.Exit<void>, never, Exclude<R, Scope.Scope>>
   // What a testing tool is given, and the run does not use.
   /** Applies a message at once, as `source` sends it, as `dispatch` applies one of a dispatch. */
   readonly send: (message: Message, source: Core.Source<K>) => void
@@ -235,8 +246,8 @@ export interface Engine<State, Message, R = never, K = never> {
    */
   readonly owe: (owed: () => void) => void
   /**
-   * Marks the end, as `stop` does first: from then on nothing sent is applied. Asked during a step, it is marked as
-   * the outermost call returns (`owe`). `marked` is called in the thunk that marks it, and throws nothing.
+   * Marks the end, as the end of the engine does first: from then on nothing sent is applied. Asked during a step, it
+   * is marked as the outermost call returns (`owe`). `marked` is called in the thunk that marks it, and throws nothing.
    */
   readonly end: (marked?: () => void) => Effect.Effect<void>
   /** Whether the end is marked. */
@@ -299,6 +310,11 @@ export type Told<State, Command, K, Event = unknown> = Readonly<{
   stepped?: (step: Stepped<State, Command, K, Event>) => void
   /** Told by the fiber of effects once the stops of a job have ended, before its starts. It throws nothing. */
   released?: (gone: ReadonlyArray<readonly [K, Core.Generation]>) => void
+  /**
+   * Told by the end once it has stopped the fiber of effects, before it stops the other fibers: the jobs not done will
+   * not be. A call of a tool that waits for one may hold what a release waits for. It throws nothing.
+   */
+  halted?: () => void
 }>
 
 /**
@@ -360,6 +376,7 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
     rendered = () => false,
     stepped = () => undefined,
     released = () => undefined,
+    halted = () => undefined,
     init: first,
     update,
     subscriptions,
@@ -396,7 +413,7 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
   // Unbounded, and offered with a call that never waits: a bounded queue would refuse a job when full.
   let waiting: Array<Job<Command, K>> = []
   let jobs: Queue.Queue<Job<Command, K>> | undefined
-  // Stopped first as the run ends, and awaited: nothing forks a fiber while the end reads those to interrupt.
+  // Stopped first as the engine ends, and awaited: nothing forks a fiber while the end reads those to interrupt.
   let effects: Fiber.Fiber<unknown, never> | undefined
   // An end that comes during a step is marked as the outermost call returns, in the thunk it owes: whoever runs the
   // program may stop it on the stack of a listener, where a `Deferred` it waits for was completed. `marked` runs in
@@ -409,6 +426,8 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
         resume(Effect.void)
       })
     )
+  // Applies nothing sent once no step is under way, then interrupts the fiber of effects and waits for it to end: the
+  // end does it first, before it stops what sends to the engine.
   const stop = Effect.andThen(end(), Effect.suspend(() => effects === undefined ? Effect.void : stopping(effects)))
   // A function of the program, called in the thunk: what it throws is recorded where it happened, and the step stops
   // there. It is never thrown to whoever sent the message, whose fiber would take it for its own.
@@ -529,6 +548,7 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
   if (Opt.isSome(firstKeys)) {
     active = firstKeys.value.active
     stepped({ _tag: "Listened", gone: [], fresh: firstKeys.value.fresh })
+    stepped({ _tag: "First", commands: started.commands })
     queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
   }
   // Untraced: a span of its own would be the one its fibers log into (see `withExternalSpan`).
@@ -543,13 +563,15 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
     // the program's `Equal` and `Hash` again at each `get` and `run`, for what the start says already.
     const subscriptionFibers = yield* FiberMap.make<Core.Generation, void, never>()
     // Added after the queue and the sets, so run before they close, as a scope runs its finalizers in the reverse order
-    // they were added (`Scope.close`): the end of the run stops the fiber of effects, interrupts its other fibers
-    // itself, all at once, and waits for them to release what they hold. What they die of is in the register, which
-    // whoever runs the engine reads once it has ended.
+    // they were added (`Scope.close`): the end stops the fiber of effects, tells a testing tool that the jobs not done
+    // will not be, in the thunk that reads the fibers to stop, interrupts those itself, all at once, and waits for them
+    // to release what they hold. What they die of is in the register, which whoever runs the engine reads once it has
+    // ended.
     yield* Effect.addFinalizer(() =>
       Effect.andThen(
         stop,
         Effect.suspend(() => {
+          halted()
           const running: ReadonlyArray<Fiber.Fiber<unknown, never>> = [
             ...fibers,
             ...Arr.map(Arr.fromIterable(subscriptionFibers), ([, fiber]) => fiber)
@@ -619,6 +641,14 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
       )
     }).pipe(Effect.uninterruptible)
   })
+  const dying = Effect.andThen(died, outside)
+  // The effects of the states until a defect, in a scope whose end is the end of the engine. Then the mark of the end
+  // once more, which waits for a step under way: the scope's own stop is added after steps that can be interrupted, at
+  // a yield of the scheduler, and a scope interrupted before that closes without it.
+  const run: Engine<State, Message, R, K>["run"] = (restore, began = () => undefined) =>
+    Effect.exit(
+      restore(effectsIn.pipe(Effect.andThen(Effect.sync(began)), Effect.andThen(dying), Effect.scoped))
+    ).pipe(Effect.tap(() => end()))
   return {
     current: () => current,
     subscribe: (listener) => {
@@ -631,8 +661,8 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
     },
     dispatch: (message) => apply(message, Core.fromDispatch),
     effects: effectsIn,
-    died: Effect.andThen(died, outside),
-    stop,
+    died: dying,
+    run,
     send: apply,
     active: () => active,
     after: (done) => {

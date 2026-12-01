@@ -35,10 +35,12 @@ import * as Stage from "./stage.ts"
  *   lost.
  * - A fiber detached from the scenario (`Effect.forkDetach`) is beyond the rehearsal's reach: what it asks for once
  *   the rehearsal has ended is interrupted, and a defect it meets then is lost.
- * - After a defect of the program, `send`, `run`, `runAll`, `hear`, `hearNext` and `model` fail with the defect, and
- *   so does a `run` that was waiting for its command, or a `hearNext` for its message. Whether a call that had applied
- *   its message, or its command's answer, as the defect came fails with it or returns is unspecified: the rehearsal
- *   fails with the defect. `state`, `pending`, `events` and `ignored` stay readable.
+ * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. From then on
+ *   `send`, `run`, `runAll`, `hear`, `hearNext` and `model` fail with the defect, and so does a call that was waiting:
+ *   a `run` for its command, a `hearNext` for its message, any of them for what its message stops to release. Whether
+ *   a call that had applied its message, or its command's answer, as the defect came fails with it or returns is
+ *   unspecified, and so is whether the commands of that message are pending: the rehearsal fails with the defect.
+ *   `state`, `pending`, `events` and `ignored` stay readable.
  *
  * @example
  * ```ts
@@ -134,10 +136,10 @@ export type Rehearsal<
    *   the subscription's end value. After it, the key is not heard until the key goes away and comes back. A
    *   `hearNext` that was waiting at the same time as the one that heard the end fails the test.
    * - It fails the test when `hear` has played the key's current start.
-   * - A key that goes away interrupts its subscription, and so does the end of the scenario or of the rehearsal,
-   *   however it ends. A defect in what the subscription releases then fails the test. What it sent that `update` has
-   *   not seen is dropped, as the run drops it, and a `hearNext` still waiting for it, or for its start, fails the
-   *   test.
+   * - A key that goes away interrupts its subscription, and so does a defect of the program, or the end of the
+   *   scenario, however it ends. A defect in what the subscription releases then fails the test. What it sent that
+   *   `update` has not seen is dropped, as the run drops it, and a `hearNext` still waiting for it, or for its start,
+   *   fails the test.
    * - Under a `TestClock`, move the clock while `hearNext` waits: race the call against `TestClock.adjust` in a loop.
    *   Time moved before the subscription starts to sleep does not count.
    *
@@ -295,7 +297,7 @@ const rehearsing = Effect.fnUntraced(function*<
       stage.ledger = Ledger.send(stage.ledger, generation, { message, last })
       hearHeld(key, generation)
       return Effect.void
-    }, Effect.never)
+    }, () => Effect.never)
   // What the fiber of a start runs, called by the job of its step, where the engine forks the fiber, and so after the
   // stops of every step before: the start has begun from here on. The fiber waits for the first ask of a `hearNext`
   // before anything of the program runs, then runs the subscription `listen` makes of the key, with the services of
@@ -380,7 +382,7 @@ const rehearsing = Effect.fnUntraced(function*<
   // call waits before it has applied anything, and `select` given the keys again after it, since it may have gone, or
   // come back with another start, so that the start played is always the current state's.
   const hear = (select: (key: unknown) => boolean, message: Message): Effect.Effect<void> =>
-    stage.submit(() => {
+    stage.call(() => {
       const found = startOf(select)
       if (Effect.isEffect(found)) return found
       const [key, generation] = found
@@ -393,9 +395,9 @@ const rehearsing = Effect.fnUntraced(function*<
   // The job of a call of `hearNext`, after the stops of every step before it, and so after the job that begins its
   // start, in a thunk that has checked the end: the call waits on the start and asks it for a message, the start it
   // opens included, so that a later step that stops the start finds the call waiting. A call that left before its job
-  // starts nothing: the test no longer asks for it. One whose job comes after a defect, the call still there, opens
-  // its start all the same, as a job of the run goes on whole: the call fails with the defect, and nothing the start
-  // sends reaches `update` (`arrive` in `core.ts`).
+  // starts nothing: the test no longer asks for it. One whose job comes after a defect, the call still there, before
+  // the end has stopped the fiber of effects, opens its start all the same, as a job of the run goes on until then:
+  // the call fails with the defect, and nothing the start sends reaches `update` (`arrive` in `core.ts`).
   const openFor = (generation: Generation, call: CallOf, context: Context.Context<SubscriptionNeeds>): Opened => {
     const found = Ledger.opening(stage.ledger, generation, call)
     switch (found._tag) {
@@ -439,12 +441,14 @@ const rehearsing = Effect.fnUntraced(function*<
   // The call finds the key `select` matches in the current state, is among the calls from then on, and asks for its
   // job, in one thunk; it leaves however it ends: what it is told meanwhile is what it hears, and what it asked for and
   // did not hear is the next call's. A defect of the program, in whichever fiber, ends each wait until its message is
-  // applied, as it ends the run; once applied, the call waits for the job of its message whole.
+  // applied, as it ends the run; once applied, the call waits for the job of its message, or for the end that cuts it.
+  // Told that its start was stopped, the call reads the register where it makes its error: a defect ends the engine
+  // while the scenario goes on, and the end then tells every call that waits, which the death tells too.
   const hearNext = Effect.fnUntraced(function*(select: (key: unknown) => boolean) {
     const context = withExternalSpan(yield* Effect.context<SubscriptionNeeds>())
     const heard = yield* Deferred.make<Told<Message>>()
     let entered: CallOf | undefined
-    const [key, told] = yield* stage.submit(() => {
+    const [key, told] = yield* stage.call(() => {
       const found = startOf(select)
       if (Effect.isEffect(found)) return found
       const [key, generation] = found
@@ -452,6 +456,8 @@ const rehearsing = Effect.fnUntraced(function*<
       entered = call
       stage.ledger = Ledger.enter(stage.ledger, call, generation)
       let opened: Opened = "Waits"
+      // A job that comes once the end is marked, before the end has stopped the fiber of effects, opens nothing: the
+      // engine would drop a message held for the call, which would be told that it heard it. The end tells the call.
       const opening = stage.afterJobs(() => {
         if (engine.ended()) return
         opened = openFor(generation, call, context)
@@ -472,7 +478,7 @@ const rehearsing = Effect.fnUntraced(function*<
       case "Ended":
         return yield* hasEnded(key)
       case "Stopped":
-        return yield* Effect.die(stoppedWhileWaiting(key))
+        return yield* deadOr(Effect.die(stoppedWhileWaiting(key)))
     }
   })
   const run = (select: (command: Command) => boolean) =>
@@ -489,14 +495,14 @@ const rehearsing = Effect.fnUntraced(function*<
     pending: Effect.sync(() => Ledger.pendingOf(stage.ledger)),
     run,
     runAll: stage.runAll,
-    hear: (select, message) => deadOr(hear(select, message)),
-    hearNext: (select) => deadOr(hearNext(select)),
+    hear,
+    hearNext,
     events: Effect.sync(stage.events),
     ignored: Effect.sync(stage.ignored)
   }
-  // Once the engine's fibers are stopped, every call of `hearNext` that has not ended is told, never only what the
-  // ledger still says of a start, which the thunk forgets in the transition that stops it. A rehearsal that died
-  // checks nothing more: its commands are the run's, which died with it.
+  // Once the engine has ended, its fibers stopped, every call of `hearNext` that has not ended is told, never only
+  // what the ledger still says of a start, which the thunk forgets in the transition that stops it. A rehearsal that
+  // died checks nothing more: its commands are the run's, which died with it.
   const [result, owed] = yield* stage.play(
     Effect.suspend(() => scenario(rehearsal)),
     () =>
@@ -504,9 +510,10 @@ const rehearsing = Effect.fnUntraced(function*<
         discard: true
       })
   )
-  // Pending once the engine has finished: a command that a job it finished owes fails the rehearsal too.
+  // Pending once the engine has ended, with the commands that no job had started: a command of a message applied
+  // before the end fails the rehearsal, though the end came before the job that would have started its fiber.
   const { cancelled, underWay } = owed
-  const pending = Ledger.pendingOf(stage.ledger)
+  const pending = [...Ledger.pendingOf(stage.ledger), ...stage.decided()]
   if (cancelled.length > 0) {
     const interrupted = Arr.map(cancelled, ({ command }) => command)
     return yield* Effect.die(
@@ -582,19 +589,21 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  * - It starts from the program's `init`. To start elsewhere, give it the program with another `init`.
  * - It acts through what the current model shows. Commands wait until the test runs them, and a subscription's
  *   message is one the test hears.
- * - The test fails when a command is left at the end: under way as the scenario ends, or pending once what the
- *   scenario sent is applied. A command's answer would still arrive, since a command cannot be cancelled.
+ * - The test fails when a command is left at the end: under way as the scenario ends, or not run, the commands of
+ *   every message sent before the end included. A command's answer would still arrive, since a command cannot be
+ *   cancelled.
  * - Each message applies at once, whole, one at a time, whichever fiber of the test's sends it. What it stops releases
- *   what it held before its commands are pending, and before any subscription of a later state starts. Once the
- *   scenario returns, the rehearsal finishes what the messages sent before still had to do. Once it fails or is
- *   interrupted, the rehearsal stops at once.
+ *   what it held before its commands are pending, and before any subscription of a later state starts.
+ * - Once the scenario ends, however it ends, the rehearsal stops the program at once, as whoever runs a program stops
+ *   its run: everything still held is released then. So what a message had still to stop is released at the end where
+ *   the scenario did not wait for the call that sent it.
  * - It reads the subscriptions and makes the model of each new state, as the run and a renderer told of each state
  *   do, and makes the first model even when the first subscriptions die. So a defect there fails it, as the run dies
  *   of one, and so does a command or a subscription that the program interrupts, itself or by another fiber.
- * - A defect of the program fails the rehearsal with the `ProgramDefect` the run dies with, whichever fiber of the
- *   test's it reached, even when the scenario catches it, once what the defect stopped has released what it held.
- *   The defect comes first in the cause, and the rehearsal checks nothing more of its commands. A test that expects
- *   a defect wraps `rehearse` itself.
+ * - A defect of the program stops the program at once, as it ends the run, and fails the rehearsal with the
+ *   `ProgramDefect` the run dies with, whichever fiber of the test's it reached, even when the scenario catches it,
+ *   once the scenario has ended and what the program held is released. The defect comes first in the cause, and the
+ *   rehearsal checks nothing more of its commands. A test that expects a defect wraps `rehearse` itself.
  *
  * @param program - The program to rehearse.
  * @param scenario - What the test does, through the {@link Rehearsal} it is given.

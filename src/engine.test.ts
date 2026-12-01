@@ -1270,7 +1270,7 @@ describe("the end of the engine", () => {
         })
         dispatch = engine.dispatch
         engine.dispatch("Up")
-        yield* engine.stop
+        yield* engine.end()
         engine.dispatch("Up")
       }))
       dispatch("Up")
@@ -1506,13 +1506,13 @@ describe("what a testing tool is given", () => {
   const startsOf = (starts: ReadonlyArray<readonly [string, number]>) =>
     starts.map(([key, generation]) => `${key}:${generation}`).join(",")
 
-  test("stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made", async () => {
+  test("stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step", async () => {
     const told = await run(Effect.fnUntraced(function*(deaths: Deaths) {
       const told: Array<string> = []
       let made: Engine.Engine<Seen, Order, never, string> | undefined
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: ["a"], works: 0 } },
+        init: { state: { keys: ["a"], works: 0 }, commands: [7, 8] },
         runCommand: () => Effect.succeedNone,
         update,
         subscriptions: ({ keys }) => keys,
@@ -1521,6 +1521,8 @@ describe("what a testing tool is given", () => {
           if (step._tag === "Listened") {
             const active = made === undefined ? "" : `, active ${keysOf(made.active)}`
             told.push(`listened -${startsOf(step.gone)} +${startsOf(step.fresh)}${active}`)
+          } else if (step._tag === "First") {
+            told.push(`first ${step.commands.join(",")}`)
           } else if (step.arrived._tag === "Applied") {
             told.push(`applied, current: ${step.arrived.next === made?.current()}`)
           } else {
@@ -1538,6 +1540,7 @@ describe("what a testing tool is given", () => {
     }))
     expect(told).toEqual([
       "listened - +a:1",
+      "first 7,8",
       "applied, current: true",
       "listened - +b:2, active a:1,b:2",
       "applied, current: true",
@@ -1583,9 +1586,9 @@ describe("what a testing tool is given", () => {
         }))
     )
     expect(outcome).toEqual([
-      { told: ["Listened", "Dead"], sites: ["onApplied: onApplied threw"] },
-      { told: ["Listened", "Dead"], sites: ["onIgnored: onIgnored threw"] },
-      { told: ["Listened", "Dead"], sites: ["subscriptions: subscriptions threw"] }
+      { told: ["Listened", "First", "Dead"], sites: ["onApplied: onApplied threw"] },
+      { told: ["Listened", "First", "Dead"], sites: ["onIgnored: onIgnored threw"] },
+      { told: ["Listened", "First", "Dead"], sites: ["subscriptions: subscriptions threw"] }
     ])
   })
 
@@ -1622,6 +1625,97 @@ describe("what a testing tool is given", () => {
       return [...log.lines]
     }))
     expect(lines).toEqual(["releasing", "released", "told gate:1", "start b", "command 1"])
+  })
+
+  // The command of the first state holds a release; the gate's key goes with `Listen`, whose job waits for the gate's
+  // release, which the test ends once the other fibers are stopped: the end stops the fiber of effects in that job,
+  // whose command never starts.
+  test("halted is told once the end has stopped the fiber of effects, in its job, before it stops the other fibers", async () => {
+    const lines = await run(Effect.fnUntraced(function*(deaths: Deaths) {
+      const log = journal()
+      const go = yield* Deferred.make<void>()
+      const scope = yield* Scope.make()
+      const engine = yield* Engine.make<Seen, Order, number, never, string>({
+        deaths,
+        init: { state: { keys: ["gate"], works: 0 }, commands: [1] },
+        runCommand: (n) =>
+          n === 1
+            ? Effect.never.pipe(Effect.ensuring(Effect.sync(() => log.push("command 1 released"))))
+            : Effect.as(Effect.sync(() => log.push(`command ${n}`)), Opt.none()),
+        update,
+        subscriptions: ({ keys }) => keys,
+        listen: () => gate(Effect.sync(() => log.push("releasing")).pipe(Effect.andThen(Deferred.await(go)))),
+        halted: () => log.push("halted")
+      }).pipe(Scope.provide(scope))
+      engine.dispatch({ _tag: "Listen", keys: [], command: 2 })
+      yield* log.reached("releasing")
+      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
+      yield* log.reached("command 1 released")
+      yield* Deferred.succeed(go, undefined)
+      yield* Fiber.join(closing)
+      return [...log.lines]
+    }))
+    expect(lines).toEqual(["releasing", "halted", "command 1 released"])
+  })
+
+  // `Work` starts a command that never answers, or one that dies where `dies` is given.
+  const ran = (dies: boolean) =>
+    Effect.gen(function*() {
+      const log = journal()
+      const deaths = makeDeaths(() => true)
+      const engine = Engine.build<Seen, Order, number, never, string>({
+        deaths,
+        init: { state: { keys: [], works: 0 }, commands: [0] },
+        runCommand: (n) =>
+          n === 1 && dies
+            ? Effect.die("the command died")
+            : Effect.sync(() => log.push(`command ${n}`)).pipe(
+              Effect.andThen(Effect.never),
+              Effect.ensuring(Effect.sync(() => log.push(`command ${n} released`)))
+            ),
+        update,
+        subscriptions: ({ keys }) => keys,
+        listen: () => Channel.never,
+        halted: () => log.push("halted")
+      })
+      const running = yield* Effect.forkChild(
+        Effect.uninterruptibleMask((restore) => engine.run(restore, () => log.push("began")))
+      )
+      yield* log.reached("began")
+      engine.dispatch({ _tag: "Work" })
+      return { deaths, engine, log, running }
+    })
+
+  test("run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber", async () => {
+    const outcome = await Effect.runPromise(Effect.gen(function*() {
+      const { deaths, engine, log, running } = yield* ran(false)
+      yield* log.reached("command 1")
+      const before = engine.ended()
+      yield* Fiber.interrupt(running)
+      engine.dispatch({ _tag: "Work" })
+      return { before, after: engine.ended(), works: engine.current().works, dead: deaths.dead(), lines: log.lines }
+    }))
+    expect(outcome).toEqual({
+      before: false,
+      after: true,
+      works: 1,
+      dead: false,
+      lines: ["command 0", "began", "command 1", "halted", "command 0 released", "command 1 released"]
+    })
+  })
+
+  test("run ends the engine by itself at a death, at once, and gives what its effects ended with, the defect in the register", async () => {
+    const outcome = await Effect.runPromise(Effect.gen(function*() {
+      const { deaths, engine, log, running } = yield* ran(true)
+      const exit = yield* Fiber.join(running)
+      return { exit, ended: engine.ended(), sites: sites(Core.endedWith(deaths.all(), exit)), lines: log.lines }
+    }))
+    expect(outcome).toEqual({
+      exit: Exit.void,
+      ended: true,
+      sites: ["command: the command died"],
+      lines: ["command 0", "began", "halted", "command 0 released"]
+    })
   })
 
   test("the fiber of each start and of each command runs what listening and answering give, asked by the job of its step, and what they send is of that start or command", async () => {
@@ -1748,26 +1842,22 @@ describe("what a testing tool is given", () => {
     expect(outcome).toEqual({ first: "a:1", later: "b:2", heard: ["Dispatch", "Subscription b", "Command"], works: 2 })
   })
 
-  test("end, outside a step, marks the end at once: nothing sent after is applied, and ended says so, as it does once stop has run", async () => {
+  test("end, outside a step, marks the end at once: nothing sent after is applied, and ended says so", async () => {
     const outcome = await run(Effect.fnUntraced(function*(deaths: Deaths) {
-      const made = () =>
-        Engine.make<Seen, Order, number, never, string>({
-          deaths,
-          init: { state: { keys: [], works: 0 } },
-          runCommand: () => Effect.succeedNone,
-          update,
-          subscriptions: ({ keys }) => keys,
-          listen: () => Channel.never
-        })
-      const ended = yield* made()
+      const ended = yield* Engine.make<Seen, Order, number, never, string>({
+        deaths,
+        init: { state: { keys: [], works: 0 } },
+        runCommand: () => Effect.succeedNone,
+        update,
+        subscriptions: ({ keys }) => keys,
+        listen: () => Channel.never
+      })
       const before = ended.ended()
       ended.dispatch({ _tag: "Work" })
       yield* ended.end()
       ended.dispatch({ _tag: "Work" })
-      const stopped = yield* made()
-      yield* stopped.stop
-      return { before, after: ended.ended(), works: ended.current().works, stopped: stopped.ended() }
+      return { before, after: ended.ended(), works: ended.current().works }
     }))
-    expect(outcome).toEqual({ before: false, after: true, works: 1, stopped: true })
+    expect(outcome).toEqual({ before: false, after: true, works: 1 })
   })
 })

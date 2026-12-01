@@ -422,8 +422,8 @@ describe("how a stopped subscription ends", () => {
   })
 
   // `Stop` starts `Note` too: the step whose release dies goes on whole, its state written and its commands started,
-  // until the end of the run stops its fiber of effects. The run's renderer is stopped first, so `onApplied` is what
-  // shows it.
+  // until the end of the run stops its fiber of effects, which may come before they start. The run's renderer is
+  // stopped first, so `onApplied` is what shows it.
   const noting: Program<
     { state: Listening; model: Listening; message: "Tick" | "Stop"; command: "Note"; key: "ticks" }
   > = {
@@ -448,9 +448,9 @@ describe("how a stopped subscription ends", () => {
     expect(applied).toEqual([{ after: { listening: false }, commands: ["Note"] }])
   })
 
-  // Whether the call that sent it returns is unspecified; what is asked after it fails with the defect, and so does
-  // the rehearsal.
-  test("rehearse applies the message whose release dies whole, as the run does, its commands owed", async () => {
+  // Whether the call that sent it returns, and whether its commands are pending, is unspecified, as the run may end
+  // before it starts them; what is asked after it fails with the defect, and so does the rehearsal.
+  test("rehearse applies the message whose release dies, as the run does, and what is asked after fails with the defect", async () => {
     const seen: Array<unknown> = []
     const exit = await Effect.runPromiseExit(rehearse(
       noting,
@@ -458,11 +458,11 @@ describe("how a stopped subscription ends", () => {
         yield* rehearsal.hearNext((key) => key === "ticks")
         yield* Effect.exit(rehearsal.send(() => Opt.some("Stop")))
         const after = yield* Effect.exit(rehearsal.send(() => Opt.some("Tick")))
-        seen.push(yield* rehearsal.state, yield* rehearsal.pending, reasonsOf(after))
+        seen.push(yield* rehearsal.state, reasonsOf(after))
       })
     ))
     expect(reasonsOf(exit)).toEqual(["release"])
-    expect(seen).toEqual([{ listening: false }, ["Note"], ["release"]])
+    expect(seen).toEqual([{ listening: false }, ["release"]])
   })
 
   // A `hearNext` waiting when the key goes away fails with what its subscription ended with, the interruption by the
@@ -1294,7 +1294,8 @@ describe("a defect of makeModel", () => {
 
   // `Go` starts `Note` and takes `ticks` away, on a state whose model throws: `drive` reads the model in its listener,
   // on the stack of the step, and the run takes what a listener throws for a defect without raising it into the step,
-  // so the step goes on whole, its commands started and the subscription it stops released.
+  // so the step goes on whole, until the end of the run stops its fiber of effects, which may come before its commands
+  // start.
   const noting: Program<{ state: Count; model: number; message: "Go" | "Tick"; command: "Note"; key: "ticks" }> = {
     init: { state: { count: 0 } },
     update: (message) => ({ count }) =>
@@ -1323,9 +1324,9 @@ describe("a defect of makeModel", () => {
     expect(applied).toEqual([{ after: { count: 1 }, commands: ["Note"] }])
   })
 
-  // Whether the call that sent it returns is unspecified; what is asked after it fails with the defect, and so does
-  // the rehearsal.
-  test("rehearse applies the message whose model dies whole, as the run does, its commands owed", async () => {
+  // Whether the call that sent it returns, and whether its commands are pending, is unspecified, as the run may end
+  // before it starts them; what is asked after it fails with the defect, and so does the rehearsal.
+  test("rehearse applies the message whose model dies, as the run does, and what is asked after fails with the defect", async () => {
     const seen: Array<unknown> = []
     const exit = await Effect.runPromiseExit(rehearse(
       noting,
@@ -1333,11 +1334,11 @@ describe("a defect of makeModel", () => {
         yield* rehearsal.hearNext((key) => key === "ticks")
         yield* Effect.exit(rehearsal.send(() => Opt.some("Go")))
         const after = yield* Effect.exit(rehearsal.model)
-        seen.push(yield* rehearsal.state, yield* rehearsal.pending, reasons(after))
+        seen.push(yield* rehearsal.state, reasons(after))
       })
     ))
     expect(reasons(exit)).toEqual(["render"])
-    expect(seen).toEqual([{ count: 1 }, ["Note"], ["render"]])
+    expect(seen).toEqual([{ count: 1 }, ["render"]])
   })
 
   const reasons = (exit: Exit.Exit<unknown, unknown>) =>
@@ -1896,7 +1897,7 @@ describe("a message applied while a release holds the effects of the step before
  * which no timeout of Effect's can end: only a failing test reaches the bound, which a correct run, done in a few
  * milliseconds, never comes near, and which lies under the timeout of a test.
  */
-const endedWithin = async (effect: Effect.Effect<unknown>) => {
+const endedWithin = async (effect: Effect.Effect<unknown, unknown>) => {
   let timer: ReturnType<typeof setTimeout> | undefined
   const hung = new Promise<"hung">((resolve) => {
     timer = setTimeout(() => resolve("hung"), 3_000)
@@ -1996,89 +1997,124 @@ describe("an end where the release of a fiber waits for the release of another",
   })
 })
 
-// Found by the bug hunt of 28 November 2026. The form above, where `Close` takes `k` away while `Hold` is under way:
-// the job of `Close` waits for the release of `k`, which waits for `Hold`'s, which only the end gives. The run's end
-// stops its fiber of effects in that job, then everything at once. A call of `rehearse` waits for the job whole, and
-// the rehearsal finishes the jobs before its end, so neither ever comes (`applying` and `finish` in `stage.ts`).
-describe("a key taken away while its release waits for the release of a command under way", () => {
-  type Door = Readonly<{ open: boolean }>
+// Found by the bug hunt of 28 November 2026, in `rehearse`, which waited for the jobs before its end. The form above,
+// where `Close` takes `k` away while the fiber its release waits for still runs: the job of `Close` waits for the
+// release of `k`, which waits for another release, which only the end gives. The run's end stops its fiber of effects
+// in that job, then everything at once, and a tool ends as the run ends. Each row is a fiber that the release waits
+// for, crossed with what brings the end, where the engine is deterministic: the generator of the cell that the bug
+// was in, the scenario of a testing tool during the end (`docs/invariants.md`, "Who may act, and when").
+describe("an end that comes while the job that stops a key waits for a release that only the end gives", () => {
+  // `simulate` runs no subscription.
+  type Door = Readonly<{ open: boolean; ticks: number }>
+  type Knock = "Go" | "Tick" | "Close"
   type Gates = Readonly<{ started: Deferred.Deferred<void>; released: Deferred.Deferred<void> }>
   const gates = Effect.all({ started: Deferred.make<void>(), released: Deferred.make<void>() })
-  // The model of a closed door throws where `dies` is given.
-  const door = ({ released, started }: Gates, dies: boolean): Program<{
+  // What the release of `k` waits for: the release of `Hold`, a command under way, or that of `other`, a subscription
+  // whose key stays.
+  type Held = "a command under way" | "a subscription whose key stays"
+  // What brings the end: the model of the closed door throws, the scenario returns, or it fails.
+  type Ending = "a model dies" | "the scenario returns" | "the scenario fails"
+  const door = ({ released, started }: Gates, held: Held, ending: Ending): Program<{
     state: Door
     model: Door
-    message: "Go" | "Tick" | "Close"
+    message: Knock
     command: "Hold"
     commandServices: Scope.Scope
-    key: "k"
+    key: "k" | "other"
   }> => ({
-    init: { state: { open: true } },
+    init: { state: { open: true, ticks: 0 } },
     update: (message) => (state) =>
-      message === "Go" ? { state, commands: ["Hold"] } : message === "Close" ? { state: { open: false } } : { state },
+      message === "Go"
+        ? { state, commands: ["Hold"] }
+        : message === "Close"
+        ? { state: { ...state, open: false } }
+        : { state: { ...state, ticks: state.ticks + 1 } },
     runCommand: () =>
       Effect.addFinalizer(() => Deferred.succeed(released, undefined)).pipe(
         Effect.andThen(Deferred.succeed(started, undefined)),
         Effect.andThen(Effect.never)
       ),
-    subscriptions: ({ open }) => open ? ["k" as const] : [],
-    listen: () =>
-      Channel.succeed<"Go" | "Tick" | "Close">("Tick").pipe(
+    subscriptions: ({ open }) => [
+      ...(open ? ["k" as const] : []),
+      ...(held === "a subscription whose key stays" ? ["other" as const] : [])
+    ],
+    listen: (key) =>
+      Channel.succeed<Knock>("Tick").pipe(
         Channel.concatWith(() => Channel.never),
-        Channel.ensuring(Deferred.await(released))
+        Channel.ensuring(key === "k" ? Deferred.await(released) : Deferred.succeed(released, undefined))
       ),
     makeModel: (state) => {
-      if (dies && !state.open) throw new Error("A model of a closed door")
+      if (ending === "a model dies" && !state.open) throw new Error("A model of a closed door")
       return state
     }
   })
-  // `Go`, `Hold` under way, then `Close`; where the model dies, the scenario waits for the end.
-  const driven = (dies: boolean) =>
+  // Both fibers run, then `Close`; where the model dies, the scenario waits for the end.
+  const driven = (held: Held, ending: Ending) =>
     endedWithin(Effect.flatMap(gates, (given) =>
       drive(
-        door(given, dies),
+        door(given, held, ending),
         Effect.fnUntraced(function*(driver) {
-          yield* driver.send(() => Opt.some("Go"))
-          yield* Deferred.await(given.started)
-          yield* driver.send(() => Opt.some("Close"))
-          if (dies) return yield* Effect.never
+          if (held === "a command under way") {
+            yield* driver.send(() => Opt.some<Knock>("Go"))
+            yield* Deferred.await(given.started)
+          }
+          const subscriptions = held === "a command under way" ? 1 : 2
+          yield* driver.waitFor(({ ticks }) => ticks === subscriptions ? Opt.some(ticks) : Opt.none())
+          yield* driver.send(() => Opt.some<Knock>("Close"))
+          if (ending === "a model dies") return yield* Effect.never
+          if (ending === "the scenario fails") return yield* Effect.fail("the scenario failed")
         })
       )))
-  // The same, where the send of `Close` is joined, or forked and left once the door is closed.
-  const rehearsed = (dies: boolean, joined: boolean) =>
+  // The same, where the send of `Close` is joined, or forked and left once the door is closed. A send joined waits
+  // for its job, which only a death cuts.
+  const rehearsed = (held: Held, ending: Ending, joined: boolean) =>
     endedWithin(Effect.flatMap(gates, (given) =>
       rehearse(
-        door(given, dies),
+        door(given, held, ending),
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.hearNext((key) => key === "k")
-          yield* rehearsal.send(() => Opt.some("Go"))
-          yield* Effect.forkDetach(rehearsal.run(() => true))
-          yield* Deferred.await(given.started)
-          const closing = Effect.exit(rehearsal.send(() => Opt.some("Close")))
+          if (held === "a command under way") {
+            yield* rehearsal.send(() => Opt.some<Knock>("Go"))
+            yield* Effect.forkDetach(rehearsal.run(() => true))
+            yield* Deferred.await(given.started)
+          } else {
+            yield* rehearsal.hearNext((key) => key === "other")
+          }
+          const closing = Effect.exit(rehearsal.send(() => Opt.some<Knock>("Close")))
           if (joined) {
             yield* closing
-            return
+          } else {
+            yield* Effect.forkChild(closing)
+            while ((yield* rehearsal.state).open) yield* Effect.yieldNow
           }
-          yield* Effect.forkChild(closing)
-          while ((yield* rehearsal.state).open) yield* Effect.yieldNow
+          if (ending === "the scenario fails") return yield* Effect.fail("the scenario failed")
         })
       )))
+  // What each ends with: the run stopped by whoever runs it ends with what the scenario ended with, and a rehearsal
+  // whose scenario returned fails on a command left under way.
+  const ends = (tool: "the run" | "rehearse", held: Held, ending: Ending) =>
+    ending === "a model dies"
+      ? "render"
+      : ending === "the scenario fails"
+      ? "the scenario failed"
+      : tool === "rehearse" && held === "a command under way"
+      ? "Error: Commands still under way when the scenario ended: Hold"
+      : "success"
 
-  test("the run dies of a model that throws as it stops the key, its end stopping the command the release waits for", async () => {
-    expect(await driven(true)).toBe("render")
-  })
-
-  test.failing("rehearse fails with that defect too, where the send that stops the key waits for its job", async () => {
-    expect(await rehearsed(true, true)).toBe("render")
-  })
-
-  test("the run ends once whoever runs it stops it, while the job that stops the key waits for the release", async () => {
-    expect(await driven(false)).toBe("success")
-  })
-
-  test.failing("rehearse ends too, failing on the command still under way, where the scenario returns while that job waits", async () => {
-    expect(await rehearsed(false, false)).toContain("Commands still under way when the scenario ended: Hold")
-  })
+  for (const held of ["a command under way", "a subscription whose key stays"] as const) {
+    for (const ending of ["a model dies", "the scenario returns", "the scenario fails"] as const) {
+      const where = `where the release of the key waits for that of ${held}, and ${ending}`
+      test(`the run ends, ${where}`, async () => {
+        expect(await driven(held, ending)).toBe(ends("the run", held, ending))
+      })
+      test(`rehearse ends too, as the run does, ${where}, the send that stops the key left`, async () => {
+        expect(await rehearsed(held, ending, false)).toBe(ends("rehearse", held, ending))
+      })
+    }
+    test(`rehearse ends too, as the run does, where the release of the key waits for that of ${held}, and a model dies, the send that stops the key joined`, async () => {
+      expect(await rehearsed(held, "a model dies", true)).toBe("render")
+    })
+  }
 })
 
 // Found as suspects by the review of the premises of the testing tools of 26 November 2026. `Swap` stops `a`, whose

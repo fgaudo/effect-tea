@@ -49,71 +49,6 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
 
 ## Next, in order
 
-- **Step 128. A testing tool ends as the run ends: `rehearse` hangs where a release waits for what only the end
-  stops.** Fable 5.2, `high`: the design has constraints that pull apart, one form of it was tried and dropped, and
-  the one below is reasoned and not spiked. Depends on nothing.
-  - The bug, found by the hunt of 28 November 2026: a step takes a key away while a command is under way, and the
-    subscription's release waits for the command's. The run's end stops its fiber of effects in the middle of that job,
-    then every fiber at once, and ends ("Running", "How the run ends"). `rehearse` hangs: a call waits for the job
-    whole once its message is applied (`applying` in `src/testing/stage.ts`), and a scenario that returns waits for the
-    jobs offered before its end (`finish` in `Stage.play`), so the end that would stop the command never comes. With a
-    defect of the program it hangs too, where its doc comment says the rehearsal fails with the defect. Two
-    `test.failing` of `src/testing/contract.test.ts`, "a key taken away while its release waits for the release of a
-    command under way", hold it.
-  - The cause, reasoned on 1 December 2026 from `engine.ts`, `run.ts`, `testing/stage.ts`, `testing/rehearse.ts` and the
-    contracts, with nothing run: the machine had no runtime that day, so the step spikes the form before it writes it.
-    A tool decides when a command runs and when a message is heard (`docs/invariants.md`, "The testing tools behave
-    like the engine"). The stage decides one thing more, which the run decides otherwise: when the engine ends. The run
-    ends at a death, at once, and when whoever runs it interrupts it (`startWith` in `run.ts`: the effects, then `died`,
-    in one scope). The stage writes an end of its own (`play`: a scope, `finish`, `engine.stop`, `undelivered`, the
-    close), reaches it only once its scenario has ended, does every job until then, after a death too, and finishes
-    the jobs before it stops. Each hang is a job that only the end would cut, awaited before that end. The same holds
-    where the release waits for a subscription that a `hearNext` runs and whose key stays, with no command under way:
-    no test holds that one yet.
-  - The form, in four parts.
-    1. One function runs an engine and ends it: the effects started, `began` called, a death awaited, then the end (the
-       mark, the fiber of effects stopped, every other fiber at once, their releases awaited), and the same end where
-       it is interrupted. It is the line of `startWith`, moved to where `start`, `drive`, `rehearse` and `simulate` all
-       go through it. The end tells a tool once more (`Told`), once the fiber of effects is stopped and before the
-       other fibers are: the jobs not done will not be. A call that waits for one may hold what a release waits for.
-    2. `Stage.play` keeps no scope, no `finish`, no stop and no close. It forks that run as `drive` forks `run`, begins
-       the scenario once the effects have started or the run has ended, marks the end with its read of the ledger when
-       the scenario ends, interrupts the fork and waits for it. A scenario goes on after a death, as today, and its
-       calls fail with the defect.
-    3. A call whose message is applied waits for its job, or for the end that cuts it: told by (1), it fails with the
-       defects where the engine died, and is interrupted otherwise. This takes the place of "for the job whole, though
-       another fiber dies".
-    4. A scenario that returns stops the engine at once, as whoever runs a program stops its run. What `finish` held is
-       kept without the wait: a command of a message sent before the end fails the rehearsal though no job reached it.
-       The commands of a step are known in its thunk (`Arrived`), the first step's as the engine is made.
-  - What a test can notice, each with its entry of the changelog. A rehearsal ends where it hung. Once the scenario
-    returns, what a message sent from a fiber it did not join had still to do is not done: what it stopped is released
-    at the end, with the rest, and its commands fail the rehearsal as before. So the sentence of `rehearse`'s doc
-    comment "Once the scenario returns, the rehearsal finishes what the messages sent before still had to do" goes. And
-    after a defect the engine is stopped, so `pending` gains nothing more: the commands of the step that the death cut
-    may never be pending, as the run may never start them.
-  - The contracts that change, and why this is not the form dropped. "rehearse applies the message whose release dies
-    whole, as the run does, its commands owed", and its twin of a model that dies, keep the state and the failure and
-    lose `pending`. Their twins of the run assert `onApplied` alone, and say that the step goes on "until the end of
-    the run stops its fiber of effects": the commands owed were the tool's, never the run's. `e4331a4` dropped "raced
-    throughout", where a call returned at a death and the engine went on, so that `pending` changed after the call.
-    Here the engine has stopped once a call fails: nothing changes after it. Every other row of `contract.test.ts`
-    stays, and a row that fails for another reason stops the step, with a report.
-  - Weighed, and not taken: each goes to `docs/rejected.md` with the step. The scenario interrupted at a death, as
-    `drive`'s is: what the test's own code did between the death and its interruption would be the scheduler's. A
-    check of the register before each start of a job (`perform`), so that `pending` after a death is one thing: a
-    check of the engine for what the guide leaves unspecified, taken only if the spike shows a test that the
-    scheduler decides. And `finish` skipped only where a command is under way: it leaves the hang on a subscription's
-    release.
-  - Done when the two tests lose their mark; a row for the release that waits for a subscription's, seen to hang
-    before the fix, passes; `change-engine`'s checks pass (`mutations` included, those of `finish` gone and one for
-    each check the fix adds), and the search; `docs/invariants.md` says how a tool ends and how a call waits, the
-    entry "`rehearse`, owning what the test starts, in other forms" of `docs/rejected.md` says what reopened it, and
-    the doc comments of `rehearse` and of `Rehearsal` say what holds; and the reader of the step ("How the steps run")
-    finds nothing. The fix names its cell of the table of the actors, the scenario of a testing tool during the end,
-    and adds the generator that would have found it (`docs/premises.md`, the rule of fixes): a program whose release
-    waits for the release of another fiber, a key taken away while that fiber runs, and a scenario that returns, or a
-    model that dies, meanwhile.
 - **Step 129. The scheduler of the tests reads the loop of the next Effect, or no loop at all.** Opus 5.5, `high`: a
   tool that the search rests on, and a measure that decides whether a premise stays. Depends on a release of Effect
   that holds commit `ddc5b589c6cb` of Effect-TS/effect (#11051), which the job `newest` or `next-minor` of
@@ -164,8 +99,8 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
   - Done when a test of the types has both orders, for `ids` and for `flags`, in place of "a listening that takes the
     id is written after the ids or flags that give it"; the tests of `compose.test.ts` hold a child that listens alone,
     an id listed that is not there and one listed twice; the doc comment of `childById` and "Composition" say the new
-    form, under the page's ceiling; the changelog has its `**Breaking**` entry with its `Upgrade:`, in a section
-    renamed 0.12.0; and `change-api`'s checks pass (`inference`, `api`, `smoke` under the three compilers,
+    form, under the page's ceiling; the changelog has its `**Breaking**` entry with its `Upgrade:`, in the section
+    of 0.12.0; and `change-api`'s checks pass (`inference`, `api`, `smoke` under the three compilers,
     `comments`), with `change-engine`'s for `compose.ts`.
 - **Step 131. A type of options holds what can be given, and nothing else: `Refused` goes.** Opus 5.5, `high`: the
   types of every function that declares or makes a program. Depends on step 130, which takes the `Refused` of `Id`
@@ -202,7 +137,8 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
 The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
 121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
 (`git log --grep "The promises read again for 0.11.0"`). The next readings start from those two commits, and are due
-before the release that follows 0.11.0, which steps 128, 130 and 131 come before: 0.12.0, since step 130 breaks.
+before the release that follows 0.11.0, which steps 130 and 131 come before: 0.12.0, since step 128 broke a promise of
+`rehearse`, and step 130 breaks.
 
 ## For the owner
 

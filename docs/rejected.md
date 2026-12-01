@@ -132,11 +132,36 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   Reasoned, 21 November 2026, with a second opinion: the library itself makes such programs (a server's first draw, a
   render React throws away, `Host`'s microtask), and nothing tells a forgotten `run` from one left out on purpose. A
   `run` left out of `start`'s result is a variable a linter reports. _Reopen if_ such a signal is found.
-- **`rehearse`, owning what the test starts, in other forms**: spiked (`cb7dfd0`, `74b271f`) and reasoned; `db8309a`
-  was taken ([`rehearse-owned-effects.md`](records/rehearse-owned-effects.md), "Alternatives"): the others leave a
-  release that waits for ever, let the scheduler decide what a test sees, or change the state with no call of the
-  test. _Reopen if_ the form taken lets something happen that the test did not do, or leaves a release waiting for
-  ever.
+- **`rehearse`, owning what the test starts, in other forms**: spiked (`cb7dfd0`, `74b271f`) and reasoned; `db8309a` was
+  taken ([`rehearse-owned-effects.md`](records/rehearse-owned-effects.md), "Alternatives"): the others leave a release
+  that waits for ever, let the scheduler decide what a test sees, or change the state with no call of the test. _Reopen
+  if_ the form taken lets something happen that the test did not do, or leaves a release waiting for ever. Reopened on 2
+  December 2026, in step 128, by a release left waiting for ever: the form taken finished the jobs offered before the
+  end of a scenario that returned, and had a call wait for its job whole, where the release of a key taken away waited
+  for what only the end gives (the hunt of 28 November 2026; `contract.test.ts`, "an end that comes while the job that
+  stops a key waits for a release that only the end gives"). What the test starts is owned as it was: how a rehearsal
+  ends is the engine's now, and the forms weighed for it are the next entry.
+- **How a testing tool ends, in other forms.** Weighed in step 128, 2 December 2026, with a spike. Taken: `rehearse` and
+  `simulate` run their engine, and end it, by the function that the run does both by (`run` in `engine.ts`): at a
+  defect, at once, while the scenario goes on, and as the scenario ends, however it ends.
+  - The scenario interrupted at a defect, as `drive`'s is. A scenario of `rehearse` is the scheduler of its program:
+    what its own code did between the defect and its interruption would be decided by the scheduler of the test, where
+    each call after a defect fails with it, in the order that the test wrote. _Reopen if_ a user's scenario goes on
+    after a defect in a way that hides it.
+  - A check of the register before each start of a job (`perform`), so that what is `pending` after a defect is one
+    thing. A check of the engine in the middle of a job (`invariants.md`, "Never add a check in the middle of a job"),
+    for what the guide leaves unspecified, and the spike showed no test that the scheduler decides. _Reopen if_ a test
+    of a program of the guide reads `pending` after a defect, and the scheduler decides what it reads.
+  - The wait for the jobs before the end kept, and skipped only where a command is under way. It leaves the hang where
+    the release waits for that of a subscription whose key stays, which a row of the contracts shows: refuted, and not
+    to be reopened.
+  - A call that returns at a defect while the engine goes on ("raced throughout", tried and dropped in `e4331a4`): what
+    is `pending` changed after the call had failed. Here the engine has stopped once a call fails. _Reopen if_ the end
+    of the engine can no longer come before the call is told.
+  - The run of the engine started on the stack of the stage (a fork with `startImmediately`), as the run starts its
+    first effects on the stack of whoever runs it. Spiked: the scenario's wait for the first effects then has no
+    deterministic test, since they have always started when the fork returns, but under a scheduler that preempts.
+    _Reopen if_ a turn of the scheduler for each rehearsal is measured as a cost.
 - **What the tools do with a step that does nothing** ([`inert-steps.md`](records/inert-steps.md), "Alternatives"):
   `reject` in `onEvent`, whole (spiked: a child could no longer rely on its own transitions) or only where the child's
   step changed nothing (reasoned); a gate on a child, which would reject its own commands' answers; `Inert` by

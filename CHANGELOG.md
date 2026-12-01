@@ -3,10 +3,21 @@
 Versions follow [semantic versioning](https://semver.org): before 1.0, a breaking change raises the minor
 version, and everything else, features included, the patch version.
 
-## 0.11.1 (unreleased)
+## 0.12.0 (unreleased)
+
+### Changed
+
+- **Breaking**: once its scenario returns, `rehearse` stops the program at once, as once it fails: it no longer finishes
+  what a message had still to do where the scenario did not wait for the call that sent it.
+  Upgrade: a scenario joins a call that it forked before it returns, where the test reads what the call's message
+  releases.
+- `rehearse` and `simulate`: a defect stops the program at once, as it ends the run. A call waiting for a release fails
+  with the defect, and the commands of a message applied as the defect came may not be pending.
 
 ### Fixed
 
+- `rehearse` never ended where a message took a key away while its release waited for what only the end of a run stops,
+  as the release of a command under way. It ends as the run ends, and fails with a defect there too.
 - `drawInto`: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
 
 ## 0.11.0 (2026-11-28)

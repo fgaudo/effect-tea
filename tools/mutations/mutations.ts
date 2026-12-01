@@ -1331,8 +1331,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse interrupts a subscription that sends once it has ended",
     file: "src/testing/rehearse.ts",
-    from: "      return Effect.void\n    }, Effect.never)\n",
-    to: "      return Effect.void\n    })\n",
+    from: "      return Effect.void\n    }, () => Effect.never)\n",
+    to: "      return Effect.void\n    }, () => Effect.interrupt)\n",
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
@@ -1343,8 +1343,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse interrupts a command whose answer comes once it has ended",
     file: "src/testing/stage.ts",
-    from: "}, Effect.void)",
-    to: "})",
+    from: "}, () => Effect.void)",
+    to: "}, () => Effect.interrupt)",
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
@@ -2658,8 +2658,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "died wakes a fiber inside a step",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "    died: Effect.andThen(died, outside),\n",
-    to: "    died,\n",
+    from: "  const dying = Effect.andThen(died, outside)\n",
+    to: "  const dying = died\n",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -2739,7 +2739,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made"
+        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
       ],
       ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"]
     ]
@@ -2752,7 +2752,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made"
+        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
       ],
       ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"]
     ]
@@ -2776,7 +2776,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made"
+        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
       ]
     ]
   },
@@ -2890,7 +2890,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/engine.test.ts",
-        "end, outside a step, marks the end at once: nothing sent after is applied, and ended says so, as it does once stop has run"
+        "end, outside a step, marks the end at once: nothing sent after is applied, and ended says so"
       ],
       ["src/engine.test.ts", "once the end has stopped the engine, nothing sent is applied"]
     ]
@@ -2903,7 +2903,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/engine.test.ts",
-        "end, outside a step, marks the end at once: nothing sent after is applied, and ended says so, as it does once stop has run"
+        "end, outside a step, marks the end at once: nothing sent after is applied, and ended says so"
       ]
     ]
   },
@@ -2931,11 +2931,11 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the run ends without stopping the engine, though its scope closed without its stop",
+    name: "the engine's run ends without the mark of the end, though its scope closed without its stop",
     guarantees: ["Nothing ends in silence"],
-    file: "src/run.ts",
-    from: "        Effect.tap(() => engine === undefined ? Effect.void : engine.end()),\n",
-    to: "",
+    file: "src/engine.ts",
+    from: "    ).pipe(Effect.tap(() => end()))\n",
+    to: "    )\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -2943,9 +2943,102 @@ export const mutations: ReadonlyArray<Mutation> = [
       ]
     ]
   },
+  {
+    name: "the end of the engine tells no testing tool that its jobs will not be done",
+    file: "src/engine.ts",
+    from: "          halted()\n",
+    to: "",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "halted is told once the end has stopped the fiber of effects, in its job, before it stops the other fibers"
+      ],
+      [
+        "src/engine.test.ts",
+        "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
+      ],
+      [
+        "src/engine.test.ts",
+        "run ends the engine by itself at a death, at once, and gives what its effects ended with, the defect in the register"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "rehearse ends too, as the run does, where the release of the key waits for that of a command under way, and a model dies, the send that stops the key joined"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "rehearse ends too, as the run does, where the release of the key waits for that of a subscription whose key stays, and a model dies, the send that stops the key joined"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a scenario that failed stops the fiber of effects at once, its job under way included"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
+      ]
+    ]
+  },
+  {
+    name: "the end of the engine tells a testing tool once it has stopped every fiber",
+    file: "src/engine.ts",
+    from:
+      "          halted()\n          const running: ReadonlyArray<Fiber.Fiber<unknown, never>> = [\n            ...fibers,\n            ...Arr.map(Arr.fromIterable(subscriptionFibers), ([, fiber]) => fiber)\n          ]\n          return Effect.forEach(running, stopping, { concurrency: \"unbounded\", discard: true })\n",
+    to:
+      "          const running: ReadonlyArray<Fiber.Fiber<unknown, never>> = [\n            ...fibers,\n            ...Arr.map(Arr.fromIterable(subscriptionFibers), ([, fiber]) => fiber)\n          ]\n          return Effect.andThen(\n            Effect.forEach(running, stopping, { concurrency: \"unbounded\", discard: true }),\n            Effect.sync(halted)\n          )\n",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "halted is told once the end has stopped the fiber of effects, in its job, before it stops the other fibers"
+      ],
+      [
+        "src/engine.test.ts",
+        "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a scenario that failed stops the fiber of effects at once, its job under way included"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
+      ]
+    ]
+  },
+  {
+    name: "the engine tells a testing tool nothing of the commands of the first step",
+    file: "src/engine.ts",
+    from: "    stepped({ _tag: \"First\", commands: started.commands })\n",
+    to: "",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
+      ],
+      ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"],
+      [
+        "src/testing/rehearse.test.ts",
+        "a command of a message sent as the scenario returns fails the rehearsal, though the first step had commands that ran"
+      ]
+    ]
+  },
+  {
+    name: "the engine's run says that its effects began before it starts them",
+    file: "src/engine.ts",
+    from: "restore(effectsIn.pipe(Effect.andThen(Effect.sync(began)), Effect.andThen(dying), Effect.scoped))",
+    to: "restore(Effect.sync(began).pipe(Effect.andThen(effectsIn), Effect.andThen(dying), Effect.scoped))",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
+      ],
+      ["src/testing/rehearse.test.ts", "runAll runs the commands that the commands it runs start"],
+      ["src/testing/simulate.test.ts", "runs the commands of the starting step first"]
+    ]
+  },
   // The testing tools (`docs/records/synchronous-dispatch.md`, stage 2).
   {
-    name: "a stage makes its scope and starts its effects outside a region nothing interrupts",
+    name: "a stage forks the run of its engine, and stops it, outside a region nothing interrupts",
     file: "src/testing/stage.ts",
     from: "    Effect.uninterruptibleMask(Effect.fnUntraced(function*(restore) {\n",
     to: "    ((region) => Effect.suspend(() => region((effect) => effect)))(Effect.fnUntraced(function*("
@@ -2969,15 +3062,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/testing/rehearse.test.ts",
-        "a subscription it started is released when whoever runs the rehearsal interrupts it"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
         "interrupted by whoever runs it, it fails on a defect of what a subscription releases"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a scenario interrupted by whoever runs it stops the fiber of effects at once, its job under way included"
       ]
     ]
   },
@@ -3045,27 +3130,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse plays a key after the first defect",
-    file: "src/testing/rehearse.ts",
-    from: "hear: (select, message) => deadOr(hear(select, message)),",
-    to: "hear: (select, message) => hear(select, message),",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "after a defect of the program, what the test asks for fails with it, and the state is still read"
-      ]
-    ]
-  },
-  {
-    name: "the job of a hearNext starts its subscription once the rehearsal has ended",
-    file: "src/testing/rehearse.ts",
-    from: "        if (engine.ended()) return\n",
-    to: "",
-    killedBy: [
-      ["src/testing/rehearse.test.ts", "the job of a hearNext that comes once the scenario has returned starts nothing"]
-    ]
-  },
-  {
     name: "rehearse runs a command after the first defect",
     file: "src/testing/stage.ts",
     from:
@@ -3103,20 +3167,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "    wait",
     killedBy: [
       [
-        "src/testing/rehearse.test.ts",
-        "a hearNext waiting on its subscription fails as soon as another fiber of the test's dies"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a run waiting for its command fails as soon as another fiber of the test's dies"
-      ],
-      [
         "src/testing/contract.test.ts",
         "hear waiting for the start of its key fails as soon as another fiber of the test's dies, as hearNext does"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "hearNext waiting for the job that opens its call fails as soon as another fiber of the test's dies"
       ]
     ]
   },
@@ -3315,30 +3367,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse lets the engine finish its jobs after a scenario that failed",
-    file: "src/testing/stage.ts",
-    from: "Exit.isSuccess(exit) ? Effect.exit(finish) : Effect.void",
-    to: "Effect.exit(finish)",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a scenario that failed stops the fiber of effects at once, its job under way included"
-      ]
-    ]
-  },
-  {
-    name: "rehearse stops the engine at once after a scenario that returned",
-    file: "src/testing/stage.ts",
-    from: "        Effect.tap((exit) => Exit.isSuccess(exit) ? Effect.exit(finish) : Effect.void),\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a message sent as the scenario returns is applied, and the command it starts fails the rehearsal"
-      ]
-    ]
-  },
-  {
     name: "rehearse's hearNext lets no call leave as it ends",
     file: "src/testing/rehearse.ts",
     from: "        if (entered !== undefined) stage.ledger = Ledger.leave(stage.ledger, entered)\n",
@@ -3380,14 +3408,55 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse reads the commands pending as the scenario ends",
+    name: "rehearse forgets, as it ends, the commands that no job had started",
     file: "src/testing/rehearse.ts",
-    from: "const pending = Ledger.pendingOf(stage.ledger)\n",
-    to: "const pending = Ledger.pendingOf(owed)\n",
+    from: "const pending = [...Ledger.pendingOf(stage.ledger), ...stage.decided()]\n",
+    to: "const pending = Ledger.pendingOf(stage.ledger)\n",
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
         "a message sent as the scenario returns is applied, and the command it starts fails the rehearsal"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a command of a message sent as the scenario returns fails the rehearsal, though the first step had commands that ran"
+      ]
+    ]
+  },
+  {
+    name: "a stage counts none of the commands that the fiber of effects starts",
+    file: "src/testing/stage.ts",
+    from: "    reached += 1\n",
+    to: "",
+    killedBy: [
+      ["src/testing/rehearse.test.ts", "runAll runs the commands that the commands it runs start"],
+      [
+        "src/testing/contract.test.ts",
+        "rehearse hears commands that answer at once as they end, before the commands their answers start"
+      ]
+    ]
+  },
+  {
+    name: "a stage forgets the commands of a step",
+    file: "src/testing/stage.ts",
+    from: "        decided.push(...step.arrived.commands)\n",
+    to: "",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a message sent as the scenario returns is applied, and the command it starts fails the rehearsal"
+      ]
+    ]
+  },
+  {
+    name: "a stage forgets the commands of the first step",
+    file: "src/testing/stage.ts",
+    from: "        decided.push(...step.commands)\n",
+    to: "",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a command of a message sent as the scenario returns fails the rehearsal, though the first step had commands that ran"
       ]
     ]
   },
@@ -3534,27 +3603,46 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse decides once its end is marked",
+    name: "what is asked of a stage is decided once the end is marked",
     file: "src/testing/stage.ts",
-    from: "Effect.suspend(() => engine.ended() ? refused : decide())",
+    from: "Effect.suspend(() => engine.ended() ? refused() : decide())",
     to: "Effect.suspend(() => decide())",
     killedBy: [
-      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"]
+      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"],
+      ["src/testing/rehearse.test.ts", "a fiber the scenario did not join is offered nothing once it returned"]
     ]
   },
   {
-    name: "rehearse lets a call refused once it has ended wait",
+    name: "a call of a stage made once the scenario has ended waits",
     file: "src/testing/stage.ts",
-    from: "refused: Effect.Effect<A, E, R> = Effect.interrupt",
-    to: "refused: Effect.Effect<A, E, R> = Effect.never",
+    from: "Effect.Effect<A, E, R> => submit(decide, cutting)",
+    to: "Effect.Effect<A, E, R> => submit(decide, () => Effect.never)",
     killedBy: [
-      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"]
+      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"],
+      ["src/testing/rehearse.test.ts", "a fiber the scenario did not join is offered nothing once it returned"]
     ]
   },
   {
-    name: "rehearse interrupts a call refused once it has ended, whatever it says",
+    name: "a call that the end of an engine that died cuts is interrupted",
     file: "src/testing/stage.ts",
-    from: "engine.ended() ? refused : decide()",
+    from:
+      "    return Arr.isReadonlyArrayNonEmpty(dies) ? Exit.failCause(Cause.fromReasons<never>(dies)) : Exit.interrupt()\n",
+    to: "    return Exit.interrupt()\n",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "after a defect of the program, what the test asks for fails with it, and the state is still read"
+      ]
+    ]
+  },
+  {
+    name: "a stage interrupts what a fiber of the engine asks once it has ended, whatever it says",
+    file: "src/testing/stage.ts",
+    from: "engine.ended() ? refused() : decide()",
     to: "engine.ended() ? Effect.interrupt : decide()",
     killedBy: [
       [
@@ -3568,23 +3656,15 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse finishes before the engine has done the jobs offered before",
+    name: "the end of the engine leaves the calls of a stage waiting for a job it stopped",
     file: "src/testing/stage.ts",
-    from: "const finish = Effect.suspend(() => Deferred.await(told()))",
-    to: "const finish = Effect.void",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a message sent as the scenario returns is applied, and the command it starts fails the rehearsal"
-      ]
-    ]
-  },
-  {
-    name: "the end of rehearse leaves the calls waiting for a job it stopped",
-    file: "src/testing/stage.ts",
-    from: "        yield* Effect.forEach(Arr.fromIterable(undelivered), Deferred.interrupt, { discard: true })\n",
+    from: "    for (const done of waits) Deferred.doneUnsafe(done, cutting())\n",
     to: "",
     killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "rehearse ends too, as the run does, where the release of the key waits for that of a subscription whose key stays, and a model dies, the send that stops the key joined"
+      ],
       [
         "src/testing/rehearse.test.ts",
         "a scenario that failed stops the fiber of effects at once, its job under way included"
@@ -3592,7 +3672,73 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/rehearse.test.ts",
         "a hearNext whose message's job the end stops, as the scenario failed, is interrupted as a send is"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
       ]
+    ]
+  },
+  {
+    name: "a call of a stage waits for a job asked for once the engine has ended",
+    file: "src/testing/stage.ts",
+    from: "    if (cut) {\n      Deferred.doneUnsafe(done, cutting())\n      return done\n    }\n",
+    to: "",
+    killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "rehearse ends too, as the run does, where the release of the key waits for that of a command under way, and a model dies, the send that stops the key joined"
+      ]
+    ]
+  },
+  {
+    name: "a stage leaves the engine running as its scenario ends",
+    file: "src/testing/stage.ts",
+    from: "        Effect.tap(() => Fiber.interrupt(running)),\n",
+    to: "",
+    killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "rehearse fails, as the run dies, on a defect of what a subscription releases when the scenario ends"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "rehearse: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a hearNext still waiting in a fiber the scenario did not join fails as the rehearsal ends"
+      ]
+    ]
+  },
+  {
+    name: "a stage does nothing last once the engine has ended",
+    file: "src/testing/stage.ts",
+    from: "Effect.andThen(engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void)), ended)",
+    to: "engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void))",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a hearNext still waiting in a fiber the scenario did not join fails as the rehearsal ends"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a hearNext still waiting as the rehearsal ends fails, and the rehearsal returns"
+      ]
+    ]
+  },
+  {
+    name: "a stage plays its scenario before the engine has started the effects of the first state",
+    file: "src/testing/stage.ts",
+    from: "restore(Effect.andThen(Deferred.await(begun), Effect.suspend(() => scenario)))",
+    to: "restore(Effect.suspend(() => scenario))",
+    killedBy: [
+      ["src/testing/rehearse.test.ts", "runAll runs the commands that the commands it runs start"],
+      ["src/testing/simulate.test.ts", "runs the commands of the starting step first"]
     ]
   },
   {
