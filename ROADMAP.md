@@ -55,25 +55,55 @@ child whose program is loaded as the run goes, parked.
   it is listed in `ignored` (`site/guide/testing-tools.md`, the table of what a tool does with a rejected message):
   since step 135 every message of a subscription in a rehearsal is one the test gives. Shown by a test of a program of
   the guide whose `hear` of a rejected message hides a mistake. Found by the review of step 135 on 2 December 2026.
+- That "step" names two things in the guide: the glossary's step is what `update` returns for a message it accepts,
+  while "Guarantees" says "The step of a message is its `update`, then `onApplied` or `onIgnored`, then the listeners",
+  and `running.md` "in the step of each message" and "stops its step", the whole of applying a message, a rejected one
+  too. Shown by a reader of the guide who reads one sense where the other is meant (`guide-reader`). Found by the
+  reading of the promises of 2 December 2026.
+- That a cost grows with the messages sent in one step, or with the keys: `apply` takes its pending messages by
+  `pending.shift()` (`engine.ts`), and `Core.reconcile` builds its set of starts anew at each state that changes a key.
+  Shown by a test of the time or the heap of a step whose listener sends many messages, or of a state with many keys,
+  as `run.test.ts` does with `objectHeap`. Noticed, not checked, by the review of the premises of 2 December 2026.
 
 ## Next, in order
 
 Steps 133 to 137, done, closed what the readings for 0.12.0 found, and what a weighing that the owner asked for on 2
-December 2026 found the code could share or drop. What is left before the release is the release itself.
+December 2026 found the code could share or drop. A second reading over steps 132 to 137, asked by the owner on 2
+December 2026, found one bug of `rehearse`, which step 139 fixes before the release.
+
+### 139. A `run` whose command answers once the end is marked
+
+Opus 5.5, `high` (`change-engine`). Depends on nothing.
+
+A `run` returns its command though the answer was refused and applied by nobody: the refused branch of the answer's
+`submit` (`() => Effect.void` in `testing/stage.ts`, beside `answering`) lets the command's fiber end with success,
+which `answered` reads as an answer. Reached under the scheduler of the tests alone, by a detached `run` as the
+scenario ends and by a `run` as another fiber's defect ends the program; the rehearsal fails in both, and only the
+call's own outcome is wrong. Held by the two `test.failing` of `rehearse.test.ts`, "rehearse, as a run's command
+answers once the end is marked". A fix may begin where the refused branch completes the answer with what `cutting()`
+gives, so that the `run` ends as a call that the end cuts, or where `answered` reads whether the answer settled its
+ticket. The mutation "rehearse interrupts a command whose answer comes once it has ended" stays killed.
+
+The doc comment of `Rehearsal` says that a call of a detached fiber made after the end is interrupted where the program
+did not die, as 0.11.0 said, while `model`, read so, returns the last model: the step sets the one or the other.
+
+Done when: the two tests pass without their mark, the fix names the cell of the table of the actors that the bug was
+in (`premise-review`, "What to do with the report"), `model` and its sentence agree, and the checks of
+`change-engine` pass.
 
 ### 138. Release 0.12.0
 
-Opus 5.5, `medium` (`release`, from its point 2). Depends on nothing.
+Opus 5.5, `medium` (`release`, from its point 2). Depends on step 139.
 
-The two leads above are weighed first ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test
+The leads above are weighed first ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test
 that reaches it, or goes to `docs/rejected.md`. The `CHANGELOG.md` section of 0.12.0 is then read whole against
 `release`, "The changelog entry".
 
 Done when: the leads are weighed, the checks of `release` point 2 pass, and the commit `release 0.12.0` is tagged
 `v0.12.0`, unpushed.
 
-The readings for 0.12.0 are done over all that came after commits `9534de9` (the premises) and `6ec06c8` (the
-promises), in the commit "The readings for 0.12.0" (`git log --grep "The readings for 0.12.0"`). The next readings
+The readings for 0.12.0 are done over all that came after commit `adb2157`, the commit "The readings for 0.12.0", in
+the commit "The second readings for 0.12.0" (`git log --grep "The second readings for 0.12.0"`). The next readings
 start from it, and are due before the release that follows 0.12.0, where it breaks a promise.
 
 ## For the owner

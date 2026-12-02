@@ -9,6 +9,7 @@ import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
 import type { RunCommand } from "../command.ts"
+import { child, program } from "../compose.ts"
 import type { Program } from "../program.ts"
 import type { Subscription } from "../subscription.ts"
 import { reject, type Update } from "../update.ts"
@@ -194,6 +195,28 @@ describe("simulate", () => {
     expect(called).toEqual([])
   })
 
+  // A child's subscription is run through its parent's `listen`, under the child's key.
+  test("calls no listen of a child, and takes the message its subscription would send", async () => {
+    const called: Array<string> = []
+    type Field = Readonly<{ pings: number }>
+    const Field = program<{ state: Field; message: "Pinged"; key: "ping" }>()
+    const field = Field.make({
+      init: { state: { pings: 0 } },
+      update: () => ({ pings }) => ({ state: { pings: pings + 1 } }),
+      subscriptions: () => ["ping" as const],
+      listen: () => {
+        called.push("listen")
+        return Channel.die(new Error("A subscription of a child the simulation ran"))
+      },
+      makeModel: (state) => state
+    })
+    const Form = program<{ state: object }>()
+    const form = Form.withChildren({ Field: child(field) }).make({ init: { state: {} }, makeModel: () => null })
+    const { state } = await Effect.runPromise(simulate(form, [{ _tag: "Field", message: "Pinged" }], form.init))
+    expect(Opt.map(state.children.Field, (kept) => kept.state)).toEqual(Opt.some({ pings: 1 }))
+    expect(called).toEqual([])
+  })
+
   test("its state is the one its init names, not the literal its update returns", () => {
     type Counted = Readonly<{ count: number }>
     const typed: Program<{ state: Counted; model: number; message: "Increment" }> = {
@@ -211,6 +234,16 @@ describe("simulate", () => {
       typed.init
     )
     expectTypeOf(simulating).toEqualTypeOf<Effect.Effect<Simulated<Counted, "Increment">, never, never>>()
+  })
+
+  test("a program with commands and no events leaves Event never, and one with events and no commands Command", () => {
+    const storing: Update<Saving, Flow, "Store"> = (message) => (state) =>
+      message._tag === "Save" ? { state, commands: ["Store"] } : { state }
+    expectTypeOf(simulate({ update: storing, runCommand: store, subscriptions: () => [] }, [], { state: idle }))
+      .toEqualTypeOf<Effect.Effect<Simulated<Saving, Flow, "Store", never>, never, Storage>>()
+    const raising: Update<Saving, Flow, never, "Done"> = () => (state) => ({ state, events: ["Done"] })
+    expectTypeOf(simulate({ update: raising, subscriptions: () => [] }, [], { state: idle }))
+      .toEqualTypeOf<Effect.Effect<Simulated<Saving, Flow, never, "Done">, never, never>>()
   })
 
   test("takes no program whose init names another state than its update", () => {

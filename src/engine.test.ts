@@ -1504,7 +1504,7 @@ describe("what a testing tool is given", () => {
     Array.from(active().keys, ([key, generation]) => `${key}:${generation}`).sort().join(",")
 
   // A listener sends `Work` on the first notice it hears, during the step of the first `Listen`.
-  test("send returns what its message came to once its state is current and its keys active, and nothing for one sent during a step", async () => {
+  test("send returns what its message came to, its state current unless a listener sent another, and nothing for one sent during a step", async () => {
     const told = await run(Effect.fnUntraced(function*(deaths: Deaths) {
       const told: Array<string> = []
       const engine = yield* Engine.make<Seen, Order, number, never, string>({

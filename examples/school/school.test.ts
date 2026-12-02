@@ -95,8 +95,29 @@ const inCourse = (message: Course.Message) => ({ _tag: "Course", message }) as c
 
 const inStudent = (message: Student.Message) => ({ _tag: "Student", message }) as const
 
-// What the model holds, in the order the view draws it: the menu's links, then the page's controls, each wrapped as
-// the program receives it, and what is typed filled with the text given.
+// What each model holds, in the order the view draws it, with what is typed filled with the text given. A child's
+// reader returns its messages as the child receives them, and its parent's wraps them as the parent receives them.
+const workMessagesOf = (model: Work.Model, text: string): ReadonlyArray<Work.Message> => [
+  model.student.follow,
+  ...Opt.toArray(model.typed).map((typed) => ({ ...typed, value: text })),
+  ...Opt.toArray(model.save)
+]
+
+const courseMessagesOf = ({ work }: Course.Model, text: string): ReadonlyArray<Course.Message> => {
+  if (work._tag === "Loading") return []
+  if (work._tag === "Failed") return [work.retry]
+  return work.submissions.flatMap(({ model, student }) =>
+    workMessagesOf(model, text).map((message): Course.Message => ({ _tag: "Submission", id: student, message }))
+  )
+}
+
+const studentMessagesOf = ({ grades }: Student.Model): ReadonlyArray<Student.Message> => {
+  if (grades._tag === "Loading" || grades._tag === "NoGrades") return []
+  if (grades._tag === "Failed") return [grades.retry]
+  return grades.grades.map((grade) => grade.course.follow)
+}
+
+// The menu's links, then the page's controls.
 const messagesOf = (model: Model, text: string): ReadonlyArray<Message> => [
   ...model.menu.flatMap((entry) => entry._tag === "Link" ? [entry.follow] : []),
   ...((): ReadonlyArray<Message> => {
@@ -105,22 +126,10 @@ const messagesOf = (model: Model, text: string): ReadonlyArray<Message> => [
       case "Courses":
       case "NotFound":
         return []
-      case "Course": {
-        const { work } = page.model
-        if (work._tag === "Loading") return []
-        if (work._tag === "Failed") return [inCourse(work.retry)]
-        return work.submissions.flatMap(({ model, student }) => [
-          inWork(student, model.student.follow),
-          ...Opt.toArray(model.typed).map((typed) => inWork(student, { ...typed, value: text })),
-          ...Opt.toArray(model.save).map((save) => inWork(student, save))
-        ])
-      }
-      case "Student": {
-        const { grades } = page.model
-        if (grades._tag === "Loading" || grades._tag === "NoGrades") return []
-        if (grades._tag === "Failed") return [inStudent(grades.retry)]
-        return grades.grades.map((grade) => inStudent(grade.course.follow))
-      }
+      case "Course":
+        return courseMessagesOf(page.model, text).map(inCourse)
+      case "Student":
+        return studentMessagesOf(page.model).map(inStudent)
     }
   })()
 ]
@@ -577,7 +586,7 @@ describe("school", () => {
     })
   })
 
-  // What is typed is filled with a text drawn, other than any the model shows: the same text would change nothing.
+  // What is typed is filled with a text drawn, other than any the model shows, as the guide's "Testing" says.
   test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
     fc.assert(fc.property(state, text, (before, typed) => {
       const model = school.makeModel(before)

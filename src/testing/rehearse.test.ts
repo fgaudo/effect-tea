@@ -201,6 +201,9 @@ describe("rehearse", () => {
     const reading = rehearse(pinged, (rehearsal) => rehearsal.state)
     const none: Exactly<Effect.Services<typeof reading>, never> = true
     expect(none).toBe(true)
+    const one = rehearse(pinged, (rehearsal) => rehearsal.run(isStore))
+    const command: Exactly<Effect.Services<typeof one>, Storage> = true
+    expect(command).toBe(true)
     const running = rehearse(pinged, (rehearsal) => rehearsal.runAll)
     const commands: Exactly<Effect.Services<typeof running>, Storage> = true
     expect(commands).toBe(true)
@@ -314,6 +317,29 @@ describe("rehearse", () => {
     >()
   })
 
+  test("a program with commands and no events leaves Event never, and one with events and no commands Command", () => {
+    type Count = Readonly<{ count: number }>
+    const logging: Program<{ state: Count; model: number; message: "Increment"; command: "Log" }> = {
+      init: { state: { count: 0 } },
+      update: () => ({ count }) => ({ state: { count: count + 1 }, commands: ["Log"] }),
+      runCommand: () => Effect.succeedNone,
+      subscriptions: () => [],
+      makeModel: ({ count }) => count
+    }
+    expectTypeOf(rehearse(logging, (rehearsal) => Effect.succeed(rehearsal))).toEqualTypeOf<
+      Effect.Effect<Rehearsal<Count, number, "Increment", "Log", never, never>, never, never>
+    >()
+    const raising: Program<{ state: Count; model: number; message: "Increment"; event: "Counted" }> = {
+      init: { state: { count: 0 } },
+      update: () => ({ count }) => ({ state: { count: count + 1 }, events: ["Counted"] }),
+      subscriptions: () => [],
+      makeModel: ({ count }) => count
+    }
+    expectTypeOf(rehearse(raising, (rehearsal) => Effect.succeed(rehearsal))).toEqualTypeOf<
+      Effect.Effect<Rehearsal<Count, number, "Increment", never, "Counted", never>, never, never>
+    >()
+  })
+
   test("runAll runs the commands that the commands it runs start", async () => {
     announced.length = 0
     const pending = await Effect.runPromise(withStorage(rehearse(
@@ -400,6 +426,19 @@ describe("rehearse", () => {
       })
     )))
     expect(played).toEqual({ state: editor.init.state, ignored: [late] })
+  })
+
+  test("ignored lists the messages of commands and subscriptions that update rejects, in order", async () => {
+    const late: Edit = { _tag: "Saved", text: "late" }
+    const ignored = await Effect.runPromise(withStorage(rehearse(
+      { ...editor, init: { state: editor.init.state, commands: [{ _tag: "Store", text: "old" }] } },
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.hear((key) => key === "ping", late)
+        yield* rehearsal.run(isStore)
+        return yield* rehearsal.ignored
+      })
+    )))
+    expect(ignored).toEqual([late, { _tag: "Saved", text: "old" }])
   })
 
   test("a subscription's message is heard while its key is in the state, and fails the test otherwise", async () => {
@@ -662,6 +701,38 @@ describe("rehearse", () => {
     expect(state).toEqual({ text: "milk", isSaving: false, saved: Opt.some("milk"), pings: 2 })
   })
 
+  // A child's subscription is run through its parent's `listen`, under the child's key: a rehearsal that ran it would
+  // call the child's `listen`.
+  test("runs no subscription of a child: hear plays its key, and its listen is never called", async () => {
+    const called: Array<string> = []
+    type Field = Readonly<{ pings: number }>
+    const Field = program<{ state: Field; message: "Pinged"; key: "ping" }>()
+    const field = Field.make({
+      init: { state: { pings: 0 } },
+      update: () => ({ pings }) => ({ state: { pings: pings + 1 } }),
+      subscriptions: () => ["ping" as const],
+      listen: () => {
+        called.push("listen")
+        return Channel.die(new Error("A subscription of a child the rehearsal ran"))
+      },
+      makeModel: (state) => state
+    })
+    const Form = program<{ state: object }>()
+    const form = Form.withChildren({ Field: child(field) }).make({ init: { state: {} }, makeModel: () => null })
+    const state = await Effect.runPromise(rehearse(
+      form,
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.hear((key) => Equal.equals(key, { _tag: "Field", instance: 1, key: "ping" }), {
+          _tag: "Field",
+          message: "Pinged"
+        })
+        return yield* rehearsal.state
+      })
+    ))
+    expect(Opt.map(state.children.Field, (kept) => kept.state)).toEqual(Opt.some({ pings: 1 }))
+    expect(called).toEqual([])
+  })
+
   describe("fails the test", () => {
     test("when the model does not show what the test sends", async () => {
       expect(String(await failureOf(rehearse(editor, (rehearsal) => rehearsal.send(saving)))))
@@ -755,11 +826,12 @@ describe("rehearse, under fibers of the test's and of whoever runs it", () => {
   // applied its message and waits for its job, which the fiber of effects does in a task of its own, as the fork
   // returns.
   type Tally = Readonly<{ count: number }>
-  const tallied: Program<{ state: Tally; model: Tally; message: "Go"; command: "Note"; event: "Went" }> = {
+  const tallied: Program<{ state: Tally; model: Tally; message: "Go"; command: "Note"; event: "Went"; key: "k" }> = {
     init: { state: { count: 0 } },
     update: () => ({ count }) => ({ state: { count: count + 1 }, commands: ["Note"], events: ["Went"] }),
     runCommand: () => Effect.succeedNone,
-    subscriptions: () => [],
+    subscriptions: () => ["k" as const],
+    listen: () => Channel.never,
     makeModel: (state) => state
   }
 
@@ -797,14 +869,22 @@ describe("rehearse, under fibers of the test's and of whoever runs it", () => {
         const sent = yield* Effect.forkChild(rehearsal.send(() => Opt.some<"Go">("Go")), { startImmediately: true })
         yield* Fiber.interrupt(sent)
         const state = yield* rehearsal.state
-        // Its job comes before that of a later message, which this call waits for.
+        const heard = yield* Effect.forkChild(rehearsal.hear((key) => key === "k", "Go"), { startImmediately: true })
+        yield* Fiber.interrupt(heard)
+        const afterHeard = yield* rehearsal.state
+        // Their jobs come before that of a later message, which this call waits for.
         yield* rehearsal.send(() => Opt.some<"Go">("Go"))
         const pending = yield* rehearsal.pending
         yield* rehearsal.runAll
-        return { state, pending, events: yield* rehearsal.events }
+        return { state, afterHeard, pending, events: yield* rehearsal.events }
       })
     ))
-    expect(seen).toEqual({ state: { count: 1 }, pending: ["Note", "Note"], events: ["Went", "Went"] })
+    expect(seen).toEqual({
+      state: { count: 1 },
+      afterHeard: { count: 2 },
+      pending: ["Note", "Note", "Note"],
+      events: ["Went", "Went", "Went"]
+    })
   })
 
   // A defect of the program fails the rehearsal as it ends the run, whichever fiber of the test's it reached: had it
@@ -1430,10 +1510,102 @@ describe("rehearse, as its end is marked while a command left under way answers"
     ))
   })
 
-  test("a command under way as the scenario returns fails the rehearsal, or its answer is applied", () => {
+  test("a command under way as the scenario returns fails the rehearsal, and its answer is no defect", () => {
     prioritizedSchedules(left, { runs: 1000, depth: 3, first: 1 }, (exit) => {
       if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
-      expect(Exit.isFailure(exit.value)).toBe(true)
+      const rehearsed = exit.value
+      expect(Exit.isFailure(rehearsed)).toBe(true)
+      expect(
+        Exit.isFailure(rehearsed)
+          && rehearsed.cause.reasons.some((reason) =>
+            Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect
+          )
+      ).toBe(false)
+    })
+  }, Infinity)
+})
+
+// Found by the premise review of the testing tools of 2 December 2026. A `run` waits for its command's fiber. Where
+// the command answers once the end is marked, before the end stops that fiber, the stage refuses the answer
+// (`submit`), and the fiber ends with nothing to do: `answered` reads a fiber that succeeded as one whose answer was
+// applied, and the call returns the command, its answer applied by nobody. The rehearsal fails all the same, on the
+// command under way as the end was marked, or with the defect: what is wrong is the call, which "Rehearsal" says is
+// interrupted where it still waits as the rehearsal ends, and fails with the defect where it waits for its command as
+// the program dies. Effect's own scheduler reaches neither, so these are alarms of the search.
+describe("rehearse, as a run's command answers once the end is marked", () => {
+  type Answering = Readonly<{ answered: boolean }>
+  type Answer = "Answered" | "Boom"
+  // `Answer` answers a turn after `gate` opens; `Boom` makes `update` throw.
+  const answering = (
+    gate: Deferred.Deferred<void>,
+    started: Deferred.Deferred<void>
+  ): Program<{ state: Answering; model: Answering; message: Answer; command: "Answer" }> => ({
+    init: { state: { answered: false }, commands: ["Answer"] },
+    update: (message) => () => {
+      if (message === "Boom") throw new Error("boom")
+      return { state: { answered: true } }
+    },
+    runCommand: () =>
+      Deferred.succeed(started, undefined).pipe(
+        Effect.andThen(Deferred.await(gate)),
+        Effect.andThen(Effect.yieldNow),
+        Effect.as(Opt.some<Answer>("Answered"))
+      ),
+    subscriptions: () => [],
+    makeModel: (state) => state
+  })
+  // What the `run` ended with, and whether its answer was applied, once the rehearsal has ended.
+  const played = (
+    scenario: (
+      rehearsal: Rehearsal<Answering, Answering, Answer, "Answer">,
+      opened: Effect.Effect<void>
+    ) => Effect.Effect<Fiber.Fiber<"Answer">>
+  ) =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      const started = yield* Deferred.make<void>()
+      let call: Fiber.Fiber<"Answer"> | undefined
+      let kept: Rehearsal<Answering, Answering, Answer, "Answer"> | undefined
+      yield* Effect.exit(rehearse(
+        answering(gate, started),
+        Effect.fnUntraced(function*(rehearsal) {
+          kept = rehearsal
+          call = yield* scenario(rehearsal, Effect.andThen(Deferred.await(started), Deferred.succeed(gate, undefined)))
+        })
+      ))
+      const exit = yield* Fiber.await(call!)
+      return { returned: Exit.isSuccess(exit), applied: (yield* kept!.state).answered }
+    })
+
+  // Seed 2 of depth 3 reaches it (`prioritized(2, 3, 329)`).
+  test.failing("a detached run that returns as the scenario ends had its command's answer applied", () => {
+    const detached = played((rehearsal, opened) =>
+      Effect.gen(function*() {
+        const call = yield* Effect.forkDetach(rehearsal.run(() => true))
+        yield* opened
+        return call
+      })
+    )
+    prioritizedSchedules(detached, { runs: 20, depth: 3, first: 1 }, (exit) => {
+      if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
+      expect(!exit.value.returned || exit.value.applied).toBe(true)
+    })
+  }, Infinity)
+
+  // Seed 42 of depth 3 reaches it (`prioritized(42, 3, 315)`).
+  test.failing("a run that returns as another fiber's defect ends the program had its command's answer applied", () => {
+    const dying = played((rehearsal, opened) =>
+      Effect.gen(function*() {
+        const call = yield* Effect.forkChild(rehearsal.run(() => true))
+        yield* opened
+        yield* Effect.exit(rehearsal.send(() => Opt.some<Answer>("Boom")))
+        yield* Fiber.await(call)
+        return call
+      })
+    )
+    prioritizedSchedules(dying, { runs: 60, depth: 3, first: 40 }, (exit) => {
+      if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
+      expect(!exit.value.returned || exit.value.applied).toBe(true)
     })
   }, Infinity)
 })

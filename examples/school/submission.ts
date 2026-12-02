@@ -60,6 +60,7 @@ const studentOf = (state: State) => Route.Student({ student: state.student })
 const runCommand = (command: Command): Execution<Own, Records> =>
   Effect.flatMap(Effect.service(Records), (records) => records.grade(command.course, command.student, command.score))
     .pipe(
+      Effect.retry({ times: 2 }),
       Effect.match({
         onSuccess: (): Own => Own.SaveSucceeded({ score: command.score }),
         onFailure: (): Own => Own.SaveFailed()

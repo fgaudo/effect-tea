@@ -153,7 +153,7 @@ export type Generation = number
  * The keys a run listens to, each with its start, those starts, and the last start made: a subscription's message
  * applies exactly when its start is among them, which takes no comparison of keys. An ended start keeps its key among
  * the active ones: its subscription does not start again until its key goes away and comes back. Nothing here marks
- * an end, since the run starts nothing on one; `rehearse`'s ledger marks the starts it hears end.
+ * an end, since the run starts nothing on one.
  */
 export type Active<K> = Readonly<{
   keys: HashMap.HashMap<K, Generation>

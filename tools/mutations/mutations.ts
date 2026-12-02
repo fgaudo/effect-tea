@@ -2546,7 +2546,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/engine.test.ts",
-        "send returns what its message came to once its state is current and its keys active, and nothing for one sent during a step"
+        "send returns what its message came to, its state current unless a listener sent another, and nothing for one sent during a step"
       ]
     ]
   },
@@ -2898,6 +2898,18 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/ledger.test.ts",
         "a command that answered is settled once, and cancelled by no interruption after"
+      ]
+    ]
+  },
+  {
+    name: "rehearse interrupts a command whose answer comes once it has ended",
+    file: "src/testing/stage.ts",
+    from: "}, () => Effect.void)",
+    to: "}, () => Effect.interrupt)",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a command under way as the scenario returns fails the rehearsal, and its answer is no defect"
       ]
     ]
   },

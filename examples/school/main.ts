@@ -29,17 +29,17 @@ const address = Address.of({
   )
 })
 
-// Records kept in the page, slow to answer. The first load of physics fails, to show a failure. Each grade saved is
-// told to whoever listens to `saved` then.
+// Records kept in the page, slow to answer. The first three loads of physics fail, all the tries of one command, to
+// show a failure. Each grade saved is told to whoever listens to `saved` then.
 const handedIn: Record<CourseId, ReadonlyArray<StudentId>> = { algebra: ["ada", "alan", "grace"], physics: ["ada"] }
 const scores = new Map<string, number>([["algebra/ada", 92]])
-let physicsFailed = false
+let physicsFailures = 0
 const listeners = new Set<() => void>()
 const slowly = <A>(answer: () => A) => Effect.sleep("400 millis").pipe(Effect.andThen(Effect.sync(answer)))
 const records = Records.of({
   submissions: (course) => {
-    if (course === "physics" && !physicsFailed) {
-      physicsFailed = true
+    if (course === "physics" && physicsFailures < 3) {
+      physicsFailures += 1
       return Effect.sleep("400 millis").pipe(Effect.andThen(Effect.fail(new RecordsError({ cause: course }))))
     }
     return slowly(() =>

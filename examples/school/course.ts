@@ -78,6 +78,7 @@ export const course = program<
   onEvent: { Submission: (_, event) => (state) => ({ state, events: [event] }) },
   runCommand: ({ course }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.submissions(course)).pipe(
+      Effect.retry({ times: 2 }),
       Effect.match({
         onSuccess: (submissions): OwnMessage => OwnMessage.SubmissionsLoaded({ submissions }),
         onFailure: (): OwnMessage => OwnMessage.LoadFailed()

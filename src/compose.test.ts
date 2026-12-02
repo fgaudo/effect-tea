@@ -2380,11 +2380,13 @@ describe("stateOf", () => {
     expect([instanceAt(state, 5), instanceAt(state, 6)]).toEqual([Opt.some(1), Opt.some(2)])
   })
 
-  test("it throws for a state of a child that the own state does not list, and for a program without children", () => {
+  test("it throws for a state of a child that the own state does not list, or under a name that is no child's, and for a program without children", () => {
     const own: Rows = { rows: [], onLeft: "heard", quiet: false }
     expect(() => stateOf(rowList, own, { Row: [[6, { label: "f", count: 3 }]] })).toThrow(
       "stateOf: a state for \"Row\", which the parent's state does not list"
     )
+    // @ts-expect-error: a name that is no child's.
+    expect(() => stateOf(rowList, own, { Rows: [] })).toThrow("stateOf: \"Rows\" is no child")
     expect(() => stateOf(single, { open: false, generation: 0, notes: 0 }, { One: loader.init.state })).toThrow()
     // A program without children has no whole state: its state is its own.
     const alone = program<{ state: Ticks }>().make({ init: { state: noTicks }, makeModel: () => null })

@@ -14,22 +14,19 @@ or **open** ([the rule](#the-rule)), with the reason, and whether it was asked o
 The testing tools take no premise of a fork of their own: `drive` runs the run; `rehearse` runs the engine through the
 handle the run makes (`partsOf` in `run.ts`), and `simulate` builds it (`Engine.build`): both run its thunk, its
 jobs, its fibers and its end. So each rests on what the engine rests on, and on what `testing/stage.ts` adds, named
-below by `answering`. `simulate` runs no subscription, so the premise of a subscription's channel (one channel run
-afresh) is none of its own.
+below by `answering`. Neither runs a subscription, so the premise of a subscription's channel (one channel run afresh)
+is none of theirs.
 
 - **A fiber that waits on a `Deferred` runs on the stack of whoever completes it, until it waits again**, a fiber or
   plain code. No guarantee rests on it, only killers of mutations: those of "died wakes a fiber inside a step", "drive
   wakes its waits inside the step" and "a call of drive's scenario made during a step acts inside it", which tell a wake
   inside the step only where it is resumed there; those of "an end that whoever runs the program makes during a step
   begins inside it", where whoever runs it, so resumed by a listener, interrupts the run, whose end then runs on the
-  same stack (`Fiber.interrupt` runs a fiber that waits where it is interrupted, read in the source, `interruptUnsafe`);
-  that of "a call of a stage waits for a job asked for once the engine has ended", where the end that a death begins
-  runs on the stack of the call that applied the message, before the call asks for its job; and those of `rehearse`
-  refusing a command's answer and a subscription's message once it has ended. Should it fall,
-  `bun run mutations` reports those mutations as survivors, and the library stays correct. Read in the source
-  (`Deferred.doneUnsafe` resumes each waiter on the caller's stack, `internal/effect.ts`). Its test fails with the
-  `Deferred` completed by a fiber of its own. Open, and not asked: when a waiter resumes is a turn of the scheduler, and
-  the JSDoc promises none, as it says of a fork ("without promising a scheduler turn").
+  same stack (`Fiber.interrupt` runs a fiber that waits where it is interrupted, read in the source, `interruptUnsafe`).
+  Should it fall, `bun run mutations` reports those mutations as survivors, and the library stays correct. Read in the
+  source (`Deferred.doneUnsafe` resumes each waiter on the caller's stack, `internal/effect.ts`). Its test fails with
+  the `Deferred` completed by a fiber of its own. Open, and not asked: when a waiter resumes is a turn of the scheduler,
+  and the JSDoc promises none, as it says of a fork ("without promising a scheduler turn").
 - **Code that a fiber runs on the stack of the fiber that forks it sees the forked fiber as its own**, through
   `Effect.withFiber`, `Fiber.getCurrent` and `Effect.fiber` alike, from its first step on, and it is the very `Fiber`
   that the fork returns and that a `FiberSet` or a `FiberMap` keeps; and no stable API gives a fiber the one that

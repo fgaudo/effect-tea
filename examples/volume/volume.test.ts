@@ -269,7 +269,7 @@ describe("volume", () => {
           yield* rehearsal.hear((key) => key === "Ringer", { _tag: "DragEnded" })
           return { pressedAt, loud, quiet, after: yield* rehearsal.model }
         })
-      ).pipe(Effect.provideService(Pointer, Pointer.of({ moves: Stream.empty })))
+      )
     )
     expect(heard.pressedAt).toBe(50)
     expect(heard.loud).toBe(90)

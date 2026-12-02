@@ -1326,6 +1326,39 @@ describe("a fiber of the test's that sends once the tool has ended", () => {
     expect(applied).toEqual([])
     expect(call !== undefined && Exit.hasInterrupts(call)).toBe(true)
   })
+
+  test("in rehearse, once the program died, its call fails with the defect, where the program died", async () => {
+    const dying: Program<{ state: Count; model: Count; message: "Go" | "Boom" }> = {
+      init: { state: { count: 0 } },
+      update: (message) => ({ count }) => {
+        if (message === "Boom") throw new Error("boom")
+        return { state: { count: count + 1 } }
+      },
+      subscriptions: () => [],
+      makeModel: (state) => state
+    }
+    let sent: Fiber.Fiber<void> | undefined
+    const exit = await Effect.runPromise(
+      late((ended) =>
+        rehearse(
+          dying,
+          Effect.fnUntraced(function*(rehearsal) {
+            sent = yield* Effect.forkDetach(Effect.andThen(Deferred.await(ended), rehearsal.send(() => Opt.some("Go"))))
+            yield* Effect.exit(rehearsal.send(() => Opt.some("Boom")))
+          })
+        )
+      )
+    )
+    const call = sent === undefined ? undefined : await Effect.runPromise(Fiber.await(sent))
+    const defectsOf = (ended: Exit.Exit<unknown, unknown> | undefined) =>
+      ended !== undefined && Exit.isFailure(ended)
+        ? ended.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
+        : []
+    const [died] = defectsOf(exit)
+    expect(died instanceof ProgramDefect && died.where).toBe("update")
+    expect(call !== undefined && Exit.hasInterrupts(call)).toBe(false)
+    expect(defectsOf(call)).toEqual([died])
+  })
 })
 
 // The run forks a command with `FiberSet.run`, which runs it at once, as its JSDoc says: its effect has begun once

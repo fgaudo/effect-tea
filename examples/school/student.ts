@@ -82,6 +82,7 @@ export const student = program<
   },
   runCommand: ({ student }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.grades(student)).pipe(
+      Effect.retry({ times: 2 }),
       Effect.match({
         onSuccess: (grades): Own => Own.GradesLoaded({ grades }),
         onFailure: (): Own => Own.LoadFailed()

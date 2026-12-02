@@ -46,8 +46,6 @@ const candidatesOf = (text: string): ReadonlyArray<Message> =>
   ).flat()
 // #endregion candidates
 
-const silent = Timer.Bell.of({ ring: Effect.void })
-
 describe("named", () => {
   // #region update
   test("a name typed is stored", () => {
@@ -120,7 +118,7 @@ describe("named", () => {
           )
           return yield* rehearsal.model
         })
-      ).pipe(Effect.provideService(Timer.Bell, silent))
+      )
     )
     expect(started.name).toBe("Tea")
     expect(started.timer._tag).toBe("Running")

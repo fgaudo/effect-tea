@@ -85,7 +85,8 @@ the rest.
 - **Do not reject a message by its value.** A model holds a message without its value wherever the view fills it (see
   [what an element gives](./what-an-element-gives.md#rules)). If `update` rejected some values, the model would hold a
   message that `update` rejects, against a rule (see [what is left to you](./guarantees.md#what-is-left-to-you)). So
-  the state decides whether the message applies, and the value decides what it means.
+  the state decides whether the message applies, and the value decides what it means. It does not hold for a message
+  held whole, as a link of [`school`](../../examples/school/route.ts) holds its target.
   - A value that means nothing is a step that does nothing, which a test lists as `inert`.
   - What the user types is such a value. Put the validity of the text in the model, as data: show "Save" only for a
     name that is not blank.

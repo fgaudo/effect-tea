@@ -223,7 +223,8 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
   readonly active: () => Core.Active<K>
   /**
    * A job that only tells: the fiber of effects calls `done` once it has done every job before it. Asked in a step, it
-   * comes after that step's job, and waits with it until the outermost call returns. `done` throws nothing.
+   * comes after that step's job where a listener asks it, and before where `update` or an option does, and waits until
+   * the outermost call returns. `done` throws nothing.
    */
   readonly after: (done: () => void) => void
   /**
