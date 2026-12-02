@@ -20,7 +20,7 @@ version, and everything else, features included, the patch version.
 
 - **Breaking**: unspecified, and no longer promised: what a call of a rehearsal does when another fiber than its
   scenario's makes it, forked or detached, or when it is interrupted. The scenario plays a rehearsal one call after
-  another, and a `run` runs its command in the scenario's fiber, until its answer is applied.
+  another, and a `run` returns once its command's answer is applied.
   Upgrade: a scenario that forked `rehearsal.run(…)` to hold a command leaves the command pending instead, and runs it
   where the test wants its answer; one that forked a `send` or a `hear` calls it in line.
 - **Breaking**: `drive` takes no option of `start`: `onApplied` and `onIgnored` are gone from `DriveOptions`, which

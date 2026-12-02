@@ -34,10 +34,11 @@ export type Details = Readonly<{ key?: unknown }>
  * Where a defect happened is known only where it is caught: the run dies with it, and with where, and leaves
  * reporting it to whoever runs the program. Every defect of the cause is wrapped (`wrapDefects`), and a
  * self-interruption, or a failure the types rule out, is a defect too (`otherwiseDefect`). The fiber is one the run
- * forks, or a testing tool's scenario, which only the run, or the tool, stops: an interruption is that stop of it only
- * with the mark that names it, and is kept as it is, and any other is the program's, by whatever fiber. An effect
- * that dies as the run stops it keeps its defect, beside the stop. The defects are wrapped there too, so that those of
- * an interrupted effect are: what a subscription the run stopped dies with while it releases what it holds.
+ * forks, or one a testing tool forks for a command, which only the run, or the tool, stops: an interruption is that
+ * stop of it only with the mark that names it, and is kept as it is, and any other is the program's, by whatever
+ * fiber. An effect that dies as the run stops it keeps its defect, beside the stop. The defects are wrapped there too,
+ * so that those of an interrupted effect are: what a subscription the run stopped dies with while it releases what it
+ * holds.
  */
 // The details are data, a key or nothing, so that saying where a defect happened throws nothing.
 const diesIn = (
@@ -54,12 +55,12 @@ const diesIn = (
  * The root of a fiber the run forks: one that ends with interruptions only, none of them the run's stop of it, was
  * interrupted by the program, by whatever fiber, and dies in `where`. Only the run stops such a fiber, with its
  * mark, and before anything else could: a fiber forked with `FiberSet.run` or `FiberMap.run` is no child of the fiber
- * that forks it, and the sets close only after the end has stopped their fibers; a testing tool runs a command in the
- * fiber of its scenario, which the tool alone stops, with the same mark (`stopping`). So it holds where `scopedIn`
- * cannot, which takes the same interruption for a defect while the fiber's effect runs and as its scope releases: one
- * made once `scopedIn` has returned, before the answer or the last message is sent. A cause with a defect is the
- * fiber's death already, recorded by `scopedIn`, which an interruption beside it, as Effect adds what the fiber
- * received, does not change.
+ * that forks it, and the sets close only after the end has stopped their fibers; a testing tool runs a command in a
+ * fiber that its call forks as a child, and stops, with the same mark (`stopping`), before the call can end. So it
+ * holds where `scopedIn` cannot, which takes the same interruption for a defect while the fiber's effect runs and as
+ * its scope releases: one made once `scopedIn` has returned, before the answer or the last message is sent. A cause
+ * with a defect is the fiber's death already, recorded by `scopedIn`, which an interruption beside it, as Effect adds
+ * what the fiber received, does not change.
  */
 const rootedIn =
   (where: DefectSite, details: Details = {}) => <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
@@ -150,7 +151,7 @@ const runSubscription = <Message, R, RSend>(
  * may live as long as the run, or one of the run's many commands, would add to it for as long as the run lasts. An
  * external span takes no events, and the spans that commands and subscriptions open (`Effect.fn`) are still its
  * children in the trace. It is a step of what each such fiber runs (`startFiber`, `commandFiber`), not of whoever forks
- * it: so a command of a testing tool, run in the fiber of its scenario, logs where a command of the run does.
+ * it: so a command of a testing tool, run in a fiber that its call forks, logs where a command of the run does.
  */
 const underExternalSpan = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.updateContext(self, (context: Context.Context<R>) => {

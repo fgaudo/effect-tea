@@ -43,10 +43,10 @@
       }]
     }
   }, {
-    // The fiber of a scenario plays a program: no call of `rehearse` or of `simulate` waits on another fiber, so nothing
-    // of theirs is to be cut by an end, a death or an interruption (docs/invariants.md, "The testing tools behave like
-    // the engine"). The one fiber is the scenario's own, which `play` in testing/stage.ts forks, awaits and stops, with
-    // the rule disabled on those two lines.
+    // A scenario plays a program: no call of `rehearse` or of `simulate` waits on another fiber but its command's, so
+    // nothing of theirs is to be cut by an end, a death or an interruption (docs/invariants.md, "The testing tools
+    // behave like the engine"). The one fiber is a command's own, which `runFirst` in testing/stage.ts forks, awaits
+    // and stops, with the rule disabled on those two lines.
     "files": ["src/testing/rehearse.ts", "src/testing/simulate.ts", "src/testing/stage.ts", "src/testing/ledger.ts"],
     "rules": {
       "no-restricted-imports": ["error", {
@@ -60,7 +60,7 @@
           "message": "A testing tool runs a program on the engine, and makes no step, no scope of a subscription or a command, and no site of a defect (docs/invariants.md, \"The testing tools behave like the engine\"): it takes of core.ts and shell.ts only the names listed here, each a reviewed edit of this list."
         }, {
           "regex": "^effect/(Deferred|Queue|Latch|Semaphore|FiberSet|FiberMap|FiberHandle)$",
-          "message": "No call of rehearse or of simulate waits on another fiber: the fiber of the scenario plays the program (docs/invariants.md, \"The testing tools behave like the engine\")."
+          "message": "No call of rehearse or of simulate waits on another fiber but its command's: the scenario plays the program (docs/invariants.md, \"The testing tools behave like the engine\")."
         }, {
           "group": ["snabbdom", "snabbdom/**", "react", "react/**", "react-dom", "react-dom/**"],
           "message": "@fgaudo/effect-tea is independent of the renderer: views are generic over their node type, and only the code that renders knows the renderer."
@@ -68,39 +68,39 @@
       }],
       "no-restricted-properties": ["error", {
         "object": "Fiber",
-        "message": "No call of rehearse or of simulate waits on another fiber: the fiber of the scenario plays the program, and only `play` in testing/stage.ts awaits it."
+        "message": "No call of rehearse or of simulate waits on another fiber but its command's: the scenario plays the program, and only `runFirst` in testing/stage.ts awaits a fiber, its command's."
       }, {
         "object": "Effect",
         "property": "forkChild",
-        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program, and only `play` in testing/stage.ts forks it."
+        "message": "No call of rehearse or of simulate forks a fiber but its command's: the scenario plays the program, and only `runFirst` in testing/stage.ts forks a fiber, its command's."
       }, {
         "object": "Effect",
         "property": "forkDetach",
-        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber but its command's: the scenario plays the program."
       }, {
         "object": "Effect",
         "property": "forkIn",
-        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber but its command's: the scenario plays the program."
       }, {
         "object": "Effect",
         "property": "forkScoped",
-        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber but its command's: the scenario plays the program."
       }, {
         "object": "Effect",
         "property": "raceFirst",
-        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the scenario plays the program."
       }, {
         "object": "Effect",
         "property": "race",
-        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the scenario plays the program."
       }, {
         "object": "Effect",
         "property": "raceAll",
-        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the scenario plays the program."
       }, {
         "object": "Effect",
         "property": "raceAllFirst",
-        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the scenario plays the program."
       }]
     }
   }]

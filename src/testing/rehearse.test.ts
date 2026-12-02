@@ -229,31 +229,6 @@ describe("rehearse", () => {
     expect(kept).toEqual(["milk"])
   })
 
-  test("a run runs its command in the fiber of the scenario", async () => {
-    let ran: Opt.Option<number> = Opt.none()
-    const program: Program<{ state: object; model: object; message: never; command: "A" }> = {
-      init: { state: {}, commands: ["A"] },
-      update: () => (state) => ({ state }),
-      runCommand: () =>
-        Effect.flatMap(Effect.fiber, (fiber) =>
-          Effect.sync(() => {
-            ran = Opt.some(fiber.id)
-            return Opt.none()
-          })),
-      subscriptions: () => [],
-      makeModel: (state) => state
-    }
-    const scenario = await Effect.runPromise(rehearse(
-      program,
-      Effect.fnUntraced(function*(rehearsal) {
-        const self = yield* Effect.fiber
-        yield* rehearsal.run(() => true)
-        return self.id
-      })
-    ))
-    expect(ran).toEqual(Opt.some(scenario))
-  })
-
   // `A` answers `First` once what it acquired is released: before `update` applies the answer, and before `run`
   // returns.
   test("a command runs in a scope of its own, closed before its answer is applied and its run returns", async () => {
@@ -1007,8 +982,8 @@ describe("rehearse, as a message applies, and after a defect", () => {
   })
 })
 
-// Whoever runs a rehearsal may interrupt it: the stage stops the fiber of its scenario with the run's mark, and with it
-// the command that a `run` of the scenario was running, which takes that stop for none of the program's.
+// Whoever runs a rehearsal may interrupt it: the `run` that the scenario was making stops the fiber of its command with
+// the run's mark, and the command takes that stop for none of the program's.
 describe("rehearse, interrupted by whoever runs it", () => {
   type Still = Readonly<{ still: true }>
   const holding = (
@@ -1046,14 +1021,17 @@ describe("rehearse, interrupted by whoever runs it", () => {
     expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
   })
 
-  test("a defect of what the command it was running releases fails it, alone", async () => {
+  // As the run interrupted by whoever runs it ends with its defects first, then with that interruption.
+  test("a defect of what the command it was running releases fails it, once, before the interruption", async () => {
     const exit = await Effect.runPromise(interrupted(Effect.die("release")))
-    const defects = Exit.isFailure(exit)
-      ? exit.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
+    const reasons = Exit.isFailure(exit)
+      ? exit.cause.reasons.map((reason) =>
+        Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect
+          ? [reason.defect.where, reason.defect.cause]
+          : reason._tag
+      )
       : []
-    expect(defects.map((defect) => defect instanceof ProgramDefect && [defect.where, defect.cause])).toEqual([
-      ["command", "release"]
-    ])
+    expect(reasons).toEqual([["command", "release"], "Interrupt"])
   })
 })
 

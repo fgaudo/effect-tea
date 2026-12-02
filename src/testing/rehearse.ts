@@ -1,6 +1,6 @@
 // `rehearse` plays the program on a store of the engine (`Engine.store`), through the handle the run makes (`partsOf`
 // in `run.ts`): `init`, the models and the thunk that applies a message are the run's. It runs no effect by itself: a
-// command waits in the ledger until a `run` runs it, in the fiber of that call, as the run's fiber of a command runs it
+// command waits in the ledger until a `run` runs it, in a fiber of its own, as the run's fiber of a command runs it
 // (`Stage`), and a subscription's message is one the test hears. What is left here is what the test decides.
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -24,8 +24,8 @@ import * as Stage from "./stage.ts"
  *
  * - A call applies its message at once, whole. When it returns, its state, its model and its events show, and its
  *   commands are pending.
- * - The scenario plays the rehearsal, one call after another, in its own fiber: a `run` runs its command there. A call
- *   made from another fiber, forked or detached, is unspecified, and so is a call that is interrupted.
+ * - The scenario plays the rehearsal, one call after another. A call made from another fiber, forked or detached, is
+ *   unspecified, and so is a call that is interrupted.
  * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. The call that met
  *   the defect fails with it. From then on `send`, `run`, `runAll`, `hear` and `model` fail with it. `state`, `pending`,
  *   `events` and `ignored` stay readable.

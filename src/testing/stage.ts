@@ -1,14 +1,14 @@
 // What `rehearse` and `simulate` share: the program on a store of the engine (`Engine.store`), which applies each
 // message in the call that gives it and runs no effect; the ledger of the commands pending; a call decided in one thunk
-// with the check of the register; a command taken and run to its answer in the fiber of the call that runs it; and the
-// scenario, played in a fiber of the stage's own (`play`). So the fiber of the scenario plays the program: every order
-// in which messages and answers may arrive is a sequence of its calls, and no call waits on another fiber. There is no
-// fiber of effects, no job and no end of an engine, and so nothing that an end, a death or an interruption must cut:
-// a call made after a defect fails with it, and the stop of the scenario's fiber stops what it was running.
+// with the check of the register; a command taken and run to its answer in a fiber of its own, which its call forks,
+// awaits and alone stops, as the run's fiber of a command is (`runFirst`); and the scenario, played in the fiber of
+// whoever runs the tool (`play`). So the scenario plays the program: every order in which messages and answers may
+// arrive is a sequence of its calls, and a call waits on no fiber but its command's. There is no fiber of effects, no
+// job and no end of an engine, and so nothing that an end, a death or an interruption must cut: a call made after a
+// defect fails with it, and a call interrupted stops the command it was running.
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -62,24 +62,22 @@ export interface Stage<Message, Command, Event, CommandServices, Key> {
    */
   readonly dispatch: (message: Message, rejected: () => Effect.Effect<void>) => Effect.Effect<void>
   /**
-   * Runs the oldest pending command `select` matches, in the fiber of the call, until its answer is applied; or finds
-   * none.
+   * Runs the oldest pending command `select` matches, in a fiber of its own, until its answer is applied; or finds
+   * none. Interrupted, it stops that fiber, and waits for what it releases.
    */
   readonly runFirst: (
     select: (command: Command) => boolean
   ) => Effect.Effect<Ran<Command>, never, Exclude<CommandServices, Scope.Scope>>
   /** Runs the oldest pending command until none is left. */
   readonly runAll: Effect.Effect<void, never, Exclude<CommandServices, Scope.Scope>>
-  /**
-   * Plays `scenario` in a fiber of the stage's own, and waits for it: what the scenario ended with, or the defects
-   * first. Interrupted, it stops that fiber, and what it was running, and waits for what they release.
-   */
+  /** Plays `scenario`, in the fiber that runs the stage: what the scenario ended with, or the defects first. */
   readonly play: <A, E, R>(scenario: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
 }
 
 /**
  * Makes the stage over a store made with `register`, given the commands of the first step, pending from the start.
- * `accepted` is told of each message `update` accepted, in the thunk that applied it.
+ * `accepted` is told of each message `update` accepted in a step that the store made, in the thunk that applied it: not
+ * of one whose step then died, of `subscriptions`.
  */
 export const make = <State, Message, Command, Event, CommandServices, Key>(
   config: Readonly<{
@@ -148,44 +146,54 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
   // The answer of a command, applied in a thunk of its own once the command's scope has closed. The store checks the
   // register as it applies: an answer that comes once the program has died is applied by nobody.
   const answer = (message: Message) => Effect.suspend(() => applying(fromCommand, message, Opt.none()))
+  // Runs the effect that `runCommand` returned for `command` as the run's fiber of a command runs it (`commandFiber`),
+  // in a fiber of its own: in a scope of its own, dying in `'command'`, its answer applied once the scope has closed.
+  // Only the stage stops that fiber, with the run's mark (`stopping`), as only the run stops a fiber of the program: so
+  // the command tells the stop of whoever runs the tool, which is none of its own, from an interruption that the
+  // program makes, a defect, and one that the program makes of that fiber reaches no other. The fork, the wait and the
+  // stop are in the region of `runFirst`, interruptible in the wait alone: so the effect begins as `runCommand` has
+  // been called, as in the run, and an interruption as the call sets up stops the fiber too. The stop of a fiber that
+  // has ended does nothing. The fiber is never joined, as the run joins none: what it died of is in the register, and
+  // its exit would add the interruptions that it received. So the call fails with how it was interrupted, or with the
+  // defects, as every call after a defect does.
+  const inOwnFiber = Effect.fnUntraced(function*(
+    command: Command,
+    running: Effect.Effect<void, never, CommandNeeds>,
+    restore: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  ) {
+    // oxlint-disable-next-line no-restricted-properties -- the one fork of a stage, a command's own fiber
+    const fiber = yield* Effect.forkChild(running, { startImmediately: true })
+    // oxlint-disable-next-line no-restricted-properties -- the one wait of a stage, for its command's fiber
+    yield* Effect.ensuring(restore(Fiber.await(fiber)), stopping(fiber))
+    return yield* Opt.getOrElse(failed(register), () => Effect.succeed<Ran<Command>>({ _tag: "Ran", command }))
+  })
   // Checks the register, takes the oldest pending command `select` matches, or finds none (`Ledger.take`), and calls
-  // `runCommand`, all in one thunk. The effect it returned runs in the fiber of the call as the run's fiber of a
-  // command runs it (`commandFiber`): in a scope of its own, dying in `'command'`, its answer applied once the scope
-  // has closed. A call whose command died fails with what the command died of, and one whose answer met a defect with
-  // the defects.
+  // `runCommand`, all in one thunk, in a region nothing interrupts but in the wait for the command (`inOwnFiber`).
   const runFirst = (select: (command: Command) => boolean): Effect.Effect<Ran<Command>, never, CommandNeeds> =>
-    call(() => {
-      const taking = Ledger.take(ledger, select)
-      if (Opt.isNone(taking)) {
-        return Effect.succeed<Ran<Command>>({ _tag: "None", pending: Ledger.pendingOf(ledger) })
-      }
-      const [command, taken] = taking.value
-      ledger = taken
-      return Effect.as(commandFiber(register, calling(() => runCommand(command)), answer), { _tag: "Ran", command })
-    })
+    Effect.uninterruptibleMask((restore) =>
+      call(() => {
+        const taking = Ledger.take(ledger, select)
+        if (Opt.isNone(taking)) {
+          return Effect.succeed<Ran<Command>>({ _tag: "None", pending: Ledger.pendingOf(ledger) })
+        }
+        const [command, taken] = taking.value
+        ledger = taken
+        return inOwnFiber(command, commandFiber(register, calling(() => runCommand(command)), answer), restore)
+      })
+    )
   // Ends on a take that finds nothing, never on a count of `pending` made before it.
   const runAll: Effect.Effect<void, never, CommandNeeds> = Effect.flatMap(
     runFirst(() => true),
     (ran) => ran._tag === "None" ? Effect.void : runAll
   )
-  // The scenario runs in a fiber that the stage forks, and so does each command that a call of it runs. Only the stage
-  // stops that fiber, with the run's mark (`stopping`), as only the run stops a fiber of the program: so a command
-  // tells the stop of whoever runs the tool, which is none of its own, from an interruption that the program makes,
-  // which is a defect (`commandFiber`). The fork, and the stop that awaits it, are one region nothing interrupts but in
-  // the wait for the scenario, so that an interruption from outside as it sets up stops the fiber too. The stop of a
-  // fiber that has ended does nothing.
+  // The scenario runs in the fiber of whoever runs the tool, and forks nothing but the fibers of its commands, which
+  // `runFirst` stops. A defect of the program comes first, as the run keeps first what ended it, then what the scenario
+  // ended with, or how it was interrupted, but for the defects already among them, by their identity: the read of the
+  // register is in a region nothing interrupts but in the scenario, so that an interruption keeps the defects too.
   const play = <A, E, R>(scenario: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.uninterruptibleMask(Effect.fnUntraced(function*(restore) {
-      // Forked, the scenario is interruptible though the stage is not, as `drive`'s run is.
-      // oxlint-disable-next-line no-restricted-properties -- the one fiber of a stage, its scenario's
-      const fiber = yield* Effect.forkChild(scenario)
-      // oxlint-disable-next-line no-restricted-properties -- the one wait of a stage, for its scenario
-      const ended = yield* Effect.exit(restore(Fiber.await(fiber)))
-      yield* stopping(fiber)
-      // A defect of the program comes first, as the run keeps first what ended it, then what the scenario ended with,
-      // or how the stage was interrupted, but for the defects already among them, by their identity.
-      return yield* endedWith(register.all(), Exit.isSuccess(ended) ? ended.value : Exit.failCause(ended.cause))
-    }))
+    Effect.uninterruptibleMask((restore) =>
+      Effect.flatMap(Effect.exit(restore(scenario)), (ended) => endedWith(register.all(), ended))
+    )
   return {
     pending: () => Ledger.pendingOf(ledger),
     events: () => [...events],

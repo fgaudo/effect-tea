@@ -39,47 +39,14 @@ None.
 
 ## Next, in order
 
-### 143. A command that a fiber of the program interrupts, in `rehearse` and `simulate`
-
-Fable 5.2, `high`: a design whose constraints pull apart, the one fiber of step 140 against the promises of
-`Rehearsal` and of `docs/invariants.md`, "The testing tools behave like the engine". Depends on nothing.
-
-Found by the review of the premises of 2 December 2026. Since step 140 a command of `rehearse` and of `simulate` runs
-in the fiber of the scenario, so an interruption that another fiber of the program makes of the command's fiber is
-received by the scenario's, and Effect keeps it there: once the command's defect is recorded, the scenario is
-interrupted at its next step, and the tool ends with that interruption beside the defect, where the run dies of the
-defect alone. Two `test.failing` of `src/testing/contract.test.ts` hold it: "rehearse and simulate fail with what the
-run dies of, no interruption beside it, …" and "rehearse: a scenario that catches the failure of a run …". No stable
-API takes an interruption off a fiber that received it. The reviewer named two ways: a command in a fiber of its own,
-forked by its `run`, awaited, and stopped by the stage with the mark, which brings back a wait of a call for another
-fiber, which step 140 took away and the lint forbids (read `docs/rejected.md`, "One engine under the run and the
-testing tools, in other forms", first); or the promise narrowed, the doc comment of `Rehearsal` and
-`docs/invariants.md` saying that the program's interruption of its command's fiber ends the scenario too, with its
-changelog entry. A third design is looked for first ("Deciding" in `AGENTS.md`).
-
-What the same review found beside it, settled in this step:
-
-- `docs/invariants.md`, "Who may act, and when", lacks a moment: the program's effects of `rehearse` and `simulate`
-  act inside a call, on the scenario's fiber. The finding is in it: the moment gets its cells and their tests.
-- `docs/premises.md` names a command of a tool, run in the fiber that `Stage.play` forks, as resting on the premise of
-  the forked fiber. `Stage.play` forks with `Effect.forkChild` without `startImmediately`, a form that none of the
-  premise's three tests (`test/premises.test.ts`) uses.
-- `src/testing/stage.ts`: the comment of `accepted` says it is told of each message that `update` accepted, and it is
-  not told of one whose step then died.
-- `src/testing/rehearse.test.ts`, "… a defect of what the command it was running releases fails it, alone": "alone"
-  is one defect, and the cause holds the interruption of whoever ran the rehearsal too.
-
-Done when: both tests pass without their mark, or the promise is narrowed and they go with it; the items above are
-settled; the checks of `change-engine` pass; and a reviewer has read the step, as "How the steps run" says.
-
 ### 138. Release 0.12.0
 
-Opus 5.5, `medium` (`release`, from its point 2). Depends on step 143.
+Opus 5.5, `medium` (`release`, from its point 2). Depends on nothing.
 
 The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
-140 to 142": the next readings start from it, and are due before the release that follows 0.12.0 where it breaks a
-promise. What they left is step 143. Where step 143 changes a promise or the stage, its reviewer reads the change as
-`promise-reading` and `premise-review` would.
+140 to 142": the next readings start from it, step 143 included, and are due before the release that follows 0.12.0
+where it breaks a promise. What they left was step 143, done since: a command of `rehearse` and of `simulate` runs in a
+fiber of its own, and the scenario in the fiber of whoever runs the tool.
 
 The leads are weighed then ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test that
 reaches it, or goes to `docs/rejected.md`. The `CHANGELOG.md` section of 0.12.0 is then read whole against `release`,

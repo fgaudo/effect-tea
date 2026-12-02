@@ -14,10 +14,10 @@ or **open** ([the rule](#the-rule)), with the reason, and whether it was asked o
 The testing tools take no premise of their own: `drive` runs the run; `rehearse` plays on a store of the engine through
 the handle the run makes (`partsOf` in `run.ts`), and `simulate` makes one (`Engine.store`): both apply a message by
 the engine's thunk, and run a command by the function that the run's fiber of a command runs it by (`commandFiber`).
-They fork one fiber, their scenario's (`play` in `testing/stage.ts`), which is interruptible though forked where
-nothing interrupts, as documented, and which they stop with the run's mark. So each rests on what the engine rests
-on, named below by `Stage.play`. Neither runs a subscription, so the premise of a subscription's channel (one channel
-run afresh) is none of theirs.
+They fork one fiber for each command they run (`runFirst` in `testing/stage.ts`), with `Effect.forkChild` and
+`startImmediately`, which is interruptible though forked where nothing interrupts, as documented, and which they stop
+with the run's mark. So each rests on what the engine rests on, named below by `runFirst`. Neither runs a
+subscription, so the premise of a subscription's channel (one channel run afresh) is none of theirs.
 
 - **A fiber that waits on a `Deferred` runs on the stack of whoever completes it, until it waits again**, a fiber or
   plain code. No guarantee rests on it, only killers of mutations: those of "died wakes a fiber inside a step" and
@@ -36,8 +36,9 @@ run afresh) is none of theirs.
   `shell.ts` reads as its own, on whichever stack it dies: "Only the run, and whoever runs it, interrupt them" rests on
   it. So the root of a fiber the run forks (`rootedIn`) knows that an unmarked interruption is the program's, never one
   of the fiber of effects or of whoever runs the program; and a command of a testing tool, run in the fiber that
-  `Stage.play` forks for its scenario, reads that fiber as its own, which the mark of the stage's stop names. Agreed by
-  the owner on 19 November 2026. That `Fiber.getCurrent` gives the fiber that runs is documented; that it is the forked
+  `runFirst` of `testing/stage.ts` forks for it with `Effect.forkChild` and `startImmediately`, the form of the first
+  of its tests, reads that fiber as its own, which the mark of the stage's stop names. Agreed by the owner on 19
+  November 2026. That `Fiber.getCurrent` gives the fiber that runs is documented; that it is the forked
   one on its forker's stack, and the object the fork returned, is read in the source. Its tests, for `Effect.forkChild`
   with `startImmediately`, `FiberSet.run` and `FiberMap.run`, fail where it sees the forker, or a `Fiber` that is not
   the one the fork returned and the container gives, read and iterated, in its first steps or once it resumes on a stack

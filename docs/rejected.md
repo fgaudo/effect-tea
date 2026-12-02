@@ -134,27 +134,46 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   `test.failing` of step 139, a `run` that returned its command though nobody had applied its answer. Each was a wait
   of a call for a fiber of the engine's, which an end, a death and an interruption had to cut, and eleven of the
   seventeen bugs of behaviour that 0.10.0 to 0.12.0 fix were of the testing tools. Taken: `rehearse` and `simulate`
-  play on the engine's store alone (`Engine.store`), which applies a message and keeps no job, and run each command in
-  the fiber of their scenario, by the function that the run's fiber of a command runs it by (`commandFiber`). No job
-  is performed, so no order of a job is written twice, and no call waits on another fiber. Two forms of it were
-  weighed for the fiber that runs a command, and rejected:
+  play on the engine's store alone (`Engine.store`), which applies a message and keeps no job, and run each command by
+  the function that the run's fiber of a command runs it by (`commandFiber`). No job is performed, so no order of a job
+  is written twice. Reopened in step 143, the same day, by the two `test.failing` of the review of the premises: step
+  140 ran a command in the fiber of the scenario, so it shared the code of the run's fiber of a command, not the fiber
+  that code assumes, one of the command's own that ends with it. The scenario received what the program made of the
+  command's fiber: the tool ended with an interruption beside the defect, the scenario could not go on after it, and an
+  interrupter that a command left, once it had ended, interrupted the scenario or killed the next command with a false
+  defect, where the run does nothing. Taken since: each command runs in a fiber of its own, which its `run` forks,
+  awaits and alone stops, with the mark (`runFirst` in `testing/stage.ts`), and the scenario runs in the fiber of
+  whoever runs the tool. A stage still forks one fiber at a time, its command's, and waits for it, a wait cut by an
+  interruption alone, and a call waits on no other fiber. Weighed for the fiber that runs a command, and rejected:
   - The fiber of whoever runs the tool, with no fork at all, as step 140 was first written. Spiked in that step, and
     refuted by `contract.test.ts`, "simulate: never begun, or stopped, with no fiber left and nothing held, wherever
     the interruption reaches it", and by `simulate.test.ts`, "interrupted while a command runs, it ends interrupted,
     with no defect": interrupted while its command ran, the tool died of a defect in `'command'`, "It was interrupted
     by the program". A command takes an interruption without the run's mark for the program's, and whoever runs a tool
-    interrupts its fiber with none. So the scenario has a fiber of its own, which the stage alone stops, with the mark
-    (`play` in `testing/stage.ts`): one fork and one wait, cut by an interruption alone. _Reopen if_ Effect gives a
-    fiber a way to tell who interrupted it that the program cannot forge.
+    interrupts its fiber with none. The scenario runs there since step 143: the command has a fiber of its own, and that
+    interruption lands on the wait of its call, which stops the command with the mark. _Reopen if_ Effect gives a
+    fiber a way to tell who interrupted it that the program cannot forge, so that a command needs no fiber of its own.
+  - The fiber of the scenario, which the stage forked and alone stopped, with the mark, as step 140 took it. Refuted in
+    step 143 by the two `test.failing` (`contract.test.ts`, "the fates of a command, in the run and in each tool"):
+    what the program makes of the command's fiber reaches the scenario, and no stable API takes an interruption off a
+    fiber that received it. _Reopen if_ Effect gives one.
+  - A fiber for the scenario and one for each command. Reasoned, step 143: the scenario's fiber has no reason left
+    once a command has its own, and costs one more fork and wait. _Reopen if_ a scenario must be stopped apart from
+    whoever runs the tool.
+  - The promise narrowed: the doc comment of `Rehearsal` saying that the program's interruption of its command's fiber
+    ends the scenario too. Reasoned, step 143: a tool that does otherwise than what it imitates
+    ([`premises.md`](premises.md), the rule of fixes), and that fails a program correct in the run, one whose command
+    leaves an interrupter of its own fiber that fires once it has ended. _Reopen if_ a command's own fiber costs a
+    tool what a user's report shows.
   - The command's fiber asked whether it had received an interruption, in the fiber of whoever runs the tool: it would
     tell an interruption of that fiber from one that the command made itself, but not whose it was, the program's by
     another fiber or whoever runs the tool, and it rests on the premise of "Asking a fiber which interruptions it
     received" above. Reasoned.
 
   What the form gave up is in the doc comment of `Rehearsal`: a call made from another fiber, and a call that is
-  interrupted, are unspecified, where 0.12.0 promised what each did. One difference from the run stays, in what an
-  interrupted call leaves: an interruption that comes as `runCommand` is called lands before the command's effect
-  begins (`contract.test.ts`, "a command whose runCommand is called as whoever runs the tool interrupts it").
+  interrupted, are unspecified, where 0.11.0 promised what each did. Since step 143 a command whose `runCommand` is
+  called as whoever runs the tool interrupts it begins its effect, as in the run (`contract.test.ts`, "a command whose
+  runCommand is called as whoever runs the tool interrupts it"), and no difference from the run is known.
   _Reopen if_ a tool needs to run two commands at once, as a test of a program whose commands talk to each other
   through a service would, and a user's report shows it.
 - **Other caches of a parent's lifted subscriptions, for children that share one state object.** Spiked and measured
@@ -219,9 +238,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   a constructor in every model. _Reopen if_ a reader forgets a fixed message and no test with `Missing` finds it.
 - **A failure of a call of `rehearse` failing the rehearsal from any fiber.** Reasoned, 15 November 2026, with a second
   opinion: the register of deaths means what the run died of, and a second record would fail a scenario that caught the
-  failure. A call's failure fails the fiber that made it. Since step 140 the fiber of its scenario plays a rehearsal,
-  and a call made from another fiber is unspecified, so the question is moot. _Reopen if_ a call from another fiber
-  comes to be specified.
+  failure. A call's failure fails the fiber that made it. Since step 140 its scenario plays a rehearsal, one call
+  after another, and a call made from another fiber is unspecified, so the question is moot. _Reopen if_ a call from
+  another fiber comes to be specified.
 - **Every tool starting from `from` or `flags`.** Reasoned, 15 November 2026: `simulate` folds pieces from a step, as
   `applyAll` does, and `drive` and `rehearse` start as `run` does (`rehearse`'s `from` went in 0.8.0). _Reopen if_ a
   defect of an `init` with flags goes untested under `simulate`.

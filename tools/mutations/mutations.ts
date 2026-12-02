@@ -299,7 +299,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/core.test.ts", "a self-interruption is a defect, holding the interruption"],
       ["src/run.test.ts", "of a command, as its scope releases what it holds, is a defect in the command"],
       ["src/run.test.ts", "of a subscription, as its scope releases what it holds, is a defect in the subscription"],
-      ["src/testing/contract.test.ts", "the run dies in a command, on a command a fiber of the program interrupts"]
+      [
+        "src/testing/contract.test.ts",
+        "the run, on a command that another fiber of the program interrupts while it runs, ends with one, its own"
+      ]
     ]
   },
   {
@@ -319,15 +322,9 @@ export const mutations: ReadonlyArray<Mutation> = [
         "a command that fails without a defect, which its type rules out, is a defect in the command"
       ],
       ["src/run.test.ts", "after the command died, is a second defect of the command, after the first"],
-      [
-        "src/testing/contract.test.ts",
-        "simulate fails, as the run dies, in a command, on a command interrupting itself"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a command, on a command interrupting itself"
-      ],
-      ["src/testing/contract.test.ts", "the run dies in a command, on a command interrupting itself"],
+      ["src/testing/contract.test.ts", "simulate, on a command that interrupts itself, ends with one, its own"],
+      ["src/testing/contract.test.ts", "rehearse, on a command that interrupts itself, ends with one, its own"],
+      ["src/testing/contract.test.ts", "the run, on a command that interrupts itself, ends with one, its own"],
       [
         "src/testing/rehearse.test.ts",
         "rehearse fails on a release that interrupts itself after its command died, with two defects"
@@ -1943,10 +1940,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "a defect of a command dies in the command, and one of a subscription in the subscription, with its key"
       ],
       ["src/run.test.ts", "a command that interrupts itself is a defect in the command"],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a command, on a command interrupting itself"
-      ]
+      ["src/testing/contract.test.ts", "rehearse, on a command that interrupts itself, ends with one, its own"]
     ]
   },
   {
@@ -2585,12 +2579,65 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   // The testing tools (`docs/records/synchronous-dispatch.md`, stage 2).
   {
-    name: "a stage forks the fiber of its scenario, and stops it, outside a region nothing interrupts",
+    name: "a stage forks the fiber of a command, and stops it, outside a region nothing interrupts",
     file: "src/testing/stage.ts",
-    from: "    Effect.uninterruptibleMask(Effect.fnUntraced(function*(restore) {\n",
-    to: "    ((region) => Effect.suspend(() => region((effect) => effect)))(Effect.fnUntraced(function*("
-      + "restore: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>) {\n",
+    from: "    Effect.uninterruptibleMask((restore) =>\n      call(() => {\n",
+    to: "    ((region: any) => region((effect: any) => effect))((restore: any) =>\n      call(() => {\n",
     killedBy: [
+      ["src/testing/contract.test.ts", "begins its effect in rehearse"],
+      ["src/testing/contract.test.ts", "begins its effect in simulate"],
+      [
+        "src/testing/contract.test.ts",
+        "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect of what the command it was running releases fails it, once, before the interruption"
+      ]
+    ]
+  },
+  {
+    name: "a call waits for its command where nothing may interrupt it",
+    file: "src/testing/stage.ts",
+    from: "Effect.ensuring(restore(Fiber.await(fiber)), stopping(fiber))",
+    to: "Effect.ensuring(Fiber.await(fiber), stopping(fiber))",
+    killedBy: [
+      ["src/testing/simulate.test.ts", "interrupted while a command runs, it ends interrupted, with no defect"],
+      ["src/testing/contract.test.ts", "begins its effect in rehearse"],
+      ["src/testing/contract.test.ts", "begins its effect in simulate"],
+      [
+        "src/testing/contract.test.ts",
+        "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "while a command runs, it ends interrupted, with no defect, once the command has released what it held"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect of what the command it was running releases fails it, once, before the interruption"
+      ]
+    ]
+  },
+  {
+    name: "a stage forks the fiber of a command to begin at a later turn",
+    file: "src/testing/stage.ts",
+    from: "Effect.forkChild(running, { startImmediately: true })",
+    to: "Effect.forkChild(running)",
+    killedBy: [
+      ["src/testing/contract.test.ts", "begins its effect in rehearse"],
+      ["src/testing/contract.test.ts", "begins its effect in simulate"]
+    ]
+  },
+  {
+    name: "a stage plays its scenario where nothing may interrupt it",
+    file: "src/testing/stage.ts",
+    from: "Effect.exit(restore(scenario))",
+    to: "Effect.exit(scenario)",
+    killedBy: [
+      ["src/testing/simulate.test.ts", "interrupted while a command runs, it ends interrupted, with no defect"],
+      ["src/testing/contract.test.ts", "begins its effect in rehearse"],
+      ["src/testing/contract.test.ts", "begins its effect in simulate"],
       [
         "src/testing/contract.test.ts",
         "rehearse: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
@@ -2598,6 +2645,27 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "while a command runs, it ends interrupted, with no defect, once the command has released what it held"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect of what the command it was running releases fails it, once, before the interruption"
+      ]
+    ]
+  },
+  {
+    name: "a stage reads the register as it ends outside a region nothing interrupts",
+    file: "src/testing/stage.ts",
+    from: "    Effect.uninterruptibleMask((restore) =>\n"
+      + "      Effect.flatMap(Effect.exit(restore(scenario)), (ended) => endedWith(register.all(), ended))\n    )\n",
+    to: "    Effect.flatMap(Effect.exit(scenario), (ended) => endedWith(register.all(), ended))\n",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect of what the command it was running releases fails it, once, before the interruption"
       ]
     ]
   },
@@ -2732,11 +2800,15 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a stage stops the fiber of its scenario with no mark of its own",
+    name: "a stage stops the fiber of a command with no mark of its own",
     file: "src/testing/stage.ts",
-    from: "      yield* stopping(fiber)\n",
-    to: "      yield* Fiber.interrupt(fiber)\n",
+    from: "Effect.ensuring(restore(Fiber.await(fiber)), stopping(fiber))",
+    to: "Effect.ensuring(restore(Fiber.await(fiber)), Fiber.interrupt(fiber))",
     killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect of what the command it was running releases fails it, once, before the interruption"
+      ],
       [
         "src/testing/rehearse.test.ts",
         "while a command runs, it ends interrupted, with no defect, once the command has released what it held"
@@ -2849,10 +2921,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/rehearse.test.ts",
         "a hear that applies a message whose model throws fails with the defect, and so does the rehearsal"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a run answered by a message whose model throws fails with the defect, and so does the rehearsal"
       ]
     ]
   },
@@ -2869,8 +2937,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a stage ends with what its scenario ended with, not with the defects first",
     file: "src/testing/stage.ts",
-    from: "endedWith(register.all(), Exit.isSuccess(ended) ? ended.value : Exit.failCause(ended.cause))",
-    to: "(Exit.isSuccess(ended) ? ended.value : Exit.failCause(ended.cause))",
+    from: "(ended) => endedWith(register.all(), ended)",
+    to: "(ended) => ended",
     killedBy: [
       ["src/testing/rehearse.test.ts", "a defect the scenario catches fails it all the same, first, and once"]
     ]
@@ -2888,12 +2956,32 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a stage interrupted leaves the fiber of its scenario to end by itself",
+    name: "a stage interrupted leaves the fiber of a command to end by itself",
     file: "src/testing/stage.ts",
-    from: "      yield* stopping(fiber)\n",
-    to: "",
+    from: "Effect.ensuring(restore(Fiber.await(fiber)), stopping(fiber))",
+    to: "restore(Fiber.await(fiber))",
     killedBy: [
-      ["src/testing/rehearse.test.ts", "a defect of what the command it was running releases fails it, alone"]
+      [
+        "src/testing/contract.test.ts",
+        "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a defect of what the command it was running releases fails it, once, before the interruption"
+      ]
+    ]
+  },
+  {
+    name: "a run whose command died returns the command",
+    file: "src/testing/stage.ts",
+    from: "Opt.getOrElse(failed(register), () => Effect.succeed<Ran<Command>>({ _tag: \"Ran\", command }))",
+    to: "Effect.succeed<Ran<Command>>({ _tag: \"Ran\", command })",
+    killedBy: [
+      ["src/testing/rehearse.test.ts", "run calls no runCommand once a command has died"],
+      [
+        "src/testing/rehearse.test.ts",
+        "a run answered by a message whose model throws fails with the defect, and so does the rehearsal"
+      ]
     ]
   },
   {

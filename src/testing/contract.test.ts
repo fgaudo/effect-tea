@@ -155,6 +155,15 @@ const dies = (how: string) => (tool: Tool) =>
 const valueOf = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isSuccess(exit) ? exit.value : String(Cause.squash(exit.cause))
 
+// What a play ended with, reason by reason: the site of each defect of the program, and the tag of each other reason.
+// A play that succeeds has none.
+const reasonsOf = (exit: Exit.Exit<unknown, unknown>): ReadonlyArray<unknown> =>
+  Exit.isFailure(exit)
+    ? exit.cause.reasons.map((reason) =>
+      Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect ? reason.defect.where : reason._tag
+    )
+    : []
+
 describe("the testing tools and the run, on the same program and inputs", () => {
   test("a session the run records with onApplied plays again with applyAll, step by step", async () => {
     const { applied } = await Effect.runPromise(
@@ -551,41 +560,12 @@ describe("what the run dies of, and the tools fail on", () => {
     true
   )
 
-  // A command or a subscription that interrupts itself is a defect of the run (`diesIn`), and of the tools, which
-  // would otherwise interrupt the test's own fiber, with no defect that says where.
+  // A subscription that interrupts itself is a defect of the run (`diesIn`), as a command that does is ("the fates of a
+  // command, in the run and in each tool").
   const diedIn = (exit: Exit.Exit<unknown, unknown>) => {
     const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
     return defect instanceof ProgramDefect ? defect.where : undefined
   }
-
-  const quitting: Program<{ state: Row; model: number; message: "Go"; command: "Quit" }> = {
-    init: { state: { seen: 0 } },
-    update: () => (state) => ({ state, commands: ["Quit"] }),
-    runCommand: () => Effect.interrupt,
-    subscriptions: () => [],
-    makeModel: ({ seen }) => seen
-  }
-
-  eachTool(
-    dies("in a command, on a command interrupting itself"),
-    {
-      "the run": drive(
-        quitting,
-        Effect.fnUntraced(function*(driver) {
-          yield* driver.send(() => Opt.some("Go"))
-          // The run dies before any model could end the wait.
-          return yield* driver.waitFor(() => Opt.none())
-        })
-      ),
-      rehearse: rehearse(
-        quitting,
-        (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.runAll))
-      ),
-      simulate: simulate(quitting, ["Go"], quitting.init)
-    },
-    diedIn,
-    "command"
-  )
 
   // `listen` is called in the subscription's fiber, as `runCommand` is in the command's: what it throws dies there,
   // with the key it was given.
@@ -787,12 +767,6 @@ describe("what the run dies of, and the tools fail on", () => {
   // A command whose release dies, given the exit the command ended with: each tool fails with the defects the run dies
   // with, told apart by their identity, never by `Equal`.
   type Witness = Program<{ state: Row; model: number; message: "Go"; command: "Save"; commandServices: Scope.Scope }>
-  const wheres = (exit: Exit.Exit<unknown, unknown>): ReadonlyArray<unknown> =>
-    Exit.isFailure(exit)
-      ? exit.cause.reasons.map((reason) =>
-        Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect ? reason.defect.where : reason._tag
-      )
-      : []
   const witnessing = (
     body: Effect.Effect<never, never, Scope.Scope>,
     release: (exit: Exit.Exit<unknown, unknown>) => Effect.Effect<void>
@@ -818,7 +792,7 @@ describe("what the run dies of, and the tools fail on", () => {
   eachTool(
     dies("of one defect on a release that fails with the cause of its command"),
     witnessed(witnessing(Effect.die(new Boom()), failingWith)),
-    wheres,
+    reasonsOf,
     ["command"]
   )
 
@@ -1201,8 +1175,8 @@ describe("a defect of makeModel", () => {
 // The end of a tool, as the end of the run: once `drive` has ended, what a fiber of the test's that the scenario did
 // not join sends reaches nothing of the program.
 describe("a fiber of the test's that sends once the tool has ended", () => {
-  // The fiber of its scenario plays a rehearsal, so a call of another fiber is unspecified, and `simulate` runs no
-  // scenario: no fiber of the test's sends to either.
+  // Its scenario plays a rehearsal, so a call of another fiber is unspecified, and `simulate` runs no scenario: no
+  // fiber of the test's sends to either.
   type Count = Readonly<{ count: number }>
   const counting = (applied: Array<"Go">): Program<{ state: Count; model: Count; message: "Go" }> => ({
     init: { state: { count: 0 } },
@@ -1240,13 +1214,15 @@ describe("a fiber of the test's that sends once the tool has ended", () => {
 
 // The run forks a command with `FiberSet.run`, which runs it at once, as its JSDoc says: its effect has begun once
 // `runCommand` has been called, whatever interrupts the run then, since the end stops the fiber of effects first. A
-// command of `rehearse` or of `simulate` runs in the fiber of the scenario, which is the one that whoever interrupts
-// the tool stops: what an interrupted call leaves is unspecified.
+// `run` of `rehearse` or of `simulate` forks the fiber of its command at once too, where nothing interrupts it, and
+// stops it only in its wait for it (`runFirst` in `stage.ts`). Whoever runs the tool here interrupts it on the stack of
+// `runCommand`, where a test that completes `called` resumes it, or once it has returned.
 describe("a command whose runCommand is called as whoever runs the tool interrupts it", () => {
-  const begins = Effect.gen(function*() {
+  type Waiting = Program<{ state: { seen: number }; model: number; message: "Go"; command: "Wait" }>
+  const begins = Effect.fnUntraced(function*(play: (program: Waiting) => Effect.Effect<unknown, unknown>) {
     const called = yield* Deferred.make<void>()
     let begun = false
-    const waiting: Program<{ state: { seen: number }; model: number; message: "Go"; command: "Wait" }> = {
+    const waiting: Waiting = {
       init: { state: { seen: 0 } },
       update: () => (state) => ({ state, commands: ["Wait"] }),
       runCommand: () => {
@@ -1258,9 +1234,7 @@ describe("a command whose runCommand is called as whoever runs the tool interrup
       subscriptions: () => [],
       makeModel: ({ seen }) => seen
     }
-    const fiber = yield* Effect.forkChild(
-      drive(waiting, (driver) => driver.send(() => Opt.some("Go")).pipe(Effect.andThen(Effect.never)))
-    )
+    const fiber = yield* Effect.forkChild(play(waiting))
     yield* Deferred.await(called)
     yield* Fiber.interrupt(fiber)
     return begun
@@ -1269,63 +1243,228 @@ describe("a command whose runCommand is called as whoever runs the tool interrup
   eachTool(
     (tool) => `begins its effect in ${tool}`,
     {
-      "the run": begins,
-      rehearse: "runs a command in the fiber of its scenario, which the interruption stops",
-      simulate: "runs a command in the fiber that plays it, which the interruption stops"
+      "the run": begins((program) =>
+        drive(program, (driver) => driver.send(() => Opt.some("Go")).pipe(Effect.andThen(Effect.never)))
+      ),
+      rehearse: begins((program) =>
+        rehearse(
+          program,
+          (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
+        )
+      ),
+      simulate: begins((program) => simulate(program, ["Go"], program.init))
     },
     valueOf,
     true
   )
 })
 
-// A fiber of the program that interrupts a command's or a subscription's fiber is no interruption by the run nor by
-// whoever runs it ("Guarantees", "Nothing ends in silence": only the run, and whoever runs it, interrupt them), so the
-// run and each tool die in its site, which the root of the fiber says (`rootedIn` in `shell.ts`): the interruption carries no
-// mark of the run's. The interrupter is detached, and tells `interrupted` once the fiber it interrupts has ended, so
-// that a defect would have been recorded by then.
-describe("a command or a subscription that a fiber of the program interrupts", () => {
-  type Row = Readonly<{ seen: number }>
-  const interruptingItself = Effect.fnUntraced(function*(interrupted: Deferred.Deferred<void>) {
-    const self = yield* Effect.fiber
-    yield* Effect.forkDetach(Fiber.interrupt(self).pipe(Effect.andThen(Deferred.succeed(interrupted, undefined))))
-    return yield* Effect.never
-  })
-  const commanding = (
-    interrupted: Deferred.Deferred<void>
-  ): Program<{ state: Row; model: number; message: "Go"; command: "Quit" }> => ({
+// The fates of a command, each given to the run, to `rehearse` and to `simulate`, which end with the same reasons. A
+// command has in a tool what it has in the run: a fiber of its own, which ends with it, and which only its `run` stops
+// (`runFirst` in `stage.ts`). Found by the review of the premises of 2 December 2026: a command of `rehearse` and of
+// `simulate` ran in the fiber of the scenario, which received what the program made of the command's fiber. So the
+// tool ended with an interruption beside the defect, and the scenario could not go on after it; an interrupter of a
+// command that had ended interrupted the scenario, or killed the next command with a false defect, where the run does
+// nothing. `Go` starts `First`, `Again` starts `Second`, and `Done` is counted.
+describe("the fates of a command, in the run and in each tool", () => {
+  type Fated = Program<{
+    state: Readonly<{ seen: number }>
+    model: number
+    message: "Go" | "Again" | "Done"
+    command: "First" | "Second"
+    commandServices: Scope.Scope
+  }>
+  const fated = (runCommand: Fated["runCommand"]): Fated => ({
     init: { state: { seen: 0 } },
-    update: () => (state) => ({ state, commands: ["Quit"] }),
-    runCommand: () => interruptingItself(interrupted),
+    update: (message) => ({ seen }) =>
+      message === "Go"
+        ? { state: { seen }, commands: ["First"] }
+        : message === "Again"
+        ? { state: { seen }, commands: ["Second"] }
+        : { state: { seen: seen + 1 } },
+    runCommand,
     subscriptions: () => [],
     makeModel: ({ seen }) => seen
   })
+  const done = Opt.some<"Done">("Done")
+  // What one play needs, made anew for each: the program's `runCommand`; for a command that shows no answer, a witness
+  // that it ran, which each play awaits, so that the run does not end before it; and, for a scenario that goes on once
+  // the commands of `Go` have answered, what it does before it sends `Done`.
+  type Play = Readonly<{ runCommand: Fated["runCommand"]; ran?: Effect.Effect<void>; between?: Effect.Effect<void> }>
+  // A fiber of the program, detached by the command it is given, that interrupts it once `fire` opens, and then
+  // opens `fired`.
+  const strayFrom = Effect.fnUntraced(function*(fire: Deferred.Deferred<void>, fired: Deferred.Deferred<void>) {
+    const self = yield* Effect.fiber
+    yield* Effect.forkDetach(
+      Deferred.await(fire).pipe(
+        Effect.andThen(Fiber.interrupt(self)),
+        Effect.andThen(Deferred.succeed(fired, undefined))
+      )
+    )
+  })
+  // Each fate: what one play needs, how many `Done` each play has applied as it ends where the program lives, the
+  // reasons that each play ends with, and why `simulate` cannot play it, where it cannot.
+  type Fate = Readonly<{ play: () => Play; seen?: number; reasons: ReadonlyArray<unknown>; unsimulated?: string }>
+  const fates: ReadonlyArray<readonly [string, Fate]> = [
+    ["answers", { play: () => ({ runCommand: () => Effect.succeed(done) }), seen: 1, reasons: [] }],
+    [
+      "answers nothing",
+      {
+        play: () => {
+          const ran = Deferred.makeUnsafe<void>()
+          return { runCommand: () => Effect.as(Deferred.succeed(ran, undefined), Opt.none()), ran: Deferred.await(ran) }
+        },
+        seen: 0,
+        reasons: []
+      }
+    ],
+    ["dies", { play: () => ({ runCommand: () => Effect.die(new Error("boom")) }), reasons: ["command"] }],
+    [
+      "dies as it releases",
+      {
+        play: () => ({
+          runCommand: () => Effect.addFinalizer(() => Effect.die(new Error("boom"))).pipe(Effect.as(done))
+        }),
+        reasons: ["command"]
+      }
+    ],
+    ["interrupts itself", { play: () => ({ runCommand: () => Effect.interrupt }), reasons: ["command"] }],
+    [
+      "another fiber of the program interrupts while it runs",
+      {
+        play: () => ({
+          runCommand: () =>
+            Effect.gen(function*() {
+              const self = yield* Effect.fiber
+              yield* Effect.forkDetach(Fiber.interrupt(self))
+              return yield* Effect.never
+            })
+        }),
+        reasons: ["command"]
+      }
+    ],
+    // The interrupter runs at once in the release of the command's scope, where nothing interrupts the fiber: the
+    // interruption lands once the scope has closed, which only the root of the fiber takes for a defect.
+    [
+      "another fiber of the program interrupts as it releases",
+      {
+        play: () => ({
+          runCommand: () =>
+            Effect.gen(function*() {
+              const self = yield* Effect.fiber
+              yield* Effect.addFinalizer(() =>
+                Effect.asVoid(Effect.forkDetach(Fiber.interrupt(self), { startImmediately: true }))
+              )
+              return done
+            })
+        }),
+        reasons: ["command"]
+      }
+    ],
+    // `First` leaves an interrupter of its own fiber, which `Second` lets go once `First` has ended, and waits for.
+    [
+      "has ended, as a fiber of the program interrupts it while the next one runs",
+      {
+        play: () => {
+          const fire = Deferred.makeUnsafe<void>()
+          const fired = Deferred.makeUnsafe<void>()
+          return {
+            runCommand: (command) =>
+              command === "First"
+                ? Effect.as(strayFrom(fire, fired), Opt.some<"Again">("Again"))
+                : Deferred.succeed(fire, undefined).pipe(Effect.andThen(Deferred.await(fired)), Effect.as(done))
+          }
+        },
+        seen: 1,
+        reasons: []
+      }
+    ],
+    // The scenario lets the interrupter go between two of its calls, and waits for it: no command runs then.
+    [
+      "has ended, as a fiber of the program interrupts it between two calls of the scenario",
+      {
+        play: () => {
+          const fire = Deferred.makeUnsafe<void>()
+          const fired = Deferred.makeUnsafe<void>()
+          return {
+            runCommand: () => Effect.as(strayFrom(fire, fired), done),
+            between: Deferred.succeed(fire, undefined).pipe(Effect.andThen(Deferred.await(fired)))
+          }
+        },
+        seen: 2,
+        reasons: [],
+        unsimulated: "plays no scenario, which would act between two calls"
+      }
+    ]
+  ]
+  // What a play ended with: its reasons, and how many `Done` it applied where it succeeded.
+  const endedAt = (exit: Exit.Exit<unknown, unknown>) => ({
+    reasons: reasonsOf(exit),
+    seen: Exit.isSuccess(exit) ? exit.value : undefined
+  })
+  // How many `Done` a model or a state shows, where it shows `count`.
+  const showing = (count: number) => (now: number) => now === count ? Opt.some(now) : Opt.none()
+  for (const [fate, { play, seen, reasons, unsimulated }] of fates) {
+    eachTool(
+      (tool) => `${tool}, on a command that ${fate}, ends with ${reasons.length === 0 ? "no defect" : "one, its own"}`,
+      {
+        // The run sends `Go`, then waits until it has applied all, or dies.
+        "the run": Effect.suspend(() => {
+          const { runCommand, ran, between } = play()
+          return drive(
+            fated(runCommand),
+            Effect.fnUntraced(function*(driver) {
+              yield* driver.send(() => Opt.some("Go"))
+              if (ran !== undefined) yield* ran
+              if (seen === undefined) return yield* driver.waitFor(() => Opt.none())
+              if (between === undefined) return yield* driver.waitFor(showing(seen))
+              yield* driver.waitFor(showing(seen - 1))
+              yield* between
+              yield* driver.send(() => done)
+              return yield* driver.waitFor(showing(seen))
+            })
+          )
+        }),
+        rehearse: Effect.suspend(() => {
+          const { runCommand, ran, between } = play()
+          return rehearse(
+            fated(runCommand),
+            Effect.fnUntraced(function*(rehearsal) {
+              yield* rehearsal.send(() => Opt.some("Go"))
+              yield* rehearsal.runAll
+              if (ran !== undefined) yield* ran
+              if (between !== undefined) {
+                yield* between
+                yield* rehearsal.send(() => done)
+              }
+              return (yield* rehearsal.state).seen
+            })
+          )
+        }),
+        simulate: unsimulated ?? Effect.suspend(() => {
+          const { runCommand, ran } = play()
+          return simulate(fated(runCommand), ["Go"], { state: { seen: 0 } }).pipe(
+            Effect.tap(() => ran ?? Effect.void),
+            Effect.map(({ state }) => state.seen)
+          )
+        })
+      },
+      endedAt,
+      { reasons, seen }
+    )
+  }
+})
+
+// A fiber of the program that interrupts a command's or a subscription's fiber is no interruption by the run nor by
+// whoever runs it ("Guarantees", "Nothing ends in silence": only the run, and whoever runs it, interrupt them), so the
+// run and each tool die in its site, which the root of the fiber says (`rootedIn` in `shell.ts`): the interruption
+// carries no mark of the run's.
+describe("a command or a subscription that a fiber of the program interrupts", () => {
+  type Row = Readonly<{ seen: number }>
   const diedIn = (exit: Exit.Exit<unknown, unknown>) => {
     const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
     return defect instanceof ProgramDefect ? defect.where : undefined
   }
-  const interruptedBy = <A, E>(tool: (interrupted: Deferred.Deferred<void>) => Effect.Effect<A, E>) =>
-    Effect.flatMap(Deferred.make<void>(), tool)
-
-  eachTool(
-    dies("in a command, on a command a fiber of the program interrupts"),
-    {
-      "the run": interruptedBy((interrupted) =>
-        drive(
-          commanding(interrupted),
-          (driver) => driver.send(() => Opt.some("Go")).pipe(Effect.andThen(Deferred.await(interrupted)))
-        )
-      ),
-      rehearse: interruptedBy((interrupted) =>
-        rehearse(
-          commanding(interrupted),
-          (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
-        )
-      ),
-      simulate: interruptedBy((interrupted) => simulate(commanding(interrupted), ["Go"], { state: { seen: 0 } }))
-    },
-    diedIn,
-    "command"
-  )
 
   // Found by the review of the testing tools of November 2026. The interrupter runs at once in the release of the
   // command's scope, where nothing interrupts the fiber: the interruption lands once the scope has closed, which only the
@@ -1362,7 +1501,7 @@ describe("a command or a subscription that a fiber of the program interrupts", (
     expect(diedIn(exit)).toBe("command")
   })
 
-  // The command runs in the fiber of the scenario, which the interruption ends: the answer is counted by `update`.
+  // An answer applied is counted by `update`.
   test(
     "rehearse fails with a defect, as the run dies, of a command a fiber of the program interrupts as it releases, and applies no answer, as the run applies none",
     async () => {
@@ -1407,42 +1546,10 @@ describe("a command or a subscription that a fiber of the program interrupts", (
     expect({ where: diedIn(exit), seen: app.model() }).toEqual({ where: "command", seen: 0 })
   })
 
-  // Found by the review of the premises of the testing tools of 2 December 2026. Since step 140 a command of `rehearse`
-  // and of `simulate` runs in the fiber of the scenario, so the interruption that a fiber of the program makes of the
-  // command's fiber is received by the scenario's, and Effect keeps it there: once the command's defect is recorded,
-  // the scenario is interrupted at its next step, and the tool ends with that interruption beside the defect. The run
-  // dies of the defect alone, and a scenario of `rehearse` goes on after a defect ("Rehearsal").
-  const reasonsOf = (exit: Exit.Exit<unknown, unknown>) =>
-    Exit.isFailure(exit)
-      ? exit.cause.reasons.map((reason) =>
-        Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect ? reason.defect.where : reason._tag
-      )
-      : []
-
-  test.failing(
-    "rehearse and simulate fail with what the run dies of, no interruption beside it, on a command a fiber of the program interrupts as it releases",
-    async () => {
-      const { app, run } = start(releasing)
-      app.dispatch("Go")
-      const ran = reasonsOf(await Effect.runPromiseExit(run))
-      const rehearsed = reasonsOf(
-        await Effect.runPromiseExit(
-          rehearse(
-            releasing,
-            (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
-          )
-        )
-      )
-      const simulated = reasonsOf(await Effect.runPromiseExit(simulate(releasing, ["Go"], { state: { seen: 0 } })))
-      expect({ ran, rehearsed, simulated }).toEqual({
-        ran: ["command"],
-        rehearsed: ["command"],
-        simulated: ["command"]
-      })
-    }
-  )
-
-  test.failing(
+  // Found by the review of the premises of the testing tools of 2 December 2026, as the scenario then received the
+  // interruption of the command's fiber ("the fates of a command, in the run and in each tool"). A scenario of
+  // `rehearse` goes on after a defect ("Rehearsal").
+  test(
     "rehearse: a scenario that catches the failure of a run whose command a fiber of the program interrupts goes on, as after any defect",
     async () => {
       let after: Opt.Option<number> = Opt.none()

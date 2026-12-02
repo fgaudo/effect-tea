@@ -600,7 +600,7 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
 
 /**
  * Makes a store, by plain code: what applies the messages of a program, with no effect and no job. For a testing tool
- * that plays a program in the fiber of its scenario, and performs itself what each step came to.
+ * whose scenario plays a program, and that performs itself what each step came to.
  */
 export const store = <State, Message, Command, K, Event = unknown>(
   config: Config<State, Message, Command, K, Event>
