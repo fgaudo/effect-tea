@@ -114,7 +114,8 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   each listener as snabbdom would. snabbdom's README says only that a listener gets its event: the rest is read in its
   source (`eventlisteners.js`, `thunk.js`). Its test, in `bridges/snabbdom-testing.test.ts`, draws trees of thunks,
   lists, comments and text with snabbdom, calls each listener by an event, and fails with a thunk drawn as its
-  function's node.
+  function's node. The thunk keeps its own selector, so snabbdom draws it for a root of another one, which
+  `messagesSentBy` refuses: a test beside it draws such a thunk with snabbdom.
 - **snabbdom keeps an element's listener in the field `listener` of its vnode, and a patch that changes the element's
   `on` reuses the listener it finds in that field of the vnode drawn before**: so the bridge to snabbdom gives a
   `thunk` that skipped its view the listener of the vnode it took (`listenerKept`), and the element's one listener

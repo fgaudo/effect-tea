@@ -25,9 +25,9 @@ version, and everything else, features included, the patch version.
   where the test wants its answer; one that forked a `send` or a `hear` calls it in line.
 - **Breaking**: `drive` takes no option of `start`: `onApplied` and `onIgnored` are gone from `DriveOptions`, which
   holds `patience` alone and takes no type argument. So no callback of a test wakes a scenario inside a step.
-  Upgrade: a test that hears each step starts the program with `start` and those options, and races its `run` with
-  what the test does, as the test of the example `bounce` does; `DriveOptions<State, Message>` becomes `DriveOptions`.
-  The compiler finds both.
+  Upgrade: a test that hears each step starts the program with `start` and those options, forks its `run`, and at its
+  end interrupts that fiber and reads its exit, as the test of the example `bounce` does;
+  `DriveOptions<State, Message>` becomes `DriveOptions`. The compiler finds both.
 - **Breaking**: `rehearse` runs no subscription, and `hearNext` is gone, with the last type parameter of `Rehearsal`,
   `SubscriptionServices`. `hear` applies its message at once to the key that `select` matches in the current state,
   where it waited for a key that had just appeared to start, and hears a key whose subscription has ended too.
@@ -54,6 +54,8 @@ version, and everything else, features included, the patch version.
 - A piece of `make` that the program's types do not name, as `update` with no `message`, and an option that a child
   does not take, as `there` in `child`, are refused as a property that does not exist: an editor no longer offers them.
 - `rehearse`: a defect stops the program at once, as it ends the run, and the call that met it fails with it.
+- `messagesSentBy` throws for a `thunk` whose selector is not the one of its view's root, as `thunk("section", …)` of
+  a view that draws a `ul`: snabbdom draws the thunk's element, without the root's tag, id and classes.
 - The effects of the first state, and of a message sent before `run`, start as those of every later state do, once the
   run's fiber of effects runs, and no longer on the stack of whoever forks `run`: the guide left that unspecified.
   Upgrade: a test that reads what a subscription or a command did on the line after it forks `run` awaits it first,

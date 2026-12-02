@@ -1,11 +1,9 @@
-import { forwardTo, InvariantDefect, reject, start } from "@fgaudo/effect-tea"
+import { InvariantDefect, reject } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
-import { applyAll, dispatchViolations, stateOf } from "@fgaudo/effect-tea/testing"
+import { applyAll, dispatchViolations, drive, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
@@ -261,30 +259,28 @@ describe("list", () => {
 
   // As it runs, with a `TestClock`: a user adds a stopwatch and starts it, and time moves on.
   test("a running stopwatch counts the seconds that pass", async () => {
-    let seconds = 0
-    const { app, run } = start(list)
-    const counted = Deferred.makeUnsafe<void>()
-    app.subscribe(() => {
-      seconds = app.model().stopwatches[0]?.model.seconds ?? 0
-      if (seconds >= 3) Deferred.doneUnsafe(counted, Exit.void)
-    })
-    // A dispatch applies its message before it returns, before the run starts too: the model read next has the
-    // stopwatch, and its subscription starts once the run does.
-    app.dispatch(app.model().add)
-    const [first] = app.model().stopwatches
-    if (first !== undefined) {
-      const watch = Opt.map(first.model.controls, (controls) => controls.watch)
-      if (Opt.isSome(watch) && watch.value._tag === "Stopped") {
-        forwardTo(app.dispatch, "Stopwatch", first.id)(watch.value.start)
-      }
-    }
-    await Effect.runPromise(
-      // The run is interrupted once three seconds have been counted.
-      Effect.raceFirst(run, Deferred.await(counted)).pipe(
-        // Time moves on until then, and the race ends with the run.
-        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow)))),
-        Effect.provide(TestClock.layer())
-      )
+    const seconds = await Effect.runPromise(
+      drive(
+        list,
+        Effect.fnUntraced(function*(driver) {
+          yield* driver.send((model) => Opt.some(model.add))
+          yield* driver.send(({ stopwatches: [first] }) =>
+            first === undefined
+              ? Opt.none()
+              : Opt.flatMap(
+                first.model.controls,
+                ({ watch }) => watch._tag === "Stopped" ? Opt.some(to(first.id, watch.start)) : Opt.none()
+              )
+          )
+          // Time moves on until three seconds have been counted: the wait ends the loop.
+          return yield* Effect.raceFirst(
+            driver.waitFor(({ stopwatches: [first] }) =>
+              Opt.filter(Opt.fromNullishOr(first?.model.seconds), (seconds) => seconds >= 3)
+            ),
+            Effect.forever(TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow)))
+          )
+        })
+      ).pipe(Effect.provide(TestClock.layer()))
     )
     expect(seconds).toBeGreaterThanOrEqual(3)
   })

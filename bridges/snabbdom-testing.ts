@@ -20,6 +20,8 @@ type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
  * - `reports` gives what the element and its event report beyond that, as the offset of a scroll or the point of a
  *   press. Without it, a handler that reads another field gets `undefined`.
  * - It returns the messages recorded, as the root of the program receives them.
+ * - It throws for a `thunk` whose selector is not the one of its view's root, as `thunk("section", …)` of a view
+ *   that draws a `ul.rows`: snabbdom would draw a `section`, without the root's tag, id and classes.
  *
  * A model holds what `update` accepts, which a test reads from the model itself. This checks that the view sends it.
  * Where the model holds a message without its values, the test draws one record of them, and gives it to its reader
@@ -73,10 +75,19 @@ export const messagesSentBy = <Model, Message>(
   }
   // A thunk is drawn as snabbdom draws it: the node its function gives lends the thunk its data, with the thunk's `fn`
   // and `args`, its children and its text, and the thunk keeps its own selector and key. Its listeners get the thunk.
+  // So snabbdom draws the thunk's selector for a root of another one, which no view means: it is refused here, since
+  // the listeners are the same either way.
   const drawn = (node: VNode): VNode => {
     const { fn, args } = node.data ?? {}
     if (typeof fn !== "function" || !Array.isArray(args)) return node
     const inner: VNode = (fn as (...args: ReadonlyArray<unknown>) => VNode)(...args)
+    if (inner.sel !== node.sel) {
+      throw new Error(
+        `messagesSentBy: a thunk of "${node.sel}" draws a view whose root is "${inner.sel}". snabbdom draws the `
+          + `thunk's element, without the tag, the id and the classes of the root: give the thunk "${inner.sel}", or `
+          + `the view a root of "${node.sel}"`
+      )
+    }
     return { ...node, data: { ...inner.data, fn, args }, children: inner.children, text: inner.text }
   }
   const visit = (vnode: VNode | string): void => {

@@ -94,13 +94,16 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   `react.test.ts` for React DOM, `views.test_jest.tsx` for React Native. A change of what both bridges draw is made to
   both: the shared suite checks it.
 - **The test** shows the testing tools, from the cheapest that proves the point: `applyAll` and `dispatchViolations`
-  always, then `simulate`, `rehearse` or `drive`. The candidates of tagged messages are a record with an entry for each
-  tag, checked with `satisfies { [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }` and
-  flattened, a parent's from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who
-  sends it. A new check of this kind is seen to fail on a model that shows what `update` rejects, and on a reader that
-  forgets a field. A check that needs a DOM goes into the bridges' tests: `bridge.test_suite.ts` for every bridge, the
-  bridge's own test for one renderer, `browser.test.ts` for what only a real browser shows. An element is compared with
-  `toBe`, never inside `toEqual`, which walks what React puts on an element, and the program through it.
+  always, then `simulate`, `rehearse` or `drive`. The program as it runs is tested with `drive`, which fails on a defect
+  that the run meets as it stops; a test that needs an option of `start` forks the run, interrupts it and reads its exit
+  (`bounce`), never `Effect.raceFirst(run, …)`, which drops that exit. The candidates of tagged messages are a record
+  with an entry for each tag, checked with
+  `satisfies { [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }` and flattened, a parent's
+  from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who sends it. A new check
+  of this kind is seen to fail on a model that shows what `update` rejects, and on a reader that forgets a field. A
+  check that needs a DOM goes into the bridges' tests: `bridge.test_suite.ts` for every bridge, the bridge's own test
+  for one renderer, `browser.test.ts` for what only a real browser shows. An element is compared with `toBe`, never
+  inside `toEqual`, which walks what React puts on an element, and the program through it.
 
 ## Run it
 

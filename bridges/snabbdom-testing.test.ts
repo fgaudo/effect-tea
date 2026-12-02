@@ -55,6 +55,17 @@ describe("messagesSentBy", () => {
     expect(messagesSentBy(seen, null)).toEqual(["outer function 1 true"])
   })
 
+  test("throws for a thunk whose selector is not the one of its view's root, with what to write instead", () => {
+    const rows = (dispatch: Dispatch<string>) => h("ul.rows", [h("li", { on: { click: () => dispatch("Tapped") } })])
+    const wrong: View<null, string> = (_, dispatch) => h("main", [thunk("section", "rows", rows, [dispatch])])
+    expect(() => messagesSentBy(wrong, null)).toThrow(
+      "a thunk of \"section\" draws a view whose root is \"ul.rows\". snabbdom draws the thunk's element, without the "
+        + "tag, the id and the classes of the root: give the thunk \"ul.rows\", or the view a root of \"section\""
+    )
+    const right: View<null, string> = (_, dispatch) => h("main", [thunk("ul.rows", "rows", rows, [dispatch])])
+    expect(messagesSentBy(right, null)).toEqual(["Tapped"])
+  })
+
   test("draws each thunk, and records the message of a child as the root of the program receives it", () => {
     expect(messagesSentBy(view, [1, 2]).slice(2)).toEqual([
       { _tag: "Row", id: 1, message: "Tapped" },
@@ -276,6 +287,13 @@ describe("snabbdom, as messagesSentBy rests on it", () => {
       patch(first, view(null, dispatch))
       expect(messagesSentBy(view, null)).toEqual(fire(sent))
     }))
+  })
+
+  test("snabbdom draws the element of a thunk's selector, without the tag and the classes of its view's root", () => {
+    const rows = () => h("ul.rows", [h("li")])
+    document.body.innerHTML = "<div id=\"app\"></div>"
+    init([])(document.querySelector("#app")!, h("main", [thunk("section", "rows", rows, [])]))
+    expect(document.querySelector("main")?.innerHTML).toBe("<section><li></li></section>")
   })
 })
 

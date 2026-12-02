@@ -1,13 +1,11 @@
 // The messages of the pages are built by the test: the parent's are `{ _tag: <page>, message }`.
-import { forwardTo, InvariantDefect, reject, start } from "@fgaudo/effect-tea"
+import { forwardTo, InvariantDefect, reject } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
-import { applyAll, dispatchViolations, simulate, stateOf } from "@fgaudo/effect-tea/testing"
+import { applyAll, dispatchViolations, drive, simulate, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as DateTime from "effect/DateTime"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import * as Exit from "effect/Exit"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
 import * as About from "./about.ts"
@@ -194,21 +192,32 @@ describe("pages", () => {
     expect(Opt.isSome(Opt.flatMap(state.children.About, (about) => about.state.maybeSaying))).toBe(true)
   })
 
-  // As it runs: a user opens About with the Clock's own message, through the Clock's dispatch, asked for at each new
-  // state, as a view asks for it each time it is drawn.
+  // As it runs: a user opens About with the Clock's own message, through the Clock's dispatch, asked for at each
+  // model, as a view asks for it each time it is drawn.
   test("a user opens About, and the Clock's dispatch is the same function every time it is asked for", async () => {
     const clockDispatches = new Set<unknown>()
-    const { app: handle, run } = start(app)
-    const opened = Deferred.makeUnsafe<void>()
-    handle.subscribe(() => {
-      const { page } = handle.model()
-      const clock = forwardTo(handle.dispatch, "Clock")
-      clockDispatches.add(clock)
-      if (page._tag === "Clock" && page.model.time !== "") clock(page.model.openAbout)
-      if (page._tag === "About" && Opt.isSome(page.model.saying)) Deferred.doneUnsafe(opened, Exit.void)
-    })
-    // The run is interrupted once About shows its saying.
-    await Effect.runPromise(Effect.raceFirst(run, Deferred.await(opened)).pipe(Effect.timeout("3 seconds")))
+    await Effect.runPromise(drive(
+      app,
+      Effect.fnUntraced(function*(driver) {
+        const clock = () => {
+          const dispatch = forwardTo(driver.dispatch, "Clock")
+          clockDispatches.add(dispatch)
+          return dispatch
+        }
+        const open = yield* driver.waitFor(({ page }) => {
+          const dispatch = clock()
+          return page._tag === "Clock" && page.model.time !== ""
+            ? Opt.some(() => dispatch(page.model.openAbout))
+            : Opt.none()
+        })
+        open()
+        yield* driver.waitFor(({ page }) => {
+          clock()
+          return page._tag === "About" ? page.model.saying : Opt.none()
+        })
+      }),
+      { patience: "3 seconds" }
+    ))
     expect(clockDispatches.size).toBe(1)
   })
 })

@@ -9,6 +9,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as fc from "fast-check"
@@ -271,8 +272,8 @@ describe("bounce", () => {
   // The program as it runs, with a screen whose frames come at the instants the test gives, and then never end, as a
   // screen's: the ball comes to rest as `update` alone brings it there. The loop runs ahead of the run, and sends the
   // part of a step after the last step of the flight: the run drops what it sent once the ball rests, so the next
-  // message `update` gets is the throw the test sends then. The test hears each step, so it starts the program itself
-  // and races its run: `drive` hears no step.
+  // message `update` gets is the throw the test sends then. The test hears each step, so it starts the program itself,
+  // and stops its run: `drive` hears no step.
   test("the screen's frames step the ball until it rests, and nothing the loop sent after reaches update", async () => {
     const applied: Array<Applied<State, Message>> = []
     const rested = Deferred.makeUnsafe<void>()
@@ -287,17 +288,24 @@ describe("bounce", () => {
     })
     const instants = Arr.makeBy(2 * flight(dropped).length, (i) => i * dt)
     const frames = Stream.concat(Stream.fromIterable(instants), Stream.never)
-    // The run is interrupted once `update` has seen the throw, sent as the button of the model of the resting ball.
+    // The run is interrupted once `update` has seen the throw, sent as the button of the model of the resting ball,
+    // and awaited: its exit holds a defect that it met as it stopped, which `Effect.raceFirst(run, …)` would drop.
     // Bounded only for a run that never gets there, which fails the test.
-    await Effect.runPromise(
-      Effect.raceFirst(
-        run,
-        Deferred.await(rested).pipe(
-          Effect.andThen(Effect.sync(() => app.dispatch(app.model().throw))),
-          Effect.andThen(Deferred.await(threw))
+    const exit = await Effect.runPromise(
+      Effect.gen(function*() {
+        const fiber = yield* Effect.forkChild(run)
+        yield* Effect.raceFirst(
+          Fiber.await(fiber),
+          Deferred.await(rested).pipe(
+            Effect.andThen(Effect.sync(() => app.dispatch(app.model().throw))),
+            Effect.andThen(Deferred.await(threw))
+          )
         )
-      ).pipe(Effect.timeout("2 seconds"), Effect.provideService(Screen, Screen.of({ frames })))
+        yield* Fiber.interrupt(fiber)
+        return yield* Fiber.await(fiber)
+      }).pipe(Effect.timeout("2 seconds"), Effect.provideService(Screen, Screen.of({ frames })))
     )
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
     const rest = applied.findIndex(({ after }) => !flying(after))
     expect(applied[rest]?.after).toEqual({ dt, height: 0, ball: Ball.Resting() })
     expect(applied[rest + 1]?.message._tag).toBe("ThrowClicked")

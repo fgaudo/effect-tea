@@ -178,7 +178,7 @@ type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<
  *   service that completes a `Deferred` when it is called, and await it in the scenario.
  * - To start from another state, give it the program with another `init`.
  * - It takes no option of `start`, and so hears no step. A test that hears each step starts the program with
- *   `start`, giving it `onApplied`, and races its `run`.
+ *   `start`, giving it `onApplied`, forks its `run`, and at its end interrupts that fiber and reads its exit.
  * - When the scenario ends, or when whoever runs `drive` interrupts it, `drive` interrupts the run and waits for it.
  *   It then fails, as the run dies, on a defect of what the program releases as it stops.
  * - A defect of the program fails `drive` with the `ProgramDefect` the run dies with. The defect comes first in the
