@@ -2967,27 +2967,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/drive.test.ts",
-        "the driver's dispatch, made by a wait that a step wakes, returns once onApplied has heard its message"
-      ]
-    ]
-  },
-  {
-    name: "a call of drive's scenario made during a step acts inside it",
-    file: "src/testing/drive.ts",
-    from: "  const outside: Effect.Effect<void> = Effect.callback<void>((resume) => owe(() => resume(Effect.void)))\n",
-    to: "  const outside: Effect.Effect<void> = Effect.void\n",
-    killedBy: [
-      [
-        "src/testing/contract.test.ts",
-        "send, made during the step, does what it does right after the outermost call"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "waitFor, made during the step, does what it does right after the outermost call"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "model, made during the step, does what it does right after the outermost call"
+        "the driver's dispatch, made by a wait that a step wakes, has applied its message when it returns"
       ]
     ]
   },
@@ -3030,10 +3010,9 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "drive goes on after a defect of the program until the scenario ends",
     file: "src/testing/drive.ts",
-    from:
-      "    startWith(program, options as RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>, deaths, began)",
+    from: "    startWith(program, { flags: (options as Readonly<{ flags?: unknown }>).flags }, deaths, began)",
     to:
-      "    startWith(\n      program,\n      options as RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>,\n      { ...deaths, died: Effect.never },\n      began\n    )",
+      "    startWith(\n      program,\n      { flags: (options as Readonly<{ flags?: unknown }>).flags },\n      { ...deaths, died: Effect.never },\n      began\n    )",
     killedBy: [
       ["src/testing/drive.test.ts", "a defect of the program fails the scenario"],
       [

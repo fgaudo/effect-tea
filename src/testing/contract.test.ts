@@ -19,10 +19,10 @@ import type * as Tracer from "effect/Tracer"
 import { ProgramDefect } from "../defect.ts"
 import type { Applied, Ignored } from "../engine.ts"
 import type { Program } from "../program.ts"
-import { start } from "../run.ts"
+import { type App, start } from "../run.ts"
 import { reject, type Update } from "../update.ts"
 import { applyAll } from "./apply-all.ts"
-import { drive, type Driver } from "./drive.ts"
+import { drive } from "./drive.ts"
 import { rehearse } from "./rehearse.ts"
 import { simulate } from "./simulate.ts"
 
@@ -84,19 +84,44 @@ const draftProgram = (
 
 const idle = ({ draft }: DraftModel) => draft.isSaving ? Opt.none() : Opt.some(draft)
 
-/** Runs `scenario` with `drive`, and returns what `onApplied` and `onIgnored` heard. */
+// Waits for a model that `select` maps to `Some`, the current one or a later one, as a listener reads them.
+const until = <Model, Message, A>(
+  app: App<Model, Message>,
+  select: (model: Model) => Opt.Option<A>
+): Effect.Effect<A> =>
+  Effect.callback<A>((resume) => {
+    const look = () => {
+      const found = select(app.model())
+      if (Opt.isNone(found)) return
+      stop()
+      resume(Effect.succeed(found.value))
+    }
+    const stop = app.subscribe(look)
+    look()
+    return Effect.sync(stop)
+  })
+
+// Sends the message that a model shows, the current one or a later one, as a control drawn from that model would.
+const sendFrom = <Model, Message>(app: App<Model, Message>, select: (model: Model) => Opt.Option<Message>) =>
+  Effect.flatMap(until(app, select), (message) => Effect.sync(() => app.dispatch(message)))
+
+/**
+ * Starts the program and races its run with `scenario`, given the handle, as the tests of the examples `list` and
+ * `pages` do, and returns what `onApplied` and `onIgnored` heard.
+ */
 const recorded = Effect.fnUntraced(function*<A>(
   program: ReturnType<typeof draftProgram>,
-  scenario: Parameters<typeof drive<Draft, DraftModel, Edit, Store, never, A>>[1],
+  scenario: (app: App<DraftModel, Edit>) => Effect.Effect<A>,
   // Told the count of the messages ignored so far, each time one is.
   told: (ignored: number) => undefined = () => undefined
 ) {
   const applied: Array<Applied<Draft, Edit, Store>> = []
   const ignored: Array<Ignored<Draft, Edit>> = []
-  const result = yield* drive(program, scenario, {
+  const { app, run } = start(program, {
     onApplied: (heard) => void applied.push(heard),
     onIgnored: (heard) => told(ignored.push(heard))
   })
+  const result = yield* Effect.raceFirst(run, scenario(app))
   return { result, applied, ignored }
 })
 
@@ -136,10 +161,10 @@ describe("the testing tools and the run, on the same program and inputs", () => 
     const { applied } = await Effect.runPromise(
       recorded(
         draftProgram(Effect.void, true),
-        Effect.fnUntraced(function*(driver) {
-          yield* driver.send(({ type }) => type("a"))
-          yield* driver.send(({ save }) => save)
-          yield* driver.waitFor(({ draft }) => draft.saved.length === 1 ? Opt.some(draft) : Opt.none())
+        Effect.fnUntraced(function*(app) {
+          yield* sendFrom(app, ({ type }) => type("a"))
+          yield* sendFrom(app, ({ save }) => save)
+          yield* until(app, ({ draft }) => draft.saved.length === 1 ? Opt.some(draft) : Opt.none())
         })
       )
     )
@@ -162,11 +187,11 @@ describe("the testing tools and the run, on the same program and inputs", () => 
     const simulation = await Effect.runPromise(simulate(program, steps.map(([message]) => message), program.init))
     const { result, applied } = await Effect.runPromise(recorded(
       program,
-      Effect.fnUntraced(function*(driver) {
+      Effect.fnUntraced(function*(app) {
         let last = empty
         for (const [message, done] of steps) {
-          yield* driver.send(() => Opt.some(message))
-          last = yield* driver.waitFor(({ draft }) => done(draft) ? Opt.some(draft) : Opt.none())
+          yield* Effect.sync(() => app.dispatch(message))
+          last = yield* until(app, ({ draft }) => done(draft) ? Opt.some(draft) : Opt.none())
         }
         return last
       })
@@ -195,12 +220,12 @@ describe("the testing tools and the run, on the same program and inputs", () => 
     const { result, ignored } = await Effect.runPromise(
       recorded(
         draftProgram(Deferred.await(answer), true),
-        Effect.fnUntraced(function*(driver) {
-          yield* driver.send(({ type }) => type("a"))
-          yield* driver.send(({ save }) => save)
-          yield* driver.waitFor(({ draft }) => draft.ticks === 1 ? Opt.some(draft) : Opt.none())
-          yield* driver.send(({ cancel }) => cancel)
-          const cancelled = yield* driver.waitFor(idle)
+        Effect.fnUntraced(function*(app) {
+          yield* sendFrom(app, ({ type }) => type("a"))
+          yield* sendFrom(app, ({ save }) => save)
+          yield* until(app, ({ draft }) => draft.ticks === 1 ? Opt.some(draft) : Opt.none())
+          yield* sendFrom(app, ({ cancel }) => cancel)
+          const cancelled = yield* until(app, idle)
           yield* Deferred.succeed(answer, undefined)
           // The late answer is ignored, so no model shows it: `onIgnored` tells. Bounded, so that a run that ignores
           // fewer than `rehearse` still ends.
@@ -441,14 +466,17 @@ describe("how a stopped subscription ends", () => {
 
   test("in the run, the message whose release dies is applied whole, with its commands", async () => {
     const applied: Array<unknown> = []
-    const exit = await Effect.runPromiseExit(drive(
-      noting,
-      (driver) => Effect.andThen(driver.send(() => Opt.some("Stop")), Effect.never),
-      {
-        onApplied: ({ message, after, commands }) => {
-          if (message === "Stop") applied.push({ after, commands })
-        }
+    const ticked = Deferred.makeUnsafe<void>()
+    const { app, run } = start(noting, {
+      onApplied: ({ message, after, commands }) => {
+        if (message === "Tick") Deferred.doneUnsafe(ticked, Exit.void)
+        else applied.push({ after, commands })
       }
+    })
+    // `Stop` once the subscription runs, so that it has something to release.
+    const exit = await Effect.runPromiseExit(Effect.raceFirst(
+      run,
+      Deferred.await(ticked).pipe(Effect.andThen(Effect.sync(() => app.dispatch("Stop"))), Effect.andThen(Effect.never))
     ))
     expect(reasonsOf(exit)).toEqual(["release"])
     expect(applied).toEqual([{ after: { listening: false }, commands: ["Note"] }])
@@ -1210,10 +1238,10 @@ describe("a defect of makeModel", () => {
     expect(diedIn(exit)).toBe("render")
   })
 
-  // `Go` starts `Note` and takes `ticks` away, on a state whose model throws: `drive` reads the model in its listener,
-  // on the stack of the step, and the run takes what a listener throws for a defect without raising it into the step,
-  // so the step goes on whole, until the end of the run stops its fiber of effects, which may come before its commands
-  // start.
+  // `Go` starts `Note` and takes `ticks` away, on a state whose model throws: a listener reads the model, as a renderer
+  // does, on the stack of the step, and the run takes what a listener throws for a defect without raising it into the
+  // step, so the step goes on whole, until the end of the run stops its fiber of effects, which may come before its
+  // commands start.
   const noting: Program<{ state: Count; model: number; message: "Go" | "Tick"; command: "Note"; key: "ticks" }> = {
     init: { state: { count: 0 } },
     update: (message) => ({ count }) =>
@@ -1229,14 +1257,18 @@ describe("a defect of makeModel", () => {
 
   test("in the run, the message whose model dies is applied whole, with its commands", async () => {
     const applied: Array<unknown> = []
-    const exit = await Effect.runPromiseExit(drive(
-      noting,
-      (driver) => Effect.andThen(driver.send(() => Opt.some("Go")), Effect.never),
-      {
-        onApplied: ({ message, after, commands }) => {
-          if (message === "Go") applied.push({ after, commands })
-        }
+    const ticked = Deferred.makeUnsafe<void>()
+    const { app, run } = start(noting, {
+      onApplied: ({ message, after, commands }) => {
+        if (message === "Tick") Deferred.doneUnsafe(ticked, Exit.void)
+        else applied.push({ after, commands })
       }
+    })
+    app.subscribe(() => void app.model())
+    // `Go` once the subscription runs, so that `Go` takes its key away.
+    const exit = await Effect.runPromiseExit(Effect.raceFirst(
+      run,
+      Deferred.await(ticked).pipe(Effect.andThen(Effect.sync(() => app.dispatch("Go"))), Effect.andThen(Effect.never))
     ))
     expect(reasons(exit)).toEqual(["render"])
     expect(applied).toEqual([{ after: { count: 1 }, commands: ["Note"] }])
@@ -2031,7 +2063,6 @@ describe("the program's effects, in a wake of the finally, under drive", () => {
   }
   const played = (woken: boolean) => {
     const [started, free] = [Deferred.makeUnsafe<void>(), Deferred.makeUnsafe<void>()]
-    const order: Array<string> = []
     return drive(
       saving,
       Effect.fnUntraced(function*(driver) {
@@ -2051,9 +2082,8 @@ describe("the program's effects, in a wake of the finally, under drive", () => {
         yield* Effect.sync(() => driver.dispatch("Poke"))
         if (!woken) Deferred.doneUnsafe(free, Exit.void)
         yield* Fiber.join(freeing)
-        return { saved: yield* Fiber.join(saved), now: yield* driver.model, order }
-      }),
-      { onApplied: ({ message }) => void order.push(message) }
+        return { saved: yield* Fiber.join(saved), now: yield* driver.model }
+      })
     ).pipe(
       Effect.provideService(Disk, {
         store: Deferred.done(started, Exit.void).pipe(Effect.andThen(Deferred.await(free)))
@@ -2063,57 +2093,8 @@ describe("the program's effects, in a wake of the finally, under drive", () => {
   test("a command freed by a wait that a step wakes answers as one freed right after the call returns", async () => {
     const [inWake, after] = [await Effect.runPromise(played(true)), await Effect.runPromise(played(false))]
     expect(inWake).toEqual(after)
-    expect(after.order).toEqual(["Save", "Poke", "Saved"])
+    expect(after.saved).toEqual({ saving: false, saved: 1, pokes: 1 })
   })
-})
-
-// A scenario of `drive` that an option of the test's wakes inside a step, as `examples/bounce/bounce.test.ts` awaits a
-// `Deferred` that its `onApplied` completes, and one woken once the dispatch that made the step has returned: each call
-// of the driver gives the same.
-describe("the scenario of drive, in a callback of a step", () => {
-  type Row = Readonly<{ count: number; went: boolean }>
-  type Message = "Up" | "Go"
-  const row: Program<{ state: Row; model: Row; message: Message }> = {
-    init: { state: { count: 0, went: false } },
-    update: (message) => (state) =>
-      message === "Up" ? { state: { ...state, count: state.count + 1 } } : { state: { ...state, went: true } },
-    subscriptions: () => [],
-    makeModel: (state) => state
-  }
-  type Call = (driver: Driver<Row, Message>, selected: Array<Row>) => Effect.Effect<unknown>
-  const calls: ReadonlyArray<readonly [string, Call]> = [
-    [
-      "send",
-      (driver, selected) =>
-        driver.send((model) => {
-          selected.push(model)
-          return Opt.some<Message>("Go")
-        }).pipe(Effect.andThen(driver.model))
-    ],
-    ["waitFor", (driver) => driver.waitFor((model) => Opt.some(model))],
-    ["model", (driver) => driver.model]
-  ]
-  const played = (call: Call, inStep: boolean) => {
-    const heard = Deferred.makeUnsafe<void>()
-    const selected: Array<Row> = []
-    return drive(
-      row,
-      Effect.fnUntraced(function*(driver) {
-        const waiting = yield* Effect.forkChild(Effect.andThen(Deferred.await(heard), call(driver, selected)), {
-          startImmediately: true
-        })
-        yield* Effect.sync(() => driver.dispatch("Up"))
-        if (!inStep) Deferred.doneUnsafe(heard, Exit.void)
-        return { gave: yield* Fiber.join(waiting), selected }
-      }),
-      { onApplied: ({ message }) => void (inStep && message === "Up" && Deferred.doneUnsafe(heard, Exit.void)) }
-    )
-  }
-  for (const [name, call] of calls) {
-    test(`${name}, made during the step, does what it does right after the outermost call`, async () => {
-      expect(await Effect.runPromise(played(call, true))).toEqual(await Effect.runPromise(played(call, false)))
-    })
-  }
 })
 
 // Whoever runs the program may interrupt it at any yield of the scheduler: the run, and each tool, holds its start and

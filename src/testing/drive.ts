@@ -11,7 +11,6 @@ import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
 import { endedWith } from "../core.ts"
 import type { Dispatch } from "../dispatch.ts"
-import type { RunOptions } from "../engine.ts"
 import type { FlagsOption, Program } from "../program.ts"
 import { type App, readEach, type Running, startWith } from "../run.ts"
 import { type Deaths, makeDeaths } from "../shell.ts"
@@ -42,7 +41,7 @@ export type Driver<Model, Message> = {
 }
 
 /**
- * The options of `drive`: those of `start`, and how long a wait lasts.
+ * The options of `drive`, beside `flags` for a program that has them: how long a wait lasts.
  *
  * @example
  * ```ts
@@ -51,7 +50,7 @@ export type Driver<Model, Message> = {
  *
  * @see The guide, "Testing tools".
  */
-export interface DriveOptions<State, Message, Command = unknown> extends RunOptions<State, Message, Command> {
+export interface DriveOptions {
   /**
    * How long a wait of the scenario lasts before it fails: 2 seconds by default, measured with the real clock, even
    * under Effect's `TestClock`.
@@ -79,8 +78,9 @@ type Place<Model> = Readonly<{
 // from the scenario's first step, and `init` has been called before it begins, as in `rehearse`. Told of every state,
 // `drive` reads the model of each one, in the listener, on whatever stack made the state, and wakes the waits only once
 // the call that applied it has returned, its step done, as the engine offers its jobs (`owe`): so a wait it wakes runs
-// outside the step, wherever Effect resumes it, and a `send` it makes is applied before it returns. A model that throws
-// is recorded once, in `'render'`, where it is read (`readEach`, as `rehearse` reads them).
+// outside the step, wherever Effect resumes it, and a `send` it makes is applied before it returns. Nothing else wakes
+// the scenario inside a step: `drive` takes no option that hears one. A model that throws is recorded once, in
+// `'render'`, where it is read (`readEach`, as `rehearse` reads them).
 const driven = <Model, Message, R>(
   starting: (deaths: Deaths, began: () => void) => Running<Model, Message, R>
 ) => {
@@ -134,9 +134,6 @@ const driven = <Model, Message, R>(
       if (!deaths.dead()) Deferred.doneUnsafe(running, Effect.void)
     }
   )
-  // A call of the scenario made during a step, on the stack of a fiber that an option of the test's woke, waits for
-  // the outermost call to return, and then does what it does right after it, as an end made during a step does.
-  const outside: Effect.Effect<void> = Effect.callback<void>((resume) => owe(() => resume(Effect.void)))
   const { first, unsubscribe } = readEach(app, (model) => {
     models.push(model)
     trim()
@@ -151,7 +148,7 @@ const driven = <Model, Message, R>(
     place,
     changed: () => changed
   }
-  return { deaths, began: Deferred.await(running), now, outside, run, unsubscribe }
+  return { deaths, began: Deferred.await(running), now, run, unsubscribe }
 }
 
 // The services that the run `startWith` gives needs, as `run.ts` says where it writes them.
@@ -164,7 +161,7 @@ type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<
  * Runs a program and plays a scenario on its models, as a user would.
  *
  * It takes the program to run, one without events; the scenario, what the user does through the {@link Driver} it is
- * given; and its options: `flags`, when the program has them, `patience`, and the options of `RunOptions`.
+ * given; and its options: `flags`, when the program has them, and `patience`.
  *
  * - It sends what the models show, through the run's dispatch. The program's subscriptions run.
  * - It is told of each new state, as a renderer is, and reads the model of each one. So a defect of `makeModel` fails
@@ -180,6 +177,8 @@ type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<
  * - A model shows neither that a command has started nor that a subscription has. To wait for one, give the program a
  *   service that completes a `Deferred` when it is called, and await it in the scenario.
  * - To start from another state, give it the program with another `init`.
+ * - It takes no option of `start`, and so hears no step. A test that hears each step starts the program with
+ *   `start`, giving it `onApplied`, and races its `run`.
  * - When the scenario ends, or when whoever runs `drive` interrupts it, `drive` interrupts the run and waits for it.
  *   It then fails, as the run dies, on a defect of what the program releases as it stops.
  * - A defect of the program fails `drive` with the `ProgramDefect` the run dies with. The defect comes first in the
@@ -230,17 +229,17 @@ export const drive = Effect.fnUntraced(function*<
     output: Output
   }>,
   scenario: (driver: Driver<Model, Message>) => Effect.Effect<A, E, R>,
-  ...[{ patience = "2 seconds", ...options } = {}]: [Flags] extends [never]
-    ? [options?: DriveOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>]
-    : [options: DriveOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>]
+  ...[{ patience = "2 seconds", ...options } = {}]: [Flags] extends [never] ? [options?: DriveOptions]
+    : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]
 ): Effect.fn.Return<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R> {
-  const { deaths, began, now, outside, run, unsubscribe } = driven<
+  const { deaths, began, now, run, unsubscribe } = driven<
     Model,
     Message,
     Needed<Command, CommandServices, Key, SubscriptionServices>
   >((deaths, began) =>
-    // The options keep the flags the parameter's type requires.
-    startWith(program, options as RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>, deaths, began)
+    // The flags alone, which the parameter's type requires where the program has them: no option of `start`, which
+    // would hear each step.
+    startWith(program, { flags: (options as Readonly<{ flags?: unknown }>).flags }, deaths, began)
   )
   // The first model `select` maps to `Some`, the current one or a later one, each read in order from the wait's place:
   // what the waits wait on is taken before the models are read, in one step, so that no state made in between is
@@ -275,19 +274,16 @@ export const drive = Effect.fnUntraced(function*<
     )
   }
   const driverOf = (now: Shown<Model, Message>): Driver<Model, Message> => ({
-    waitFor: (select) => Effect.andThen(outside, first(now, select)),
+    waitFor: (select) => first(now, select),
     // Selected and sent in one step, in the thunk that looks at the model, as a handler drawn from that model sends it:
     // sent once the wait has returned, past its race with the patience, it could find a later state.
-    send: (select) => Effect.andThen(outside, first(now, (model) => Opt.map(select(model), now.app.dispatch))),
-    model: Effect.andThen(
-      outside,
-      Effect.suspend(() => {
-        const dies = deaths.all()
-        return Arr.isReadonlyArrayNonEmpty(dies)
-          ? Effect.failCause(Cause.fromReasons<never>(dies))
-          : Effect.succeed(now.latest())
-      })
-    ),
+    send: (select) => first(now, (model) => Opt.map(select(model), now.app.dispatch)),
+    model: Effect.suspend(() => {
+      const dies = deaths.all()
+      return Arr.isReadonlyArrayNonEmpty(dies)
+        ? Effect.failCause(Cause.fromReasons<never>(dies))
+        : Effect.succeed(now.latest())
+    }),
     dispatch: now.app.dispatch
   })
   // Stopped and awaited however `drive` ends, interrupted by whoever runs it too: its exit holds what the program

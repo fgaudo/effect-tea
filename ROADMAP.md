@@ -78,39 +78,11 @@ behaviour that 0.10.0, 0.11.0 and 0.12.0 fix, some eleven of seventeen are of th
 a death or an interruption must cut. Step 140, done, took those waits away: `rehearse` and `simulate` play a program
 in the fiber of their scenario, and the bug of the second reading went with the wait that it was in, and with step
 139, which was to fix it. Steps 141 and 142 take away what else the bugs were in, in place of a wider net, and come
-before the release.
-
-### 141. Whether a scenario of `drive` may enter a step
-
-Opus 5.5, `high` (`change-engine`, `change-api`). Depends on nothing.
-
-`drive` takes the options of `start`, `onApplied` and `onIgnored`, and through them alone a scenario enters a step: a
-`Deferred` that an option completes wakes it there. That entry is the cell "the scenario of a testing tool, in a
-callback of a step" (`docs/invariants.md`, "Who may act, and when"), kept by `outside` in `testing/drive.ts` and by
-mutations whose killers rest on an open premise, a fiber resumed on the stack of whoever completes its `Deferred`, and
-0.11.0 fixed a bug in it. One example uses it, `examples/bounce/bounce.test.ts`, for two things: to wait for a step,
-and to record the steps applied.
-
-The step weighs `drive` with `flags` and `patience` alone, and decides. A test that hears each step would start the
-program with `start` and race its `run`, as the tests of `list` and `pages` do, and a scenario of `drive` would wait
-for a model (`waitFor`). The weighing is the test of `bounce` written both ways. Taken, the cell has no entry,
-`outside` and its mutations go, and the changelog has a `**Breaking**` entry. Not taken, where that test shows that a
-test of the guide needs a driver and what the options hear together, it is an entry of `docs/rejected.md` with that
-test as its reason, and nothing else changes.
-
-Since step 140 the scenario of a rehearsal enters the engine between two tasks and at a yield alone, so the other cells
-of the row of the scenario of a testing tool are `drive`'s (`docs/invariants.md`, "Who may act, and when"): taken, the
-cell of a callback of a step and that of a wake of the `finally` have no entry. `owe` of the engine is given to `drive`
-alone, through `startWith`, for `outside`: it goes from what `startWith` gives where `outside` goes, and stays the
-engine's own for the mark of an end and the wake of a death.
-
-Done when: the options go, with the doc comments of `drive` and of `DriveOptions`, "Testing tools" and "Testing" where
-they name them, `docs/invariants.md` and `docs/premises.md` (the killers of its first premise), and the checks of
-`change-engine` and of `change-api` pass; or the entry of `docs/rejected.md` is written.
+before the release. Step 141, done, took the options of `start` from `drive`, so that no scenario enters a step.
 
 ### 142. No test holds what the guide leaves unspecified of an interruption or of several releases
 
-Opus 5.5, `high` (`change-engine`). Depends on step 141.
+Opus 5.5, `high` (`change-engine`). Depends on nothing.
 
 `docs/premises.md` lists two parts of premises as open that hold no promise: that a fiber keeps an interruption of its
 own beside those it received, and what `Scope.close` dies of where several of its finalizers died. By its rule a

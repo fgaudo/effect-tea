@@ -23,6 +23,11 @@ version, and everything else, features included, the patch version.
   another, and a `run` runs its command in the scenario's fiber, until its answer is applied.
   Upgrade: a scenario that forked `rehearsal.run(…)` to hold a command leaves the command pending instead, and runs it
   where the test wants its answer; one that forked a `send` or a `hear` calls it in line.
+- **Breaking**: `drive` takes no option of `start`: `onApplied` and `onIgnored` are gone from `DriveOptions`, which
+  holds `patience` alone and takes no type argument. So no callback of a test wakes a scenario inside a step.
+  Upgrade: a test that hears each step starts the program with `start` and those options, and races its `run` with
+  what the test does, as the test of the example `bounce` does; `DriveOptions<State, Message>` becomes `DriveOptions`.
+  The compiler finds both.
 - **Breaking**: `rehearse` runs no subscription, and `hearNext` is gone, with the last type parameter of `Rehearsal`,
   `SubscriptionServices`. `hear` applies its message at once to the key that `select` matches in the current state,
   where it waited for a key that had just appeared to start, and hears a key whose subscription has ended too.

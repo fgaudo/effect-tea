@@ -390,14 +390,12 @@ describe("drive", () => {
       listen: () => Channel.mapDone(Channel.succeed<"Late" | "Tick">("Late"), (): "Late" | "Tick" => "Tick"),
       makeModel: ({ count }) => count
     }
-    const ignored: Array<unknown> = []
+    // `Late` comes first, and the run goes on to `Tick`: rejected, it failed nothing.
     const count = await Effect.runPromise(drive(
       ticking,
-      (driver) => driver.waitFor((count) => count === 1 ? Opt.some(count) : Opt.none()),
-      { onIgnored: ({ message, origin }) => void ignored.push([message, origin._tag]) }
+      (driver) => driver.waitFor((count) => count === 1 ? Opt.some(count) : Opt.none())
     ))
     expect(count).toBe(1)
-    expect(ignored).toEqual([["Late", "Subscription"]])
   })
 
   test("a program whose commands acquire needs no scope: each command has its own", async () => {
@@ -644,18 +642,15 @@ describe("drive's model and dispatch", () => {
   })
 
   test("dispatch is the run's own from the scenario's first step: a message the state has moved past is ignored", async () => {
-    const ignored: Array<Counted> = []
     const count = await Effect.runPromise(drive(
       counter,
       Effect.fnUntraced(function*(driver) {
         yield* Effect.sync(() => driver.dispatch("Up"))
         yield* Effect.sync(() => driver.dispatch("Up"))
         return (yield* driver.model).count
-      }),
-      { onIgnored: ({ message }) => void ignored.push(message) }
+      })
     ))
     expect(count).toBe(1)
-    expect(ignored).toEqual(["Up"])
   })
 
   test("after a defect of the program, model fails with it", async () => {
@@ -706,31 +701,23 @@ describe("drive's send, made by a wait that a step wakes", () => {
   })
 
   // The driver's dispatch waits for nothing, as the run's does: woken inside the step, it would send during it, and
-  // return before `onApplied` has heard its message.
-  test("the driver's dispatch, made by a wait that a step wakes, returns once onApplied has heard its message", async () => {
-    const heard: Array<"Up" | "Go"> = []
-    const seen = await Effect.runPromise(drive(
+  // return before its message is applied.
+  test("the driver's dispatch, made by a wait that a step wakes, has applied its message when it returns", async () => {
+    const after = await Effect.runPromise(drive(
       row,
       Effect.fnUntraced(function*(driver) {
         const waiting = yield* Effect.forkChild(
           driver.waitFor(({ count }) => count === 1 ? Opt.some(count) : Opt.none()).pipe(
-            Effect.andThen(Effect.sync(() => {
-              driver.dispatch("Go")
-              return [...heard]
-            }))
+            Effect.andThen(Effect.sync(() => driver.dispatch("Go"))),
+            Effect.andThen(driver.model)
           ),
           { startImmediately: true }
         )
         yield* Effect.sync(() => driver.dispatch("Up"))
         return yield* Fiber.join(waiting)
-      }),
-      {
-        onApplied: ({ message }) => {
-          heard.push(message)
-        }
-      }
+      })
     ))
-    expect(seen).toEqual(["Up", "Go"])
+    expect(after).toEqual({ count: 1, went: true })
   })
 })
 

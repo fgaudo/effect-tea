@@ -20,15 +20,6 @@ type AnyProgram = {
 };
 
 // @public
-type Applied<State, Message, Command = never> = {
-    readonly message: Message;
-    readonly origin: Origin;
-    readonly before: State;
-    readonly after: State;
-    readonly commands: ReadonlyArray<Command>;
-};
-
-// @public
 export const applyAll: <State, Message, Command, Event>(update: Update<State, Message, Command, Event>, messages: ReadonlyArray<NoInfer<Message>>, from: NoInfer<State>) => Folded<State, Command, Event>;
 
 // @public (undocumented)
@@ -67,10 +58,10 @@ export const drive: <State, Model, Message, Command = never, CommandServices = n
     key: Key;
     external: External;
     output: Output;
-}>, scenario: (driver: Driver<Model, Message>) => Effect.Effect<A, E, R>, ...args: [Flags] extends [never] ? [options?: DriveOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>] : [options: DriveOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R | Needed<Command, CommandServices, Key, SubscriptionServices>>;
+}>, scenario: (driver: Driver<Model, Message>) => Effect.Effect<A, E, R>, ...args: [Flags] extends [never] ? [options?: DriveOptions] : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R | Needed<Command, CommandServices, Key, SubscriptionServices>>;
 
 // @public
-export interface DriveOptions<State, Message, Command = unknown> extends RunOptions<State, Message, Command> {
+export interface DriveOptions {
     readonly patience?: Duration.Input;
 }
 
@@ -104,13 +95,6 @@ type Folded<State, Command, Event, Tell = never> = {
 };
 
 // @public
-type Ignored<State, Message> = {
-    readonly message: Message;
-    readonly origin: Origin;
-    readonly state: State;
-};
-
-// @public
 type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, Command> : (flags: Flags) => Step<State, Command>;
 
 // @public
@@ -137,16 +121,6 @@ type Listened<P, T> = P extends {
 
 // @public (undocumented)
 type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<([Command] extends [never] ? never : CommandServices) | ([Key] extends [never] ? never : SubscriptionServices), Scope.Scope>;
-
-// @public
-type Origin = {
-    readonly _tag: "Dispatch";
-} | {
-    readonly _tag: "Command";
-} | {
-    readonly _tag: "Subscription";
-    readonly key: unknown;
-};
 
 // @public
 type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">>;
@@ -200,12 +174,6 @@ type Rejected = typeof reject;
 
 // @public
 type RunCommand<Command, Message, R = never> = (command: Command) => Execution<Message, R>;
-
-// @public
-interface RunOptions<State, Message, Command = unknown> {
-    readonly onApplied?: (applied: Applied<State, Message, Command>) => undefined;
-    readonly onIgnored?: (ignored: Ignored<State, Message>) => undefined;
-}
 
 // @public (undocumented)
 type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never> = {

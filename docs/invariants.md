@@ -286,11 +286,9 @@ Three entries act at once instead:
   wakes as the call returns: a fiber that the register's own `died` resumes inside the step only owes its resumption
   (`outside`).
 
-A tool that plays a program owes the same of its own entries: a call of a scenario made during a step does what it
-does right after the outermost call. `rehearse` and `simulate` give a scenario no way into a step: they take no
-option, and the one listener of a rehearsal only reads a model. `drive` does, through the options it takes: a call of
-its driver made during a step waits for the outermost call to return, as an end does (`outside` in `drive.ts`, over
-`owe`), and then acts.
+A tool that plays a program gives its scenario no way into a step: no tool takes an option that hears one, and the one
+listener of a tool reads a model, and in `drive` owes the wake of its waits as the outermost call returns (`owe`). So a
+call that a wait makes acts there, as one made right after the call.
 
 ### Who may act, and when
 
@@ -320,7 +318,7 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
 | The program's effects          | the search                     | the search                                      | `contract.test.ts` | unspecified: no page shows it | `start.test.ts`, `contract.test.ts`                | the search, `run.test.ts`, `contract.test.ts` |
 | The renderer                   | the search, the bridges' suite | the search                                      | no entry           | the search, `engine.test.ts`  | no entry                                           | the search, `engine.test.ts`, `run.test.ts`   |
 | Whoever runs the program       | the search, `start.test.ts`    | the sweep as the run begins, the search past it | `engine.test.ts`   | the search, `start.test.ts`   | `engine.test.ts`, `start.test.ts`, `drive.test.ts` | `contract.test.ts`                            |
-| The scenario of a testing tool | each tool's tests              | the sweep, each tool's tests                    | `drive.test.ts`    | `contract.test.ts`            | `drive.test.ts`                                    | `contract.test.ts`                            |
+| The scenario of a testing tool | each tool's tests              | the sweep, each tool's tests                    | `drive.test.ts`    | no entry                      | `drive.test.ts`                                    | `contract.test.ts`                            |
 
 - **The program's effects** are a command, a subscription and what they release: they send an answer, a message or an
   end value, die, interrupt themselves, and end.
@@ -379,7 +377,8 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
 - **The scenario of a testing tool** is the calls of a `Driver` or of a `Rehearsal`, and whoever runs the tool, who
   may interrupt it. The fiber of its scenario plays a rehearsal, so its calls come one after another, each whole as it
   returns: a call from another fiber, and a call interrupted, are unspecified ("Rehearsal"), and a rehearsal has an
-  entry only between two tasks and at a yield. The other cells are `drive`'s.
+  entry only between two tasks and at a yield. The other cells are `drive`'s, but a callback of a step, where no tool
+  has an entry.
   - Between two tasks, each tool's tests and `contract.test.ts` make their calls one after another.
   - At a yield, the sweep interrupts `drive`, `rehearse` and `simulate` as they begin, a simulation while its command
     holds what it acquired, and `rehearse.test.ts` and `simulate.test.ts` interrupt a tool while a command runs
@@ -388,9 +387,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - In a job, a scenario of `drive` begins, in the one that the tool asks for once the jobs of the first state are done
     (`began`), and goes on as a subscription that starts completes what it waits for (`drive.test.ts`, "a wait that
     ends once a model shows a step does not wait for the step's commands, which start after it").
-  - In a callback of a step, a scenario of `drive` acts where an option of the test's wakes it, as
-    `examples/bounce/bounce.test.ts` awaits a `Deferred` that its `onApplied` completes: each call of its driver does
-    what it does right after the outermost call (`contract.test.ts`, "the scenario of drive, in a callback of a step").
+  - In a callback of a step it has no entry: `drive` takes no option, and its listener only reads a model. A test
+    that hears each step starts the program and races its run, as `examples/bounce/bounce.test.ts` does: that is
+    whoever runs the program.
   - In a wake of the `finally`, the waits of `drive` go on as the return of the call wakes them (`drive.test.ts`,
     "drive's send, made by a wait that a step wakes").
   - During the end, a fiber of the test's calls once `drive` has ended (`contract.test.ts`, "a fiber of the test's that

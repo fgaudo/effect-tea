@@ -95,7 +95,7 @@ export type Ignored<State, Message> = {
 /**
  * The options of a run: what hears each message.
  *
- * `start` and `drive` take them.
+ * `start` takes them, and so does the `Host` of the bridge to React.
  *
  * @example
  * ```ts

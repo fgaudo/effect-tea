@@ -1,4 +1,4 @@
-import { type Applied, InvariantDefect, ProgramDefect } from "@fgaudo/effect-tea"
+import { type Applied, InvariantDefect, ProgramDefect, start } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
@@ -30,7 +30,8 @@ import { view } from "./view.ts"
 
 const dt = 1000 / 60
 
-const start = bounce.init({ dt }).state
+// The first state: the ball dropped from the top.
+const dropped = bounce.init({ dt }).state
 
 const stepped: Message = { _tag: "Stepped" }
 const thrown: Message = { _tag: "ThrowClicked" }
@@ -96,7 +97,7 @@ describe("bounce", () => {
   // `update` alone: the rules, without running anything. The steps carry no time, so a flight is a list of them.
   describe("update", () => {
     test("a dropped ball bounces lower each time, and comes to rest on the floor", () => {
-      const states = flight(start)
+      const states = flight(dropped)
       const last = states[states.length - 1]
       expect(last).toEqual({ dt, height: 0, ball: Ball.Resting() })
       // The highest point between two bounces, each lower than the one before.
@@ -119,11 +120,11 @@ describe("bounce", () => {
     })
 
     test("a throw in flight changes the velocity alone", () => {
-      const before = applyAll(update, [stepped, stepped, advanced(0.5)], start).state
+      const before = applyAll(update, [stepped, stepped, advanced(0.5)], dropped).state
       const { state } = applyAll(update, [thrown], before)
       expect(state).toEqual({
         ...before,
-        ball: Ball.Flying({ velocity: toTheTop(before.height), previous: flight(start)[1]?.height ?? 0, alpha: 0.5 })
+        ball: Ball.Flying({ velocity: toTheTop(before.height), previous: flight(dropped)[1]?.height ?? 0, alpha: 0.5 })
       })
     })
 
@@ -270,41 +271,39 @@ describe("bounce", () => {
   // The program as it runs, with a screen whose frames come at the instants the test gives, and then never end, as a
   // screen's: the ball comes to rest as `update` alone brings it there. The loop runs ahead of the run, and sends the
   // part of a step after the last step of the flight: the run drops what it sent once the ball rests, so the next
-  // message `update` gets is the throw the test sends then.
+  // message `update` gets is the throw the test sends then. The test hears each step, so it starts the program itself
+  // and races its run: `drive` hears no step.
   test("the screen's frames step the ball until it rests, and nothing the loop sent after reaches update", async () => {
     const applied: Array<Applied<State, Message>> = []
-    const result = await Effect.runPromise(
-      Effect.gen(function*() {
-        const rested = yield* Deferred.make<void>()
-        const threw = yield* Deferred.make<void>()
-        const onApplied = (heard: Applied<State, Message>): undefined => {
-          applied.push(heard)
-          if (heard.message._tag === "ThrowClicked") Deferred.doneUnsafe(threw, Exit.void)
-          else if (!flying(heard.after)) Deferred.doneUnsafe(rested, Exit.void)
-        }
-        const instants = Arr.makeBy(2 * flight(start).length, (i) => i * dt)
-        const frames = Stream.concat(Stream.fromIterable(instants), Stream.never)
-        // Bounded only for a run that never gets there, which fails the test.
-        const awaited = (deferred: Deferred.Deferred<void>) =>
-          Deferred.await(deferred).pipe(Effect.timeout("2 seconds"))
-        return yield* drive(
-          bounce,
-          Effect.fnUntraced(function*(driver) {
-            yield* awaited(rested)
-            yield* driver.send((model) => Opt.some(model.throw))
-            yield* awaited(threw)
-          }),
-          { flags: { dt }, onApplied }
-        ).pipe(Effect.provideService(Screen, Screen.of({ frames })))
-      })
+    const rested = Deferred.makeUnsafe<void>()
+    const threw = Deferred.makeUnsafe<void>()
+    const { app, run } = start(bounce, {
+      flags: { dt },
+      onApplied: (heard) => {
+        applied.push(heard)
+        if (heard.message._tag === "ThrowClicked") Deferred.doneUnsafe(threw, Exit.void)
+        else if (!flying(heard.after)) Deferred.doneUnsafe(rested, Exit.void)
+      }
+    })
+    const instants = Arr.makeBy(2 * flight(dropped).length, (i) => i * dt)
+    const frames = Stream.concat(Stream.fromIterable(instants), Stream.never)
+    // The run is interrupted once `update` has seen the throw, sent as the button of the model of the resting ball.
+    // Bounded only for a run that never gets there, which fails the test.
+    await Effect.runPromise(
+      Effect.raceFirst(
+        run,
+        Deferred.await(rested).pipe(
+          Effect.andThen(Effect.sync(() => app.dispatch(app.model().throw))),
+          Effect.andThen(Deferred.await(threw))
+        )
+      ).pipe(Effect.timeout("2 seconds"), Effect.provideService(Screen, Screen.of({ frames })))
     )
-    expect(result).toBeUndefined()
     const rest = applied.findIndex(({ after }) => !flying(after))
     expect(applied[rest]?.after).toEqual({ dt, height: 0, ball: Ball.Resting() })
     expect(applied[rest + 1]?.message._tag).toBe("ThrowClicked")
     // The flight is the one of `update` alone: the steps of the run, and the parts between them, give the same states.
     expect(applied.slice(0, rest + 1).filter(({ message }) => message._tag === "Stepped").map(({ after }) => after))
-      .toEqual(flight(start).slice(1))
+      .toEqual(flight(dropped).slice(1))
   })
 
   // A screen's frames never end: frames that end while the ball flies are a broken `Screen`, and the run dies, with the
