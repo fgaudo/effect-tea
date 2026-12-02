@@ -4,7 +4,8 @@
 // its subscriptions stopped and started and its commands started, is a job for one fiber of effects, which takes the
 // jobs in the order of the states. A step that does none of these makes no job. The engine is made by plain code
 // (`build`), and its effects start once `effects` runs: until then a message is applied all the same, and its job
-// waits.
+// waits. The half that applies messages is a store (`store`), which a testing tool that plays a program makes alone:
+// it performs what each step came to itself, and the store keeps no job.
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -19,7 +20,7 @@ import type { RunCommand } from "./command.ts"
 import * as Core from "./core.ts"
 import type { DefectSite } from "./defect.ts"
 import { describeByTag } from "./log.ts"
-import { commandFiber, type Deaths, rootedIn, startFiber, stopping, withExternalSpan } from "./shell.ts"
+import { commandFiber, type Deaths, startFiber, stopping, withExternalSpan } from "./shell.ts"
 import type { Listen, Subscriptions } from "./subscription.ts"
 import type { Step, Update } from "./update.ts"
 
@@ -170,11 +171,11 @@ type Job<Command, K> = Readonly<{
 }>
 
 /**
- * The engine applies each message as it is sent, and leaves the effects of its steps to a fiber that `effects` starts.
- * It is made by plain code, outside any fiber: `init`'s step, the first state and its keys. Until `effects` runs, a
- * message is applied all the same, and the jobs wait.
+ * The half of an engine that applies messages: its state, its keys and its listeners, made by plain code, outside any
+ * fiber, from `init`'s step. It runs no effect and keeps no job: whoever makes one alone, a testing tool that plays a
+ * program, performs what each step came to (`send`).
  */
-export interface Engine<State, Message, R = never, K = never, Command = unknown, Event = unknown> {
+export interface Store<State, Message, K = never, Command = unknown, Event = unknown> {
   /** The current state: the one the last message applied made, at once. */
   readonly current: () => State
   /**
@@ -190,6 +191,25 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
    */
   readonly dispatch: (message: Message) => void
   /**
+   * Applies a message at once, as `source` sends it, as `dispatch` applies one of a dispatch, and returns what it came
+   * to, once its step is done: nothing where it waits behind a step under way, where the engine no longer applies, its
+   * end marked or a defect recorded, or where a defect stopped its step. The step of a message sent meanwhile is
+   * applied before it returns, and told to nobody.
+   */
+  readonly send: (message: Message, source: Core.Source<K>) => Opt.Option<Core.Arrived<State, Command, Event>>
+  /** The keys of the current state, each with its start. */
+  readonly active: () => Core.Active<K>
+}
+
+/**
+ * The engine applies each message as it is sent, as a store does, and leaves the effects of its steps to a fiber that
+ * `effects` starts. It is made by plain code, outside any fiber: `init`'s step, the first state and its keys. Until
+ * `effects` runs, a message is applied all the same, and the jobs wait.
+ */
+export interface Engine<State, Message, R = never, K = never, Command = unknown, Event = unknown>
+  extends Store<State, Message, K, Command, Event>
+{
+  /**
    * Starts the effects in the scope it is run in: it forks the fiber of effects, which does every job, those that
    * waited first, in the order of the states. The scope's end stops the engine, interrupts its fibers and waits for
    * them, whose defects are in the register. Run once, by `run`, and by the tests of the engine (`make`).
@@ -201,26 +221,17 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
    */
   readonly died: Effect.Effect<void>
   /**
-   * Runs the engine, and ends it: how the run and each testing tool that plays a program do both, so that a tool ends
-   * as the run ends. Called in a region nothing interrupts, whose `restore` it is given: the effects are started and a
-   * death is awaited, both where `restore` lets whoever runs the engine interrupt it. However that ends, of a death or
-   * of an interruption, the end follows: the mark, the fiber of effects stopped, then every other fiber at once, their
-   * releases awaited. It gives what the effects ended with, an interruption or nothing, since what the fibers died of
-   * is in the register. Run once. Whoever must know when the first jobs are done asks `after` before it runs.
+   * Runs the engine, and ends it. Called in a region nothing interrupts, whose `restore` it is given: the effects are
+   * started and a death is awaited, both where `restore` lets whoever runs the engine interrupt it. However that ends,
+   * of a death or of an interruption, the end follows: the mark, the fiber of effects stopped, then every other fiber
+   * at once, their releases awaited. It gives what the effects ended with, an interruption or nothing, since what the
+   * fibers died of is in the register. Run once. Whoever must know when the first jobs are done asks `after` before it
+   * runs.
    */
   readonly run: (
     restore: <A, E, R1>(effect: Effect.Effect<A, E, R1>) => Effect.Effect<A, E, R1>
   ) => Effect.Effect<Exit.Exit<void>, never, Exclude<R, Scope.Scope>>
-  // What a testing tool is given, and the run does not use.
-  /**
-   * Applies a message at once, as `source` sends it, as `dispatch` applies one of a dispatch, and returns what it came
-   * to, once its step is done: nothing where it waits behind a step under way, where the engine no longer applies, its
-   * end marked or a defect recorded, or where a defect stopped its step. The step of a message sent meanwhile is
-   * applied before it returns, and told to nobody.
-   */
-  readonly send: (message: Message, source: Core.Source<K>) => Opt.Option<Core.Arrived<State, Command, Event>>
-  /** The keys of the current state, each with its start. */
-  readonly active: () => Core.Active<K>
+  // What `drive` is given, through `startWith`, and the run does not use.
   /**
    * A job that only tells: the fiber of effects calls `done` once it has done every job before it. Asked in a step, it
    * comes after that step's job where a listener asks it, and before where `update` or an option does, and waits until
@@ -229,17 +240,10 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
   readonly after: (done: () => void) => void
   /**
    * Calls `owed` once no step is under way: at once outside a step, and otherwise as the outermost call returns, once
-   * its steps are done, after what it owed before. Where a testing tool wakes what waits on a step, so that nothing it
-   * wakes acts inside a step. `owed` throws nothing.
+   * its steps are done, after what it owed before. Where `drive` wakes what waits on a step, so that nothing it wakes
+   * acts inside a step. `owed` throws nothing.
    */
   readonly owe: (owed: () => void) => void
-  /**
-   * Marks the end, as the end of the engine does first: from then on nothing sent is applied. Asked during a step, it
-   * is marked as the outermost call returns (`owe`). `marked` is called in the thunk that marks it, and throws nothing.
-   */
-  readonly end: (marked?: () => void) => Effect.Effect<void>
-  /** Whether the end is marked. */
-  readonly ended: () => boolean
 }
 
 /**
@@ -270,15 +274,11 @@ export const recordThrown = (
   return reason !== undefined && Cause.isDieReason(reason) ? reason.defect : thrown
 }
 
-type Config<State, Message, Command, R, K, Event = unknown> =
+/** What a store is made of: the pure pieces of a program, the register, and the options that hear each message. */
+export type Config<State, Message, Command, K, Event = unknown> =
   & Readonly<{
     /** Where the fibers of the run, and the thunk, record what they die of, shared with whoever runs the engine. */
     deaths: Deaths
-  }>
-  & Parts<State, Message, Command, R, K, Event>
-
-type Parts<State, Message, Command, R, K, Event = unknown> =
-  & Readonly<{
     /**
      * The defects a listener may throw that are the renderer's already, recorded in `'render'` where they were thrown,
      * and taken as they are: those of a model, which `start` records where it is read. By default, none.
@@ -288,77 +288,25 @@ type Parts<State, Message, Command, R, K, Event = unknown> =
     update: Update<State, Message, Command, Event>
     subscriptions: Subscriptions<State, K>
   }>
-  & Told
-  & Fibers<Message, Command, R, K>
   & RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>
-
-/** What a testing tool is told of the end. The run is told nothing. */
-export type Told = Readonly<{
-  /**
-   * Told by the end once it has stopped the fiber of effects, before it stops the other fibers: the jobs not done will
-   * not be. A call of a tool that waits for one may hold what a release waits for. It throws nothing.
-   */
-  halted?: () => void
-}>
 
 /**
  * What the fibers of a start and of a command run: the program's `listen` and `runCommand`, in the bodies of
- * `startFiber` and `commandFiber`, or a testing tool's own, never both, so that nothing given is left uncalled.
+ * `startFiber` and `commandFiber`, called inside the fiber, so that a defect in them is the subscription's, with its
+ * key, or the command's.
  */
-export type Fibers<Message, Command, R, K> =
-  | Readonly<{
-    runCommand: RunCommand<Command, Message, R>
-    listen: Listen<K, Message, R>
-    listening?: never
-    answering?: never
-  }>
-  | (ToolFibers<Message, Command, R, K> & Readonly<{ runCommand?: never; listen?: never }>)
-
-type ToolFibers<Message, Command, R, K> = Readonly<{
-  /**
-   * What the fiber of a start runs, inside its root and in the run's context, given what sends a message as that
-   * start: called by the job of its step, where the fiber is forked. A testing tool runs nothing in it.
-   */
-  listening: (
-    key: K,
-    generation: Core.Generation,
-    send: (message: Message) => Effect.Effect<void>
-  ) => Effect.Effect<void, never, Exclude<R, Scope.Scope>>
-  /**
-   * What the fiber of a command runs, inside its root and in the run's context, given what sends its answer: called by
-   * the job of its step, where the fiber is forked. A testing tool runs `commandFiber` in it.
-   */
-  answering: (
-    command: Command,
-    send: (message: Message) => Effect.Effect<void>
-  ) => Effect.Effect<void, never, Exclude<R, Scope.Scope>>
+export type Fibers<Message, Command, R, K> = Readonly<{
+  runCommand: RunCommand<Command, Message, R>
+  listen: Listen<K, Message, R>
 }>
 
-// What the fiber of a start and that of a command run, unless a testing tool gives its own: `listen` and the
-// interpreter called inside the fiber, so that a defect in them is the subscription's, with its key, or the command's.
-const fibersOf = <Message, Command, R, K>(
-  deaths: Deaths,
-  fibers: Fibers<Message, Command, R, K>
-): ToolFibers<Message, Command, R, K> => {
-  if (fibers.runCommand === undefined) return fibers
-  const { runCommand, listen } = fibers
-  return {
-    listening: (key, _generation, send) => startFiber(deaths, key, () => listen(key), send, send),
-    answering: (command, send) => commandFiber(deaths, Effect.suspend(() => runCommand(command)), send)
-  }
-}
-
-/**
- * Makes the engine, with no fiber and no effect: what the thunk reads and writes, the keys of the first state, and
- * the first job, which waits with every later one until `effects` runs.
- */
-export const build = <State, Message, Command, R, K, Event = unknown>(
-  config: Config<State, Message, Command, R, K, Event>
-): Engine<State, Message, R, K, Command, Event> => {
+// What a store and an engine are made of, with no fiber and no effect: what the thunk reads and writes, the keys of the
+// first state, and, for whoever gives the fibers (`performing`), the first job, which waits with every later one until
+// `effects` runs. `performing` is called at most once, by the plain code that makes the engine, before anything is sent.
+const assemble = <State, Message, Command, K, Event>(config: Config<State, Message, Command, K, Event>) => {
   const {
     deaths,
     rendered = () => false,
-    halted = () => undefined,
     init: first,
     update,
     subscriptions,
@@ -366,7 +314,6 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
     onIgnored = () => undefined
   } = config
   const { recorded, died, dead } = deaths
-  const { listening, answering } = fibersOf(deaths, config)
   // What the thunk reads and writes, on the caller's stack: no fiber runs between its operations.
   const started = Core.init(first)
   let current = started.state
@@ -399,19 +346,16 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
   // Stopped first as the engine ends, and awaited: nothing forks a fiber while the end reads those to interrupt.
   let effects: Fiber.Fiber<unknown, never> | undefined
   // An end that comes during a step is marked as the outermost call returns, in the thunk it owes: whoever runs the
-  // program may stop it on the stack of a listener, where a `Deferred` it waits for was completed. `marked` runs in
-  // that thunk, for what must be read as the end is marked, with no fiber between.
-  const end = (marked: () => void = () => undefined): Effect.Effect<void> =>
-    Effect.callback<void>((resume) =>
-      owe(() => {
-        stopped = true
-        marked()
-        resume(Effect.void)
-      })
-    )
+  // program may stop it on the stack of a listener, where a `Deferred` it waits for was completed.
+  const end: Effect.Effect<void> = Effect.callback<void>((resume) =>
+    owe(() => {
+      stopped = true
+      resume(Effect.void)
+    })
+  )
   // Applies nothing sent once no step is under way, then interrupts the fiber of effects and waits for it to end: the
   // end does it first, before it stops what sends to the engine.
-  const stop = Effect.andThen(end(), Effect.suspend(() => effects === undefined ? Effect.void : stopping(effects)))
+  const stop = Effect.andThen(end, Effect.suspend(() => effects === undefined ? Effect.void : stopping(effects)))
   // A function of the program, called in the thunk: what it throws is recorded where it happened, and the step stops
   // there. It is never thrown to whoever sent the message, whose fiber would take it for its own.
   const attempt = <A>(
@@ -434,10 +378,12 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
     waiting = []
     Queue.offerAllUnsafe(jobs, taken)
   }
+  // Whether a fiber of effects will do the jobs: an engine's, never a store's, whose steps leave nothing to keep.
+  let performed = false
   // Decided from the step alone: a step that stops, starts and commands nothing leaves the fiber of effects nothing to
   // do, and costs no job.
   const queue = (job: Job<Command, K>) => {
-    if (job.gone.length > 0 || job.fresh.length > 0 || job.commands.length > 0) waiting.push(job)
+    if (performed && (job.gone.length > 0 || job.fresh.length > 0 || job.commands.length > 0)) waiting.push(job)
   }
   // A listener that throws is a defect of the renderer's; the others are still told. The copy keeps a listener added
   // during a notice for the next one, so one that subscribes on every notice cannot loop; the check skips one that an
@@ -531,98 +477,11 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
     return arrived
   }
   const sending = (source: Core.Source<K>) => (message: Message) => Effect.sync(() => void apply(message, source))
-  // The keys of the first state, and its job, the first one done. A defect of `subscriptions` here is recorded as one in
-  // a step: the engine applies nothing, and the run dies of it.
+  // The keys of the first state. A defect of `subscriptions` here is recorded as one in a step: the engine applies
+  // nothing, and the run dies of it.
   const firstKeys = attempt("subscriptions", () => Core.reconcile(Core.noneActive, subscriptions(current)))
-  if (Opt.isSome(firstKeys)) {
-    active = firstKeys.value.active
-    queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
-  }
-  // Untraced: a span of its own would be the one its fibers log into (see `withExternalSpan`).
-  const effectsIn = Effect.gen(function*() {
-    // The run's context, its scope included: what a command or a subscription acquires goes into a scope of its own,
-    // which `scopedIn` puts in front of this one.
-    const context = withExternalSpan(yield* Effect.context<Exclude<R, Scope.Scope>>())
-    const queued = yield* Effect.acquireRelease(Queue.unbounded<Job<Command, K>>(), Queue.shutdown)
-    // The fiber of effects and the commands.
-    const fibers = yield* FiberSet.make<unknown, never>()
-    // Kept by their start, as every register of a start is, never by their key: a `FiberMap` keyed by `K` would call
-    // the program's `Equal` and `Hash` again at each `get` and `run`, for what the start says already.
-    const subscriptionFibers = yield* FiberMap.make<Core.Generation, void, never>()
-    // Added after the queue and the sets, so run before they close, as a scope runs its finalizers in the reverse order
-    // they were added (`Scope.close`): the end stops the fiber of effects, tells a testing tool that the jobs not done
-    // will not be, in the thunk that reads the fibers to stop, interrupts those itself, all at once, and waits for them
-    // to release what they hold. What they die of is in the register, which whoever runs the engine reads once it has
-    // ended.
-    yield* Effect.addFinalizer(() =>
-      Effect.andThen(
-        stop,
-        Effect.suspend(() => {
-          halted()
-          const running: ReadonlyArray<Fiber.Fiber<unknown, never>> = [
-            ...fibers,
-            ...Arr.map(Arr.fromIterable(subscriptionFibers), ([, fiber]) => fiber)
-          ]
-          return Effect.forEach(running, stopping, { concurrency: "unbounded", discard: true })
-        })
-      )
-    )
-    // What the fiber runs is asked for by the job, where the fiber is forked.
-    const runCommand = (command: Command) =>
-      answering(command, sending(Core.fromCommand)).pipe(
-        rootedIn("command"),
-        Effect.provideContext(context),
-        recorded,
-        FiberSet.run(fibers)
-      )
-    // The stops of a job are awaited together, before any start of that job or a later one: a key that comes back
-    // finds its old subscription released. The next message does not wait for them: the effects of the next state do.
-    const perform = Effect.fnUntraced(function*({ gone, fresh, commands, done }: Job<Command, K>) {
-      yield* Effect.forEach(
-        gone,
-        ([, generation]) =>
-          FiberMap.get(subscriptionFibers, generation).pipe(
-            Effect.flatMap(Opt.match({ onNone: () => Effect.void, onSome: stopping }))
-          ),
-        { concurrency: "unbounded", discard: true }
-      )
-      for (const [key, generation] of fresh) {
-        yield* listening(key, generation, sending({ _tag: "Subscription", key, generation })).pipe(
-          rootedIn("subscription", { key }),
-          Effect.provideContext(context),
-          recorded,
-          FiberMap.run(subscriptionFibers, generation)
-        )
-      }
-      yield* Effect.forEach(commands, runCommand, { discard: true })
-      if (done !== undefined) done()
-    })
-    // The fork, its assignment and the queue given are one step nothing interrupts: interrupted between the fork and
-    // the assignment, the fiber that starts the effects would close its scope with a fiber of effects `stop` does not
-    // know of. The fiber of effects is interruptible all the same, as a fiber forked where nothing interrupts is
-    // (`FiberSet.run`). It does every job, those of the first state and of the messages sent before too, offered once
-    // it is kept: so the effects of the first state start as those of every later one do, never on the run's fiber.
-    yield* Effect.gen(function*() {
-      while (true) yield* perform(yield* Queue.take(queued))
-    }).pipe(
-      Effect.provideContext(context),
-      recorded,
-      FiberSet.run(fibers),
-      Effect.map((fiber) => {
-        effects = fiber
-        jobs = queued
-        offer()
-      }),
-      Effect.uninterruptible
-    )
-  })
-  const dying = Effect.andThen(died, outside)
-  // The effects of the states until a defect, in a scope whose end is the end of the engine. Then the mark of the end
-  // once more, which waits for a step under way: the scope's own stop is added after steps that can be interrupted, at
-  // a yield of the scheduler, and a scope interrupted before that closes without it.
-  const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore) =>
-    Effect.exit(restore(effectsIn.pipe(Effect.andThen(dying), Effect.scoped))).pipe(Effect.tap(() => end()))
-  return {
+  if (Opt.isSome(firstKeys)) active = firstKeys.value.active
+  const store: Store<State, Message, K, Command, Event> = {
     current: () => current,
     subscribe: (listener) => {
       // A function of its own for each call, so that the same listener subscribed twice is stopped once each time.
@@ -633,27 +492,134 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
       }
     },
     dispatch: (message) => void apply(message, Core.fromDispatch),
-    effects: effectsIn,
-    died: dying,
-    run,
     send: apply,
-    active: () => active,
-    after: (done) => {
-      waiting.push({ gone: [], fresh: [], commands: [], done })
-      owe(offer)
-    },
-    owe,
-    end,
-    ended: () => stopped
+    active: () => active
   }
+  const performing = <R>(
+    { runCommand, listen }: Fibers<Message, Command, R, K>
+  ): Engine<State, Message, R, K, Command, Event> => {
+    performed = true
+    // The job of the first state, the first one done.
+    if (Opt.isSome(firstKeys)) queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
+    return { ...store, ...effectsOf(runCommand, listen) }
+  }
+  // The effects of an engine, over the store: the fiber of effects, the fibers of its jobs, and the end.
+  const effectsOf = <R>(runCommand: RunCommand<Command, Message, R>, listen: Listen<K, Message, R>) => {
+    // Untraced: a span of its own would be the one its fibers log into (see `withExternalSpan`).
+    const effectsIn = Effect.gen(function*() {
+      // The run's context, its scope included: what a command or a subscription acquires goes into a scope of its own,
+      // which `scopedIn` puts in front of this one.
+      const context = withExternalSpan(yield* Effect.context<Exclude<R, Scope.Scope>>())
+      const queued = yield* Effect.acquireRelease(Queue.unbounded<Job<Command, K>>(), Queue.shutdown)
+      // The fiber of effects and the commands.
+      const fibers = yield* FiberSet.make<unknown, never>()
+      // Kept by their start, as every register of a start is, never by their key: a `FiberMap` keyed by `K` would call
+      // the program's `Equal` and `Hash` again at each `get` and `run`, for what the start says already.
+      const subscriptionFibers = yield* FiberMap.make<Core.Generation, void, never>()
+      // Added after the queue and the sets, so run before they close, as a scope runs its finalizers in the reverse
+      // order they were added (`Scope.close`): the end stops the fiber of effects, reads the fibers to stop, interrupts
+      // those itself, all at once, and waits for them to release what they hold. What they die of is in the register,
+      // which whoever runs the engine reads once it has ended.
+      yield* Effect.addFinalizer(() =>
+        Effect.andThen(
+          stop,
+          Effect.suspend(() => {
+            const running: ReadonlyArray<Fiber.Fiber<unknown, never>> = [
+              ...fibers,
+              ...Arr.map(Arr.fromIterable(subscriptionFibers), ([, fiber]) => fiber)
+            ]
+            return Effect.forEach(running, stopping, { concurrency: "unbounded", discard: true })
+          })
+        )
+      )
+      // `runCommand` and `listen` are called by the job, inside the fiber it forks (`commandFiber`, `startFiber`), so
+      // that a defect in them is the command's, or the subscription's, with its key.
+      const start = (command: Command) =>
+        commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand)).pipe(
+          Effect.provideContext(context),
+          FiberSet.run(fibers)
+        )
+      // The stops of a job are awaited together, before any start of that job or a later one: a key that comes back
+      // finds its old subscription released. The next message does not wait for them: the effects of the next state do.
+      const perform = Effect.fnUntraced(function*({ gone, fresh, commands, done }: Job<Command, K>) {
+        yield* Effect.forEach(
+          gone,
+          ([, generation]) =>
+            FiberMap.get(subscriptionFibers, generation).pipe(
+              Effect.flatMap(Opt.match({ onNone: () => Effect.void, onSome: stopping }))
+            ),
+          { concurrency: "unbounded", discard: true }
+        )
+        for (const [key, generation] of fresh) {
+          yield* startFiber(deaths, key, () => listen(key), sending({ _tag: "Subscription", key, generation })).pipe(
+            Effect.provideContext(context),
+            FiberMap.run(subscriptionFibers, generation)
+          )
+        }
+        yield* Effect.forEach(commands, start, { discard: true })
+        if (done !== undefined) done()
+      })
+      // The fork, its assignment and the queue given are one step nothing interrupts: interrupted between the fork and
+      // the assignment, the fiber that starts the effects would close its scope with a fiber of effects `stop` does not
+      // know of. The fiber of effects is interruptible all the same, as a fiber forked where nothing interrupts is
+      // (`FiberSet.run`). It does every job, those of the first state and of the messages sent before too, offered once
+      // it is kept: so the effects of the first state start as those of every later one do, never on the run's fiber.
+      yield* Effect.gen(function*() {
+        while (true) yield* perform(yield* Queue.take(queued))
+      }).pipe(
+        Effect.provideContext(context),
+        recorded,
+        FiberSet.run(fibers),
+        Effect.map((fiber) => {
+          effects = fiber
+          jobs = queued
+          offer()
+        }),
+        Effect.uninterruptible
+      )
+    })
+    const dying = Effect.andThen(died, outside)
+    // The effects of the states until a defect, in a scope whose end is the end of the engine. Then the mark of the end
+    // once more, which waits for a step under way: the scope's own stop is added after steps that can be interrupted,
+    // at a yield of the scheduler, and a scope interrupted before that closes without it.
+    const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore) =>
+      Effect.exit(restore(effectsIn.pipe(Effect.andThen(dying), Effect.scoped))).pipe(Effect.tap(() => end))
+    return {
+      effects: effectsIn,
+      died: dying,
+      run,
+      after: (done: () => void) => {
+        waiting.push({ gone: [], fresh: [], commands: [], done })
+        owe(offer)
+      },
+      owe
+    }
+  }
+  return { store, performing }
 }
+
+/**
+ * Makes a store, by plain code: what applies the messages of a program, with no effect and no job. For a testing tool
+ * that plays a program in the fiber of its scenario, and performs itself what each step came to.
+ */
+export const store = <State, Message, Command, K, Event = unknown>(
+  config: Config<State, Message, Command, K, Event>
+): Store<State, Message, K, Command, Event> => assemble(config).store
+
+/**
+ * Makes the engine, with no fiber and no effect: its store, and the first job, which waits with every later one until
+ * `effects` runs.
+ */
+export const build = <State, Message, Command, R, K, Event = unknown>(
+  config: Config<State, Message, Command, K, Event> & Fibers<Message, Command, R, K>
+): Engine<State, Message, R, K, Command, Event> => assemble(config).performing(config)
 
 /**
  * The engine as the tests of the engine make it, in a scope: built, and its effects started at once. Only the tests
  * call it, and read the register they give it once the scope has closed, as the run does.
  */
 export const make = <State, Message, Command, R, K, Event = unknown>(
-  config: Config<State, Message, Command, R, K, Event>
+  config: Config<State, Message, Command, K, Event> & Fibers<Message, Command, R, K>
 ): Effect.Effect<Engine<State, Message, R, K, Command, Event>, never, Exclude<R, Scope.Scope> | Scope.Scope> =>
   Effect.suspend(() => {
     const engine = build<State, Message, Command, R, K, Event>(config)

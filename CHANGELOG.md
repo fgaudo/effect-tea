@@ -18,10 +18,14 @@ version, and everything else, features included, the patch version.
   lesson of `cart`, a `tell` declared from the parent's state: a lock that each stopwatch is told as it starts, one
   added while it holds too, and at each change.
 
-- **Breaking**: once its scenario returns, `rehearse` stops the program at once, as once it fails: it no longer finishes
-  what a message had still to do where the scenario did not wait for the call that sent it.
-  Upgrade: a scenario joins a call that it forked before it returns, where the test reads what the call's message
-  did.
+- **Breaking**: unspecified, and no longer promised: what a call of a rehearsal does when another fiber than its
+  scenario's makes it, forked or detached, or when it is interrupted. The scenario plays a rehearsal one call after
+  another, and a `run` runs its command in the scenario's fiber, until its answer is applied.
+  Upgrade: a scenario that forked `rehearsal.run(…)` to hold a command leaves the command pending instead, and runs it
+  where the test wants its answer; one that forked a `send` or a `hear` calls it in line.
+- **Breaking**: unspecified, and no longer promised: that what the commands of `rehearse` log is kept out of the span of
+  whoever runs it. They run in the fiber of the scenario, and log where the scenario logs.
+  Upgrade: a test that reads the events of its span gives the command a span of its own, as `Effect.fn` does.
 - **Breaking**: `rehearse` runs no subscription, and `hearNext` is gone, with the last type parameter of `Rehearsal`,
   `SubscriptionServices`. `hear` applies its message at once to the key that `select` matches in the current state,
   where it waited for a key that had just appeared to start, and hears a key whose subscription has ended too.
@@ -41,7 +45,7 @@ version, and everything else, features included, the patch version.
   Upgrade: a scenario reads `pending` before the defect, or not at all: the rehearsal fails with the defect.
 - A piece of `make` that the program's types do not name, as `update` with no `message`, and an option that a child
   does not take, as `there` in `child`, are refused as a property that does not exist: an editor no longer offers them.
-- `rehearse`: a defect stops the program at once, as it ends the run.
+- `rehearse`: a defect stops the program at once, as it ends the run, and the call that met it fails with it.
 - The effects of the first state, and of a message sent before `run`, start as those of every later state do, once the
   run's fiber of effects runs, and no longer on the stack of whoever forks `run`: the guide left that unspecified.
   Upgrade: a test that reads what a subscription or a command did on the line after it forks `run` awaits it first,

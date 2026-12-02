@@ -11,11 +11,13 @@ Each premise names what rests on it, what its dependency documents of it, and it
 unless it says otherwise, named after it, with what it fails with. One on Effect names its kind too, **by the model**
 or **open** ([the rule](#the-rule)), with the reason, and whether it was asked of Effect.
 
-The testing tools take no premise of a fork of their own: `drive` runs the run; `rehearse` runs the engine through the
-handle the run makes (`partsOf` in `run.ts`), and `simulate` builds it (`Engine.build`): both run its thunk, its
-jobs, its fibers and its end. So each rests on what the engine rests on, and on what `testing/stage.ts` adds, named
-below by `answering`. Neither runs a subscription, so the premise of a subscription's channel (one channel run afresh)
-is none of theirs.
+The testing tools take no premise of their own: `drive` runs the run; `rehearse` plays on a store of the engine through
+the handle the run makes (`partsOf` in `run.ts`), and `simulate` makes one (`Engine.store`): both apply a message by
+the engine's thunk, and run a command by the function that the run's fiber of a command runs it by (`commandFiber`).
+They fork one fiber, their scenario's (`play` in `testing/stage.ts`), which is interruptible though forked where
+nothing interrupts, as documented, and which they stop with the run's mark. So each rests on what the engine rests
+on, named below by `Stage.play`. Neither runs a subscription, so the premise of a subscription's channel (one channel
+run afresh) is none of theirs.
 
 - **A fiber that waits on a `Deferred` runs on the stack of whoever completes it, until it waits again**, a fiber or
   plain code. No guarantee rests on it, only killers of mutations: those of "died wakes a fiber inside a step", "drive
@@ -33,18 +35,18 @@ is none of theirs.
   forked it. So the mark of a stop, which names the fiber it stops (`stopping`), names the fiber that `dying` in
   `shell.ts` reads as its own, on whichever stack it dies: "Only the run, and whoever runs it, interrupt them" rests on
   it. So the root of a fiber the run forks (`rootedIn`) knows that an unmarked interruption is the program's, never one
-  of the fiber of effects or of whoever runs the program; and `answering` in `testing/stage.ts` reads the fiber of a
-  command in its first step, which `FiberSet.run` runs on the stack of the fiber of effects. Agreed by the owner on 19
-  November 2026. That `Fiber.getCurrent` gives the fiber that runs is documented; that it is the forked one on its
-  forker's stack, and the object the fork returned, is read in the source. Its tests, for `Effect.forkChild` with
-  `startImmediately`, `FiberSet.run` and `FiberMap.run`, fail where it sees the forker, or a `Fiber` that is not the
-  one the fork returned and the container gives, read and iterated, in its first steps or once it resumes on a stack
-  of its own. By the model, and not asked: the JSDoc says that
-  `Effect.fiber` gives "the fiber currently executing the effect", that a fork "returns its handle", and that a fiber
-  forked so "runs synchronously" before the fork returns, so the fiber that executes the forked effect is the forked
-  one, on whoever's stack, and Effect has one value for a fiber, its `Fiber`, which it compares by identity itself. A
-  fall could not go unseen: each stop by the run would be a defect, in every run that ends. That no API gives the
-  forker is no behaviour that can fall: one added would be a lead for a simpler root.
+  of the fiber of effects or of whoever runs the program; and a command of a testing tool, run in the fiber that
+  `Stage.play` forks for its scenario, reads that fiber as its own, which the mark of the stage's stop names. Agreed by
+  the owner on 19 November 2026. That `Fiber.getCurrent` gives the fiber that runs is documented; that it is the forked
+  one on its forker's stack, and the object the fork returned, is read in the source. Its tests, for `Effect.forkChild`
+  with `startImmediately`, `FiberSet.run` and `FiberMap.run`, fail where it sees the forker, or a `Fiber` that is not
+  the one the fork returned and the container gives, read and iterated, in its first steps or once it resumes on a stack
+  of its own. By the model, and not asked: the JSDoc says that `Effect.fiber` gives "the fiber currently executing the
+  effect", that a fork "returns its handle", and that a fiber forked so "runs synchronously" before the fork returns, so
+  the fiber that executes the forked effect is the forked one, on whoever's stack, and Effect has one value for a fiber,
+  its `Fiber`, which it compares by identity itself. A fall could not go unseen: each stop by the run would be a defect,
+  in every run that ends. That no API gives the forker is no behaviour that can fall: one added would be a lead for a
+  simpler root.
 - **What the cleanup of `Effect.onExit` fails with comes after the cause of the effect**: so each fiber of the engine,
   in the run and in the tools, records what it dies of in order, interrupted or not, merging no causes. That the
   cleanup runs however the effect ends, and that the causes are merged, is documented; their order is read only in the
@@ -73,7 +75,7 @@ is none of theirs.
 - **`Effect.interruptible`, entered by an interrupted fiber where it is uninterruptible, fails each time with those it
   received.** No guarantee rests on it, and no code of the library: only gates of tests, by which a fiber of a test's
   program waits, uninterruptible, until it has received an interruption, or two, or reads who stopped it
-  (`untilReceived` in `engine.test.ts` and `testing/rehearse.test.ts`, `receivedFrom` in `run.test.ts`), or enters
+  (`untilReceived` in `engine.test.ts`, `receivedFrom` in `run.test.ts`), or enters
   `Effect.interruptible` again once `untilInterrupted` caught one (`run.test.ts`, `testing/contract.test.ts`). Should it
   fall, those tests fail, and the library stays correct: `untilReceived` dies once it has given up, so that no test
   goes on in an order that a count of yields made, and the other gates, which have no bound, wait until the test's

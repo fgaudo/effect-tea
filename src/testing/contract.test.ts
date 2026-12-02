@@ -21,7 +21,7 @@ import { start } from "../run.ts"
 import { reject, type Update } from "../update.ts"
 import { applyAll } from "./apply-all.ts"
 import { drive, type Driver } from "./drive.ts"
-import { type Rehearsal, rehearse } from "./rehearse.ts"
+import { rehearse } from "./rehearse.ts"
 import { simulate } from "./simulate.ts"
 
 // The same program and the same inputs, given to each testing tool and to the run (through `drive`): where the
@@ -641,7 +641,7 @@ describe("what the run dies of, and the tools fail on", () => {
         }))
     }) satisfies typeof quitting
 
-  // The end of a tool stops a command still under way, as the end of the run does, not as the fiber that ends it.
+  // The end of the run stops a command still under way with its mark, not as the fiber that ends it.
   const underWayAtTheEnd = Effect.fnUntraced(function*<A, E>(
     tool: (stale: Fiber.Fiber<never>, started: Deferred.Deferred<void>) => Effect.Effect<A, E>
   ) {
@@ -659,16 +659,7 @@ describe("what the run dies of, and the tools fail on", () => {
           (driver) => Effect.andThen(driver.send(() => Opt.some("Go")), Deferred.await(started))
         )
       ),
-      rehearse: underWayAtTheEnd((stale, started) =>
-        rehearse(
-          joinsOnceInterrupted(started, stale),
-          Effect.fnUntraced(function*(rehearsal) {
-            yield* rehearsal.send(() => Opt.some("Go"))
-            yield* Effect.forkDetach(rehearsal.run(() => true))
-            yield* Deferred.await(started)
-          })
-        )
-      ),
+      rehearse: "runs each command to its answer in the call that runs it, so that none is under way at its end",
       simulate: "waits for each command's answer, so that none is under way at its end"
     },
     diedIn,
@@ -1269,10 +1260,11 @@ describe("a defect of makeModel", () => {
   })
 })
 
-// The end of a tool, as the end of the run: once `drive` or `rehearse` has ended, what a fiber of the test's that the
-// scenario did not join sends reaches nothing of the program.
+// The end of a tool, as the end of the run: once `drive` has ended, what a fiber of the test's that the scenario did
+// not join sends reaches nothing of the program.
 describe("a fiber of the test's that sends once the tool has ended", () => {
-  // `simulate` runs no scenario, so no fiber of the test's sends to it.
+  // The fiber of its scenario plays a rehearsal, so a call of another fiber is unspecified, and `simulate` runs no
+  // scenario: no fiber of the test's sends to either.
   type Count = Readonly<{ count: number }>
   const counting = (applied: Array<"Go">): Program<{ state: Count; model: Count; message: "Go" }> => ({
     init: { state: { count: 0 } },
@@ -1306,66 +1298,14 @@ describe("a fiber of the test's that sends once the tool has ended", () => {
     expect(Exit.isSuccess(exit)).toBe(true)
     expect(applied).toEqual([])
   })
-
-  test("in rehearse, it reaches no update, and its call is interrupted", async () => {
-    const applied: Array<"Go"> = []
-    let sent: Fiber.Fiber<void> | undefined
-    const exit = await Effect.runPromise(
-      late((ended) =>
-        rehearse(
-          counting(applied),
-          Effect.fnUntraced(function*(rehearsal) {
-            sent = yield* Effect.forkDetach(Effect.andThen(Deferred.await(ended), rehearsal.send(() => Opt.some("Go"))))
-          })
-        )
-      )
-    )
-    // Once the call has ended, nothing it sent can still reach `update`.
-    const call = sent === undefined ? undefined : await Effect.runPromise(Fiber.await(sent))
-    expect(Exit.isSuccess(exit)).toBe(true)
-    expect(applied).toEqual([])
-    expect(call !== undefined && Exit.hasInterrupts(call)).toBe(true)
-  })
-
-  test("in rehearse, once the program died, its call fails with the defect, where the program died", async () => {
-    const dying: Program<{ state: Count; model: Count; message: "Go" | "Boom" }> = {
-      init: { state: { count: 0 } },
-      update: (message) => ({ count }) => {
-        if (message === "Boom") throw new Error("boom")
-        return { state: { count: count + 1 } }
-      },
-      subscriptions: () => [],
-      makeModel: (state) => state
-    }
-    let sent: Fiber.Fiber<void> | undefined
-    const exit = await Effect.runPromise(
-      late((ended) =>
-        rehearse(
-          dying,
-          Effect.fnUntraced(function*(rehearsal) {
-            sent = yield* Effect.forkDetach(Effect.andThen(Deferred.await(ended), rehearsal.send(() => Opt.some("Go"))))
-            yield* Effect.exit(rehearsal.send(() => Opt.some("Boom")))
-          })
-        )
-      )
-    )
-    const call = sent === undefined ? undefined : await Effect.runPromise(Fiber.await(sent))
-    const defectsOf = (ended: Exit.Exit<unknown, unknown> | undefined) =>
-      ended !== undefined && Exit.isFailure(ended)
-        ? ended.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
-        : []
-    const [died] = defectsOf(exit)
-    expect(died instanceof ProgramDefect && died.where).toBe("update")
-    expect(call !== undefined && Exit.hasInterrupts(call)).toBe(false)
-    expect(defectsOf(call)).toEqual([died])
-  })
 })
 
 // The run forks a command with `FiberSet.run`, which runs it at once, as its JSDoc says: its effect has begun once
-// `runCommand` has been called, whatever interrupts the run then. A fork that only schedules it, as `simulate`'s did
-// until the review of the testing tools of November 2026, leaves it never begun when an interruption comes first.
+// `runCommand` has been called, whatever interrupts the run then, since the end stops the fiber of effects first. A
+// command of `rehearse` or of `simulate` runs in the fiber of the scenario, which is the one that whoever interrupts
+// the tool stops: what an interrupted call leaves is unspecified.
 describe("a command whose runCommand is called as whoever runs the tool interrupts it", () => {
-  const begins = Effect.fnUntraced(function*(tool: Tool) {
+  const begins = Effect.gen(function*() {
     const called = yield* Deferred.make<void>()
     let begun = false
     const waiting: Program<{ state: { seen: number }; model: number; message: "Go"; command: "Wait" }> = {
@@ -1381,14 +1321,7 @@ describe("a command whose runCommand is called as whoever runs the tool interrup
       makeModel: ({ seen }) => seen
     }
     const fiber = yield* Effect.forkChild(
-      tool === "simulate"
-        ? simulate(waiting, ["Go"], waiting.init)
-        : tool === "rehearse"
-        ? rehearse(
-          waiting,
-          (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
-        )
-        : drive(waiting, (driver) => driver.send(() => Opt.some("Go")).pipe(Effect.andThen(Effect.never)))
+      drive(waiting, (driver) => driver.send(() => Opt.some("Go")).pipe(Effect.andThen(Effect.never)))
     )
     yield* Deferred.await(called)
     yield* Fiber.interrupt(fiber)
@@ -1397,7 +1330,11 @@ describe("a command whose runCommand is called as whoever runs the tool interrup
 
   eachTool(
     (tool) => `begins its effect in ${tool}`,
-    { "the run": begins("the run"), rehearse: begins("rehearse"), simulate: begins("simulate") },
+    {
+      "the run": begins,
+      rehearse: "runs a command in the fiber of its scenario, which the interruption stops",
+      simulate: "runs a command in the fiber that plays it, which the interruption stops"
+    },
     valueOf,
     true
   )
@@ -1405,7 +1342,7 @@ describe("a command whose runCommand is called as whoever runs the tool interrup
 
 // A fiber of the program that interrupts a command's or a subscription's fiber is no interruption by the run nor by
 // whoever runs it ("Guarantees", "Nothing ends in silence": only the run, and whoever runs it, interrupt them), so the
-// run and each tool die in its site, which the root of the fiber says (`Shell.rootedIn`): the interruption carries no
+// run and each tool die in its site, which the root of the fiber says (`rootedIn` in `shell.ts`): the interruption carries no
 // mark of the run's. The interrupter is detached, and tells `interrupted` once the fiber it interrupts has ended, so
 // that a defect would have been recorded by then.
 describe("a command or a subscription that a fiber of the program interrupts", () => {
@@ -1454,9 +1391,8 @@ describe("a command or a subscription that a fiber of the program interrupts", (
 
   // Found by the review of the testing tools of November 2026. The interrupter runs at once in the release of the
   // command's scope, where nothing interrupts the fiber: the interruption lands once the scope has closed, which only the
-  // root of the fiber takes for a defect. The run records it; `rehearse` gave it only to the `run` that awaits the
-  // fiber, so a scenario that caught that failure, or a `run` nobody joined, lost it. The review of 26 November 2026
-  // found that `rehearse` applied the answer before the interruption landed, where the run applies none.
+  // root of the fiber takes for a defect (`commandFiber`). The review of 26 November 2026 found that `rehearse` applied
+  // the answer before the interruption landed, where the run applies none.
   const releasing: Program<{
     state: Row
     model: number
@@ -1488,25 +1424,29 @@ describe("a command or a subscription that a fiber of the program interrupts", (
     expect(diedIn(exit)).toBe("command")
   })
 
+  // The command runs in the fiber of the scenario, which the interruption ends: the answer is counted by `update`.
   test(
-    "rehearse fails with a defect, as the run dies, of a command a fiber of the program interrupts as it releases, though the scenario catches it, and applies no answer, as the run applies none",
+    "rehearse fails with a defect, as the run dies, of a command a fiber of the program interrupts as it releases, and applies no answer, as the run applies none",
     async () => {
-      let seen: number | undefined
+      let answers = 0
+      const counting: typeof releasing = {
+        ...releasing,
+        update: (message) => {
+          if (message === "Done") answers += 1
+          return releasing.update(message)
+        }
+      }
       const exit = await Effect.runPromiseExit(
-        rehearse(releasing, (rehearsal) =>
-          rehearsal.send(() => Opt.some("Go")).pipe(
-            Effect.andThen(Effect.exit(rehearsal.run(() => true))),
-            Effect.andThen(rehearsal.state),
-            Effect.map((state) => {
-              seen = state.seen
-            })
-          ))
+        rehearse(
+          counting,
+          (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
+        )
       )
-      expect({ where: diedIn(exit), seen }).toEqual({ where: "command", seen: 0 })
+      expect({ where: diedIn(exit), answers }).toEqual({ where: "command", answers: 0 })
     }
   )
 
-  // `simulate` runs the command's fiber as `rehearse` does (`answering`): an answer applied would die in `update`.
+  // `simulate` runs a command as `rehearse` does (`Stage`): an answer applied would die in `update`.
   test(
     "simulate fails with a defect, as the run dies, of a command a fiber of the program interrupts as it releases, and applies no answer",
     async () => {
@@ -1851,125 +1791,6 @@ describe("an end that comes while the job that stops a key waits for a release t
       const where = `where the release of the key waits for that of ${held}, and ${ending}`
       test(`the run ends, ${where}`, async () => {
         expect(await driven(held, ending)).toBe(ends(ending))
-      })
-    }
-  }
-})
-
-// Found by the review of the premises for 0.12.0: a `hear` in a fiber the scenario did not join waited for its start
-// to begin on a `Deferred` that the end did not know, and never ended; now each wait of a call is a `Wait` of the
-// stage, which the end cuts. A rehearsal runs no subscription, so the one call that can be left waiting for the program
-// as it ends is a `run` whose command is under way. The cell is the scenario of a testing tool during the end (`docs/invariants.md`, "Who may act,
-// and when"): that call, in a fiber that the scenario joins or detaches, crossed with what brings the end. The oracle:
-// `rehearse` ends, and no fiber is left once every task has run. And a detached call ends as the comment of
-// `Rehearsal` says: with the defect where the program died, and interrupted otherwise.
-describe("a run left waiting as the rehearsal ends, by fiber and end", () => {
-  type Door = Readonly<{ boom: boolean }>
-  type Knock = "Hang" | "Boom"
-  type Signals = Readonly<{ hanging: Deferred.Deferred<void>; ready: Deferred.Deferred<void> }>
-  const signals = Effect.all({ hanging: Deferred.make<void>(), ready: Deferred.make<void>() })
-  // `Hang` starts a command that never answers, and `Boom` makes a model that dies.
-  const door = ({ hanging }: Signals): Program<{ state: Door; model: Door; message: Knock; command: "Hang" }> => ({
-    init: { state: { boom: false } },
-    update: (message) => (state) => message === "Hang" ? { state, commands: ["Hang"] } : { state: { boom: true } },
-    runCommand: () => Effect.andThen(Deferred.succeed(hanging, undefined), Effect.never),
-    subscriptions: () => [],
-    makeModel: (state) => {
-      if (state.boom) throw new Error("A model that dies")
-      return state
-    }
-  })
-  type Door$ = Rehearsal<Door, Door, Knock, "Hang">
-  type Fibered = "joined" | "detached"
-  type Ending = "the scenario returns" | "the scenario fails" | "the scenario is interrupted" | "a defect"
-  // Each row runs where Effect's scheduler is stepped by hand: every task, until none is left. A rehearsal that never
-  // ends, or a fiber that waits for ever, is then still running, with no clock to wait for.
-  const row = (fibered: Fibered, ending: Ending) => {
-    let live = 0
-    const metrics: Metric.FiberRuntimeMetricsService = {
-      recordFiberStart: () => {
-        live += 1
-      },
-      recordFiberEnd: () => {
-        live -= 1
-      }
-    }
-    let made: Fiber.Fiber<unknown, unknown> | undefined
-    const tasks: Array<() => void> = []
-    const scheduler = new Scheduler.MixedScheduler("async", (task) => (tasks.push(task), () => undefined))
-    const ends = (rehearsal: Door$, given: Signals) => {
-      switch (ending) {
-        case "the scenario returns":
-          return Effect.void
-        case "the scenario fails":
-          return Effect.fail("the scenario failed")
-        case "the scenario is interrupted":
-          return Deferred.succeed(given.ready, undefined)
-        case "a defect":
-          return Effect.asVoid(Effect.exit(rehearsal.send(() => Opt.some<Knock>("Boom"))))
-      }
-    }
-    const scenario = (given: Signals) =>
-      Effect.fnUntraced(function*(rehearsal: Door$) {
-        yield* rehearsal.send(() => Opt.some<Knock>("Hang"))
-        const call = rehearsal.run((command) => command === "Hang")
-        const fiber = fibered === "joined"
-          ? yield* Effect.forkChild(call, { startImmediately: true })
-          : yield* Effect.forkDetach(call, { startImmediately: true })
-        made = fiber
-        yield* Deferred.await(given.hanging)
-        if (fibered === "detached") {
-          yield* ends(rehearsal, given)
-          if (ending === "the scenario is interrupted") return yield* Effect.never
-          return
-        }
-        yield* Effect.forkChild(ends(rehearsal, given))
-        yield* Fiber.join(fiber)
-      })
-    const outer = Effect.gen(function*() {
-      const given = yield* signals
-      const rehearsing = yield* Effect.forkChild(rehearse(door(given), scenario(given)))
-      if (ending === "the scenario is interrupted") {
-        yield* Deferred.await(given.ready)
-        yield* Fiber.interrupt(rehearsing)
-      }
-      yield* Fiber.await(rehearsing)
-    })
-    const root = Effect.runFork(outer.pipe(Effect.provideService(Metric.FiberRuntimeMetrics, metrics)), { scheduler })
-    let ran = 0
-    while (tasks.length > 0 && ran < 1_000_000) {
-      tasks.shift()?.()
-      ran += 1
-    }
-    const callExit = made?.pollUnsafe()
-    const call$ = made === undefined
-      ? "never made"
-      : callExit === undefined
-      ? "still running"
-      : Exit.isSuccess(callExit)
-      ? "returned"
-      : Cause.hasInterruptsOnly(callExit.cause)
-      ? "interrupted"
-      : (() => {
-        const failure = Cause.squash(callExit.cause)
-        return failure instanceof ProgramDefect
-          ? failure.where
-          : String(failure)
-      })()
-    return { ended: root.pollUnsafe() !== undefined, left: live, call: call$ }
-  }
-  for (const fibered of ["joined", "detached"] as const) {
-    // A scenario that joins the call returns or fails only once the call has ended, which waits for the end.
-    const endings: ReadonlyArray<Ending> = fibered === "joined"
-      ? ["the scenario is interrupted", "a defect"]
-      : ["the scenario returns", "the scenario fails", "the scenario is interrupted", "a defect"]
-    for (const ending of endings) {
-      test(`a run whose command is under way, ${fibered}, as ${ending}: rehearse ends, and no fiber is left`, () => {
-        const { call, ended, left } = row(fibered, ending)
-        expect({ ended, left }).toEqual({ ended: true, left: 0 })
-        if (fibered === "detached") {
-          expect(call).toBe(ending === "a defect" ? "render" : "interrupted")
-        }
       })
     }
   }

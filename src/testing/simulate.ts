@@ -77,42 +77,33 @@ export const simulate = Effect.fnUntraced(function*<State, Message, Command = ne
   from: Step<NoInfer<State>, NoInfer<Command>>
 ): Effect.fn.Return<Simulated<State, Message, Command, Event>, never, Exclude<R, Scope.Scope>> {
   const { update, subscriptions } = program
-  const runCommand = runCommandOf(program)
   // The register of the run, as `rehearse` keeps it: the simulation fails with what is recorded at its end.
   const register = makeDeaths(() => true)
   // Added to in place, as `Stage` keeps its lists, and copied once, as the simulation returns.
   const accepted: Array<Message> = []
   const commands: Array<Command> = [...(from.commands ?? [])]
-  const staging = Stage.make<State, Message, Command, Event, R, unknown>({
+  // Its subscriptions are read and reconciled on each new state by the store, as in the run, and never run.
+  const store = Engine.store({ deaths: register, init: from, update, subscriptions })
+  const stage = Stage.make<State, Message, Command, Event, R, unknown>({
     register,
-    runCommand,
+    store,
+    first: from.commands ?? [],
+    runCommand: runCommandOf(program),
     accepted: (message, arrived) => {
       accepted.push(message)
       commands.push(...arrived.commands)
     }
   })
-  // Its subscriptions are read and reconciled on each new state by the engine, as in the run, and never run: the fiber
-  // of each start ends at once (`Stage.make`).
-  const stage = staging.on(
-    Engine.build({
-      ...staging.told,
-      deaths: register,
-      init: from,
-      update,
-      subscriptions
-    }),
-    from.commands ?? []
-  )
-  yield* stage.deadOr(Effect.void)
   // The commands run oldest first until none is pending, the first step's, then each of the test's messages is
-  // applied as a dispatch, and the commands run again.
-  const [state] = yield* stage.play(Effect.gen(function*() {
+  // applied as a dispatch, and the commands run again. Where the first subscriptions died, the first call fails with
+  // the defect.
+  const state = yield* stage.play(Effect.gen(function*() {
     yield* stage.runAll
     for (const [index, message] of messages.entries()) {
-      yield* stage.dispatch((applying) => applying(message, () => Effect.die(unexpectedRejection(index, message))))
+      yield* stage.call(() => stage.dispatch(message, () => Effect.die(unexpectedRejection(index, message))))
       yield* stage.runAll
     }
-    return stage.engine.current()
+    return store.current()
   }))
   return { state, applied: [...accepted], commands: [...commands], events: stage.events(), ignored: stage.ignored() }
 })

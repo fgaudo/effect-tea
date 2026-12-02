@@ -15,8 +15,8 @@ import type { Subscription } from "./subscription.ts"
 
 // What the run and the testing tools share that has effects, beside what they share as data (`core.ts`): how a fiber
 // of the program is stopped, where its defects die and are recorded, how a subscription runs, and what its fibers see
-// of the span of whoever runs them. The shells, `engine.ts` with `run.ts` and `src/testing/`, each run the effects of
-// a step in a fiber of their own (`docs/records/shared-core.md`).
+// of the span of whoever runs them. The shells, `engine.ts` with `run.ts` and `src/testing/`, each decide in which fiber
+// the effects of a step run (`docs/records/shared-core.md`).
 
 /**
  * Interrupts `fiber` as the current fiber does, with a mark of the run made for this stop, which names `fiber` and
@@ -62,7 +62,7 @@ const diesIn = (
  * already, recorded by `scopedIn`, which an interruption beside it, as Effect adds what the fiber received, does not
  * change.
  */
-export const rootedIn =
+const rootedIn =
   (where: DefectSite, details: Details = {}) => <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.uninterruptibleMask((restore) =>
       restore(self).pipe(
@@ -146,35 +146,42 @@ const runSubscription = <Message, R, RSend>(
   )
 
 /**
- * What the fiber of a start runs, in the run and in a testing tool alike: the subscription `listen` makes, made inside
- * the fiber, so that what it throws is the subscription's, run in a scope of its own whose defects die in
- * `'subscription'` with the key (`scopedIn`), each message given to `send` as it comes, and the last to `last` once the
- * scope has closed. The tool decides only what `listen`, `send` and `last` do besides.
+ * What the fiber of a start runs, whole: the subscription `listen` makes, made inside the fiber, so that what it throws
+ * is the subscription's, run in a scope of its own whose defects die in `'subscription'` with the key (`scopedIn`), each
+ * message given to `send` as it comes, and the last once the scope has closed; then its root (`rootedIn`), and the
+ * record of what it dies of.
  */
-export const startFiber = <Message, R, RSend, RL>(
+export const startFiber = <Message, R, RSend>(
   deaths: Deaths,
   key: unknown,
   listen: () => Subscription<Message, R>,
-  send: (message: Message) => Effect.Effect<void, never, RSend>,
-  last: (message: Message) => Effect.Effect<void, never, RL>
-): Effect.Effect<void, never, Exclude<R | RSend, Scope.Scope> | RL> =>
+  send: (message: Message) => Effect.Effect<void, never, RSend>
+): Effect.Effect<void, never, Exclude<R, Scope.Scope> | RSend> =>
   Effect.suspend(() => runSubscription(listen(), send)).pipe(
     scopedIn(deaths, "subscription", { key }),
-    Effect.flatMap(last)
+    Effect.flatMap(send),
+    rootedIn("subscription", { key }),
+    deaths.recorded
   )
 
 /**
- * What the fiber of a command runs, in the run and in a testing tool alike, of the effect `runCommand` returned: in a
- * scope of its own whose defects die in `'command'` (`scopedIn`), and its answer given to `send` once the scope has
- * closed, so that `update` never learns of a command whose resources are still open. The tool decides only when the
- * effect is made, and what `send` does besides.
+ * What the fiber that runs a command runs, whole, in the run and in a testing tool alike, of the effect `runCommand`
+ * returned: in a scope of its own whose defects die in `'command'` (`scopedIn`), and its answer given to `send` once
+ * the scope has closed, so that `update` never learns of a command whose resources are still open; then its root
+ * (`rootedIn`), and the record of what it dies of. The fiber is one that only the run, or the tool, stops, with its
+ * mark (`stopping`). The tool decides only when the effect is made, and what `send` does besides.
  */
 export const commandFiber = <Message, R, RSend>(
   deaths: Deaths,
   effect: Effect.Effect<Opt.Option<Message>, never, R>,
   send: (message: Message) => Effect.Effect<void, never, RSend>
 ): Effect.Effect<void, never, Exclude<R, Scope.Scope> | RSend> =>
-  effect.pipe(scopedIn(deaths, "command"), Effect.flatMap(Opt.match({ onNone: () => Effect.void, onSome: send })))
+  effect.pipe(
+    scopedIn(deaths, "command"),
+    Effect.flatMap(Opt.match({ onNone: () => Effect.void, onSome: send })),
+    rootedIn("command"),
+    deaths.recorded
+  )
 
 /**
  * Where the fibers of a run, or of a rehearsal, record what they die of, as they end, however they end: nothing is

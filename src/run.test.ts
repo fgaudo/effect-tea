@@ -2415,6 +2415,42 @@ describe("the end of the run", () => {
     expect(defects(exit)).toEqual(["first", "second"])
   })
 
+  // The run gives a renderer the very defect it recorded: a model that throws is thrown to whoever reads it. A command
+  // that the end then stops, and that dies with that defect as it releases, dies of a defect of its own, a second one,
+  // though the same object is already among the defects.
+  test("a release that dies with a defect already recorded elsewhere is a second defect", async () => {
+    const holding = Deferred.makeUnsafe<void>()
+    let caught: unknown
+    const held: Program<
+      { state: Count; model: Model; message: Message; command: Command; commandServices: Scope.Scope }
+    > = {
+      ...counter,
+      init: { state: { count: 0 }, commands: ["Ping"] },
+      runCommand: () =>
+        Effect.addFinalizer(() => Effect.suspend(() => Effect.die(caught))).pipe(
+          Effect.andThen(Deferred.succeed(holding, undefined)),
+          Effect.andThen(Effect.never)
+        ),
+      makeModel: ({ count }) => {
+        if (count === 1) throw new Error("model")
+        return { count }
+      }
+    }
+    const { app, run } = start(held)
+    // Read in a listener: the end that the defect begins waits for the step, so the defect is caught before it.
+    app.subscribe(() => {
+      caught = thrownBy(() => app.model())
+    })
+    const fiber = Effect.runFork(run)
+    await Effect.runPromise(Deferred.await(holding))
+    app.dispatch("Increment")
+    const [first, second, ...rest] = defects(await ended(fiber))
+    expect(caught).toBeInstanceOf(ProgramDefect)
+    expect(first).toBe((caught as ProgramDefect).cause)
+    expect(second).toBe(caught)
+    expect(rest).toEqual([])
+  })
+
   // Dies of `first` inside a scope of the channel's own, whose release lets `second` die, and ends once it has.
   const diesInItsChannel = (released: Deferred.Deferred<void>, dying: Deferred.Deferred<void>) =>
     Channel.unwrap(

@@ -10,6 +10,7 @@ import * as Opt from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import { gate } from "../test/gate.test_helper.ts"
+import { collectGarbage, objectHeap } from "../test/gc.test_helper.ts"
 import type { Execution } from "./command.ts"
 import * as Core from "./core.ts"
 import { ProgramDefect } from "./defect.ts"
@@ -1270,8 +1271,6 @@ describe("the end of the engine", () => {
         })
         dispatch = engine.dispatch
         engine.dispatch("Up")
-        yield* engine.end()
-        engine.dispatch("Up")
       }))
       dispatch("Up")
       return heard
@@ -1480,7 +1479,7 @@ describe("the end of the engine", () => {
   })
 })
 
-describe("what a testing tool is given", () => {
+describe("what a testing tool, and drive, are given", () => {
   type Seen = Readonly<{ keys: ReadonlyArray<string>; works: number }>
   type Order =
     | Readonly<{ _tag: "Listen"; keys: ReadonlyArray<string>; command?: number }>
@@ -1551,13 +1550,16 @@ describe("what a testing tool is given", () => {
   })
 
   // `onApplied` throws on `Work`, `onIgnored` on `Refuse`, and `subscriptions` on a state that has worked, which each
-  // engine is sent first; or the end is marked, with no defect.
+  // engine is sent first; or the engine has ended, with no defect, its scope closed.
   test("send returns nothing for a message whose step a defect stopped, and applies nothing once the engine has died or ended", async () => {
     const outcome = await Effect.runPromise(
       Effect.forEach(["onApplied", "onIgnored", "subscriptions", "end"] as const, (where) =>
         Effect.gen(function*() {
           const told: Array<string> = []
           let updates = 0
+          const say = (sent: Opt.Option<Core.Arrived<Seen, number, unknown>>) =>
+            void told.push(Opt.match(sent, { onNone: () => "nothing", onSome: ({ _tag }) => _tag }))
+          let made: Engine.Engine<Seen, Order, never, string, number> | undefined
           const exit = yield* ended(Effect.fnUntraced(function*(deaths: Deaths) {
             const engine = yield* Engine.make<Seen, Order, number, never, string>({
               deaths,
@@ -1580,15 +1582,18 @@ describe("what a testing tool is given", () => {
                 throw "onIgnored threw"
               }
             })
-            const say = (sent: ReturnType<typeof engine.send>) =>
-              void told.push(Opt.match(sent, { onNone: () => "nothing", onSome: ({ _tag }) => _tag }))
-            if (where === "end") yield* engine.end()
-            else say(engine.send(where === "onIgnored" ? { _tag: "Refuse" } : { _tag: "Work" }, Core.fromDispatch))
+            made = engine
+            if (where === "end") return
+            say(engine.send(where === "onIgnored" ? { _tag: "Refuse" } : { _tag: "Work" }, Core.fromDispatch))
             const before = updates
             say(engine.send({ _tag: "Same" }, Core.fromDispatch))
             told.push(`updates after: ${updates - before}`)
-            if (where !== "end") yield* engine.died
+            yield* engine.died
           }))
+          if (where === "end" && made !== undefined) {
+            say(made.send({ _tag: "Same" }, Core.fromDispatch))
+            told.push(`updates after: ${updates}`)
+          }
           return { told, sites: sites(exit) }
         }))
     )
@@ -1598,37 +1603,6 @@ describe("what a testing tool is given", () => {
       { told: ["nothing", "nothing", "updates after: 0"], sites: ["subscriptions: subscriptions threw"] },
       { told: ["nothing", "updates after: 0"], sites: [] }
     ])
-  })
-
-  // The command of the first state holds a release; the gate's key goes with `Listen`, whose job waits for the gate's
-  // release, which the test ends once the other fibers are stopped: the end stops the fiber of effects in that job,
-  // whose command never starts.
-  test("halted is told once the end has stopped the fiber of effects, in its job, before it stops the other fibers", async () => {
-    const lines = await run(Effect.fnUntraced(function*(deaths: Deaths) {
-      const log = journal()
-      const go = yield* Deferred.make<void>()
-      const scope = yield* Scope.make()
-      const engine = yield* Engine.make<Seen, Order, number, never, string>({
-        deaths,
-        init: { state: { keys: ["gate"], works: 0 }, commands: [1] },
-        runCommand: (n) =>
-          n === 1
-            ? Effect.never.pipe(Effect.ensuring(Effect.sync(() => log.push("command 1 released"))))
-            : Effect.as(Effect.sync(() => log.push(`command ${n}`)), Opt.none()),
-        update,
-        subscriptions: ({ keys }) => keys,
-        listen: () => gate(Effect.sync(() => log.push("releasing")).pipe(Effect.andThen(Deferred.await(go)))),
-        halted: () => log.push("halted")
-      }).pipe(Scope.provide(scope))
-      engine.dispatch({ _tag: "Listen", keys: [], command: 2 })
-      yield* log.reached("releasing")
-      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
-      yield* log.reached("command 1 released")
-      yield* Deferred.succeed(go, undefined)
-      yield* Fiber.join(closing)
-      return [...log.lines]
-    }))
-    expect(lines).toEqual(["releasing", "halted", "command 1 released"])
   })
 
   // `Work` starts a command that never answers, or one that dies where `dies` is given.
@@ -1648,8 +1622,7 @@ describe("what a testing tool is given", () => {
             ),
         update,
         subscriptions: ({ keys }) => keys,
-        listen: () => Channel.never,
-        halted: () => log.push("halted")
+        listen: () => Channel.never
       })
       engine.after(() => log.push("began"))
       const running = yield* Effect.forkChild(Effect.uninterruptibleMask(engine.run))
@@ -1662,17 +1635,14 @@ describe("what a testing tool is given", () => {
     const outcome = await Effect.runPromise(Effect.gen(function*() {
       const { deaths, engine, log, running } = yield* ran(false)
       yield* log.reached("command 1")
-      const before = engine.ended()
       yield* Fiber.interrupt(running)
       engine.dispatch({ _tag: "Work" })
-      return { before, after: engine.ended(), works: engine.current().works, dead: deaths.dead(), lines: log.lines }
+      return { works: engine.current().works, dead: deaths.dead(), lines: log.lines }
     }))
     expect(outcome).toEqual({
-      before: false,
-      after: true,
       works: 1,
       dead: false,
-      lines: ["command 0", "began", "command 1", "halted", "command 0 released", "command 1 released"]
+      lines: ["command 0", "began", "command 1", "command 0 released", "command 1 released"]
     })
   })
 
@@ -1680,43 +1650,20 @@ describe("what a testing tool is given", () => {
     const outcome = await Effect.runPromise(Effect.gen(function*() {
       const { deaths, engine, log, running } = yield* ran(true)
       const exit = yield* Fiber.join(running)
-      return { exit, ended: engine.ended(), sites: sites(Core.endedWith(deaths.all(), exit)), lines: log.lines }
+      engine.dispatch({ _tag: "Work" })
+      return {
+        exit,
+        works: engine.current().works,
+        sites: sites(Core.endedWith(deaths.all(), exit)),
+        lines: log.lines
+      }
     }))
     expect(outcome).toEqual({
       exit: Exit.void,
-      ended: true,
+      works: 1,
       sites: ["command: the command died"],
-      lines: ["command 0", "began", "halted", "command 0 released"]
+      lines: ["command 0", "began", "command 0 released"]
     })
-  })
-
-  test("the fiber of each start and of each command runs what listening and answering give, asked by the job of its step, and what they send is of that start or command", async () => {
-    const lines = await run(Effect.fnUntraced(function*(deaths: Deaths) {
-      const log = journal()
-      const engine = yield* Engine.make<Seen, Order, number, never, string>({
-        deaths,
-        init: { state: { keys: [], works: 0 } },
-        update,
-        subscriptions: ({ keys }) => keys,
-        listening: (key, generation, send) => {
-          log.push(`listening ${key}:${generation}`)
-          return Effect.andThen(send({ _tag: "Heard", from: key }), Effect.never)
-        },
-        answering: (command, send) => {
-          log.push(`answering ${command}`)
-          return send({ _tag: "Heard", from: `command ${command}` })
-        },
-        onApplied: ({ message, origin }) => {
-          if (message._tag !== "Heard") return undefined
-          log.push(`heard ${message.from} as ${origin._tag === "Subscription" ? String(origin.key) : origin._tag}`)
-          return undefined
-        }
-      })
-      engine.dispatch({ _tag: "Listen", keys: ["a"], command: 1 })
-      yield* log.reached("heard command 1 as Command")
-      return [...log.lines]
-    }))
-    expect(lines).toEqual(["listening a:1", "heard a as a", "answering 1", "heard command 1 as Command"])
   })
 
   // The gate's key goes with `Listen`: its release holds the fiber of effects, while the test asks for jobs that only
@@ -1772,9 +1719,9 @@ describe("what a testing tool is given", () => {
         deaths,
         init: { state: { keys: [], works: 0 } },
         update,
+        runCommand: () => Effect.succeedNone,
         subscriptions: ({ keys }) => keys,
-        listening: () => Effect.never,
-        answering: () => Effect.void
+        listen: () => Channel.never
       })
       engine.subscribe(() => {
         const { works } = engine.current()
@@ -1814,22 +1761,61 @@ describe("what a testing tool is given", () => {
     expect(outcome).toEqual({ first: "a:1", later: "b:2", heard: ["Dispatch", "Subscription b", "Command"], works: 2 })
   })
 
-  test("end, outside a step, marks the end at once: nothing sent after is applied, and ended says so", async () => {
-    const outcome = await run(Effect.fnUntraced(function*(deaths: Deaths) {
-      const ended = yield* Engine.make<Seen, Order, number, never, string>({
-        deaths,
-        init: { state: { keys: [], works: 0 } },
-        runCommand: () => Effect.succeedNone,
-        update,
-        subscriptions: ({ keys }) => keys,
-        listen: () => Channel.never
-      })
-      const before = ended.ended()
-      ended.dispatch({ _tag: "Work" })
-      yield* ended.end()
-      ended.dispatch({ _tag: "Work" })
-      return { before, after: ended.ended(), works: ended.current().works }
-    }))
-    expect(outcome).toEqual({ before: false, after: true, works: 1 })
+  test("a store applies a message as an engine does, as its source sends it, and gives the keys of each state", () => {
+    const deaths = makeDeaths(() => true)
+    const heard: Array<string> = []
+    const store = Engine.store<Seen, Order, number, string>({
+      deaths,
+      init: { state: { keys: ["a"], works: 0 }, commands: [0] },
+      update,
+      subscriptions: ({ keys }) => keys,
+      onApplied: ({ origin }) => void heard.push(origin._tag)
+    })
+    const told: Array<number> = []
+    store.subscribe(() => told.push(store.current().works))
+    const first = keysOf(store.active)
+    store.dispatch({ _tag: "Listen", keys: ["b"] })
+    const dropped = store.send({ _tag: "Work" }, { _tag: "Subscription", key: "a", generation: 1 })
+    const worked = store.send({ _tag: "Work" }, { _tag: "Command" })
+    expect({ first, later: keysOf(store.active), heard, told, works: store.current().works, dead: deaths.dead() })
+      .toEqual({ first: "a:1", later: "b:2", heard: ["Dispatch", "Command"], told: [0, 1], works: 1, dead: false })
+    expect(Opt.map(dropped, ({ _tag }) => _tag)).toEqual(Opt.some("Dropped"))
+    expect(Opt.map(worked, (arrived) => arrived._tag === "Applied" && arrived.commands)).toEqual(Opt.some([1]))
   })
+
+  // Nothing does the jobs of a store, which a testing tool makes for a whole test: one kept for each step would grow
+  // with the messages. Each step here stops a key, starts another and starts a command.
+  test(
+    "a store keeps nothing of the steps it has applied: a hundred thousand grow its objects by less than 1 MB",
+    async () => {
+      const store = Engine.store<Seen, Order, number, string>({
+        deaths: makeDeaths(() => true),
+        init: { state: { keys: [], works: 0 } },
+        update: (order) => (state) =>
+          order._tag === "Work"
+            ? { state: { keys: [`key ${state.works + 1}`], works: state.works + 1 }, commands: [state.works + 1] }
+            : update(order)(state),
+        subscriptions: ({ keys }) => keys
+      })
+      const work = (steps: number) => {
+        for (let step = 0; step < steps; step++) store.dispatch({ _tag: "Work" })
+      }
+      const heap = async () => {
+        let least = Infinity
+        for (let read = 0; read < 5; read++) {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          collectGarbage()
+          least = Math.min(least, objectHeap())
+        }
+        return least
+      }
+      work(10_000)
+      const before = await heap()
+      work(100_000)
+      // Measured on 2 December 2026: with a job kept for each step, the objects grew by 37 MB.
+      expect(await heap() - before).toBeLessThan(1_000_000)
+      expect(store.current().works).toBe(110_000)
+    },
+    20_000
+  )
 })

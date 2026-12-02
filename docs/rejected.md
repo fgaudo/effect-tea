@@ -113,8 +113,35 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **One engine under the run and the testing tools, in other forms**: an engine generic in what performs a job, and
   one transition of `core.ts` for the pure half of a step. Reasoned, 21 November 2026
   ([`one-engine.md`](records/one-engine.md), "The form"): the first writes the order of a job again in each tool, and
-  the second is moot with one thunk. _Reopen if_ a tool needs to change the order of a job, not only what a fiber of
-  the program runs.
+  the second is moot with one thunk. Reopened on 2 December 2026, in step 140, with "A performer that the caller runs"
+  ([`tools-on-the-engine.md`](records/tools-on-the-engine.md), "Alternatives"), by three facts: step 135 left a job of
+  a tool nothing to order, since a rehearsal runs no subscription; the hangs of steps 128 and 132; and the
+  `test.failing` of step 139, a `run` that returned its command though nobody had applied its answer. Each was a wait
+  of a call for a fiber of the engine's, which an end, a death and an interruption had to cut, and eleven of the
+  seventeen bugs of behaviour that 0.10.0 to 0.12.0 fix were of the testing tools. Taken: `rehearse` and `simulate`
+  play on the engine's store alone (`Engine.store`), which applies a message and keeps no job, and run each command in
+  the fiber of their scenario, by the function that the run's fiber of a command runs it by (`commandFiber`). No job
+  is performed, so no order of a job is written twice, and no call waits on another fiber. Two forms of it were
+  weighed for the fiber that runs a command, and rejected:
+  - The fiber of whoever runs the tool, with no fork at all, as step 140 was first written. Spiked in that step, and
+    refuted by `contract.test.ts`, "simulate: never begun, or stopped, with no fiber left and nothing held, wherever
+    the interruption reaches it", and by `simulate.test.ts`, "interrupted while a command runs, it ends interrupted,
+    with no defect": interrupted while its command ran, the tool died of a defect in `'command'`, "It was interrupted
+    by the program". A command takes an interruption without the run's mark for the program's, and whoever runs a tool
+    interrupts its fiber with none. So the scenario has a fiber of its own, which the stage alone stops, with the mark
+    (`play` in `testing/stage.ts`): one fork and one wait, cut by an interruption alone. _Reopen if_ Effect gives a
+    fiber a way to tell who interrupted it that the program cannot forge.
+  - The command's fiber asked whether it had received an interruption, in the fiber of whoever runs the tool: it would
+    tell an interruption of that fiber from one that the command made itself, but not whose it was, the program's by
+    another fiber or whoever runs the tool, and it rests on the premise of "Asking a fiber which interruptions it
+    received" above. Reasoned.
+
+  What the form gave up is in the doc comment of `Rehearsal`: a call made from another fiber, and a call that is
+  interrupted, are unspecified, where 0.12.0 promised what each did. One difference from the run stays, in what an
+  interrupted call leaves: an interruption that comes as `runCommand` is called lands before the command's effect
+  begins (`contract.test.ts`, "a command whose runCommand is called as whoever runs the tool interrupts it").
+  _Reopen if_ a tool needs to run two commands at once, as a test of a program whose commands talk to each other
+  through a service would, and a user's report shows it.
 - **Other caches of a parent's lifted subscriptions, for children that share one state object.** Spiked and measured
   with `bun run bench`, 15 November 2026, against the positional cache taken then. Moot since the store (22 November
   2026): each child is kept in an instance of its own.
@@ -150,29 +177,18 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   hangs of steps 128 and 132, each a wait there only because a rehearsal ran a subscription: step 135 took `hearNext`
   out, and a rehearsal runs no subscription, so the question of this entry is moot. What it gave up, a test that runs a
   subscription while it decides when each of its messages is heard, no example needs: `hear` gives the messages, the
-  channel of `listen(key)` is run with Effect, and `drive` runs both.
-- **How a testing tool ends, in other forms.** Weighed in step 128, 2 December 2026, with a spike. Taken: `rehearse` and
-  `simulate` run their engine, and end it, by the function that the run does both by (`run` in `engine.ts`): at a
-  defect, at once, while the scenario goes on, and as the scenario ends, however it ends.
+  channel of `listen(key)` is run with Effect, and `drive` runs both. Since step 140 a rehearsal starts nothing that
+  outlives a call: a command runs in its `run`, to its answer.
+- **How a testing tool ends, in other forms.** Weighed in step 128, 2 December 2026, with a spike, while `rehearse` and
+  `simulate` ran an engine of their own and ended it as the run ends. Since step 140 they run none ("One engine under
+  the run and the testing tools, in other forms"): a rehearsal ends as its scenario does, with nothing to stop, and
+  the forms weighed for the end of its engine, a check before each start of a job, a wait for the jobs before the end,
+  a call that returns at a defect while the engine goes on, and the run of the engine started on the stack of the
+  stage, are moot. One is still a choice:
   - The scenario interrupted at a defect, as `drive`'s is. A scenario of `rehearse` is the scheduler of its program:
     what its own code did between the defect and its interruption would be decided by the scheduler of the test, where
     each call after a defect fails with it, in the order that the test wrote. _Reopen if_ a user's scenario goes on
     after a defect in a way that hides it.
-  - A check of the register before each start of a job (`perform`), so that what is `pending` after a defect is one
-    thing. A check of the engine in the middle of a job (`invariants.md`, "Never add a check in the middle of a job"),
-    for what the guide leaves unspecified, and the spike showed no test that the scheduler decides. _Reopen if_ a test
-    of a program of the guide reads `pending` after a defect, and the scheduler decides what it reads.
-  - The wait for the jobs before the end kept, and skipped only where a command is under way. It leaves the hang where
-    the release waits for that of a subscription whose key stays, which a row of the contracts shows: refuted, and not
-    to be reopened.
-  - A call that returns at a defect while the engine goes on ("raced throughout", tried and dropped in `e4331a4`): what
-    is `pending` changed after the call had failed. Here the engine has stopped once a call fails. _Reopen if_ the end
-    of the engine can no longer come before the call is told.
-  - The run of the engine started on the stack of the stage (a fork with `startImmediately`). Spiked while the run
-    started its first effects on the stack of whoever ran it: the scenario's wait for them then had no deterministic
-    test, since they had always started when the fork returned, but under a scheduler that preempts. Since step 137 the
-    fiber of effects does them in a task of its own, and the stage awaits a job that tells: the fork would save no
-    turn. _Reopen if_ a turn of the scheduler for each rehearsal is measured as a cost.
 - **What the tools do with a step that does nothing** ([`inert-steps.md`](records/inert-steps.md), "Alternatives"):
   `reject` in `onEvent`, whole (spiked: a child could no longer rely on its own transitions) or only where the child's
   step changed nothing (reasoned); a gate on a child, which would reject its own commands' answers; `Inert` by
@@ -188,8 +204,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   a constructor in every model. _Reopen if_ a reader forgets a fixed message and no test with `Missing` finds it.
 - **A failure of a call of `rehearse` failing the rehearsal from any fiber.** Reasoned, 15 November 2026, with a second
   opinion: the register of deaths means what the run died of, and a second record would fail a scenario that caught the
-  failure. The guide says that a call's failure fails the fiber that made it. _Reopen if_ a test that forked a call and
-  never joined it passed on a failure an application then met.
+  failure. A call's failure fails the fiber that made it. Since step 140 the fiber of its scenario plays a rehearsal,
+  and a call made from another fiber is unspecified, so the question is moot. _Reopen if_ a call from another fiber
+  comes to be specified.
 - **Every tool starting from `from` or `flags`.** Reasoned, 15 November 2026: `simulate` folds pieces from a step, as
   `applyAll` does, and `drive` and `rehearse` start as `run` does (`rehearse`'s `from` went in 0.8.0). _Reopen if_ a
   defect of an `init` with flags goes untested under `simulate`.
@@ -210,14 +227,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **`simulate` as a fold with no run**, as `applyAll` is. Reasoned, 24 November 2026
   ([`tools-on-the-engine.md`](records/tools-on-the-engine.md), "Alternatives"), and weighed again in step 61, by the
   values: it is simpler (value 5), and it would give a defect another site than the run gives it, so that two tools
-  disagree on where a defect is (value 4). _Reopen if_ what the engine gives the tools comes to cost the run a
-  guarantee.
+  disagree on where a defect is (value 4). Step 140 took the engine's fibers from under `simulate` and kept what this
+  entry holds: a defect has the site that the run gives it, by the engine's thunk and by `commandFiber`. _Reopen if_
+  what the engine gives the tools comes to cost the run a guarantee.
 - **`simulate` taken out of the API**, as what a rehearsal with `runAll` after each message does. Reasoned, 2 December
   2026, for the owner, who asked what could be dropped for fewer bugs: it would save a concept (value 3), and four
   calls in three examples use it. But it answers a question of its own, a flow played from a step given, with the
   test's messages and no model, where `send` of a rehearsal sends only what a model shows; and it has no mechanism of
-  its own, since it runs commands by what `rehearse` runs them by, a loop once step 140 of `ROADMAP.md` is done (value
-  5). _Reopen if_ `simulate` comes to need a mechanism that `rehearse` does not have.
+  its own, since it runs commands by what `rehearse` runs them by, a loop since step 140 (value 5). _Reopen if_
+  `simulate` comes to need a mechanism that `rehearse` does not have.
 - **A list of what a step told, in what the testing tools give.** Reasoned, 26 November 2026, in step 93
   ([`application-report-0.9.md`](records/application-report-0.9.md), point 6): a parent's `tell` is taken by the
   `update` that `make` composes, and leaves it as the child's state and commands, which a test reads where it reads the

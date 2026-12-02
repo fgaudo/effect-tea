@@ -46,11 +46,6 @@ from another's defect, and both were weighed and rejected the same day, each on 
 The two designs weighed with them are in `docs/rejected.md` too: a child whose defect its parent hears, rejected, and a
 child whose program is loaded as the run goes, parked.
 
-- That the waits of a call that the stage holds stay as many as the calls that wait (`untold` in
-  `src/testing/stage.ts`): no test fails if `tell` no longer removes a wait, which would hold one wait for each message
-  of a long test. Shown by a test of the heap over many messages, as `run.test.ts` does with `objectHeap`, with a
-  mutation that drops the removal. Found by the review of step 132 on 2 December 2026; the code removes each wait
-  today.
 - That a message that `hear` gives and `update` rejects might fail the test, as one that `simulate` takes does, where
   it is listed in `ignored` (`site/guide/testing-tools.md`, the table of what a tool does with a rejected message):
   since step 135 every message of a subscription in a rehearsal is one the test gives. Shown by a test of a program of
@@ -69,98 +64,19 @@ child whose program is loaded as the run goes, parked.
 
 Steps 133 to 137, done, closed what the readings for 0.12.0 found, and what a weighing that the owner asked for on 2
 December 2026 found the code could share or drop. A second reading over steps 132 to 137, asked by the owner on 2
-December 2026, found one bug of `rehearse`, which step 139 was to fix before the release.
+December 2026, found one bug of `rehearse`, in the wait of a `run` for the fiber of its command.
 
 The owner then asked, the same day, why changes keep bringing bugs, and for a change that ends the kind. Of the bugs of
 behaviour that 0.10.0, 0.11.0 and 0.12.0 fix, some eleven of seventeen are of the testing tools, counted from the
 "Fixed" entries of the changelog and not reproduced, and most of those are a wait of a call of a rehearsal that an end,
-a death or an interruption must cut. The hangs of steps 128 and 132 and the bug of step 139 are three in a row in one
-cell of the table of the actors, the scenario of a testing tool during the end, which no generator of the search draws:
-each fix added the rows of its own bug, and the next bug was on an axis not yet listed. Steps 140 to 142 take away what
-the bugs were in, in place of a wider net, and come before the release.
-
-### 140. `rehearse` and `simulate` play a program in the fiber of the scenario
-
-Fable 5.2, `high` (`change-engine`, and `change-api` for the doc comment of `Rehearsal`). Depends on nothing.
-
-A call of a rehearsal waits for another fiber twice: for the fiber of effects to reach the commands of its step, and,
-in a `run`, for the fiber that the engine parked for its command. Each wait is one that the end, a death and an
-interruption must cut, and the bugs were in the cuts. The waits serve nothing since steps 135 and 136: a job of a tool
-runs nothing of the program, and `send` returns the commands of its step. And `update` cannot tell a command under way
-from one pending, since it hears of a command only as it answers: so every order of arrival is a sequence of calls, and
-a rehearsal needs no second fiber to say it.
-
-The form, spiked first:
-
-- The step stays the engine's: its thunk, through `send`, and the handle that `partsOf` makes. Nothing runs the
-  engine's effects: no fiber of effects, no job, and no end of the engine.
-- The commands of a step are pending as the call that applied its message returns, written from what `send` returns.
-- `run` runs its command in the fiber of the call, by `commandFiber` of `shell.ts`: its scope, its site, and its answer
-  applied once the scope has closed. `runAll` and `simulate` loop over it.
-- A call made after a defect fails with it, by the one check of the register, in its thunk.
-
-The spike checks, each by a test, before anything is deleted: that `contract.test.ts` still finds each tool and the run
-alike, the sites of the defects among them; that a command that dies, or interrupts itself, is a defect in `'command'`
-where its fiber is the scenario's (`otherwiseDefect` reads the mark against the fiber that runs it, and `rootedIn` takes
-what comes once the scope has closed); that a defect of `makeModel` still ends the rehearsal as it ends the run
-(`readEach`); that a rehearsal interrupted from outside at each yield leaves no fiber and nothing held (the sweep); and
-that an engine nobody runs keeps no job of a step, which would grow with the messages. Where one of them shows a
-difference from the run that the form cannot close, the step stops with its report, the form goes to
-`docs/rejected.md` with the test that refuted it, and step 139 is done.
-
-What goes, where the spike holds: in `testing/stage.ts`, `Wait` and its set, `halted`, `cutting`, `orDead`, the parked
-fiber of a command (`answering`, `answered`) and the cancel of an interrupted `run`; in `testing/ledger.ts`, a command
-under way and one cancelled; of `Engine.build`, what only a tool is given (`halted`, `after`, `answering`,
-`listening`), each where nothing else uses it; the external span of what a tool runs; their mutations, the tests of
-`rehearse.test.ts` that call from a second fiber or under the scheduler of the tests, and the rows of
-`contract.test.ts` of a call left waiting; the lead above on `untold`; and step 139, whose two tests fork their call.
-
-The promises, in the doc comment of `Rehearsal`, with a `**Breaking**` entry of the changelog: the fiber of its
-scenario plays a rehearsal, and a call from another fiber, forked or detached, or a call interrupted, is unspecified.
-So four sentences go (a message sent meanwhile from another fiber, a message whole though its sender is interrupted,
-a call forked and joined, a fiber detached), and so does "the test fails when this `run` is interrupted". After a
-defect, the call that met it fails with it, and so does each later call: the two sentences that leave a call or
-`pending` unspecified go.
-
-The precedents that the step reopens, by a fact each asks for: "One engine under the run and the testing tools, in
-other forms" (`docs/rejected.md`), whose engine generic in what performs a job wrote the order of a job again in each
-tool, and "A performer that the caller runs" (`docs/records/tools-on-the-engine.md`, "Alternatives"). The facts are
-that step 135 left a tool's job nothing to order, and the hangs of steps 128 and 132 and the `test.failing` of step
-139. "`simulate` as a fold with no run" is not reopened: a defect keeps the site that the run gives it, through the
-engine's thunk and `commandFiber`. The step rewrites those entries, and "How a testing tool ends, in other forms" and
-"`rehearse`, owning what the test starts", whose questions it leaves moot.
-
-Done when: no module of `src/testing/` but `drive.ts` forks a fiber or waits on one, held by the lint as the rule on a
-`Deferred` is; the doc comments, `docs/invariants.md` ("The testing tools behave like the engine", and the row of the
-scenario of a testing tool, whose cells name `drive` alone where a rehearsal has no entry), `docs/premises.md` (what
-`answering` rested on) and `docs/rejected.md` say what the code does; the changelog has its entry; step 139 is removed
-with its tests, the reason in the commit; and the checks of `change-engine` and of `change-api` pass, every mutation
-killed.
-
-### 139. A `run` whose command answers once the end is marked
-
-Opus 5.5, `high` (`change-engine`). Depends on step 140: done only where step 140 stops at its spike. Where step 140 is
-done, it removes this step.
-
-A `run` returns its command though the answer was refused and applied by nobody: the refused branch of the answer's
-`submit` (`() => Effect.void` in `testing/stage.ts`, beside `answering`) lets the command's fiber end with success,
-which `answered` reads as an answer. Reached under the scheduler of the tests alone, by a detached `run` as the
-scenario ends and by a `run` as another fiber's defect ends the program; the rehearsal fails in both, and only the
-call's own outcome is wrong. Held by the two `test.failing` of `rehearse.test.ts`, "rehearse, as a run's command
-answers once the end is marked". A fix may begin where the refused branch completes the answer with what `cutting()`
-gives, so that the `run` ends as a call that the end cuts, or where `answered` reads whether the answer settled its
-ticket. The mutation "rehearse interrupts a command whose answer comes once it has ended" stays killed.
-
-The doc comment of `Rehearsal` says that a call of a detached fiber made after the end is interrupted where the program
-did not die, as 0.11.0 said, while `model`, read so, returns the last model: the step sets the one or the other.
-
-Done when: the two tests pass without their mark, the fix names the cell of the table of the actors that the bug was
-in (`premise-review`, "What to do with the report"), `model` and its sentence agree, and the checks of
-`change-engine` pass.
+a death or an interruption must cut. Step 140, done, took those waits away: `rehearse` and `simulate` play a program
+in the fiber of their scenario, and the bug of the second reading went with the wait that it was in, and with step
+139, which was to fix it. Steps 141 and 142 take away what else the bugs were in, in place of a wider net, and come
+before the release.
 
 ### 141. Whether a scenario of `drive` may enter a step
 
-Opus 5.5, `high` (`change-engine`, `change-api`). Depends on step 140, or on step 139 where that one is done.
+Opus 5.5, `high` (`change-engine`, `change-api`). Depends on nothing.
 
 `drive` takes the options of `start`, `onApplied` and `onIgnored`, and through them alone a scenario enters a step: a
 `Deferred` that an option completes wakes it there. That entry is the cell "the scenario of a testing tool, in a
@@ -175,6 +91,12 @@ for a model (`waitFor`). The weighing is the test of `bounce` written both ways.
 `outside` and its mutations go, and the changelog has a `**Breaking**` entry. Not taken, where that test shows that a
 test of the guide needs a driver and what the options hear together, it is an entry of `docs/rejected.md` with that
 test as its reason, and nothing else changes.
+
+Since step 140 the scenario of a rehearsal enters the engine between two tasks and at a yield alone, so the other cells
+of the row of the scenario of a testing tool are `drive`'s (`docs/invariants.md`, "Who may act, and when"): taken, the
+cell of a callback of a step and that of a wake of the `finally` have no entry. `owe` of the engine is given to `drive`
+alone, through `startWith`, for `outside`: it goes from what `startWith` gives where `outside` goes, and stays the
+engine's own for the mark of an end and the wake of a death.
 
 Done when: the options go, with the doc comments of `drive` and of `DriveOptions`, "Testing tools" and "Testing" where
 they name them, `docs/invariants.md` and `docs/premises.md` (the killers of its first premise), and the checks of
@@ -197,8 +119,10 @@ runs the run interrupts it is a defect in the command" and "a subscription that 
 is a defect in the subscription", and their mutation. A test that holds only what is unspecified goes with its
 mutation, and so does code that served it alone; one that holds an invariant stays, and names it. The part of the
 premise goes with its test of `test/premises.test.ts` where nothing rests on it any more. The premise of
-`Effect.interruptible` holds gates of tests alone: the step lists the gates that step 140 left, and drops the premise
-where none is left.
+`Effect.interruptible` holds gates of tests alone. Step 140 left four: `untilReceived` in `engine.test.ts`,
+`receivedFrom` and `untilInterrupted` in `run.test.ts`, and `untilInterrupted` in `testing/contract.test.ts`, where the
+rows of `rehearse` and of `simulate` use it too ("a command interrupting itself as whoever runs it interrupts it"). The
+step drops the premise where none is left.
 
 Not part of the step, weighed on 2 December 2026 (`docs/rejected.md`): the order of the defects stays kept, with the
 premise of `Effect.onExit`.
@@ -209,11 +133,14 @@ pass, every mutation killed. No changelog entry: nothing promised changes.
 
 ### 138. Release 0.12.0
 
-Opus 5.5, `medium` (`release`, from its point 2). Depends on steps 140 to 142, and on step 139 where it is done.
+Opus 5.5, `medium` (`release`, from its point 2). Depends on steps 141 and 142.
 
 The readings are due again first, over what steps 140 to 142 changed (`premise-review`, `promise-reading`): step 140
-changes promises of `rehearse` and rewrites what it and `simulate` run commands by, so the reviewer of the testing
-tools reads both whole, and the reading of the promises reads the doc comment of `Rehearsal` whole.
+changed promises of `rehearse` and rewrote what it and `simulate` run commands by, so the reviewer of the testing
+tools reads both whole, and the reading of the promises reads the doc comment of `Rehearsal` whole. Step 140 was
+written with no fiber in the tools, and kept one, the scenario's, which the stage alone stops: the reviewer reads
+first why (`docs/rejected.md`, "One engine under the run and the testing tools, in other forms"), and what an
+interrupted call leaves unspecified (`docs/invariants.md`, "The testing tools behave like the engine").
 
 The leads above are weighed then ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test
 that reaches it, or goes to `docs/rejected.md`. The `CHANGELOG.md` section of 0.12.0 is then read whole against

@@ -107,23 +107,34 @@ type Made<State, Model> =
   | Readonly<{ state: State; made: true; model: Model }>
   | Readonly<{ state: State; made: false; defect: unknown }>
 
-// What a handle is made of: the engine is missing when `init` threw, and there is no state. `first` is the commands of
-// the first step, for a testing tool, and none where `init` threw. `end` is given the defects of the run's cause, in
-// the thunk where the run reads them from its register.
-type Parts<State, Model, Message, Command, Event, R, Key> = Readonly<{
+// What a handle is made of: the engine, or the store, is missing when `init` threw, and there is no state. `first` is
+// the commands of the first step, for a testing tool, and none where `init` threw. `end` is given the defects of the
+// run's cause, in the thunk where the run reads them from its register.
+type Parts<Model, Message, Command, Built> = Readonly<{
   app: App<Model, Message>
-  engine: Engine.Engine<State, Message, R, Key, Command, Event> | undefined
+  engine: Built | undefined
   first: ReadonlyArray<Command>
   end: (deaths: ReadonlyArray<Cause.Die>) => void
 }>
 
 /**
- * The handle and the engine, by plain code, outside any fiber: `init`, the engine, and the model of the current state,
- * made when it is read. The run gives the engine the program's `runCommand` and `listen` (`startWith`); a testing tool
- * that runs the engine itself gives what its fibers run and what it is told, and reads its models through the handle,
- * as a renderer does.
+ * The handle and what applies its messages, by plain code, outside any fiber: `init`, the engine or the store that
+ * `make` makes of the program's pure pieces, and the model of the current state, made when it is read. The run makes
+ * the engine, with the program's `runCommand` and `listen` (`startWith`); a testing tool that plays the program itself
+ * makes the store alone (`Engine.store`), and reads its models through the handle, as a renderer does.
  */
-export const partsOf = <State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, Event, R>(
+export const partsOf = <
+  State,
+  Model,
+  Message,
+  Command,
+  CommandServices,
+  SubscriptionServices,
+  Flags,
+  Key,
+  Event,
+  Built extends Engine.Store<State, Message, Key, Command, Event>
+>(
   program: Program<{
     state: State
     model: Model
@@ -137,8 +148,8 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
   }>,
   options: RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>,
   deaths: Shell.Deaths,
-  fibers: Engine.Fibers<Message, Command, R, Key> & Engine.Told
-): Parts<State, Model, Message, Command, Event, R, Key> => {
+  make: (config: Engine.Config<State, Message, Command, Key, Event>) => Built
+): Parts<Model, Message, Command, Built> => {
   const { flags, ...runOptions } = options
   // The defects the handle threw to a reader, recorded where they were thrown: those of `makeModel`, and that of an
   // `init` that threw. A listener's site and `die` take them as they are, so that a defect a renderer gives back is one
@@ -173,9 +184,8 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
     }
     return { app: dead, engine: undefined, first: [], end }
   }
-  const engine = Engine.build<State, Message, Command, R, Key, Event>({
+  const engine = make({
     ...runOptions,
-    ...fibers,
     deaths,
     rendered: isThrown,
     init,
@@ -184,7 +194,7 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
   })
   // The last state a model was made of, with its model or the defect `makeModel` threw: a model is made only when it
   // is read, and once for each state, by its identity, a failed one too. An option, since any value may be a state.
-  const make = (state: State): Made<State, Model> => {
+  const modelOf = (state: State): Made<State, Model> => {
     try {
       return { state, made: true, model: program.makeModel(state) }
     } catch (thrown) {
@@ -197,7 +207,7 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
   let last: Opt.Option<Made<State, Model>> = Opt.none()
   const model = (): Model => {
     const state = engine.current()
-    const current = Opt.isSome(last) && Object.is(last.value.state, state) ? last.value : make(state)
+    const current = Opt.isSome(last) && Object.is(last.value.state, state) ? last.value : modelOf(state)
     last = Opt.some(current)
     if (current.made) return current.model
     throw current.defect
@@ -237,7 +247,7 @@ export const startWith = <State, Model, Message, Command, CommandServices, Subsc
     runCommand: runCommandOf(program),
     listen: listenOf(program)
   }
-  const { app, engine, end } = partsOf(program, options, deaths, fibers)
+  const { app, engine, end } = partsOf(program, options, deaths, (config) => Engine.build({ ...config, ...fibers }))
   let begun = false
   // Not an `Effect.fn`: a span of its own would be the one the run's fibers log into (see `Shell.withExternalSpan`).
   // The region nothing interrupts is the first operation of the run, and holds the check of `begun`, its mark, and the

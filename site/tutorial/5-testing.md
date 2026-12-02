@@ -90,8 +90,7 @@ moment.
 - when the test sends what the model does not show, or what `update` rejects;
 - when it runs or hears what is not there;
 - on a defect of the program, as the run dies of it;
-- at the end, when a command is still pending or under way, or its `run` was interrupted before it answered, since
-  its answer would still arrive.
+- at the end, when a command is still pending, since its answer would still arrive.
 
 ## A parent
 

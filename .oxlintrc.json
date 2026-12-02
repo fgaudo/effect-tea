@@ -34,13 +34,7 @@
           "message": "A testing tool runs a program on the engine, and makes no step, no scope of a subscription or a command, and no site of a defect (docs/invariants.md, \"The testing tools behave like the engine\"): it takes of core.ts and shell.ts only the names listed here, each a reviewed edit of this list."
         }, {
           "regex": "(^|/)shell\\.ts$",
-          "allowImportNames": [
-            "makeDeaths",
-            "commandFiber",
-            "stopping",
-            "Deaths",
-            "withExternalSpan"
-          ],
+          "allowImportNames": ["makeDeaths", "commandFiber", "stopping", "Deaths"],
           "message": "A testing tool runs a program on the engine, and makes no step, no scope of a subscription or a command, and no site of a defect (docs/invariants.md, \"The testing tools behave like the engine\"): it takes of core.ts and shell.ts only the names listed here, each a reviewed edit of this list."
         }, {
           "group": ["snabbdom", "snabbdom/**", "react", "react/**", "react-dom", "react-dom/**"],
@@ -49,12 +43,64 @@
       }]
     }
   }, {
-    "files": ["src/testing/rehearse.ts", "src/testing/simulate.ts"],
+    // The fiber of a scenario plays a program: no call of `rehearse` or of `simulate` waits on another fiber, so nothing
+    // of theirs is to be cut by an end, a death or an interruption (docs/invariants.md, "The testing tools behave like
+    // the engine"). The one fiber is the scenario's own, which `play` in testing/stage.ts forks, awaits and stops, with
+    // the rule disabled on those two lines.
+    "files": ["src/testing/rehearse.ts", "src/testing/simulate.ts", "src/testing/stage.ts", "src/testing/ledger.ts"],
     "rules": {
+      "no-restricted-imports": ["error", {
+        "patterns": [{
+          "regex": "(^|/)core\\.ts$",
+          "allowImportNames": ["endedWith", "fromDispatch", "fromCommand", "Generation", "Arrived", "Source"],
+          "message": "A testing tool runs a program on the engine, and makes no step, no scope of a subscription or a command, and no site of a defect (docs/invariants.md, \"The testing tools behave like the engine\"): it takes of core.ts and shell.ts only the names listed here, each a reviewed edit of this list."
+        }, {
+          "regex": "(^|/)shell\\.ts$",
+          "allowImportNames": ["makeDeaths", "commandFiber", "stopping", "Deaths"],
+          "message": "A testing tool runs a program on the engine, and makes no step, no scope of a subscription or a command, and no site of a defect (docs/invariants.md, \"The testing tools behave like the engine\"): it takes of core.ts and shell.ts only the names listed here, each a reviewed edit of this list."
+        }, {
+          "regex": "^effect/(Deferred|Queue|Latch|Semaphore|FiberSet|FiberMap|FiberHandle)$",
+          "message": "No call of rehearse or of simulate waits on another fiber: the fiber of the scenario plays the program (docs/invariants.md, \"The testing tools behave like the engine\")."
+        }, {
+          "group": ["snabbdom", "snabbdom/**", "react", "react/**", "react-dom", "react-dom/**"],
+          "message": "@fgaudo/effect-tea is independent of the renderer: views are generic over their node type, and only the code that renders knows the renderer."
+        }]
+      }],
       "no-restricted-properties": ["error", {
-        "object": "Deferred",
-        "property": "await",
-        "message": "A call of a testing tool waits only on a `Wait` of the stage (testing/stage.ts), which the end cuts where nothing else has told it: once it has applied its message, for its job or for the end (what `apply` and `dispatch` return), and a `run` for its command, raced with a death."
+        "object": "Fiber",
+        "message": "No call of rehearse or of simulate waits on another fiber: the fiber of the scenario plays the program, and only `play` in testing/stage.ts awaits it."
+      }, {
+        "object": "Effect",
+        "property": "forkChild",
+        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program, and only `play` in testing/stage.ts forks it."
+      }, {
+        "object": "Effect",
+        "property": "forkDetach",
+        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program."
+      }, {
+        "object": "Effect",
+        "property": "forkIn",
+        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program."
+      }, {
+        "object": "Effect",
+        "property": "forkScoped",
+        "message": "No call of rehearse or of simulate forks a fiber: the fiber of the scenario plays the program."
+      }, {
+        "object": "Effect",
+        "property": "raceFirst",
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+      }, {
+        "object": "Effect",
+        "property": "race",
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+      }, {
+        "object": "Effect",
+        "property": "raceAll",
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
+      }, {
+        "object": "Effect",
+        "property": "raceAllFirst",
+        "message": "No call of rehearse or of simulate forks a fiber, as a race does: the fiber of the scenario plays the program."
       }]
     }
   }]

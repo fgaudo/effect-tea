@@ -1,18 +1,17 @@
-// `rehearse` runs the program on the engine itself (`engine.ts`), through the handle the run makes (`partsOf` in
-// `run.ts`), built with what the fiber of a command and that of a start run: a command waits until a `run` gives it the
-// effect `runCommand` returned, and a start runs nothing, as in `simulate`, its messages being those the test hears.
-// `init`, the models, the thunk, the jobs and their order, the fibers, their roots and records, and the end that stops
-// them are the run's; what is left here is what the test decides (`docs/records/one-engine.md`).
+// `rehearse` plays the program on a store of the engine (`Engine.store`), through the handle the run makes (`partsOf`
+// in `run.ts`): `init`, the models and the thunk that applies a message are the run's. It runs no effect by itself: a
+// command waits in the ledger until a `run` runs it, in the fiber of that call, as the run's fiber of a command runs it
+// (`Stage`), and a subscription's message is one the test hears. What is left here is what the test decides.
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
 import type { Generation } from "../core.ts"
+import * as Engine from "../engine.ts"
 import { type AnyProgram, type FlagsOption, type Program, runCommandOf } from "../program.ts"
 import { partsOf, readEach } from "../run.ts"
 import { makeDeaths } from "../shell.ts"
 import { failure, type Names } from "./failure.ts"
-import * as Ledger from "./ledger.ts"
 import * as Stage from "./stage.ts"
 
 /**
@@ -23,20 +22,13 @@ import * as Stage from "./stage.ts"
  * A program without commands or events leaves `Command` or `Event` as `never`. `run` and `runAll` ask for
  * `CommandServices`, the services that its commands need.
  *
- * - A call applies its message at once. It returns once the commands of its message are pending. A message sent
- *   meanwhile, from another fiber of the test's, applies at once too.
- * - A message applies whole, even when the fiber that sent it is interrupted meanwhile. Its state, its model and its
- *   events show at once.
- * - A call that fails the test fails the fiber that made it. Join a call forked from the scenario, or its failure is
- *   lost.
- * - A fiber detached from the scenario (`Effect.forkDetach`) is beyond the rehearsal's reach. A call of it that still
- *   waits as the rehearsal ends, or that it makes after, fails with the defect where the program died, and is
- *   interrupted otherwise. A defect it meets then is lost.
- * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. From then on
- *   `send`, `run`, `runAll`, `hear` and `model` fail with the defect, and so does a `run` that was waiting for its
- *   command. Whether a call that had applied its message, or its command's answer, as the defect came fails with it or
- *   returns is unspecified, and so is whether the commands of that message are pending: the rehearsal fails with the
- *   defect. `state`, `pending`, `events` and `ignored` stay readable.
+ * - A call applies its message at once, whole. When it returns, its state, its model and its events show, and its
+ *   commands are pending.
+ * - The scenario plays the rehearsal, one call after another, in its own fiber: a `run` runs its command there. A call
+ *   made from another fiber, forked or detached, is unspecified, and so is a call that is interrupted.
+ * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. The call that met
+ *   the defect fails with it. From then on `send`, `run`, `runAll`, `hear` and `model` fail with it. `state`, `pending`,
+ *   `events` and `ignored` stay readable.
  *
  * @example
  * ```ts
@@ -68,9 +60,8 @@ export type Rehearsal<
    */
   readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>
   /**
-   * The commands `update` started that have not run yet, oldest first. A step's commands are pending once the call
-   * that applied its message returns, but where its message was applied as a defect of the program came: those may not
-   * be.
+   * The commands `update` started that have not run yet, oldest first. A message's commands are pending once the call
+   * that applied it returns.
    *
    * @see The guide, "Testing tools".
    */
@@ -79,9 +70,9 @@ export type Rehearsal<
    * Runs a pending command that `select` matches, applies its message, and returns the command.
    *
    * - It runs the oldest pending command that `select` matches. It fails the test when `select` matches nothing.
-   * - The command runs through the program's `runCommand`, with the services provided, in a scope of its own.
+   * - The command runs through the program's `runCommand`, with the services provided, in a scope of its own, closed
+   *   before its answer is applied. It returns once the answer is applied.
    * - An answer that `update` rejects is listed in `ignored`.
-   * - The test fails when this `run` is interrupted before the command answers: a command cannot be cancelled.
    *
    * @see The guide, "Testing tools".
    */
@@ -156,17 +147,12 @@ const rehearsing = Effect.fnUntraced(function*<
   // `rehearse` gives the options of a program with flags alone.
   { flags }: Readonly<{ flags?: Flags }> = {}
 ): Effect.fn.Return<A, E, R> {
-  // The register of the run: what the engine's thunk and its fibers die of, the program's defects and what is thrown
-  // outside every function of the program alike, as the run keeps them. The tool's own failures of a call (nothing to
-  // send, a control that does nothing) are returned to the fiber that made the call, and never die in a fiber of the
-  // engine's. The rehearsal fails with what is recorded at its end, and what the test asks for after the first defect
-  // fails with it, as nothing happens in a run that died.
+  // The register of the run: what the thunk and the commands die of, the program's defects and what is thrown outside
+  // every function of the program alike, as the run keeps them. The tool's own failures of a call (nothing to send, a
+  // control that does nothing) fail the call, and are no defect. The rehearsal fails with what is recorded at its end,
+  // and what the test asks for after the first defect fails with it, as nothing happens in a run that died.
   const register = makeDeaths(() => true)
   const deadOr = Stage.deadOr(register)
-  const staging = Stage.make<State, Message, Command, Event, CommandServices, Key>({
-    register,
-    runCommand: runCommandOf(program)
-  })
   // What the test sends fails with, where `update` rejected it.
   const doesNothing = (message: Message) => () =>
     Effect.die(
@@ -177,11 +163,21 @@ const rehearsing = Effect.fnUntraced(function*<
         + "a message applied to a later state: test it with applyAll, or with update itself."
       )
     )
-  // The handle the run makes, `init` called with the flags and a defect of it recorded in `'init'`, over the engine
-  // with the rehearsal's fibers. An `init` that threw leaves no engine: the rehearsal fails with the register.
-  const { app, engine, first } = partsOf(program, { flags }, register, staging.told)
-  if (engine === undefined) return yield* deadOr(Effect.never)
-  const stage = staging.on(engine, first)
+  // The handle the run makes, `init` called with the flags and a defect of it recorded in `'init'`, over a store. An
+  // `init` that threw leaves no store: the rehearsal fails with the register.
+  const { app, engine: store, first } = partsOf(
+    program,
+    { flags },
+    register,
+    Engine.store<State, Message, Command, Key, Event>
+  )
+  if (store === undefined) return yield* deadOr(Effect.never)
+  const stage = Stage.make<State, Message, Command, Event, CommandServices, Key>({
+    register,
+    store,
+    first,
+    runCommand: runCommandOf(program)
+  })
   // There is no renderer: the rehearsal reads the model of each state through the handle, as `drive` does, so that
   // the model of each new state is made in the thunk that makes the state, and the first whatever the first keys did,
   // and a defect of `makeModel` is recorded where it is read, in `'render'`, the step going on whole.
@@ -189,25 +185,24 @@ const rehearsing = Effect.fnUntraced(function*<
   yield* deadOr(Effect.void)
   // Selected on the model of the state it applies to, in the thunk that applies it.
   const send = (select: (model: Model) => Opt.Option<Message>) =>
-    stage.dispatch((applying) => {
+    stage.call(() => {
       const model = app.model()
       return Opt.match(select(model), {
         onNone: () => Effect.die(new Error("The model does not show what the test sends", { cause: model })),
-        onSome: (message) => applying(message, doesNothing(message))
+        onSome: (message) => stage.dispatch(message, doesNothing(message))
       })
     })
   // In a thunk: the one key of the current state that `select` matches, as the program listed it, with its start, or
   // the effect the call ends with. What `select` throws is the test's, and fails the call.
   const startOf = (select: (key: unknown) => boolean): readonly [Key, Generation] | Effect.Effect<never> => {
-    const keys = Arr.fromIterable(engine.active().keys)
+    const keys = Arr.fromIterable(store.active().keys)
     const matched = keys.filter(([key]) => select(key))
     if (matched.length === 1) return matched[0]!
     return Effect.die(
       matched.length === 0 ? noKeyMatches(Arr.map(keys, ([key]) => key)) : keysMatch(Arr.map(matched, ([key]) => key))
     )
   }
-  // In one thunk: the key `select` matches in the current state, and the message applied as its start sends it. The
-  // start's fiber runs nothing, so nothing waits for it to begin.
+  // In one thunk: the key `select` matches in the current state, and the message applied as its start sends it.
   const hear = (select: (key: unknown) => boolean, message: Message): Effect.Effect<void> =>
     stage.call(() => {
       const found = startOf(select)
@@ -223,39 +218,20 @@ const rehearsing = Effect.fnUntraced(function*<
   // What the test reads of the state stays readable once the rehearsal died; what it asks of the program, its model
   // included, fails.
   const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices> = {
-    state: Effect.sync(() => engine.current()),
+    state: Effect.sync(() => store.current()),
     model: deadOr(Effect.sync(() => app.model())),
     send,
-    pending: Effect.sync(() => Ledger.pendingOf(stage.ledger)),
+    pending: Effect.sync(stage.pending),
     run,
     runAll: stage.runAll,
     hear,
     events: Effect.sync(stage.events),
     ignored: Effect.sync(stage.ignored)
   }
-  // A rehearsal that died checks nothing more: its commands are the run's, which died with it.
-  const [result, owed] = yield* stage.play(Effect.suspend(() => scenario(rehearsal)))
-  // Pending once the engine has ended, with the commands that no job had started: a command of a message applied
-  // before the end fails the rehearsal, though the end came before the job that would have started its fiber.
-  const { cancelled, underWay } = owed
-  const pending = [...Ledger.pendingOf(stage.ledger), ...stage.decided()]
-  if (cancelled.length > 0) {
-    const interrupted = Arr.map(cancelled, ({ command }) => command)
-    return yield* Effect.die(
-      failure(({ tags }) =>
-        `Commands whose run was interrupted before they answered: ${
-          describeAll(tags, interrupted)
-        }. A command cannot be `
-        + "cancelled: its answer would still arrive"
-      )
-    )
-  }
-  if (underWay.size > 0) {
-    const running = Arr.map(Arr.fromIterable(underWay.values()), ({ command }) => command)
-    return yield* Effect.die(
-      failure(({ tags }) => `Commands still under way when the scenario ended: ${describeAll(tags, running)}`)
-    )
-  }
+  // A rehearsal that died checks nothing more of its commands: the failure of `play` comes first.
+  const result = yield* stage.play(scenario(rehearsal))
+  // A command of a message applied before the end fails the rehearsal: its answer would still arrive.
+  const pending = stage.pending()
   if (pending.length > 0) {
     return yield* Effect.die(
       failure(({ tags }) => `Commands still pending when the scenario ended: ${describeAll(tags, pending)}`)
@@ -286,19 +262,18 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  * - It starts from the program's `init`. To start elsewhere, give it the program with another `init`.
  * - It acts through what the current model shows. Commands wait until the test runs them. It runs no subscription: a
  *   subscription's message is one the test hears.
- * - The test fails when a command is left at the end: under way as the scenario ends, or not run, the commands of
- *   every message sent before the end included. A command's answer would still arrive, since a command cannot be
- *   cancelled.
- * - Each message applies at once, whole, one at a time, whichever fiber of the test's sends it.
- * - Once the scenario ends, however it ends, the rehearsal stops the program at once, as whoever runs a program stops
- *   its run: everything still held is released then.
+ * - The test fails when a command is left pending at the end. A command's answer would still arrive, since a command
+ *   cannot be cancelled.
+ * - Each message applies at once, whole, one at a time.
+ * - A command holds nothing once its `run` has returned. When whoever runs the rehearsal interrupts it, the rehearsal
+ *   stops the command that is running, and waits for what it releases.
  * - It reads the subscriptions and makes the model of each new state, as the run and a renderer told of each state
  *   do, and makes the first model even when the first subscriptions die. So a defect there fails it, as the run dies
  *   of one, and so does a command that the program interrupts, itself or by another fiber.
  * - A defect of the program stops the program at once, as it ends the run, and fails the rehearsal with the
- *   `ProgramDefect` the run dies with, whichever fiber of the test's it reached, even when the scenario catches it,
- *   once the scenario has ended and what the program held is released. The defect comes first in the cause, and the
- *   rehearsal checks nothing more of its commands. A test that expects a defect wraps `rehearse` itself.
+ *   `ProgramDefect` the run dies with, even when the scenario catches it, once the scenario has ended. The defect
+ *   comes first in the cause, and the rehearsal checks nothing more of its commands. A test that expects a defect wraps
+ *   `rehearse` itself.
  *
  * @param program - The program to rehearse.
  * @param scenario - What the test does, through the {@link Rehearsal} it is given.
