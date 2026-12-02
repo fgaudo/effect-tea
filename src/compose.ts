@@ -278,25 +278,8 @@ type OnEvents<State, C, Command, Event> = {
     ) => (state: State) => Step<State, Command, Event, TellOf<C>>
 }
 
-/** `onEvent` is required exactly when a child emits events, so that none goes unhandled. */
-type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Event>] extends [never] ? Readonly<{
-    /**
-     * What the parent does with each child's events, by child: one handler for each child that has events.
-     *
-     * It is required exactly when a child has events. A handler takes the event, and returns the parent's step as a
-     * function of its own state. For children by id, it takes the id first. It takes the children's outputs last, as
-     * the child's step and the handlers of its earlier events left them. A handler is pure, as `update` is: it runs in
-     * the parent's `update`.
-     *
-     * Its step has no `reject`, which would take back the child's step: a handler that does not apply answers
-     * `{ state }`, and adds nothing to the child's step. Where that step kept the child's state too, the parent's
-     * state is the very same.
-     *
-     * @see The guide, "Events and external messages".
-     * @see The guide, "Guarantees".
-     */
-    onEvent?: OnEvents<State, C, Command, Event>
-  }>
+/** `onEvent` is required exactly when a child emits events, so that none goes unhandled, and absent when none does. */
+type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Event>] extends [never] ? unknown
   : Readonly<{
     /**
      * What the parent does with each child's events, by child: one handler for each child that has events.

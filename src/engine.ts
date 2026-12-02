@@ -116,7 +116,8 @@ export interface RunOptions<State, Message, Command = unknown> {
    *   Declared apart, it needs the return type `undefined`: TypeScript gives it `void` otherwise, which they refuse.
    * - The run calls it in the step of each message, before the next one, before the listeners are told, and before the
    *   message's commands start. A slow one holds up the whole program, and the call that sent the message: offer what
-   *   it hears to an unbounded queue, and do the slow work in a fiber raced with the run.
+   *   it hears to an unbounded queue, and do the slow work in a fiber run beside the run, with `Effect.all`, which keeps
+   *   the defects of both.
    * - A defect in it ends the run.
    * - From a defect on, the run applies no message. So it hears, at the latest, the step under way at the defect.
    *
@@ -131,7 +132,7 @@ export interface RunOptions<State, Message, Command = unknown> {
    *     }
    *   })
    *   drawInto(root, { app, view })
-   *   yield* Effect.raceFirst(run, report)
+   *   yield* Effect.all([run, report], { concurrency: "unbounded" })
    * })
    * ```
    *
@@ -147,8 +148,8 @@ export interface RunOptions<State, Message, Command = unknown> {
    * - It is a function, not an effect, and returns nothing. The types refuse one that returns a value.
    *   Declared apart, it needs the return type `undefined`: TypeScript gives it `void` otherwise, which they refuse.
    * - The run calls it in the step of each message, before the next one. A slow one holds up the whole program, and
-   *   the call that sent the message: offer what it hears to an unbounded queue, and do the slow work in a fiber raced
-   *   with the run.
+   *   the call that sent the message: offer what it hears to an unbounded queue, and do the slow work in a fiber run
+   *   beside the run, with `Effect.all`.
    * - A defect in it ends the run.
    *
    * @see The guide, "Running".

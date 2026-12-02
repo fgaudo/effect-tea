@@ -35,7 +35,11 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-None.
+- **`messagesSentBy` does not see a `thunk` whose selector is not its view's root.** snabbdom draws the element of the
+  thunk's selector and drops the view's own tag and classes, so `school`'s course page drew a `section` for its
+  `p.loading`, `div.failed` and `ul.submissions` while `school.test.ts` passed. `messagesSentBy` keeps the thunk's
+  selector, as snabbdom does. What would show it: a test of `snabbdom-testing.test.ts` where a view whose root is a
+  `ul`, drawn by `thunk("section", …)`, makes `messagesSentBy` fail with what to write instead.
 
 ## Next, in order
 

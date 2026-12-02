@@ -460,9 +460,7 @@ type OfInstance = Readonly<{
 }>;
 
 // @public
-type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Event>] extends [never] ? Readonly<{
-    onEvent?: OnEvents<State, C, Command, Event>;
-}> : Readonly<{
+type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Event>] extends [never] ? unknown : Readonly<{
     onEvent: OnEvents<State, C, Command, Event>;
 }>;
 

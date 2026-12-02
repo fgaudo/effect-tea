@@ -1055,6 +1055,37 @@ describe("the instance of a child", () => {
     expect(single.update(toOld)(accepted(single.update({ _tag: "Renewed" })(opened)).state)).toBe(reject)
   })
 
+  test("a message of a view is rejected at each level whose instance it names, and reaches the instance there at one it does not", () => {
+    type Count = Readonly<{ count: number }>
+    const leaf = program<{ state: Count; message: "Inc" }>().make({
+      init: { state: { count: 0 } },
+      update: () => (state) => ({ state: { count: state.count + 1 } }),
+      makeModel: (state) => state.count
+    })
+    const middle = program<{ state: object }>().withChildren({ Leaf: child(leaf) }).make({
+      init: { state: {} },
+      makeModel: (_, children) => children.Leaf.instance()
+    })
+    const top = program<{ state: Readonly<{ generation: number }>; message: "Restart" }>().withChildren({
+      Mid: child(middle, { key: (state) => state.generation })
+    }).make({
+      init: { state: { generation: 0 } },
+      update: () => (state) => ({ state: { generation: state.generation + 1 } }),
+      makeModel: (_, children) => ({ mid: children.Mid.instance(), leaf: children.Mid() })
+    })
+    const drawn = top.makeModel(top.init.state)
+    const restarted = accepted(top.update("Restart")(top.init.state)).state
+    // The new middle parent's leaf is its first start, as the old one's was.
+    expect(top.makeModel(restarted).leaf).toBe(drawn.leaf)
+    const sent: Array<MessageOf<typeof top>> = []
+    const dispatch: Dispatch<MessageOf<typeof top>> = (message) => void sent.push(message)
+    forwardTo(forwardTo(dispatch, "Mid"), { _tag: "Leaf", instance: drawn.leaf })("Inc")
+    forwardTo(forwardTo(dispatch, { _tag: "Mid", instance: drawn.mid }), { _tag: "Leaf", instance: drawn.leaf })("Inc")
+    const [leafOnly, both] = sent as [MessageOf<typeof top>, MessageOf<typeof top>]
+    expect(top.update(leafOnly)(restarted)).not.toBe(reject)
+    expect(top.update(both)(restarted)).toBe(reject)
+  })
+
   test("in a run, a message of a view drawn for an instance that is gone is ignored", () => {
     const ignored: Array<ShownAll> = []
     const { app } = start(shown, { onIgnored: ({ message }) => void ignored.push(message) })
@@ -3699,6 +3730,16 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       // @ts-expect-error: the events of `Right` would go unhandled.
       onEvent: { Left: () => (state) => ({ state }) },
+      makeModel: () => null
+    })
+  })
+
+  test("an onEvent does not compile where no child has events", () => {
+    const { withChildren } = program<{ state: Ticks }>()
+    withChildren({ Quiet: child(plain) }).make({
+      init: { state: noTicks },
+      // @ts-expect-error: `Quiet` raises no events, so the handler would never run.
+      onEvent: { Quiet: () => (state: Ticks) => ({ state }) },
       makeModel: () => null
     })
   })

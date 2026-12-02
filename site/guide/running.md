@@ -142,10 +142,11 @@ subscription that the program interrupts while the run stops it dies of a defect
 
 **Give slow work to a queue.** A devtools that sends each step away is slow work, which would hold up each step in
 `onApplied`. The option offers what it hears to an unbounded queue, with `Queue.offerUnsafe`, which takes it at once.
-A fiber raced with the run takes each item, and does the work. That fiber is also where to log what the options hear,
-since the run writes no log of its own and an option runs no effect: choose there what a line holds, since a message
-may hold data. The fiber ends with the run, and a defect in it ends the run. What is still in the queue when the run
-ends is not reported, which a devtools can afford, and a record that must be whole cannot.
+A fiber run beside the run, with `Effect.all`, takes each item, and does the work. That fiber is also where to log what
+the options hear, since the run writes no log of its own and an option runs no effect: choose there what a line holds,
+since a message may hold data. The fiber ends with the run, and a defect in it ends the run. `Effect.all` keeps the
+defects of both, where `Effect.raceFirst` would drop those the run meets as it ends. What is still in the queue when
+the run ends is not reported, which a devtools can afford, and a record that must be whole cannot.
 
 ```ts
 const main = Effect.gen(function*() {
@@ -157,7 +158,7 @@ const main = Effect.gen(function*() {
     }
   })
   drawInto(root, { app, view })
-  yield* Effect.raceFirst(run, report)
+  yield* Effect.all([run, report], { concurrency: "unbounded" })
 })
 ```
 

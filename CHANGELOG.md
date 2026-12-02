@@ -45,6 +45,12 @@ version, and everything else, features included, the patch version.
 - **Breaking**: unspecified, and no longer promised: that `rehearse` lists in `pending` the commands of a message
   applied as a defect of the program came.
   Upgrade: a scenario reads `pending` before the defect, or not at all: the rehearsal fails with the defect.
+- **Breaking**: an `onEvent` where no child has events does not compile, where it took any value.
+  Upgrade: remove it: its handlers never ran. The compiler finds each.
+- **Breaking**: no longer promised: that a message of a view whose dispatch names a child's instance is rejected once
+  a parent above it, which the dispatch does not name, has started again. It is rejected at each level it names.
+  Upgrade: the view of a child under a parent that may start again names the parent's instance too, as
+  `forwardTo(forwardTo(dispatch, { _tag: "Page", instance }), { _tag: "Row", instance: row })`.
 - A piece of `make` that the program's types do not name, as `update` with no `message`, and an option that a child
   does not take, as `there` in `child`, are refused as a property that does not exist: an editor no longer offers them.
 - `rehearse`: a defect stops the program at once, as it ends the run, and the call that met it fails with it.
@@ -56,6 +62,8 @@ version, and everything else, features included, the patch version.
 ### Fixed
 
 - `drawInto`: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
+- "Running", "Give slow work to a queue", and the example of `onApplied`: the fiber that reports is run beside the run
+  with `Effect.all`, where `Effect.raceFirst` dropped a defect that the run met as it ended.
 
 ## 0.11.0 (2026-11-28)
 

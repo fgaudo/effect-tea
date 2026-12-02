@@ -66,19 +66,18 @@ const workView: View<Work.Model, Work.Message> = (model, dispatch) => {
 
 const courseView: View<Course.Model, Course.Message> = (model, dispatch) => {
   const { work } = model
-  switch (work._tag) {
-    case "Loading":
-      return h("p.loading", "Loading…")
-    case "Failed":
-      return failed(work.retry, dispatch)
-    case "Loaded":
-      return h(
+  return h("section", [
+    work._tag === "Loading"
+      ? h("p.loading", "Loading…")
+      : work._tag === "Failed"
+      ? failed(work.retry, dispatch)
+      : h(
         "ul.submissions",
         work.submissions.map(({ model, student }) =>
           thunk("li", student, workView, [model, forwardTo(dispatch, "Submission", student)])
         )
       )
-  }
+  ])
 }
 
 const studentView: View<Student.Model, Student.Message> = (model, dispatch) => {
