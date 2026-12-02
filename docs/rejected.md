@@ -63,6 +63,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   guarantee to what a function of Effect makes of a cause, even a stable one (`Cause.squash` takes the first defect).
   The run keeps the order; the guide promises that every defect is in the cause, with where. _Reopen if_ the promise
   can rest on the library's own code.
+- **The order of the defects no longer kept, so that the premise of `Effect.onExit` goes.** Reasoned, 2 December 2026,
+  for the owner, who asked what could be dropped to rest less on what Effect does not document: the guide promises no
+  order and the premise is open, so its tests hold what is unspecified (value 7). But the first defect of a cause is
+  what a report shows first (`Cause.squash`), and the order kept makes it the one that happened first, at the price of
+  one test of a premise. The other open parts that hold no promise are step 142 of `ROADMAP.md`. _Reopen if_ Effect
+  changes what the cleanup of `Effect.onExit` fails with, or keeping the order comes to need a mechanism of its own.
 - **"A dispatch never runs `update` on the caller's stack", as a guarantee.** Reasoned, 13 and 14 November 2026, and
   reversed on 20 November 2026: a dispatch applies its message on the caller's stack, so that an element with a value
   of its own is drawn as a controlled one ([`synchronous-dispatch.md`](records/synchronous-dispatch.md), E1).
@@ -206,6 +212,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   values: it is simpler (value 5), and it would give a defect another site than the run gives it, so that two tools
   disagree on where a defect is (value 4). _Reopen if_ what the engine gives the tools comes to cost the run a
   guarantee.
+- **`simulate` taken out of the API**, as what a rehearsal with `runAll` after each message does. Reasoned, 2 December
+  2026, for the owner, who asked what could be dropped for fewer bugs: it would save a concept (value 3), and four
+  calls in three examples use it. But it answers a question of its own, a flow played from a step given, with the
+  test's messages and no model, where `send` of a rehearsal sends only what a model shows; and it has no mechanism of
+  its own, since it runs commands by what `rehearse` runs them by, a loop once step 140 of `ROADMAP.md` is done (value
+  5). _Reopen if_ `simulate` comes to need a mechanism that `rehearse` does not have.
 - **A list of what a step told, in what the testing tools give.** Reasoned, 26 November 2026, in step 93
   ([`application-report-0.9.md`](records/application-report-0.9.md), point 6): a parent's `tell` is taken by the
   `update` that `make` composes, and leaves it as the child's state and commands, which a test reads where it reads the
