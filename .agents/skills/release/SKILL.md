@@ -90,5 +90,5 @@ does not support TypeScript 7 yet ([`upgrade-effect`](../upgrade-effect/SKILL.md
   [`bridges/snabbdom.ts`](../../../bridges/snabbdom.ts). A change of either keeps its regions, and the prose, true.
 - The README's `` ```mermaid `` blocks are drawn by `site/mermaid.ts`, which `site/custom.ts` imports on a page that has
   one. `site/package.json` overrides `katex` for an advisory of `bun audit`, until mermaid depends on a fixed version,
-  and the site's audit ignores one advisory of minimatch, fixed only in minimatch 11, which TypeDoc 0.28.20 does not
-  take: the workflows' comment says when the ignore goes.
+  and the site's audit ignores two advisories of minimatch, fixed only in minimatch 11, which TypeDoc 0.28.20 does not
+  take: the workflows' comment says when the ignores go.
