@@ -263,6 +263,7 @@ does not hold.
   - Move by equal steps an animation that the program decides by
 - Splitting a program
   - Split by concern, not by kind
+  - Give a child that has outgrown a module a folder of the same shape as its parent's
   - Split the parts that read each other into modules of one program
   - Keep in the parent what spans the children
   - Give a child what it needs, not its parent's state

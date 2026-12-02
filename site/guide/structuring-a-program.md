@@ -132,6 +132,10 @@ children (see [composition](./composition.md)).
 
 - **Split by concern, not by kind.** Modules named `messages`, `state` and `update` spread each concern over three
   files, and each change touches the three.
+- **Give a child that has outgrown a module a folder of the same shape as its parent's.** A child is a program, so it
+  splits as its parent did. A program that two parents use lives under neither, where it reads as the part of neither.
+  It does not hold for a small child, which stays a module beside its parent, as
+  [`about`](../../examples/pages/about.ts) of `pages`.
 - **Split the parts that read each other into modules of one program.** The module of a concern holds its messages,
   its commands, its `update` and the parts of the model that it makes, as functions of the whole state. It exports what
   the other concerns read, such as `isOpen(state)`. The program's `update` gives each message, by a `switch`, to the
