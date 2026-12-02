@@ -21,14 +21,17 @@ export type Mutation = Readonly<{
 
 export const mutations: ReadonlyArray<Mutation> = [
   {
-    name: "update is called after the first defect",
+    name: "the thunk calls update after the first defect",
     guarantees: ["Nothing ends in silence"],
-    file: "src/core.ts",
-    from: "  if (died()) return dead\n",
-    to: "",
+    file: "src/engine.ts",
+    from: "!dead() && pending.length > 0",
+    to: "pending.length > 0",
     killedBy: [
       ["src/engine.test.ts", "from the first defect on, no update is called, on a subscription's message either"],
-      ["src/core.test.ts", "once the run has died, update is not called"],
+      [
+        "src/engine.test.ts",
+        "send returns nothing for a message whose step a defect stopped, and applies nothing once the engine has died or ended"
+      ],
       [
         "src/run.test.ts",
         "a message the run does not apply after a defect starts no command and no subscription, and onApplied does not hear it"
@@ -36,22 +39,8 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "a run whose subscription of init dies as it starts applies no message after: an answer starts nothing, and onApplied does not hear it"
-      ]
-    ]
-  },
-  {
-    name: "a message is dropped before the register is read",
-    guarantees: ["Nothing ends in silence"],
-    file: "src/core.ts",
-    from: "  if (died()) return dead\n"
-      + "  if (source._tag === \"Subscription\" && !active.starts.has(source.generation)) return dropped\n",
-    to: "  if (source._tag === \"Subscription\" && !active.starts.has(source.generation)) return dropped\n"
-      + "  if (died()) return dead\n",
-    killedBy: [
-      [
-        "src/core.test.ts",
-        "a message of an earlier start of a key that came back is dropped, dead after a death, calling nothing"
-      ]
+      ],
+      ["src/testing/rehearse.test.ts", "send calls no update once a command run in its select has died"]
     ]
   },
   {
@@ -67,7 +56,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/core.test.ts",
-        "a message of an earlier start of a key that came back is dropped, dead after a death, calling nothing"
+        "a message of an earlier start of a key that came back is dropped, calling nothing"
       ],
       [
         "src/run.test.ts",
@@ -84,7 +73,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/core.test.ts",
-        "a message of an earlier start of a key that came back is dropped, dead after a death, calling nothing"
+        "a message of an earlier start of a key that came back is dropped, calling nothing"
       ],
       [
         "src/engine.test.ts",
@@ -1692,28 +1681,13 @@ export const mutations: ReadonlyArray<Mutation> = [
   // it), which has a mutation that takes its site out, or gives it another, in each testing tool too
   // (`docs/invariants.md`).
   {
-    name: "the thunk calls update after the first defect",
-    guarantees: ["Nothing ends in silence"],
-    file: "src/engine.ts",
-    from: "() => Core.arrive(update, before, active, source, message, dead),",
-    to: "() => Core.arrive(update, before, active, source, message, () => false),",
-    killedBy: [
-      ["src/engine.test.ts", "from the first defect on, no update is called, on a subscription's message either"],
-      [
-        "src/engine.test.ts",
-        "a defect of update in a dispatch is recorded in update, never thrown to the caller, leaves the state as it was, and no update follows"
-      ],
-      ["src/testing/rehearse.test.ts", "send calls no update once a command run in its select has died"]
-    ]
-  },
-  {
     name: "the thunk drops a message against the starts the fiber of effects made, not the keys of the current state",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/engine.ts",
-    from: "() => Core.arrive(update, before, active, source, message, dead),",
+    from: "() => Core.arrive(update, before, active, source, message),",
     to:
       "() => Core.arrive(update, before, { ...active, starts: new Set(Array.from(subscriptionFibers, ([generation]) => "
-      + "generation)) }, source, message, dead),",
+      + "generation)) }, source, message),",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -1725,7 +1699,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a message sent while another is applied is applied inside it",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "    if (applying) return\n",
+    from: "    if (applying) return Opt.none()\n",
     to: "",
     killedBy: [
       [
@@ -1738,8 +1712,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the thunk goes on applying once the end has stopped the engine",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "while (!stopped && pending.length > 0)",
-    to: "while (pending.length > 0)",
+    from: "for (let first = true; !stopped && ",
+    to: "for (let first = true; ",
     killedBy: [
       [
         "src/run.test.ts",
@@ -1854,11 +1828,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the options hear a message dropped before update",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/engine.ts",
-    from:
-      "      case \"Dead\":\n      case \"Dropped\":\n        return stepped({ _tag: \"Arrived\", arrived: step })\n"
-      + "      case \"Ignored\": {\n",
-    to: "      case \"Dead\":\n        return stepped({ _tag: \"Arrived\", arrived: step })\n      case \"Dropped\":\n"
-      + "      case \"Ignored\": {\n",
+    from: "      case \"Dropped\":\n        return arrived\n      case \"Ignored\": {\n",
+    to: "      case \"Dropped\":\n      case \"Ignored\": {\n",
     killedBy: [
       ["src/run.test.ts", "neither onApplied nor onIgnored hears what a subscription sends once its key went away"]
     ]
@@ -1918,7 +1889,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the step goes on past a defect of onApplied",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "if (Opt.isNone(attempt(\"onApplied\", () => onApplied(applied)))) return",
+    from: "if (Opt.isNone(attempt(\"onApplied\", () => onApplied(applied)))) return Opt.none()",
     to: "attempt(\"onApplied\", () => onApplied(applied))",
     killedBy: [
       [
@@ -1931,7 +1902,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the step goes on past a defect of subscriptions",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "        if (Opt.isNone(reconciled)) return\n",
+    from: "        if (Opt.isNone(reconciled)) return Opt.none()\n",
     to: "",
     killedBy: [
       [
@@ -1944,8 +1915,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a state whose keys are a defect is current",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "        if (Opt.isNone(reconciled)) return\n",
-    to: "        if (Opt.isNone(reconciled)) {\n          current = next\n          return\n        }\n",
+    from: "        if (Opt.isNone(reconciled)) return Opt.none()\n",
+    to: "        if (Opt.isNone(reconciled)) {\n          current = next\n          return Opt.none()\n        }\n",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -2373,8 +2344,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a dispatch applies its message after it returns",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "    dispatch: (message) => apply(message, Core.fromDispatch),",
-    to: "    dispatch: (message) => void queueMicrotask(() => apply(message, Core.fromDispatch)),",
+    from: "    dispatch: (message) => void apply(message, Core.fromDispatch),",
+    to: "    dispatch: (message) => void queueMicrotask(() => void apply(message, Core.fromDispatch)),",
     killedBy: [
       ["src/engine.test.ts", "the next message does not wait for a release, which the effects of the next state do"],
       [
@@ -2396,8 +2367,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a command's answer and a subscription's message are applied after the call that sends them",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "(message: Message) => Effect.sync(() => apply(message, source))",
-    to: "(message: Message) => Effect.sync(() => void queueMicrotask(() => apply(message, source)))",
+    from: "(message: Message) => Effect.sync(() => void apply(message, source))",
+    to: "(message: Message) => Effect.sync(() => void queueMicrotask(() => void apply(message, source)))",
     killedBy: [
       ["src/engine.test.ts", "a command's answer and a subscription's message are applied in the call that sends them"]
     ]
@@ -2561,78 +2532,26 @@ export const mutations: ReadonlyArray<Mutation> = [
   // What the engine gives a testing tool, which the run uses only through their defaults (`docs/records/one-engine.md`,
   // "What the engine gets"): where each is told or called, and what each does.
   {
-    name: "the thunk tells what a message came to before onApplied has heard it",
+    name: "send tells a message ignored that onIgnored died of",
     file: "src/engine.ts",
-    from: "        if (Opt.isNone(attempt(\"onApplied\", () => onApplied(applied)))) return\n",
-    to: "        stepped({ _tag: \"Arrived\", arrived: step })\n"
-      + "        if (Opt.isNone(attempt(\"onApplied\", () => onApplied(applied)))) return\n",
-    killedBy: [
-      [
-        "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
-      ],
-      ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"]
-    ]
-  },
-  {
-    name: "the thunk tells a message applied before its state is current",
-    file: "src/engine.ts",
-    from: "        const reconciled = attempt(",
-    to: "        stepped({ _tag: \"Arrived\", arrived: step })\n        const reconciled = attempt(",
-    killedBy: [
-      [
-        "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
-      ],
-      ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"]
-    ]
-  },
-  {
-    name: "the thunk tells a message ignored that onIgnored died of",
-    file: "src/engine.ts",
-    from: "        if (Opt.isNone(attempt(\"onIgnored\", () => onIgnored(ignored)))) return\n",
+    from: "        if (Opt.isNone(attempt(\"onIgnored\", () => onIgnored(ignored)))) return Opt.none()\n",
     to: "        attempt(\"onIgnored\", () => onIgnored(ignored))\n",
     killedBy: [
-      ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"]
-    ]
-  },
-  {
-    name: "the thunk tells the keys of a state before they are the active ones",
-    file: "src/engine.ts",
-    from:
-      "        active = keys\n        stepped({ _tag: \"Arrived\", arrived: step })\n        stepped({ _tag: \"Listened\", gone, fresh })\n",
-    to:
-      "        stepped({ _tag: \"Arrived\", arrived: step })\n        stepped({ _tag: \"Listened\", gone, fresh })\n        active = keys\n",
-    killedBy: [
       [
         "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
+        "send returns nothing for a message whose step a defect stopped, and applies nothing once the engine has died or ended"
       ]
     ]
   },
   {
-    name: "a job tells its stops released before they have ended",
+    name: "send returns what the last message of its call came to",
     file: "src/engine.ts",
-    from:
-      "function*({ gone, fresh, commands, done }: Job<Command, K>) {\n      yield* Effect.forEach(\n        gone,\n",
-    to: "function*({ gone, fresh, commands, done }: Job<Command, K>) {\n      if (gone.length > 0) released(gone)\n"
-      + "      yield* Effect.forEach(\n        gone,\n",
+    from: "        if (first) arrived = came\n",
+    to: "        arrived = came\n",
     killedBy: [
       [
         "src/engine.test.ts",
-        "released is told once the stops of a job have ended, before its starts and its commands, and only of a job that stops"
-      ]
-    ]
-  },
-  {
-    name: "a job that stops nothing tells its stops released",
-    file: "src/engine.ts",
-    from: "      if (gone.length > 0) released(gone)\n",
-    to: "      released(gone)\n",
-    killedBy: [
-      [
-        "src/engine.test.ts",
-        "released is told once the stops of a job have ended, before its starts and its commands, and only of a job that stops"
+        "send returns what its message came to once its state is current and its keys active, and nothing for one sent during a step"
       ]
     ]
   },
@@ -2804,23 +2723,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
-      ]
-    ]
-  },
-  {
-    name: "the engine tells a testing tool nothing of the commands of the first step",
-    file: "src/engine.ts",
-    from: "    stepped({ _tag: \"First\", commands: started.commands })\n",
-    to: "",
-    killedBy: [
-      [
-        "src/engine.test.ts",
-        "stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step"
-      ],
-      ["src/engine.test.ts", "stepped hears nothing of a step a defect stopped, and Dead once the engine has died"],
-      [
-        "src/testing/rehearse.test.ts",
-        "a command of a message sent as the scenario returns fails the rehearsal, though the first step had commands that ran"
       ]
     ]
   },
@@ -3151,7 +3053,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a stage forgets the commands of a step",
     file: "src/testing/stage.ts",
-    from: "        decided.push(...step.arrived.commands)\n",
+    from: "        decided.push(...step.commands)\n",
     to: "",
     killedBy: [
       [
@@ -3163,7 +3065,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a stage forgets the commands of the first step",
     file: "src/testing/stage.ts",
-    from: "        decided.push(...step.commands)\n",
+    from: "      decided.push(...first)\n",
     to: "",
     killedBy: [
       [

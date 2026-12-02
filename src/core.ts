@@ -232,12 +232,11 @@ export const init = <State, Command>(step: Step<State, Command>): Started<State,
 
 /**
  * What a message makes of the current state: `Dropped` when its start is no longer active (a subscription's message
- * left after its key went away, or came back with a new start), `Dead` once the run has died, `Ignored` when `update`
- * rejects it, `Applied` otherwise, with the state it came to, and whether it is another state.
+ * left after its key went away, or came back with a new start), `Ignored` when `update` rejects it, `Applied`
+ * otherwise, with the state it came to, and whether it is another state.
  */
 export type Arrived<State, Command, Event> =
   | Readonly<{ _tag: "Dropped" }>
-  | Readonly<{ _tag: "Dead" }>
   | Readonly<{ _tag: "Ignored" }>
   | Readonly<{
     _tag: "Applied"
@@ -249,26 +248,19 @@ export type Arrived<State, Command, Event> =
 
 const dropped: Arrived<never, never, never> = { _tag: "Dropped" }
 
-const dead: Arrived<never, never, never> = { _tag: "Dead" }
-
 const ignored: Arrived<never, never, never> = { _tag: "Ignored" }
 
 /**
- * Applies `message` to the current state, calling `update` unless `died` says the run has died or its start is gone.
- * A run that died applies no message, though messages may still be sent to it until whoever runs it ends it. This is
- * the only check of a death, and whoever calls it calls it in one synchronous thunk, since the scheduler may yield at
- * any other operation: no other fiber can die between the check and the call, and a defect of `update` dies in
- * `update`. The register is read first, so that a message taken once the run has died is dead, whatever its start.
+ * Applies `message` to the current state, calling `update` unless its start is gone. Whoever calls it has checked that
+ * the run still applies, in the same synchronous thunk (`apply` in `engine.ts`).
  */
 export const arrive = <State, Message, Command, Event, K>(
   update: Update<State, Message, Command, Event>,
   current: State,
   active: Active<K>,
   source: Source<K>,
-  message: Message,
-  died: () => boolean
+  message: Message
 ): Arrived<State, Command, Event> => {
-  if (died()) return dead
   if (source._tag === "Subscription" && !active.starts.has(source.generation)) return dropped
   const result = update(message)(current)
   if (result === reject) return ignored

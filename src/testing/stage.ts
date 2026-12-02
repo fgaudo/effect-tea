@@ -84,25 +84,28 @@ export const deadOr = (register: Deaths) => <A, E, R>(effect: Effect.Effect<A, E
   })
 
 /**
- * What the engine is given by the stage, before it is made: what the thunk tells, what a command's fiber runs, and what
- * a start's fiber runs: nothing, since a tool runs no subscription.
+ * What the engine is given by the stage, before it is made: what a command's fiber runs, what a start's fiber runs
+ * (nothing, since a tool runs no subscription), and what the end tells.
  */
 export type Staging<State, Message, Command, Event, CommandServices, Key> = Readonly<{
   told: Readonly<{
-    stepped: (step: Engine.Stepped<State, Command, Key, Event>) => void
     answering: (command: Command) => Effect.Effect<void>
     listening: () => Effect.Effect<void>
     halted: () => void
   }>
-  /** The stage over the engine made with `told`. Called once, before the engine's effects start. */
+  /**
+   * The stage over the engine made with `told`, given the commands of the first step. Called once, before the engine's
+   * effects start.
+   */
   on: (
-    engine: Engine.Engine<State, Message, never, Key>
+    engine: Engine.Engine<State, Message, never, Key, Command, Event>,
+    first: ReadonlyArray<Command>
   ) => Stage<State, Message, Command, Event, CommandServices, Key>
 }>
 
 /** The program on the engine, as a tool plays it. */
 export interface Stage<State, Message, Command, Event, CommandServices, Key> {
-  readonly engine: Engine.Engine<State, Message, never, Key>
+  readonly engine: Engine.Engine<State, Message, never, Key, Command, Event>
   /** Written by every fiber of the test's, and by the engine's thunk and its fiber of effects, by one transition. */
   ledger: StageLedger<Message, Command, CommandServices>
   /** The events `update` raised, in order. */
@@ -170,7 +173,7 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
   type CommandNeeds = Exclude<CommandServices, Scope.Scope>
   // Given once, by `on`, before anything below that reads it runs: the engine's thunk and its jobs run only once the
   // engine is made, and a call only once the stage is.
-  let engine: Engine.Engine<State, Message, never, Key>
+  let engine: Engine.Engine<State, Message, never, Key, Command, Event>
   // A death fails the wait of a `run` for its command's fiber, once no step is under way: the end that the death begins
   // waits for that fiber's release, which may wait for what the test holds.
   const orDead = <A, E, R>(wait: Effect.Effect<A, E, R>) =>
@@ -215,29 +218,18 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
       told: Deferred.await(deferred)
     }
   }
-  // The commands of the steps told so far, in the order the fiber of effects starts them in, and how many of them it
-  // has started (`answering`): the rest no job has reached yet, and they fail a rehearsal whose end comes first, as
+  // The commands of the steps applied so far, in the order the fiber of effects starts them in, and how many of them
+  // it has started (`answering`): the rest no job has reached yet, and they fail a rehearsal whose end comes first, as
   // those pending do. Emptied whenever the fiber of effects has caught up, so that it holds what waits, and never
-  // every command of a long test.
+  // every command of a long test. A call adds the commands of its step as `send` returns, after the engine has offered
+  // the step's job, so the count may run ahead of them by those, where the fiber of effects starts them first: the
+  // queue wakes it in a task of its own, which nothing promises. So both sides check whether it has caught up.
   const decided: Array<Command> = []
   let reached = 0
-  // What the engine's thunk tells of the message `apply` gives it, read by `apply` as `send` returns: what it came to,
-  // told only once its state is current, with its keys. Written only by `stepped`, on this stack. A message applied on
-  // this stack before `send` returns, as a command's answer that the wake of a death resumes as the call returns,
-  // leaves what it came to in its place: the run has died then, and whether the call fails with the defect or returns
-  // is unspecified.
-  let arrival: Opt.Option<Arrived<State, Command, Event>> = Opt.none()
-  const stepped = (step: Engine.Stepped<State, Command, Key, Event>) => {
-    switch (step._tag) {
-      case "First":
-        decided.push(...step.commands)
-        return
-      case "Arrived":
-        arrival = Opt.some(step.arrived)
-        if (step.arrived._tag !== "Applied") return
-        events.push(...step.arrived.events)
-        decided.push(...step.arrived.commands)
-    }
+  const caughtUp = () => {
+    if (reached !== decided.length) return
+    decided.length = 0
+    reached = 0
   }
   // Told by the end of the engine once its fiber of effects is stopped, before the other fibers are, whose releases
   // may wait for what a call holds: every call that waits is told that nothing more comes, a job or a command's fiber.
@@ -255,26 +247,24 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
     return done
   }
   // The pure half of a step is the engine's, called in a thunk that has checked the end: what it came to decides what
-  // the call waits for, the job of its step and those before. A step that a defect stopped leaves the call to the
-  // defect: `update` or `subscriptions` threw, which the engine recorded where it happened, or the run had died. A
+  // the call waits for, the job of its step and those before, and is listed as `send` returns. A call gives the engine
+  // its message in a thunk of its own, never during a step, and nothing applies a message on this stack before `send`
+  // returns: the listeners of a tool send nothing, the queue wakes the fiber of effects in a task of its own, and what
+  // the call owes as it returns may wake a fiber that sends only once a death or the end has stopped the engine
+  // applying. So the lists keep the order of the steps. A message that came to nothing leaves the call to the defect:
+  // `update`, an option or `subscriptions` threw, which the engine recorded where it happened, or the run had died. A
   // defect of a later model is recorded by the engine where its listener reads it, and the step goes on whole.
   const applying = (
     source: Source<Key>,
     message: Message,
     rejected: Opt.Option<() => Effect.Effect<void>>
   ): Effect.Effect<void> => {
-    arrival = Opt.none()
-    engine.send(message, source)
-    const arrived = arrival
-    // A call gives the engine its message in a thunk of its own, never during a step, so the thunk always tells what
-    // it came to, but where the run had died as the call returned.
+    const arrived = engine.send(message, source)
     if (Opt.isNone(arrived)) {
       return failedOr(Effect.die(new Error("A message a tool gave the engine came to nothing: a bug of effect-tea")))
     }
     const step = arrived.value
     switch (step._tag) {
-      case "Dead":
-        return failedOr(Effect.never)
       // No call gives the engine a message whose start is no longer active: `hear` finds its key in the current state,
       // in the thunk that applies its message.
       case "Dropped":
@@ -284,6 +274,9 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
         ignored.push(message)
         break
       case "Applied":
+        events.push(...step.events)
+        decided.push(...step.commands)
+        caughtUp()
         accepted(message, step)
     }
     return told().told
@@ -317,10 +310,7 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
     const parked: Parked<Message, CommandServices> = { fiber: wait(), given: Deferred.makeUnsafe() }
     stage.ledger = Ledger.owe(stage.ledger, [{ command, handle: parked }])
     reached += 1
-    if (reached === decided.length) {
-      decided.length = 0
-      reached = 0
-    }
+    caughtUp()
     return Effect.flatMap(Effect.fiber, (own) => {
       // The engine forks it to run what this function returns, which succeeds with nothing and cannot fail.
       parked.fiber.tell(Exit.succeed(own as Fiber.Fiber<void>))
@@ -476,9 +466,10 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
     play
   }
   return {
-    told: { stepped, answering, listening: () => Effect.void, halted },
-    on: (made) => {
+    told: { answering, listening: () => Effect.void, halted },
+    on: (made, first) => {
       engine = made
+      decided.push(...first)
       return stage
     }
   }

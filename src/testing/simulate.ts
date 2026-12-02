@@ -93,13 +93,16 @@ export const simulate = Effect.fnUntraced(function*<State, Message, Command = ne
   })
   // Its subscriptions are read and reconciled on each new state by the engine, as in the run, and never run: the fiber
   // of each start ends at once (`Stage.make`).
-  const stage = staging.on(Engine.build({
-    ...staging.told,
-    deaths: register,
-    init: from,
-    update,
-    subscriptions
-  }))
+  const stage = staging.on(
+    Engine.build({
+      ...staging.told,
+      deaths: register,
+      init: from,
+      update,
+      subscriptions
+    }),
+    from.commands ?? []
+  )
   yield* stage.deadOr(Effect.void)
   // The commands run oldest first until none is pending, the first step's, then each of the test's messages is
   // applied as a dispatch, and the commands run again.

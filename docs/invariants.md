@@ -15,10 +15,11 @@ for itself, and how a check is built, in the engine and in the testing tools.
 - **`update` is pure and called freely.** Tests call it more than once per message (`dispatchViolations` sends each
   one twice): never assume it runs once per message.
 - **Messages are applied one at a time, in the order they were sent, each in the call that sends it.** One synchronous
-  thunk applies each (`applyOne` in `engine.ts`): the check of a death and of the message's start, `update`, the option
-  that hears it, the new state and its keys. A message sent during it waits in `pending` until it is done (`apply`).
-  The thunk calls code that is not the engine's, which may call the engine back: what makes the step whole is that
-  `applying` keeps every other writer of `current` and of `active` out ("A step, and who may enter it").
+  thunk applies each (`applyOne` in `engine.ts`), once `apply` has checked that the engine still applies: the check of
+  the message's start, `update`, the option that hears it, the new state and its keys. A message sent during it waits in
+  `pending` until it is done (`apply`). The thunk calls code that is not the engine's, which may call the engine back:
+  what makes the step whole is that `applying` keeps every other writer of `current` and of `active` out ("A step, and
+  who may enter it").
   - The subscriptions a step stops and starts, and the commands it starts, are a job. The jobs of a call are offered
     once the outermost `apply` returns, to one fiber of effects, which takes them from an unbounded queue one at a time,
     in the order of the states (`perform`). A step that stops, starts and commands nothing makes no job (`queue`). A
@@ -223,13 +224,13 @@ for itself, and how a check is built, in the engine and in the testing tools.
     listener that completed what it waits for, is marked as that call returns (`end`, `owe`), in the engine's `run`, in
     its finalizer and where `Stage.play` marks the end of its scenario. It may begin on the stack of the dispatch, once
     it has applied.
-  - From the first defect on, the run applies no message: it calls no `update`, checked in the thunk (`arrive` in
-    `core.ts`, called by `applyOne`), the only check. A defect in the thunk stops the step there: one of `update`
-    changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys as they were, tells no
-    listener and offers no job, so that a state is current only once its keys are; one of a listener is in `'render'`,
-    the others still told. A step whose `update` ran before goes on whole, its job included, until the end stops the
-    fiber of effects. Never add a check in the middle of a job: it would leave a state whose commands never started,
-    which `onApplied` heard of ([`single-owner.md`](records/single-owner.md)).
+  - From the first defect on, the run applies no message: it calls no `update`, checked in the thunk before each
+    message, with the end (the loop of `apply` in `engine.ts`), the only check. A defect in the thunk stops the step
+    there: one of `update` changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys
+    as they were, tells no listener and offers no job, so that a state is current only once its keys are; one of a
+    listener is in `'render'`, the others still told. A step whose `update` ran before goes on whole, its job included,
+    until the end stops the fiber of effects. Never add a check in the middle of a job: it would leave a state whose
+    commands never started, which `onApplied` heard of ([`single-owner.md`](records/single-owner.md)).
   - What an effect of the program does once started is its own until the end interrupts it, and so is what a renderer
     reads: `model()` checks no register.
   - Never report a defect only through a `join` or a fiber that races: once nothing awaits it, it is lost, and
@@ -250,17 +251,18 @@ for itself, and how a check is built, in the engine and in the testing tools.
 
 ## A step, and who may enter it
 
-A step is what one message comes to: the check of a death and of the message's start, `update`, the option that hears
-it, the new state with its keys, and the notice of each listener (`applyOne` in `engine.ts`). The outermost call of
-`apply` does the step of its message, then that of each message sent meanwhile, and does in its `finally` what they
-owe: the offer of the jobs, the wake of a death, the mark of an end, the wakes of a tool (`owe`).
+A step is what one message comes to, once the engine is seen to still apply: the check of the message's start,
+`update`, the option that hears it, the new state with its keys, and the notice of each listener (`applyOne` in
+`engine.ts`). The outermost call of `apply` does the step of its message, then that of each message sent meanwhile, and
+does in its `finally` what they owe: the offer of the jobs, the wake of a death, the mark of an end, the wakes of a tool
+(`owe`).
 
-A step calls code that is not the engine's: `update` and `subscriptions`, the options, a tool's `stepped`, and the
-listeners. That code may call the engine back, and may wake a fiber that does, on the same stack, since a fiber that
-waits on a `Deferred` runs where it is completed (`premises.md`). So a step is not whole because nothing else runs
-inside it. It is whole because `applying` keeps every other writer of `current` and of `active` out, and because the
-engine wakes nobody before the outermost call returns. Every entry of the engine keeps one property, but `effects`,
-which `run` begins once: a run begun inside a step is a form that no page shows.
+A step calls code that is not the engine's: `update` and `subscriptions`, the options, and the listeners. That code may
+call the engine back, and may wake a fiber that does, on the same stack, since a fiber that waits on a `Deferred` runs
+where it is completed (`premises.md`). So a step is not whole because nothing else runs inside it. It is whole because
+`applying` keeps every other writer of `current` and of `active` out, and because the engine wakes nobody before the
+outermost call returns. Every entry of the engine keeps one property, but `effects`, which `run` begins once: a run
+begun inside a step is a form that no page shows.
 
 **An entry made during a step has the effect of the same entry made right after the outermost call returns.**
 
@@ -281,7 +283,7 @@ Three entries act at once instead:
   option, and the new one in a notice.
 - A listener stopped is told no more, of the notice under way either, and one added is told from the next (`tell`).
 - A defect recorded (a throw of the code that a step calls, `die`, a fiber that dies there) is in the register at once:
-  no message applies from it on, those that wait in `pending` included (`arrive`). What waits on the engine's `died`
+  no message applies from it on, those that wait in `pending` included (`apply`). What waits on the engine's `died`
   wakes as the call returns: a fiber that the register's own `died` resumes inside the step only owes its resumption
   (`outside`).
 
@@ -473,8 +475,11 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   and a wait lets go of its place however it ends. Each thunk of the stage writes the ledger before it completes a
   `Deferred` or gives a fiber its effect: that order has no mutation, since no deterministic test reaches it. That the
   effects of a step start only once its call has returned rests on the queue resuming the fiber of effects in a task,
-  which the guide leaves unspecified. The release of the snabbdom bridge's subscription to the handle has no killer:
-  its stop sets `stopped` first.
+  which the guide leaves unspecified. The stage lists what a call's step came to as `send` returns, after the engine
+  has offered its job: so its count of the commands started may run ahead of the list, where the fiber of effects
+  starts them first, and the list catches up as it is written (`caughtUp`), with no mutation, since no deterministic
+  test reaches it while the queue resumes in a task. The release of the snabbdom bridge's subscription to the handle has
+  no killer: its stop sets `stopped` first.
   A region nothing may interrupt holds no code of the program, but it is no exemption: whoever runs the program may
   interrupt its fiber at any yield of the scheduler, before the region or where `restore` makes it interruptible. One
   test sweeps that interruption over every yield of whoever runs the run, `drive`, `rehearse` and `simulate`, on
@@ -491,23 +496,20 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   scheduler of the tests are alarms of the search, killing none.
 - **What the engine gives a testing tool, the run takes by its defaults** ([`one-engine.md`](records/one-engine.md),
   "What the engine gets").
-  - The config of `Engine.build` has five. `listening` and `answering` say what the fiber of a start and of a command
+  - The config of `Engine.build` has three. `listening` and `answering` say what the fiber of a start and of a command
     run: the job calls each where it forks the fiber, and the fiber runs what it returns in its root, through
     `startFiber` and `commandFiber` of `shell.ts` (a subscription or a command in a scope of its own, dying in its site,
     its last message or answer sent after that scope), but where a tool's start runs nothing; the config takes them or
-    `runCommand` and `listen`, never both.
-    `stepped` is told in the thunk what each message came to, the keys of each new state once they are the active ones,
-    and the commands of the first step as the engine is made, so that a tool knows the commands of every step whose job
-    is offered, in the order that the fiber of effects starts them in. `released` is told once the stops of a job have
-    ended, before its starts. `halted` is told by the end once it has stopped the fiber of effects, before it stops the
-    other fibers: the jobs not done will not be.
+    `runCommand` and `listen`, never both. `halted` is told by the end once it has stopped the fiber of effects, before
+    it stops the other fibers: the jobs not done will not be.
   - The engine gives six more: `after`, a job that only tells, done once every job before it is; `owe`, what is done
     once no step is under way, where `drive` wakes its waits, which `startWith` gives it; `send`, which applies a
-    message as its source sends it; `active`, the keys of the current state; and `end` and `ended`, which mark the end,
+    message as its source sends it and returns what it came to, so that a tool knows the commands of every step whose
+    job is offered, in the order that the fiber of effects starts them in, with those of the first step, which whoever
+    builds the engine has; `active`, the keys of the current state; and `end` and `ended`, which mark the end,
     once no step is under way, and read it by plain code.
-  - The run gives none of them: `drive` gives none either, and `rehearse` and `simulate` all but `released`, which no
-    tool reads since a tool runs no subscription. They add no premise, and each has a test in `engine.test.ts` and a
-    mutation.
+  - The run gives none of them: `drive` gives none either, and `rehearse` and `simulate` all three. They add no premise,
+    and each has a test in `engine.test.ts` and a mutation.
 - **The testing tools behave like the engine** where it is deterministic, with the test as the scheduler ("Testing
   tools" in the guide), since a tool that plays a program runs it on the engine. `rehearse` and `simulate` run on the
   engine itself (`Engine.build`), with the register of the run, so the thunk, the jobs, the fibers, their roots and
@@ -524,35 +526,35 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   is a `test.failing` there and an item of `ROADMAP.md` until it is fixed.
   - `rehearse` runs through the handle the run makes (`partsOf` in `run.ts`), and decides only what the test decides:
     when a command runs, and when a subscription's message is heard. A call that applies a message gives it to the
-    engine's `send` in a thunk of its own, reads what it came to (`stepped`), and waits for a job that only tells
+    engine's `send` in a thunk of its own, reads what it came to as `send` returns, and waits for a job that only tells
     (`after`), so each call is whole for the test. A call is decided in one thunk with the check of the end (`call` in
     `testing/stage.ts`), which a fiber of the engine that answers or sends is refused by too (`submit`): once the end is
     marked, the call fails with the defects, where the engine died, and is interrupted otherwise. No check of the
     register stands in front of it, since a death ends the engine at once: a call made between a death and the mark of
-    the end that it begins is decided, and what it gives the engine is dead (`arrive`), as what it waits for. A `run`
-    reads both in the thunk that takes its command (`runFirst`). A call waits in one way, given by `testing/stage.ts`:
-    on a `Wait`, which the stage makes and the end cuts where nothing has told it (`halted`), all of them in one set,
-    whatever the call waits for: a job or a command's fiber. So no call waits on what the end does not know, which the
-    end once knew by enumeration, and missed for a call it did not list. The lint keeps `rehearse.ts` and `simulate.ts`
-    from awaiting a `Deferred` of their own. A cut wait fails its call with the defects, where the engine died, and
-    interrupts it otherwise, and a wait made once the end has cut the others is cut as it is made. A death ends the
-    engine at once, and the end stops the fiber of effects at once, in the job under way: so a call that waits fails
-    with the defect then, whatever that job waits for. A `run` that waits for its command's fiber fails as soon as the
-    death comes (`orDead` in `runFirst`), since the end waits for that fiber's release, which may wait for what the test
-    holds (`rehearse.test.ts`, "rehearse, as another fiber dies while a run waits for a command whose release waits for
-    the test"). The table of `contract.test.ts`, "a run left waiting as the rehearsal ends, by fiber and end", holds the
-    rest: a `run` whose command is under way, joined or detached, by each end, ends, and leaves no fiber. So a call
-    never waits for what only the end gives, and once a call has failed so the engine does nothing more: the job of a
-    step applied before the first defect goes on only until the end stops the fiber of effects, as in the run, and
-    whether its commands are pending is unspecified. What a call ends with where the engine does nothing more for it is
-    one function's (`cutting`): the call that finds the end marked, the one whose wait the end cuts, and a `run` whose
-    command's fiber did not answer, which died, or was stopped by the end or by its interrupted `run`. One call reads
-    the register where no deterministic test reaches the read: that `run`, before the race with the death answers. The
-    read has no mutation, and an alarm of the search holds it (`rehearse.test.ts`, "rehearse, as a defect ends the
-    engine while a run waits for its command"). The fiber of effects dies of nothing: what it and the end tell a call is
-    data, which the call makes its error of in its own fiber, and a tool names a value in its errors by one function
-    (`failure` in `testing/failure.ts`), which throws nothing. What a value throws as it is named is a failure of the
-    test, no defect: the tool's error comes first, with what was thrown as its `cause`.
+    the end that it begins is decided, and what it gives the engine is applied by nobody (`apply`), its wait cut. A
+    `run` reads both in the thunk that takes its command (`runFirst`). A call waits in one way, given by
+    `testing/stage.ts`: on a `Wait`, which the stage makes and the end cuts where nothing has told it (`halted`), all of
+    them in one set, whatever the call waits for: a job or a command's fiber. So no call waits on what the end does not
+    know, which the end once knew by enumeration, and missed for a call it did not list. The lint keeps `rehearse.ts`
+    and `simulate.ts` from awaiting a `Deferred` of their own. A cut wait fails its call with the defects, where the
+    engine died, and interrupts it otherwise, and a wait made once the end has cut the others is cut as it is made. A
+    death ends the engine at once, and the end stops the fiber of effects at once, in the job under way: so a call that
+    waits fails with the defect then, whatever that job waits for. A `run` that waits for its command's fiber fails as
+    soon as the death comes (`orDead` in `runFirst`), since the end waits for that fiber's release, which may wait for
+    what the test holds (`rehearse.test.ts`, "rehearse, as another fiber dies while a run waits for a command whose
+    release waits for the test"). The table of `contract.test.ts`, "a run left waiting as the rehearsal ends, by fiber
+    and end", holds the rest: a `run` whose command is under way, joined or detached, by each end, ends, and leaves no
+    fiber. So a call never waits for what only the end gives, and once a call has failed so the engine does nothing
+    more: the job of a step applied before the first defect goes on only until the end stops the fiber of effects, as in
+    the run, and whether its commands are pending is unspecified. What a call ends with where the engine does nothing
+    more for it is one function's (`cutting`): the call that finds the end marked, the one whose wait the end cuts, and
+    a `run` whose command's fiber did not answer, which died, or was stopped by the end or by its interrupted `run`. One
+    call reads the register where no deterministic test reaches the read: that `run`, before the race with the death
+    answers. The read has no mutation, and an alarm of the search holds it (`rehearse.test.ts`, "rehearse, as a defect
+    ends the engine while a run waits for its command"). The fiber of effects dies of nothing: what it and the end tell
+    a call is data, which the call makes its error of in its own fiber, and a tool names a value in its errors by one
+    function (`failure` in `testing/failure.ts`), which throws nothing. What a value throws as it is named is a failure
+    of the test, no defect: the tool's error comes first, with what was thrown as its `cause`.
   - A command's fiber (`answering`) is pending once the job of its step forks it, and waits for a `run` to give it the
     effect `runCommand` returned in the `run`'s thunk, run in `commandFiber` with the services of that call. It is
     interruptible as the engine's is, by the engine's end, by an interrupted `run` and by the program alike: an

@@ -179,9 +179,9 @@ const rehearsing = Effect.fnUntraced(function*<
     )
   // The handle the run makes, `init` called with the flags and a defect of it recorded in `'init'`, over the engine
   // with the rehearsal's fibers. An `init` that threw leaves no engine: the rehearsal fails with the register.
-  const { app, engine } = partsOf(program, { flags }, register, staging.told)
+  const { app, engine, first } = partsOf(program, { flags }, register, staging.told)
   if (engine === undefined) return yield* deadOr(Effect.never)
-  const stage = staging.on(engine)
+  const stage = staging.on(engine, first)
   // There is no renderer: the rehearsal reads the model of each state through the handle, as `drive` does, so that
   // the model of each new state is made in the thunk that makes the state, and the first whatever the first keys did,
   // and a defect of `makeModel` is recorded where it is read, in `'render'`, the step going on whole.

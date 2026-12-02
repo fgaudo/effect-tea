@@ -369,14 +369,12 @@ const counting = () => {
 
 const fromDispatch: Source<string> = { _tag: "Dispatch" }
 
-const alive = () => false
-
 describe("a message against the state", () => {
   const current = { n: 0 }
 
   test("a new state is the one update gave, with the commands and the events of its step", () => {
     const { calls, update } = counting()
-    expect(arrive(update, current, noneActive, fromDispatch, "Bump", alive)).toEqual({
+    expect(arrive(update, current, noneActive, fromDispatch, "Bump")).toEqual({
       _tag: "Applied",
       next: { n: 1 },
       changed: true,
@@ -388,7 +386,7 @@ describe("a message against the state", () => {
 
   test("the very same state is no new state, and its commands still run", () => {
     const { update } = counting()
-    const arrived = arrive(update, current, noneActive, { _tag: "Command" }, "Stay", alive)
+    const arrived = arrive(update, current, noneActive, { _tag: "Command" }, "Stay")
     expect(arrived).toEqual({ _tag: "Applied", next: current, changed: false, commands: ["Save"], events: [] })
     expect(arrived._tag === "Applied" && arrived.next).toBe(current)
   })
@@ -396,58 +394,46 @@ describe("a message against the state", () => {
   test("a state that is NaN, given back, is the very same state", () => {
     const update: Update<number, "Stay"> = () => () => ({ state: Number.NaN })
     const nan = Number.NaN
-    const arrived = arrive(update, nan, noneActive, fromDispatch, "Stay", alive)
+    const arrived = arrive(update, nan, noneActive, fromDispatch, "Stay")
     expect(arrived).toEqual({ _tag: "Applied", next: nan, changed: false, commands: [], events: [] })
     expect(arrived._tag === "Applied" && arrived.next).toBe(Number.NaN)
   })
 
   test("a message update rejects is ignored", () => {
     const { update } = counting()
-    expect(arrive(update, current, noneActive, fromDispatch, "Refuse", alive)).toEqual({ _tag: "Ignored" })
+    expect(arrive(update, current, noneActive, fromDispatch, "Refuse")).toEqual({ _tag: "Ignored" })
   })
 
-  test("once the run has died, update is not called", () => {
-    const { calls, update } = counting()
-    expect(arrive(update, current, noneActive, fromDispatch, "Bump", () => true)).toEqual({ _tag: "Dead" })
-    expect(calls.count).toBe(0)
-  })
-
-  test("a message of an earlier start of a key that came back is dropped, dead after a death, calling nothing", () => {
+  test("a message of an earlier start of a key that came back is dropped, calling nothing", () => {
     const { calls, update } = counting()
     const first = reconcile(noneActive, listing("a")).active
     const back = reconcile(reconcile(first, listing()).active, listing("a")).active
     const earlier: Source<string> = { _tag: "Subscription", key: "a", generation: 1 }
-    expect(arrive(update, current, back, earlier, "Bump", alive)).toEqual({ _tag: "Dropped" })
-    expect(arrive(update, current, back, earlier, "Bump", () => true)).toEqual({ _tag: "Dead" })
+    expect(arrive(update, current, back, earlier, "Bump")).toEqual({ _tag: "Dropped" })
     expect(calls.count).toBe(0)
     const now: Source<string> = { _tag: "Subscription", key: "a", generation: 2 }
-    expect(arrive(update, current, back, now, "Bump", alive)._tag).toBe("Applied")
+    expect(arrive(update, current, back, now, "Bump")._tag).toBe("Applied")
   })
 
-  test("under any history of listings, arrivals and a death, update is called exactly when it applies", () => {
+  test("under any history of listings and arrivals, update is called exactly when it applies", () => {
     type Event =
       | Readonly<{ _tag: "List"; keys: ReadonlyArray<string> }>
       | Readonly<{ _tag: "Arrive"; from: number }>
-      | Readonly<{ _tag: "Die" }>
     const event = fc.oneof(
       fc.record({
         _tag: fc.constant("List" as const),
         keys: fc.uniqueArray(fc.constantFrom("a", "b", "c"), { maxLength: 3 })
       }),
       // A start among those made so far, by its index, or the view (-1).
-      fc.record({ _tag: fc.constant("Arrive" as const), from: fc.integer({ min: -1, max: 12 }) }),
-      fc.constant({ _tag: "Die" as const })
+      fc.record({ _tag: fc.constant("Arrive" as const), from: fc.integer({ min: -1, max: 12 }) })
     )
     fc.assert(fc.property(fc.array(event, { maxLength: 40 }), (history: ReadonlyArray<Event>) => {
       const { calls, update } = counting()
       let active: Active<string> = noneActive
       let state: Counted = { n: 0 }
-      let died = false
       const starts: Array<readonly [string, number]> = []
       for (const happened of history) {
-        if (happened._tag === "Die") {
-          died = true
-        } else if (happened._tag === "List") {
+        if (happened._tag === "List") {
           const { fresh, active: after } = reconcile(active, listing(...happened.keys))
           for (const [key, start] of fresh) starts.push([key, start])
           active = after
@@ -459,9 +445,9 @@ describe("a message against the state", () => {
             : { _tag: "Subscription", key: start[0], generation: start[1] }
           const applies = start === undefined || HashMap.get(active.keys, start[0]).pipe(Opt.contains(start[1]))
           const before = calls.count
-          const arrived = arrive(update, state, active, source, "Bump", () => died)
-          expect(arrived._tag).toBe(died ? "Dead" : !applies ? "Dropped" : "Applied")
-          expect(calls.count - before).toBe(applies && !died ? 1 : 0)
+          const arrived = arrive(update, state, active, source, "Bump")
+          expect(arrived._tag).toBe(applies ? "Applied" : "Dropped")
+          expect(calls.count - before).toBe(applies ? 1 : 0)
           if (arrived._tag === "Applied") state = arrived.next
         }
       }

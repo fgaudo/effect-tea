@@ -1503,67 +1503,70 @@ describe("what a testing tool is given", () => {
   const keysOf = (active: Engine.Engine<Seen, Order, never, string>["active"]) =>
     Array.from(active().keys, ([key, generation]) => `${key}:${generation}`).sort().join(",")
 
-  const startsOf = (starts: ReadonlyArray<readonly [string, number]>) =>
-    starts.map(([key, generation]) => `${key}:${generation}`).join(",")
-
-  test("stepped hears what each message came to once it stands, and the keys of each new state once they are active, the first state's as the engine is made, with the commands of the first step", async () => {
+  // A listener sends `Work` on the first notice it hears, during the step of the first `Listen`.
+  test("send returns what its message came to once its state is current and its keys active, and nothing for one sent during a step", async () => {
     const told = await run(Effect.fnUntraced(function*(deaths: Deaths) {
       const told: Array<string> = []
-      let made: Engine.Engine<Seen, Order, never, string> | undefined
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: ["a"], works: 0 }, commands: [7, 8] },
+        init: { state: { keys: ["a"], works: 0 } },
         runCommand: () => Effect.succeedNone,
         update,
         subscriptions: ({ keys }) => keys,
-        listen: () => Channel.never,
-        stepped: (step) => {
-          if (step._tag === "Listened") {
-            const active = made === undefined ? "" : `, active ${keysOf(made.active)}`
-            told.push(`listened -${startsOf(step.gone)} +${startsOf(step.fresh)}${active}`)
-          } else if (step._tag === "First") {
-            told.push(`first ${step.commands.join(",")}`)
-          } else if (step.arrived._tag === "Applied") {
-            told.push(`applied, current: ${step.arrived.next === made?.current()}`)
-          } else {
-            told.push(step.arrived._tag)
-          }
-        }
+        listen: () => Channel.never
       })
-      made = engine
-      engine.dispatch({ _tag: "Listen", keys: ["a", "b"] })
-      engine.dispatch({ _tag: "Same" })
-      engine.dispatch({ _tag: "Refuse" })
-      engine.dispatch({ _tag: "Listen", keys: ["b"] })
-      engine.send({ _tag: "Work" }, { _tag: "Subscription", key: "a", generation: 1 })
+      const say = (sent: ReturnType<typeof engine.send>) =>
+        told.push(
+          Opt.match(sent, {
+            onNone: () => "nothing",
+            onSome: (arrived) =>
+              arrived._tag === "Applied"
+                ? `applied ${arrived.commands.join(",")}, current: ${arrived.next === engine.current()}, active ${
+                  keysOf(engine.active)
+                }`
+                : arrived._tag
+          })
+        )
+      let heard = false
+      engine.subscribe(() => {
+        if (heard) return
+        heard = true
+        say(engine.send({ _tag: "Work" }, Core.fromDispatch))
+      })
+      say(engine.send({ _tag: "Listen", keys: ["a", "b"], command: 7 }, Core.fromDispatch))
+      say(engine.send({ _tag: "Same" }, Core.fromDispatch))
+      say(engine.send({ _tag: "Refuse" }, Core.fromDispatch))
+      say(engine.send({ _tag: "Listen", keys: ["b"] }, Core.fromDispatch))
+      say(engine.send({ _tag: "Work" }, { _tag: "Subscription", key: "a", generation: 1 }))
       return told
     }))
     expect(told).toEqual([
-      "listened - +a:1",
-      "first 7,8",
-      "applied, current: true",
-      "listened - +b:2, active a:1,b:2",
-      "applied, current: true",
+      "nothing",
+      "applied 7, current: false, active a:1,b:2",
+      "applied , current: true, active a:1,b:2",
       "Ignored",
-      "applied, current: true",
-      "listened -a:1 +, active b:2",
+      "applied , current: true, active b:2",
       "Dropped"
     ])
   })
 
   // `onApplied` throws on `Work`, `onIgnored` on `Refuse`, and `subscriptions` on a state that has worked, which each
-  // engine is sent first.
-  test("stepped hears nothing of a step a defect stopped, and Dead once the engine has died", async () => {
+  // engine is sent first; or the end is marked, with no defect.
+  test("send returns nothing for a message whose step a defect stopped, and applies nothing once the engine has died or ended", async () => {
     const outcome = await Effect.runPromise(
-      Effect.forEach(["onApplied", "onIgnored", "subscriptions"] as const, (where) =>
+      Effect.forEach(["onApplied", "onIgnored", "subscriptions", "end"] as const, (where) =>
         Effect.gen(function*() {
           const told: Array<string> = []
+          let updates = 0
           const exit = yield* ended(Effect.fnUntraced(function*(deaths: Deaths) {
             const engine = yield* Engine.make<Seen, Order, number, never, string>({
               deaths,
               init: { state: { keys: [], works: 0 } },
               runCommand: () => Effect.succeedNone,
-              update,
+              update: (order) => (state) => {
+                updates += 1
+                return update(order)(state)
+              },
               subscriptions: ({ keys, works }) => {
                 if (where === "subscriptions" && works > 0) throw "subscriptions threw"
                 return keys
@@ -1575,56 +1578,26 @@ describe("what a testing tool is given", () => {
               },
               onIgnored: () => {
                 throw "onIgnored threw"
-              },
-              stepped: (step) => void told.push(step._tag === "Arrived" ? step.arrived._tag : step._tag)
+              }
             })
-            engine.dispatch(where === "onIgnored" ? { _tag: "Refuse" } : { _tag: "Work" })
-            engine.dispatch({ _tag: "Same" })
-            yield* engine.died
+            const say = (sent: ReturnType<typeof engine.send>) =>
+              void told.push(Opt.match(sent, { onNone: () => "nothing", onSome: ({ _tag }) => _tag }))
+            if (where === "end") yield* engine.end()
+            else say(engine.send(where === "onIgnored" ? { _tag: "Refuse" } : { _tag: "Work" }, Core.fromDispatch))
+            const before = updates
+            say(engine.send({ _tag: "Same" }, Core.fromDispatch))
+            told.push(`updates after: ${updates - before}`)
+            if (where !== "end") yield* engine.died
           }))
           return { told, sites: sites(exit) }
         }))
     )
     expect(outcome).toEqual([
-      { told: ["Listened", "First", "Dead"], sites: ["onApplied: onApplied threw"] },
-      { told: ["Listened", "First", "Dead"], sites: ["onIgnored: onIgnored threw"] },
-      { told: ["Listened", "First", "Dead"], sites: ["subscriptions: subscriptions threw"] }
+      { told: ["nothing", "nothing", "updates after: 0"], sites: ["onApplied: onApplied threw"] },
+      { told: ["nothing", "nothing", "updates after: 0"], sites: ["onIgnored: onIgnored threw"] },
+      { told: ["nothing", "nothing", "updates after: 0"], sites: ["subscriptions: subscriptions threw"] },
+      { told: ["nothing", "updates after: 0"], sites: [] }
     ])
-  })
-
-  // The gate's key goes with `Listen`, which starts `b` and a command: the job waits for the gate's release. The job of
-  // the first state starts the gate, and stops nothing.
-  test("released is told once the stops of a job have ended, before its starts and its commands, and only of a job that stops", async () => {
-    const lines = await run(Effect.fnUntraced(function*(deaths: Deaths) {
-      const log = journal()
-      const opened = yield* Deferred.make<void>()
-      const engine = yield* Engine.make<Seen, Order, number, never, string>({
-        deaths,
-        init: { state: { keys: ["gate"], works: 0 } },
-        runCommand: (n) => Effect.as(Effect.sync(() => log.push(`command ${n}`)), Opt.none()),
-        update,
-        subscriptions: ({ keys }) => keys,
-        listen: (key) => {
-          if (key !== "gate") {
-            log.push(`start ${key}`)
-            return Channel.never
-          }
-          return gate(
-            Effect.sync(() => log.push("releasing")).pipe(
-              Effect.andThen(Deferred.await(opened)),
-              Effect.andThen(Effect.sync(() => log.push("released")))
-            )
-          )
-        },
-        released: (gone) => log.push(`told ${startsOf(gone)}`)
-      })
-      engine.dispatch({ _tag: "Listen", keys: ["b"], command: 1 })
-      yield* log.reached("releasing")
-      yield* Deferred.succeed(opened, undefined)
-      yield* log.reached("command 1")
-      return [...log.lines]
-    }))
-    expect(lines).toEqual(["releasing", "released", "told gate:1", "start b", "command 1"])
   })
 
   // The command of the first state holds a release; the gate's key goes with `Listen`, whose job waits for the gate's

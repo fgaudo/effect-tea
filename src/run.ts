@@ -107,11 +107,13 @@ type Made<State, Model> =
   | Readonly<{ state: State; made: true; model: Model }>
   | Readonly<{ state: State; made: false; defect: unknown }>
 
-// What a handle is made of: the engine is missing when `init` threw, and there is no state. `end` is given the
-// defects of the run's cause, in the thunk where the run reads them from its register.
-type Parts<State, Model, Message, R, Key> = Readonly<{
+// What a handle is made of: the engine is missing when `init` threw, and there is no state. `first` is the commands of
+// the first step, for a testing tool, and none where `init` threw. `end` is given the defects of the run's cause, in
+// the thunk where the run reads them from its register.
+type Parts<State, Model, Message, Command, Event, R, Key> = Readonly<{
   app: App<Model, Message>
-  engine: Engine.Engine<State, Message, R, Key> | undefined
+  engine: Engine.Engine<State, Message, R, Key, Command, Event> | undefined
+  first: ReadonlyArray<Command>
   end: (deaths: ReadonlyArray<Cause.Die>) => void
 }>
 
@@ -135,8 +137,8 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
   }>,
   options: RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>,
   deaths: Shell.Deaths,
-  fibers: Engine.Fibers<Message, Command, R, Key> & Engine.Told<State, Command, Key, Event>
-): Parts<State, Model, Message, R, Key> => {
+  fibers: Engine.Fibers<Message, Command, R, Key> & Engine.Told
+): Parts<State, Model, Message, Command, Event, R, Key> => {
   const { flags, ...runOptions } = options
   // The defects the handle threw to a reader, recorded where they were thrown: those of `makeModel`, and that of an
   // `init` that threw. A listener's site and `die` take them as they are, so that a defect a renderer gives back is one
@@ -169,7 +171,7 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
       dispatch: () => undefined,
       die
     }
-    return { app: dead, engine: undefined, end }
+    return { app: dead, engine: undefined, first: [], end }
   }
   const engine = Engine.build<State, Message, Command, R, Key, Event>({
     ...runOptions,
@@ -200,7 +202,12 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
     if (current.made) return current.model
     throw current.defect
   }
-  return { app: { model, subscribe: engine.subscribe, dispatch: engine.dispatch, die }, engine, end }
+  return {
+    app: { model, subscribe: engine.subscribe, dispatch: engine.dispatch, die },
+    engine,
+    first: Core.init(init).commands,
+    end
+  }
 }
 
 /**

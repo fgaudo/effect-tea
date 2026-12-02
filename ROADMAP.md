@@ -58,44 +58,17 @@ child whose program is loaded as the run goes, parked.
 
 ## Next, in order
 
-Steps 136 and 137 come of a weighing that the owner asked for on 2 December 2026, of what the code could share, or
-drop for a promise given up, so that a bug is less likely. Of the four things it proposed, three are steps 135 to
-137, the last of them first rejected on a precedent and then taken on a spike, and one was rejected
-(`docs/rejected.md`, "A child alone kept as children by id of one id"). Step 135, done, took a call out: a
-rehearsal runs no subscription. Steps 133 and 134 are what the readings for 0.12.0 found and did not close. Once the
-four are done, 0.12.0 is released (`release`, from its point 2), with the leads weighed first, if any.
-
-### 136. What the engine tells a tool is what `send` returns
-
-Opus 5.5, `high` (`change-engine`). Depends on step 135, after which no tool reads the keys of a step.
-
-Decided with step 135. A tool then reads of a step only what its own message came to, and learns it by a callback
-of the thunk that writes a variable, read as `send` returns (`arrival` in `testing/stage.ts`), whose comment leaves a
-corner unspecified. And the engine says that it applies no more in two places: the end, read in the loop of `apply`,
-and the register, read in `Core.arrive`, which `engine.ts` alone calls since the tools run on the engine.
-
-- **`Engine.send` returns what its message came to**, or nothing where the message waits behind a step under way, or
-  a defect stopped its step. `stepped`, `Stepped` and `released` leave the config, whose `Told` is `halted`, and the
-  stage does from what `send` returned what `stepped` did. The commands of the first step are data that whoever
-  builds the engine has. Checked before it is written: that no message is applied between the thunk of a call's
-  message and the return of its `send`, which would list its events and its commands before those of the call. The
-  `finally` of `apply` owes the offer of the jobs, the wake of what waits on a death and the mark of an end, and
-  nothing applies after a death or an end. Where one can, the lists keep the order of the thunks by other means.
-- **One check of whether the engine still applies**: the loop of `apply` reads the end and the register before each
-  message. `Core.arrive` takes no `died`, and `Arrived` has no `Dead`: a call whose message came to nothing fails
-  with the defects, as it does today. The mutation of the check of a death moves with it, with killers that stay
-  deterministic.
-- **`docs/invariants.md`**: a step calls one piece less of code that is not the engine's, and the config that a tool
-  gives is smaller.
-
-Done when: the config of `Engine.build` takes no `stepped` and no `released`, `Arrived` has no `Dead`, `stage.ts`
-keeps no `arrival`, and the checks of `change-engine`, with `bun run mutations`, pass. No consumer can notice it, so
-it has no changelog entry, unless the step finds that one can.
+Step 137 comes of a weighing that the owner asked for on 2 December 2026, of what the code could share, or drop for
+a promise given up, so that a bug is less likely. Of the four things it proposed, three are steps 135 to 137, the
+last of them first rejected on a precedent and then taken on a spike, and one was rejected (`docs/rejected.md`, "A
+child alone kept as children by id of one id"). Step 135, done, took a call out: a rehearsal runs no subscription.
+Step 136, done, made what the engine tells a tool what `send` returns. Steps 133 and 134 are what the readings for
+0.12.0 found and did not close. Once the three are done, 0.12.0 is released (`release`, from its point 2), with the
+leads weighed first, if any.
 
 ### 137. One fiber does every job, those of the first state too
 
-Opus 5.5, `high` (`change-engine`). Depends on nothing that step 136 does, and comes after it, since both change
-`engine.ts`.
+Opus 5.5, `high` (`change-engine`). Depends on nothing open.
 
 Decided on a spike of 2 December 2026, on `e89b794`, not kept. The jobs that waited before `run` are done today by the
 fiber that starts the effects (`waited` in `engine.ts`), and every later one by the fiber of effects: two paths for
@@ -136,7 +109,7 @@ Done when: `waited` is gone, the four tests pass with no sleep, and the checks o
 
 ### 133. The test of what a defect stops in `rehearse`
 
-Opus 5.5, `high`. Depends on step 136, which changes the same tool.
+Opus 5.5, `high`. Depends on nothing open.
 
 The reading of the promises found two parts of the comment of `Rehearsal` that no test holds. Step 135 took the
 second out with its sentence, a call that waits "for what its message stops to release", and the subscription of the

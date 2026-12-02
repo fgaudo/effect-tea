@@ -170,28 +170,11 @@ type Job<Command, K> = Readonly<{
 }>
 
 /**
- * What the thunk tells a testing tool of a step, as it stands (`stepped`). `Arrived` for each message: dropped or dead
- * at once, ignored once `onIgnored` has heard it, applied once `onApplied` has heard it and its state is current; never
- * for one whose step a defect stopped before. `Listened` once the keys of a new state are the active ones, the first
- * state's as the engine is made, with the starts that went and those that came. `First` as the engine is made, once
- * the keys of the first state are the active ones, with the commands of the first step: the job of a step told
- * `First`, or `Arrived` as applied, starts its commands in the order told.
- */
-export type Stepped<State, Command, K, Event = unknown> =
-  | Readonly<{ _tag: "First"; commands: ReadonlyArray<Command> }>
-  | Readonly<{ _tag: "Arrived"; arrived: Core.Arrived<State, Command, Event> }>
-  | Readonly<{
-    _tag: "Listened"
-    gone: ReadonlyArray<readonly [K, Core.Generation]>
-    fresh: ReadonlyArray<readonly [K, Core.Generation]>
-  }>
-
-/**
  * The engine applies each message as it is sent, and leaves the effects of its steps to a fiber that `effects` starts.
  * It is made by plain code, outside any fiber: `init`'s step, the first state and its keys. Until `effects` runs, a
  * message is applied all the same, and the jobs wait.
  */
-export interface Engine<State, Message, R = never, K = never> {
+export interface Engine<State, Message, R = never, K = never, Command = unknown, Event = unknown> {
   /** The current state: the one the last message applied made, at once. */
   readonly current: () => State
   /**
@@ -230,8 +213,13 @@ export interface Engine<State, Message, R = never, K = never> {
     began?: () => void
   ) => Effect.Effect<Exit.Exit<void>, never, Exclude<R, Scope.Scope>>
   // What a testing tool is given, and the run does not use.
-  /** Applies a message at once, as `source` sends it, as `dispatch` applies one of a dispatch. */
-  readonly send: (message: Message, source: Core.Source<K>) => void
+  /**
+   * Applies a message at once, as `source` sends it, as `dispatch` applies one of a dispatch, and returns what it came
+   * to, once its step is done: nothing where it waits behind a step under way, where the engine no longer applies, its
+   * end marked or a defect recorded, or where a defect stopped its step. The step of a message sent meanwhile is
+   * applied before it returns, and told to nobody.
+   */
+  readonly send: (message: Message, source: Core.Source<K>) => Opt.Option<Core.Arrived<State, Command, Event>>
   /** The keys of the current state, each with its start. */
   readonly active: () => Core.Active<K>
   /**
@@ -300,16 +288,12 @@ type Parts<State, Message, Command, R, K, Event = unknown> =
     update: Update<State, Message, Command, Event>
     subscriptions: Subscriptions<State, K>
   }>
-  & Told<State, Command, K, Event>
+  & Told
   & Fibers<Message, Command, R, K>
   & RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>
 
-/** What a testing tool is told of the steps and the releases. The run is told nothing. */
-export type Told<State, Command, K, Event = unknown> = Readonly<{
-  /** Told in the thunk as each step stands, the first keys' as the engine is made (`Stepped`). It throws nothing. */
-  stepped?: (step: Stepped<State, Command, K, Event>) => void
-  /** Told by the fiber of effects once the stops of a job have ended, before its starts. It throws nothing. */
-  released?: (gone: ReadonlyArray<readonly [K, Core.Generation]>) => void
+/** What a testing tool is told of the end. The run is told nothing. */
+export type Told = Readonly<{
   /**
    * Told by the end once it has stopped the fiber of effects, before it stops the other fibers: the jobs not done will
    * not be. A call of a tool that waits for one may hold what a release waits for. It throws nothing.
@@ -370,12 +354,10 @@ const fibersOf = <Message, Command, R, K>(
  */
 export const build = <State, Message, Command, R, K, Event = unknown>(
   config: Config<State, Message, Command, R, K, Event>
-): Engine<State, Message, R, K> => {
+): Engine<State, Message, R, K, Command, Event> => {
   const {
     deaths,
     rendered = () => false,
-    stepped = () => undefined,
-    released = () => undefined,
     halted = () => undefined,
     init: first,
     update,
@@ -391,7 +373,8 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
   // The keys of the current state, made true of it in the thunk that makes it: a subscription's message is dropped as
   // soon as its key is gone, though the fiber of effects has not stopped it yet, or not started it.
   let active: Core.Active<K> = Core.noneActive
-  // Set by the end, once no step is under way: from then on nothing sent is applied. The one check of it is in `apply`.
+  // Set by the end, once no step is under way: from then on nothing sent is applied. The one check of it, and of a
+  // death, is in `apply`.
   let stopped = false
   // The messages sent while one is being applied, applied after it, in the order they were sent.
   const pending: Array<Readonly<{ message: Message; source: Core.Source<K> }>> = []
@@ -464,25 +447,25 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
       if (listeners.has(listener)) attempt("render", listener, undefined, rendered)
     }
   }
-  // The pure half of a step, in one synchronous thunk: the check of a death and of the message's start, `update`, the
-  // option that hears it, the new state and its keys. Then its job, and the listeners, once the state is current.
-  const applyOne = (message: Message, source: Core.Source<K>) => {
+  // The pure half of a step, in one synchronous thunk: the check of the message's start, `update`, the option that
+  // hears it, the new state and its keys. Then its job, and the listeners, once the state is current. It gives what the
+  // message came to, and nothing where a defect stopped the step.
+  const applyOne = (message: Message, source: Core.Source<K>): Opt.Option<Core.Arrived<State, Command, Event>> => {
     const before = current
     const arrived = attempt(
       "update",
-      () => Core.arrive(update, before, active, source, message, dead),
+      () => Core.arrive(update, before, active, source, message),
       () => ({ on: describeByTag(message) })
     )
-    if (Opt.isNone(arrived)) return
+    if (Opt.isNone(arrived)) return arrived
     const step = arrived.value
     switch (step._tag) {
-      case "Dead":
       case "Dropped":
-        return stepped({ _tag: "Arrived", arrived: step })
+        return arrived
       case "Ignored": {
         const ignored: Ignored<State, Message> = { message, origin: originOf(source), state: before }
-        if (Opt.isNone(attempt("onIgnored", () => onIgnored(ignored)))) return
-        return stepped({ _tag: "Arrived", arrived: step })
+        if (Opt.isNone(attempt("onIgnored", () => onIgnored(ignored)))) return Opt.none()
+        return arrived
       }
       case "Applied": {
         const { next, changed, commands } = step
@@ -493,38 +476,43 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
           after: next,
           commands
         }
-        if (Opt.isNone(attempt("onApplied", () => onApplied(applied)))) return
+        if (Opt.isNone(attempt("onApplied", () => onApplied(applied)))) return Opt.none()
         // The very same state is the current one already, and has the keys it had.
         if (!changed) {
-          stepped({ _tag: "Arrived", arrived: step })
-          return queue({ gone: [], fresh: [], commands })
+          queue({ gone: [], fresh: [], commands })
+          return arrived
         }
         // The keys are the program's, and so are their `Equal` and `Hash`: `Core.reconcile` compares them, and nothing
         // else in the run does.
         const reconciled = attempt("subscriptions", () => Core.reconcile(active, subscriptions(next)))
         // A state whose keys are a defect is never current, as one that `onApplied` died of: no listener is told of it.
-        if (Opt.isNone(reconciled)) return
+        if (Opt.isNone(reconciled)) return Opt.none()
         const { gone, fresh, active: keys } = reconciled.value
         current = next
         active = keys
-        stepped({ _tag: "Arrived", arrived: step })
-        stepped({ _tag: "Listened", gone, fresh })
         queue({ gone, fresh, commands })
-        return tell()
+        tell()
+        return arrived
       }
     }
   }
-  const apply = (message: Message, source: Core.Source<K>) => {
+  // The outermost call gives what its own message came to, the first it applies.
+  const apply = (message: Message, source: Core.Source<K>): Opt.Option<Core.Arrived<State, Command, Event>> => {
     pending.push({ message, source })
-    if (applying) return
+    if (applying) return Opt.none()
     applying = true
     owed.push(offer)
+    let arrived: Opt.Option<Core.Arrived<State, Command, Event>> = Opt.none()
     try {
-      // The one check of the end is here, before each message, a message sent after the end included: what is left
-      // once it has stopped the engine is dropped.
-      while (!stopped && pending.length > 0) {
+      // The one check of whether the engine still applies, before each message, in the thunk that applies it, since
+      // the scheduler may yield at any other operation: no fiber can die or end the engine between the check and
+      // `update`, and a defect of `update` dies in `update`. A message sent after the end, or after a death, is applied
+      // by nobody, though messages may still be sent until whoever runs the engine ends it: what is left is dropped.
+      for (let first = true; !stopped && !dead() && pending.length > 0; first = false) {
         const next = pending.shift()
-        if (next !== undefined) applyOne(next.message, next.source)
+        if (next === undefined) break
+        const came = applyOne(next.message, next.source)
+        if (first) arrived = came
       }
     } catch (thrown) {
       // What the program throws, `attempt` records, so what reaches here was thrown outside it: by the engine's own
@@ -540,15 +528,14 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
       owed = []
       for (const thunk of due) thunk()
     }
+    return arrived
   }
-  const sending = (source: Core.Source<K>) => (message: Message) => Effect.sync(() => apply(message, source))
+  const sending = (source: Core.Source<K>) => (message: Message) => Effect.sync(() => void apply(message, source))
   // The keys of the first state, and its job, the first one done. A defect of `subscriptions` here is recorded as one in
   // a step: the engine applies nothing, and the run dies of it.
   const firstKeys = attempt("subscriptions", () => Core.reconcile(Core.noneActive, subscriptions(current)))
   if (Opt.isSome(firstKeys)) {
     active = firstKeys.value.active
-    stepped({ _tag: "Listened", gone: [], fresh: firstKeys.value.fresh })
-    stepped({ _tag: "First", commands: started.commands })
     queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
   }
   // Untraced: a span of its own would be the one its fibers log into (see `withExternalSpan`).
@@ -599,7 +586,6 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
           ),
         { concurrency: "unbounded", discard: true }
       )
-      if (gone.length > 0) released(gone)
       for (const [key, generation] of fresh) {
         yield* listening(key, generation, sending({ _tag: "Subscription", key, generation })).pipe(
           rootedIn("subscription", { key }),
@@ -645,7 +631,7 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
   // The effects of the states until a defect, in a scope whose end is the end of the engine. Then the mark of the end
   // once more, which waits for a step under way: the scope's own stop is added after steps that can be interrupted, at
   // a yield of the scheduler, and a scope interrupted before that closes without it.
-  const run: Engine<State, Message, R, K>["run"] = (restore, began = () => undefined) =>
+  const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore, began = () => undefined) =>
     Effect.exit(
       restore(effectsIn.pipe(Effect.andThen(Effect.sync(began)), Effect.andThen(dying), Effect.scoped))
     ).pipe(Effect.tap(() => end()))
@@ -659,7 +645,7 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
         listeners.delete(entry)
       }
     },
-    dispatch: (message) => apply(message, Core.fromDispatch),
+    dispatch: (message) => void apply(message, Core.fromDispatch),
     effects: effectsIn,
     died: dying,
     run,
@@ -679,10 +665,10 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
  * The engine as the tests of the engine make it, in a scope: built, and its effects started at once. Only the tests
  * call it, and read the register they give it once the scope has closed, as the run does.
  */
-export const make = <State, Message, Command, R, K>(
-  config: Config<State, Message, Command, R, K>
-): Effect.Effect<Engine<State, Message, R, K>, never, Exclude<R, Scope.Scope> | Scope.Scope> =>
+export const make = <State, Message, Command, R, K, Event = unknown>(
+  config: Config<State, Message, Command, R, K, Event>
+): Effect.Effect<Engine<State, Message, R, K, Command, Event>, never, Exclude<R, Scope.Scope> | Scope.Scope> =>
   Effect.suspend(() => {
-    const engine = build<State, Message, Command, R, K>(config)
+    const engine = build<State, Message, Command, R, K, Event>(config)
     return Effect.as(engine.effects, engine)
   })
