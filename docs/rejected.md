@@ -239,26 +239,26 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   cannot fail, and a piece that must outlive the bug of another is a program with a run of its own. _Reopen if_ a user
   reports an application that a bug in a piece it could do without took down, where a run of its own could not hold
   that piece.
-- **The jobs that waited done by the fiber of effects**, so that one fiber does every job, and `began` is a job that
-  only tells (`after`). Proposed by the weighing of 2 December 2026, of what the engine could share for an invariant
-  given up, and rejected the same day, reasoned, once the precedent was read
-  ([`store-and-effects.md`](records/store-and-effects.md), "Found on the way"): the effects of the first state were
-  kept on the stack of whoever forks `run`, after a fiber of effects forked first was seen to take them in a later
-  task. The form would take out `waited` and a clause of the table of the actors, some ten lines: the region of the
-  fork, and the premise that no test reaches yet, would stay. And it would move when the first effects start, with
-  no test run to say what rests on it. _Reopen if_ the path of the jobs that waited shows a bug that the fiber of
-  effects does not have, or the region of the fork goes.
+- **The jobs that waited offered before the fiber of effects is forked**, so that one fiber does every job, and the
+  effects of the first state still start on the stack of whoever forks `run`. Spiked, 2 December 2026, on `e89b794`,
+  not kept, beside the form that step 137 of the roadmap takes, which forks first: `test` (1243) and `interleavings`
+  (25) passed with no test changed. Not taken: the first effects start there only because a `Queue.take` on a queue
+  that holds values takes them without yielding, which [`store-and-effects.md`](records/store-and-effects.md) saw,
+  and Effect does not document, and four tests of `start.test.ts` would rest on it. Forked first, the effects of the
+  first state start as those of every later state do, and nothing rests on when. _Reopen if_ Effect documents that
+  such a take does not yield, and a program is found that needs its first effects started as `run` is forked.
 - **A child alone kept as children by id of one id**, so that `reconcile` in `compose.ts` has one body, as `sync`
-  already reads a child alone as the one id `undefined`. Proposed by the same weighing, and rejected the same day,
-  reasoned, and weighed again once the owner said that a break was no obstacle. `makeParent` forks on the kind of a
-  child in eleven places. Six are of shapes that a user writes or reads, and are right to differ: a child alone has
-  no `id` in its messages nor in its defects, none in its handler of `onEvent`, none in what reads its model and its
-  output, one state in `stateOf`, and a boolean for `listening`. Five are of how a child is kept: three of one line
-  (`entryAt`, `putAt`, `empty`), one in `sync`, and `reconcile`, two short bodies whose rules differ, since an id
-  listed twice, and a listing skipped by its identity, are of the children by id alone. One form would save some
-  twenty lines of 480, and `Kept`, which is exported, would say `HashMap<undefined, Instance>` where an `Option` says
-  that the child is there or not (`AGENTS.md`, value 2: a type holds only what can be given). _Reopen if_ a bug is
-  found in one body that the other does not have.
+  already reads a child alone as the one id `undefined`. Proposed by the weighing of 2 December 2026, of what the
+  code could share for a promise or an invariant given up, and rejected the same day, reasoned, and weighed again
+  once the owner said that a break was no obstacle. `makeParent` forks on the kind of a child in eleven places. Six
+  are of shapes that a user writes or reads, and are right to differ: a child alone has no `id` in its messages nor
+  in its defects, none in its handler of `onEvent`, none in what reads its model and its output, one state in
+  `stateOf`, and a boolean for `listening`. Five are of how a child is kept: three of one line (`entryAt`, `putAt`,
+  `empty`), one in `sync`, and `reconcile`, two short bodies whose rules differ, since an id listed twice, and a
+  listing skipped by its identity, are of the children by id alone. One form would save some twenty lines of 480,
+  and `Kept`, which is exported, would say `HashMap<undefined, Instance>` where an `Option` says that the child is
+  there or not (`AGENTS.md`, value 2: a type holds only what can be given). _Reopen if_ a bug is found in one body
+  that the other does not have.
 
 ## The API
 
