@@ -1,81 +1,99 @@
 // The messages are built by the test: the programs' constructors are not exported. A page's are
 // `{ _tag: <page>, message }`, and a piece of work's `{ _tag: 'Course', message: { _tag: 'Submission', id, message } }`.
-import { InvariantDefect, reject } from "@fgaudo/effect-tea"
+import { InvariantDefect, ProgramDefect, reject } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
+import * as Cause from "effect/Cause"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
+import * as Exit from "effect/Exit"
+import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
+import * as fc from "fast-check"
 import * as Course from "./course.ts"
-import { hrefOf, Route, routeOf, type StudentId, type Target } from "./route.ts"
+import { type CourseId, courses, hrefOf, Route, routeOf, type StudentId, students, type Target } from "./route.ts"
 import { Command, type Message, type Model, school, type State } from "./school.ts"
 import { Address, Records } from "./services.ts"
 import * as Student from "./student.ts"
 import * as Work from "./submission.ts"
 import { view } from "./view.ts"
 
-const graded = (student: StudentId, grading: Work.Grading) =>
-  [student, { course: "algebra", student, grading }] as const
+const courseIds = Object.keys(courses) as ReadonlyArray<CourseId>
 
-// A course loaded, each piece of work in the state given for it.
-const algebra = (works: ReadonlyArray<readonly [StudentId, Work.Grading]>) =>
-  stateOf(Course.course, {
-    course: "algebra",
-    load: Course.Load.Loaded({ submissions: works.map(([student]) => ({ student, score: Opt.none() })) })
-  }, { Submission: works.map(([student, grading]) => graded(student, grading)) })
+const studentIds = Object.keys(students) as ReadonlyArray<StudentId>
 
-const editing = (text: string, last: Opt.Option<Work.Outcome> = Opt.none()) => Work.Grading.Editing({ text, last })
+const maybe = <A>(value: fc.Arbitrary<A>): fc.Arbitrary<Opt.Option<A>> =>
+  fc.oneof(fc.constant(null).map(() => Opt.none()), value.map(Opt.some))
 
-// Every kind of state of the program, listed in place of an arbitrary, made anew on each call so that two lists share
-// no object. No piece of work holds the text "55", which the test types.
-const statesOf = (): ReadonlyArray<State> => [
-  stateOf(school, { route: Route.Courses(), saved: 0 }),
-  stateOf(school, { route: Route.NotFound(), saved: 2 }),
-  stateOf(school, { route: Route.Course({ course: "physics" }), saved: 0 }),
-  stateOf(school, { route: Route.Course({ course: "algebra" }), saved: 0 }, {
-    Course: stateOf(Course.course, { course: "algebra", load: Course.Load.Failed() })
-  }),
-  stateOf(school, { route: Route.Course({ course: "algebra" }), saved: 1 }, {
-    Course: algebra([
-      ["ada", editing("")],
-      ["alan", editing("87")],
-      ["grace", editing("abc")]
-    ])
-  }),
-  stateOf(school, { route: Route.Course({ course: "algebra" }), saved: 1 }, {
-    Course: algebra([
-      ["ada", editing("92", Opt.some("Saved"))],
-      ["alan", Work.Grading.Saving({ text: "87" })],
-      ["grace", editing("101", Opt.some("Failed"))]
-    ])
-  }),
-  stateOf(school, { route: Route.Student({ student: "ada" }), saved: 0 }),
-  stateOf(school, { route: Route.Student({ student: "ada" }), saved: 0 }, {
-    Student: { student: "ada", load: Student.Load.Failed() }
-  }),
-  stateOf(school, { route: Route.Student({ student: "ada" }), saved: 0 }, {
-    Student: { student: "ada", load: Student.Load.Loaded({ grades: [{ course: "algebra", score: 92 }] }) }
-  }),
-  stateOf(school, { route: Route.Student({ student: "alan" }), saved: 0 }, {
-    Student: { student: "alan", load: Student.Load.Loaded({ grades: [] }) }
-  })
-]
+// What may be typed: any text, the texts of a score among them.
+const text = fc.oneof(fc.string({ maxLength: 4 }), fc.nat(120).map(String))
 
-const states = statesOf()
+const score = fc.nat(100)
 
-const at = (index: number): State => {
-  const state = states[index]
-  if (state === undefined) throw new Error(`no state ${index}`)
-  return state
-}
+// A piece of work: editing any text, with how its last save ended, or saving, which only a score does.
+const grading: fc.Arbitrary<Work.Grading> = fc.oneof(
+  fc.record({ text, last: maybe(fc.constantFrom<Work.Outcome>("Saved", "Failed")) }).map(({ last, text }) =>
+    Work.Grading.Editing({ text, last })
+  ),
+  score.map((score) => Work.Grading.Saving({ text: String(score) }))
+)
+
+// A course in each state of its load. Once loaded, each piece of work handed in is a child in the state drawn for it.
+const courseState = (course: CourseId): fc.Arbitrary<Course.State> =>
+  fc.oneof(
+    fc.constant(null).map(() => stateOf(Course.course, { course, load: Course.Load.Loading() })),
+    fc.constant(null).map(() => stateOf(Course.course, { course, load: Course.Load.Failed() })),
+    fc.uniqueArray(fc.record({ student: fc.constantFrom(...studentIds), score: maybe(score), grading }), {
+      selector: (work) => work.student,
+      maxLength: 3
+    }).map((works) =>
+      stateOf(Course.course, {
+        course,
+        load: Course.Load.Loaded({ submissions: works.map(({ score, student }) => ({ student, score })) })
+      }, { Submission: works.map(({ grading, student }) => [student, { course, student, grading }] as const) })
+    )
+  )
+
+// A student's grades in each state of their load: at most one grade a course.
+const studentLoad: fc.Arbitrary<Student.Load> = fc.oneof(
+  fc.constant(null).map(() => Student.Load.Loading()),
+  fc.constant(null).map(() => Student.Load.Failed()),
+  fc.uniqueArray(fc.record({ course: fc.constantFrom(...courseIds), score }), { selector: (grade) => grade.course })
+    .map((grades) => Student.Load.Loaded({ grades }))
+)
+
+// Any valid state, made anew on each draw: a page of each route, with the page that the route names in any state.
+const states = (): fc.Arbitrary<State> =>
+  fc.oneof(
+    fc.record({ found: fc.boolean(), saved: fc.nat() }).map(({ found, saved }) =>
+      stateOf(school, { route: found ? Route.Courses() : Route.NotFound(), saved })
+    ),
+    fc.constantFrom(...courseIds).chain((course) =>
+      fc.record({ saved: fc.nat(), page: courseState(course) }).map(({ page, saved }) =>
+        stateOf(school, { route: Route.Course({ course }), saved }, { Course: page })
+      )
+    ),
+    fc.constantFrom(...studentIds).chain((student) =>
+      fc.record({ saved: fc.nat(), load: studentLoad }).map(({ load, saved }) =>
+        stateOf(school, { route: Route.Student({ student }), saved }, { Student: { student, load } })
+      )
+    )
+  )
+
+const state = states()
 
 const inWork = (student: StudentId, message: Work.Message): Message => ({
   _tag: "Course",
   message: { _tag: "Submission", id: student, message }
 })
+
+const inCourse = (message: Course.Message) => ({ _tag: "Course", message }) as const
+
+const inStudent = (message: Student.Message) => ({ _tag: "Student", message }) as const
 
 // What the model holds, in the order the view draws it: the menu's links, then the page's controls, each wrapped as
 // the program receives it, and what is typed filled with the text given.
@@ -90,7 +108,7 @@ const messagesOf = (model: Model, text: string): ReadonlyArray<Message> => [
       case "Course": {
         const { work } = page.model
         if (work._tag === "Loading") return []
-        if (work._tag === "Failed") return [{ _tag: "Course", message: work.retry }]
+        if (work._tag === "Failed") return [inCourse(work.retry)]
         return work.submissions.flatMap(({ model, student }) => [
           inWork(student, model.student.follow),
           ...Opt.toArray(model.typed).map((typed) => inWork(student, { ...typed, value: text })),
@@ -99,23 +117,26 @@ const messagesOf = (model: Model, text: string): ReadonlyArray<Message> => [
       }
       case "Student": {
         const { grades } = page.model
-        if (grades._tag === "Loading") return []
-        if (grades._tag === "Failed") return [{ _tag: "Student", message: grades.retry }]
-        return grades.grades.map((grade): Message => ({ _tag: "Student", message: grade.course.follow }))
+        if (grades._tag === "Loading" || grades._tag === "NoGrades") return []
+        if (grades._tag === "Failed") return [inStudent(grades.retry)]
+        return grades.grades.map((grade) => inStudent(grade.course.follow))
       }
     }
   })()
 ]
 
+/** The texts that the model shows in its fields, which a text typed differs from. */
+const textsOf = ({ page }: Model): ReadonlyArray<string> =>
+  page._tag === "Course" && page.model.work._tag === "Loaded"
+    ? page.model.work.submissions.map(({ model }) => model.text)
+    : []
+
 const followed = (target: Target) => ({ _tag: "LinkFollowed", target }) as const
 
 const targets: ReadonlyArray<Target> = [
   Route.Courses(),
-  Route.Course({ course: "algebra" }),
-  Route.Course({ course: "physics" }),
-  Route.Student({ student: "ada" }),
-  Route.Student({ student: "alan" }),
-  Route.Student({ student: "grace" })
+  ...courseIds.map((course) => Route.Course({ course })),
+  ...studentIds.map((student) => Route.Student({ student }))
 ]
 
 // What a user could ask of a piece of work, a tag at a time: not the answers of its save, which only its command
@@ -138,7 +159,7 @@ const courseMessages = (text: string): ReadonlyArray<Course.Message> =>
       SubmissionsLoaded: [],
       LoadFailed: [],
       RetryClicked: [{ _tag: "RetryClicked" }],
-      Submission: (["ada", "alan", "grace"] as const).flatMap((id) =>
+      Submission: studentIds.flatMap((id) =>
         workMessages(text).map((message) => ({ _tag: "Submission", id, message }) as const)
       )
     } satisfies { [Tag in Course.Message["_tag"]]: ReadonlyArray<Extract<Course.Message, { _tag: Tag }>> }
@@ -155,21 +176,58 @@ const studentMessages: ReadonlyArray<Student.Message> = Object.values(
 ).flat()
 
 // What a user could ask of the program: a new page, or a new message of one, does not compile here until the test
-// says what a user could ask with it. Not an address popped, which only the history sends.
+// says what a user could ask with it. Not an address popped, which only the history sends, nor a grade saved, which
+// only the records tell.
 const userMessages = (text: string): ReadonlyArray<Message> =>
   Object.values(
     {
       LinkFollowed: targets.map(followed),
       AddressPopped: [],
-      Course: courseMessages(text).map((message) => ({ _tag: "Course", message }) as const),
-      Student: studentMessages.map((message) => ({ _tag: "Student", message }) as const)
+      GradeSaved: [],
+      Course: courseMessages(text).map(inCourse),
+      Student: studentMessages.map(inStudent)
     } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
   ).flat()
 
 // A plain click of the main button, as the browser reports it.
 const plainClick = { button: 0, preventDefault: () => undefined }
 
-const courseState = (state: State) => Opt.getOrThrow(Opt.map(state.children.Course, (course) => course.state.own))
+/** What a state holds, without the numbers of the instances: the program's own, and the state of each page and work. */
+const pagesOf = (state: State) => ({
+  own: state.own,
+  course: Opt.map(state.children.Course, ({ state }) => ({
+    own: state.own,
+    works: [...HashMap.toValues(state.children.Submission)].map((work) => work.state)
+  })),
+  student: Opt.map(state.children.Student, ({ state }) => state)
+})
+
+/** The model of a student's work, where the page shows the course loaded. */
+const workOf = (model: Model, student: StudentId): Opt.Option<Work.Model> =>
+  model.page._tag === "Course" && model.page.model.work._tag === "Loaded"
+    ? Opt.fromNullishOr(model.page.model.work.submissions.find((each) => each.student === student)?.model)
+    : Opt.none()
+
+const algebra: Target = Route.Course({ course: "algebra" })
+
+// The algebra page, loaded, each piece of work in the state given for it.
+const atAlgebra = (works: ReadonlyArray<readonly [StudentId, Work.Grading]>, saved = 0): State =>
+  stateOf(school, { route: algebra, saved }, {
+    Course: stateOf(Course.course, {
+      course: "algebra",
+      load: Course.Load.Loaded({ submissions: works.map(([student]) => ({ student, score: Opt.none() })) })
+    }, { Submission: works.map(([student, grading]) => [student, { course: "algebra", student, grading }] as const) })
+  })
+
+const atCourse = (load: Course.Load): State =>
+  stateOf(school, { route: algebra, saved: 0 }, { Course: stateOf(Course.course, { course: "algebra", load }) })
+
+const atStudent = (load: Student.Load): State =>
+  stateOf(school, { route: Route.Student({ student: "ada" }), saved: 0 }, { Student: { student: "ada", load } })
+
+const editing = (text: string, last: Opt.Option<Work.Outcome> = Opt.none()) => Work.Grading.Editing({ text, last })
+
+const work = (student: StudentId, grading: Work.Grading): Work.State => ({ course: "algebra", student, grading })
 
 describe("school", () => {
   describe("the address", () => {
@@ -190,95 +248,374 @@ describe("school", () => {
     })
   })
 
-  describe("navigation", () => {
-    test("a course opened loads its work, and the course is a child of the program", () => {
-      const { state, commands } = applyAll(school.update, [followed(Route.Course({ course: "physics" }))], at(0))
-      expect(courseState(state)).toEqual({ course: "physics", load: Course.Load.Loading() })
-      expect(commands).toEqual([
-        Command.PushAddress({ href: "?course=physics" }),
-        { _tag: "Course", instance: 1, command: Course.Command.LoadSubmissions({ course: "physics" }) }
-      ])
+  describe("the program", () => {
+    test("a course of the menu opens, loads its work, and pushes its address", () => {
+      const from = stateOf(school, { route: Route.Courses(), saved: 0 })
+      expect(applyAll(school.update, [followed(Route.Course({ course: "physics" }))], from)).toEqual({
+        state: stateOf(school, { route: Route.Course({ course: "physics" }), saved: 0 }),
+        commands: [
+          Command.PushAddress({ href: "?course=physics" }),
+          { _tag: "Course", instance: 1, command: Course.Command.LoadSubmissions({ course: "physics" }) }
+        ],
+        events: []
+      })
     })
 
-    test("a link in a piece of work, two levels down, opens the student's page and pushes its address", () => {
-      const { state, commands } = applyAll(
-        school.update,
-        [inWork("alan", followed(Route.Student({ student: "alan" })))],
-        at(4)
-      )
-      expect(state.own.route).toEqual(Route.Student({ student: "alan" }))
-      expect(state.children.Course).toEqual(Opt.none())
-      expect(commands[0]).toEqual(Command.PushAddress({ href: "?student=alan" }))
-    })
-
-    test("a grade saved, two levels down, is counted in the header", () => {
-      const saving = applyAll(school.update, [inWork("alan", { _tag: "SaveClicked" })], at(4))
-      const [save] = saving.commands
-      if (save?._tag !== "Course" || save.command._tag !== "Submission") throw new Error("the work asked for no save")
-      expect(save.command.command).toEqual(Work.Command.Save({ course: "algebra", student: "alan", score: 87 }))
-      // The answer names the instances that asked, as the run gives it back.
-      const answer: Message = {
-        _tag: "Course",
-        instance: save.instance,
-        message: {
-          _tag: "Submission",
-          id: "alan",
-          instance: save.command.instance,
-          message: { _tag: "SaveSucceeded", score: 87 }
-        }
-      }
-      const { state } = applyAll(school.update, [answer], saving.state)
-      expect(school.makeModel(state).saved).toBe("Grades saved: 2")
+    test("a link of the menu to the page shown, or to a target that the menu does not hold, is rejected", () => {
+      const from = stateOf(school, { route: Route.Courses(), saved: 0 })
+      expect(school.update(followed(Route.Courses()))(from)).toBe(reject)
+      expect(school.update(followed(Route.Student({ student: "ada" })))(from)).toBe(reject)
     })
 
     test("an address popped goes to its page, and pushes nothing; one of the page shown is rejected", () => {
       const popped = (query: string): Message => ({ _tag: "AddressPopped", query })
-      const { state, commands } = applyAll(school.update, [popped("?student=grace")], at(0))
-      expect(state.own.route).toEqual(Route.Student({ student: "grace" }))
-      expect(commands).toEqual([{
-        _tag: "Student",
-        instance: 1,
-        command: Student.Command.LoadGrades({ student: "grace" })
-      }])
-      expect(school.update(popped(""))(at(0))).toBe(reject)
+      const from = stateOf(school, { route: Route.Courses(), saved: 0 })
+      expect(applyAll(school.update, [popped("?student=grace")], from)).toEqual({
+        state: stateOf(school, { route: Route.Student({ student: "grace" }), saved: 0 }),
+        commands: [{ _tag: "Student", instance: 1, command: Student.Command.LoadGrades({ student: "grace" }) }],
+        events: []
+      })
+      expect(school.update(popped(""))(from)).toBe(reject)
     })
 
-    // A save answers only while it saves: anywhere else the answer cannot arrive.
-    test("dies on a grade saved while nothing was saving", () => {
-      const state = { course: "algebra", student: "ada", grading: editing("90") } as const
-      expect(() => Work.submission.update({ _tag: "SaveSucceeded", score: 90 })(state)).toThrow(InvariantDefect)
+    test("a grade saved, as the records tell it, is counted on any page", () => {
+      const from = stateOf(school, { route: Route.NotFound(), saved: 2 })
+      expect(applyAll(school.update, [{ _tag: "GradeSaved" }], from)).toEqual({
+        state: stateOf(school, { route: Route.NotFound(), saved: 3 }),
+        commands: [],
+        events: []
+      })
+      expect(school.makeModel(stateOf(school, { route: Route.NotFound(), saved: 3 })).saved).toBe("Grades saved: 3")
     })
   })
 
+  describe("a course", () => {
+    test("its work loaded is a piece of work for each student, starting from the grade it has", () => {
+      const submissions = [{ student: "ada", score: Opt.some(92) }, { student: "alan", score: Opt.none() }] as const
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inCourse({ _tag: "SubmissionsLoaded", submissions })],
+        atCourse(Course.Load.Loading())
+      )
+      expect({ pages: pagesOf(state), commands, events }).toEqual({
+        pages: {
+          own: { route: algebra, saved: 0 },
+          course: Opt.some({
+            own: { course: "algebra", load: Course.Load.Loaded({ submissions }) },
+            works: [work("ada", editing("92")), work("alan", editing(""))]
+          }),
+          student: Opt.none()
+        },
+        commands: [],
+        events: []
+      })
+    })
+
+    test("a load that fails shows the failure", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inCourse({ _tag: "LoadFailed" })],
+        atCourse(Course.Load.Loading())
+      )
+      expect({ course: pagesOf(state).course, commands, events }).toEqual({
+        course: Opt.some({ own: { course: "algebra", load: Course.Load.Failed() }, works: [] }),
+        commands: [],
+        events: []
+      })
+    })
+
+    test("Retry loads the work again, and only after a failure", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inCourse({ _tag: "RetryClicked" })],
+        atCourse(Course.Load.Failed())
+      )
+      expect({ course: pagesOf(state).course, commands, events }).toEqual({
+        course: Opt.some({ own: { course: "algebra", load: Course.Load.Loading() }, works: [] }),
+        commands: [{ _tag: "Course", instance: 1, command: Course.Command.LoadSubmissions({ course: "algebra" }) }],
+        events: []
+      })
+      expect(school.update(inCourse({ _tag: "RetryClicked" }))(atCourse(Course.Load.Loading()))).toBe(reject)
+    })
+  })
+
+  describe("a student", () => {
+    test("the grades loaded are shown, each linking to its course", () => {
+      const grades = [{ course: "algebra", score: 92 }] as const
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inStudent({ _tag: "GradesLoaded", grades })],
+        atStudent(Student.Load.Loading())
+      )
+      expect({ student: pagesOf(state).student, commands, events }).toEqual({
+        student: Opt.some({ student: "ada", load: Student.Load.Loaded({ grades }) }),
+        commands: [],
+        events: []
+      })
+      expect(school.makeModel(state).page).toMatchObject({
+        model: { grades: { _tag: "Graded", grades: [{ course: { href: "?course=algebra", title: "Algebra" } }] } }
+      })
+    })
+
+    test("no grade loaded is shown as none yet", () => {
+      const page = school.makeModel(atStudent(Student.Load.Loaded({ grades: [] }))).page
+      expect(page._tag === "Student" ? page.model.grades._tag : page._tag).toBe("NoGrades")
+    })
+
+    test("a load that fails shows the failure", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inStudent({ _tag: "LoadFailed" })],
+        atStudent(Student.Load.Loading())
+      )
+      expect({ student: pagesOf(state).student, commands, events }).toEqual({
+        student: Opt.some({ student: "ada", load: Student.Load.Failed() }),
+        commands: [],
+        events: []
+      })
+    })
+
+    test("Retry loads the grades again, and only after a failure", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inStudent({ _tag: "RetryClicked" })],
+        atStudent(Student.Load.Failed())
+      )
+      expect({ student: pagesOf(state).student, commands, events }).toEqual({
+        student: Opt.some({ student: "ada", load: Student.Load.Loading() }),
+        commands: [{ _tag: "Student", instance: 1, command: Student.Command.LoadGrades({ student: "ada" }) }],
+        events: []
+      })
+      expect(school.update(inStudent({ _tag: "RetryClicked" }))(atStudent(Student.Load.Loading()))).toBe(reject)
+    })
+
+    test("the link of a grade opens its course; a course with no grade is not linked", () => {
+      const from = atStudent(Student.Load.Loaded({ grades: [{ course: "algebra", score: 92 }] }))
+      const { commands, events, state } = applyAll(school.update, [inStudent(followed(algebra))], from)
+      expect({ pages: pagesOf(state), commands, events }).toEqual({
+        pages: {
+          own: { route: algebra, saved: 0 },
+          course: Opt.some({ own: { course: "algebra", load: Course.Load.Loading() }, works: [] }),
+          student: Opt.none()
+        },
+        commands: [
+          Command.PushAddress({ href: "?course=algebra" }),
+          { _tag: "Course", instance: 2, command: Course.Command.LoadSubmissions({ course: "algebra" }) }
+        ],
+        events: []
+      })
+      expect(school.update(inStudent(followed(Route.Course({ course: "physics" }))))(from)).toBe(reject)
+    })
+  })
+
+  describe("a piece of work", () => {
+    test("its link, two levels down, opens the student's page and pushes its address", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inWork("alan", followed(Route.Student({ student: "alan" })))],
+        atAlgebra([["alan", editing("87")]], 1)
+      )
+      expect({ pages: pagesOf(state), commands, events }).toEqual({
+        pages: {
+          own: { route: Route.Student({ student: "alan" }), saved: 1 },
+          course: Opt.none(),
+          student: Opt.some({ student: "alan", load: Student.Load.Loading() })
+        },
+        commands: [
+          Command.PushAddress({ href: "?student=alan" }),
+          { _tag: "Student", instance: 2, command: Student.Command.LoadGrades({ student: "alan" }) }
+        ],
+        events: []
+      })
+      expect(
+        school.update(inWork("alan", followed(Route.Student({ student: "ada" }))))(atAlgebra([["alan", editing("")]]))
+      )
+        .toBe(reject)
+    })
+
+    test("what is typed is the text, and clears how the last save ended; nothing is typed while saving", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inWork("alan", { _tag: "ScoreTyped", value: "88" })],
+        atAlgebra([["alan", editing("87", Opt.some("Saved"))]])
+      )
+      expect({ course: pagesOf(state).course, commands, events }).toEqual({
+        course: Opt.some({
+          own: {
+            course: "algebra",
+            load: Course.Load.Loaded({ submissions: [{ student: "alan", score: Opt.none() }] })
+          },
+          works: [work("alan", editing("88"))]
+        }),
+        commands: [],
+        events: []
+      })
+      expect(
+        school.update(inWork("alan", { _tag: "ScoreTyped", value: "88" }))(
+          atAlgebra([["alan", Work.Grading.Saving({ text: "87" })]])
+        )
+      ).toBe(reject)
+    })
+
+    test("Save saves a score, and only a score, once", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inWork("alan", { _tag: "SaveClicked" })],
+        atAlgebra([["ada", editing("")], ["alan", editing("87")]])
+      )
+      expect({ works: Opt.map(pagesOf(state).course, (course) => course.works), commands, events }).toEqual({
+        works: Opt.some([work("ada", editing("")), work("alan", Work.Grading.Saving({ text: "87" }))]),
+        commands: [{
+          _tag: "Course",
+          instance: 1,
+          command: {
+            _tag: "Submission",
+            id: "alan",
+            instance: 2,
+            command: Work.Command.Save({ course: "algebra", student: "alan", score: 87 })
+          }
+        }],
+        events: []
+      })
+      expect(school.update(inWork("alan", { _tag: "SaveClicked" }))(atAlgebra([["alan", editing("101")]])))
+        .toBe(reject)
+      expect(school.update(inWork("alan", { _tag: "SaveClicked" }))(state)).toBe(reject)
+    })
+
+    // The count of the header is the records', not the page's: a save answered is shown on its page alone.
+    test("a save that succeeds shows the score saved, and leaves the count to the records", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inWork("alan", { _tag: "SaveSucceeded", score: 87 })],
+        atAlgebra([["alan", Work.Grading.Saving({ text: "087" })]], 1)
+      )
+      expect({ pages: pagesOf(state), commands, events }).toEqual({
+        pages: {
+          own: { route: algebra, saved: 1 },
+          course: Opt.some({
+            own: {
+              course: "algebra",
+              load: Course.Load.Loaded({ submissions: [{ student: "alan", score: Opt.none() }] })
+            },
+            works: [work("alan", editing("87", Opt.some("Saved")))]
+          }),
+          student: Opt.none()
+        },
+        commands: [],
+        events: []
+      })
+    })
+
+    test("a save that fails keeps the text, to save it again", () => {
+      const { commands, events, state } = applyAll(
+        school.update,
+        [inWork("alan", { _tag: "SaveFailed" })],
+        atAlgebra([["alan", Work.Grading.Saving({ text: "87" })]])
+      )
+      expect({ works: Opt.map(pagesOf(state).course, (course) => course.works), commands, events }).toEqual({
+        works: Opt.some([work("alan", editing("87", Opt.some("Failed")))]),
+        commands: [],
+        events: []
+      })
+    })
+  })
+
+  // An answer arrives only while its page waits for it: anywhere else it cannot arrive, and the run dies.
+  describe("the defects", () => {
+    test("dies on the work loaded, or failing to load, while nothing was loading", () => {
+      for (const load of [Course.Load.Failed(), Course.Load.Loaded({ submissions: [] })]) {
+        const state = stateOf(Course.course, { course: "algebra", load })
+        expect(() => Course.course.update({ _tag: "SubmissionsLoaded", submissions: [] })(state)).toThrow(
+          InvariantDefect
+        )
+        expect(() => Course.course.update({ _tag: "LoadFailed" })(state)).toThrow(InvariantDefect)
+      }
+    })
+
+    test("dies on the grades loaded, or failing to load, while nothing was loading", () => {
+      for (const load of [Student.Load.Failed(), Student.Load.Loaded({ grades: [] })]) {
+        const state = { student: "ada", load } as const
+        expect(() => Student.student.update({ _tag: "GradesLoaded", grades: [] })(state)).toThrow(InvariantDefect)
+        expect(() => Student.student.update({ _tag: "LoadFailed" })(state)).toThrow(InvariantDefect)
+      }
+    })
+
+    test("dies on a grade saved, or failing to save, while nothing was saving", () => {
+      const state = work("ada", editing("90"))
+      expect(() => Work.submission.update({ _tag: "SaveSucceeded", score: 90 })(state)).toThrow(InvariantDefect)
+      expect(() => Work.submission.update({ _tag: "SaveFailed" })(state)).toThrow(InvariantDefect)
+    })
+
+    // The history and the saves are heard for as long as the page is open: a stream that ends is a broken service.
+    test("dies when the history of the page, or the saves of the records, end", async () => {
+      const diedOf = async (popped: Stream.Stream<string>, saved: Stream.Stream<void>) => {
+        const exit = await Effect.runPromiseExit(
+          drive(school, () => Effect.never, { flags: { query: "" } }).pipe(
+            Effect.provideService(Address, Address.of({ push: () => Effect.void, popped })),
+            Effect.provideService(
+              Records,
+              Records.of({
+                submissions: () => Effect.never,
+                grades: () => Effect.never,
+                grade: () => Effect.never,
+                saved
+              })
+            )
+          )
+        )
+        const died = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
+        return died instanceof ProgramDefect ? { key: died.key, cause: died.cause } : died
+      }
+      expect(await diedOf(Stream.empty, Stream.never)).toEqual({
+        key: "popped",
+        cause: new Error("The history of the page ended")
+      })
+      expect(await diedOf(Stream.never, Stream.empty)).toEqual({
+        key: "saved",
+        cause: new Error("The records stopped telling the grades saved")
+      })
+    })
+  })
+
+  // What is typed is filled with a text drawn, other than any the model shows: the same text would change nothing.
   test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    for (const state of states) {
+    fc.assert(fc.property(state, text, (before, typed) => {
+      const model = school.makeModel(before)
+      fc.pre(!textsOf(model).includes(typed))
       expect(dispatchViolations(school.update, {
-        state,
-        held: messagesOf(school.makeModel(state), "55"),
-        candidates: userMessages("55")
+        state: before,
+        held: messagesOf(model, typed),
+        candidates: userMessages(typed)
       })).toEqual([])
-    }
+    }))
   })
 
   // The view draws what its model holds, and leaves to the browser a click that opens a link elsewhere:
   // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader.
   test("the view sends what its model holds", () => {
-    for (const state of states) {
-      const model = school.makeModel(state)
-      expect(messagesSentBy<Model, Message>(view, model, () => ({ event: plainClick, element: { value: "55" } })))
-        .toEqual(messagesOf(model, "55"))
-    }
+    fc.assert(fc.property(state, text, (before, typed) => {
+      const model = school.makeModel(before)
+      expect(messagesSentBy<Model, Message>(view, model, () => ({ event: plainClick, element: { value: typed } })))
+        .toEqual(messagesOf(model, typed))
+    }))
   })
 
-  // Two equal states built apart give two equal models, which a function in a model would break, being made anew by
-  // each `makeModel`.
+  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // would break, being made anew by each `makeModel`.
   test("the model is data: equal states, built apart, have equal models", () => {
-    const others = statesOf()
-    states.forEach((state, index) => {
-      const other = others[index]
-      expect(other).not.toBe(state)
-      expect(other !== undefined && Equal.equals(school.makeModel(state), school.makeModel(other))).toBe(true)
-    })
+    fc.assert(fc.property(fc.integer(), (seed) => {
+      const [one] = fc.sample(states(), { seed, numRuns: 1 })
+      const [other] = fc.sample(states(), { seed, numRuns: 1 })
+      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+      expect(one).not.toBe(other)
+      expect(Equal.equals(school.makeModel(one), school.makeModel(other))).toBe(true)
+    }))
+  })
+
+  test("the school listens to the history and to the saves, on every page, and its pages to nothing", () => {
+    fc.assert(fc.property(state, (before) => {
+      expect(school.subscriptions(before)).toEqual(["popped", "saved"])
+    }))
   })
 
   // As it runs, with a history and records of the test's: a teacher grades a piece of work, the header counts it,
@@ -287,6 +624,7 @@ describe("school", () => {
     const heard = await Effect.runPromise(Effect.gen(function*() {
       const pushed = yield* Queue.unbounded<string>()
       const popped = yield* Queue.unbounded<string>()
+      const saves = yield* Queue.unbounded<void>()
       const scores = new Map<StudentId, number>()
       const address = Address.of({
         push: (href) => Effect.asVoid(Queue.offer(pushed, href)),
@@ -305,41 +643,76 @@ describe("school", () => {
               score
             }))
           ),
-        grade: (_, student, score) => Effect.sync(() => void scores.set(student, score))
+        grade: (_, student, score) =>
+          Effect.sync(() => void scores.set(student, score)).pipe(Effect.andThen(Queue.offer(saves, undefined))),
+        saved: Stream.fromQueue(saves)
       })
-      const work = (model: Model, student: StudentId) =>
-        model.page._tag === "Course" && model.page.model.work._tag === "Loaded"
-          ? Opt.fromNullishOr(model.page.model.work.submissions.find((each) => each.student === student)?.model)
-          : Opt.none()
       return yield* drive(
         school,
         Effect.fnUntraced(function*(driver) {
           yield* driver.send((model) =>
             Opt.flatMap(
-              work(model, "alan"),
+              workOf(model, "alan"),
               (alan) => Opt.map(alan.typed, (typed) => inWork("alan", { ...typed, value: "87" }))
             )
           )
           yield* driver.send((model) =>
-            Opt.flatMap(work(model, "alan"), (alan) => Opt.map(alan.save, (save) => inWork("alan", save)))
+            Opt.flatMap(workOf(model, "alan"), (alan) => Opt.map(alan.save, (save) => inWork("alan", save)))
           )
           const counted = yield* driver.waitFor((model) =>
             model.saved === "Grades saved: 1" ? Opt.some(model.saved) : Opt.none()
           )
-          yield* driver.send((model) => Opt.map(work(model, "alan"), (alan) => inWork("alan", alan.student.follow)))
+          yield* driver.send((model) => Opt.map(workOf(model, "alan"), (alan) => inWork("alan", alan.student.follow)))
           const href = yield* Queue.take(pushed)
           const grades = yield* driver.waitFor((model) =>
-            model.page._tag === "Student" && model.page.model.grades._tag === "Loaded"
+            model.page._tag === "Student" && model.page.model.grades._tag === "Graded"
               ? Opt.some(model.page.model.grades.grades.map((grade) => `${grade.course.title} ${grade.score}`))
               : Opt.none()
           )
           yield* Queue.offer(popped, "?course=algebra")
-          const back = yield* driver.waitFor((model) => Opt.map(work(model, "alan"), (alan) => alan.text))
+          const back = yield* driver.waitFor((model) => Opt.map(workOf(model, "alan"), (alan) => alan.text))
           return { counted, href, grades, back }
         }),
         { flags: { query: "?course=algebra" } }
       ).pipe(Effect.provideService(Address, address), Effect.provideService(Records, records))
     }))
     expect(heard).toEqual({ counted: "Grades saved: 1", href: "?student=alan", grades: ["Algebra 87"], back: "87" })
+  })
+
+  // The page that asked for a save is gone before the save ends: its answer is rejected, and the records still tell
+  // the header that a grade was saved.
+  test("a grade whose page was left while it saved is counted", async () => {
+    const counted = await Effect.runPromise(Effect.gen(function*() {
+      const saving = yield* Deferred.make<void>()
+      const saves = yield* Queue.unbounded<void>()
+      const address = Address.of({ push: () => Effect.void, popped: Stream.never })
+      const records = Records.of({
+        submissions: () => Effect.succeed([{ student: "alan", score: Opt.none() }]),
+        grades: () => Effect.succeed([]),
+        grade: () => Deferred.await(saving).pipe(Effect.andThen(Queue.offer(saves, undefined))),
+        saved: Stream.fromQueue(saves)
+      })
+      return yield* drive(
+        school,
+        Effect.fnUntraced(function*(driver) {
+          yield* driver.send((model) =>
+            Opt.flatMap(
+              workOf(model, "alan"),
+              (alan) => Opt.map(alan.typed, (typed) => inWork("alan", { ...typed, value: "87" }))
+            )
+          )
+          yield* driver.send((model) =>
+            Opt.flatMap(workOf(model, "alan"), (alan) => Opt.map(alan.save, (save) => inWork("alan", save)))
+          )
+          yield* driver.send((model) => Opt.map(workOf(model, "alan"), (alan) => inWork("alan", alan.student.follow)))
+          yield* Deferred.succeed(saving, undefined)
+          return yield* driver.waitFor((model) =>
+            model.page._tag === "Student" && model.saved === "Grades saved: 1" ? Opt.some(model.saved) : Opt.none()
+          )
+        }),
+        { flags: { query: "?course=algebra" } }
+      ).pipe(Effect.provideService(Address, address), Effect.provideService(Records, records))
+    }))
+    expect(counted).toBe("Grades saved: 1")
   })
 })

@@ -23,9 +23,13 @@ export type Submission = Readonly<{ student: StudentId; score: Opt.Option<number
 /** A grade of a student, in a course. */
 export type Grade = Readonly<{ course: CourseId; score: number }>
 
-/** The school's records: the work handed in for each course, and the grades. */
+/**
+ * The school's records: the work handed in for each course, and the grades. `saved` gives a value for each grade saved
+ * from then on, whoever asked for it: a save outlives the page that asked, and the records alone see it end.
+ */
 export class Records extends Context.Service<Records, {
   readonly submissions: (course: CourseId) => Effect.Effect<ReadonlyArray<Submission>, RecordsError>
   readonly grades: (student: StudentId) => Effect.Effect<ReadonlyArray<Grade>, RecordsError>
   readonly grade: (course: CourseId, student: StudentId, score: number) => Effect.Effect<void, RecordsError>
+  readonly saved: Stream.Stream<void>
 }>()("examples/school/Records") {}

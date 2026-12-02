@@ -88,7 +88,7 @@ const studentView: View<Student.Model, Student.Message> = (model, dispatch) => {
       ? h("p.loading", "Loading…")
       : grades._tag === "Failed"
       ? failed(grades.retry, dispatch)
-      : grades.grades.length === 0
+      : grades._tag === "NoGrades"
       ? h("p", "No grades yet.")
       : h("table", [
         h("tr", [h("th", "Course"), h("th", "Score")]),

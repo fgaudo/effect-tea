@@ -8,9 +8,9 @@ version, and everything else, features included, the patch version.
 ### Added
 
 - The example `school`: a page at each address, as `routing` had, where a page that loads what it shows is a child,
-  there while the route names it, and a piece of work is a child of its course. A link and a grade saved two levels
-  down reach the program by events that each level passes on, and the header counts the grades. It takes the place of
-  `routing`.
+  there while the route names it, and a piece of work is a child of its course. A link two levels down reaches the
+  program by events that each level passes on, and the header counts the grades that the records save, a subscription.
+  It takes the place of `routing`.
 
 ### Changed
 

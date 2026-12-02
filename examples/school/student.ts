@@ -3,6 +3,7 @@
 import { defect, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import { courses, type Link, type LinkFollowed, linkTo, type Opened, Route, type StudentId } from "./route.ts"
 import { type Grade, Records } from "./services.ts"
 
@@ -35,18 +36,24 @@ export const Command = Data.taggedEnum<Command>()
 /** A grade as the page shows it: its course, as a link, and its score. */
 export type GradeShown = Readonly<{ course: Link; score: string }>
 
-/** What the page shows of the grades. */
+/** What the page shows of the grades: none yet is a case of its own. */
 export type Shown = Data.TaggedEnum<{
   Loading: object
   Failed: { retry: Own }
-  Loaded: { grades: ReadonlyArray<GradeShown> }
+  NoGrades: object
+  Graded: { grades: ReadonlyArray<GradeShown> }
 }>
 
 const Shown = Data.taggedEnum<Shown>()
 
-const isGraded = (state: State, target: LinkFollowed["target"]): boolean =>
-  target._tag === "Course" && state.load._tag === "Loaded" &&
-  state.load.grades.some((grade) => grade.course === target.course)
+/** The grades shown, each linking to its course: `update` follows these links, and `makeModel` draws them. */
+const shownOf = (state: State): ReadonlyArray<GradeShown> =>
+  state.load._tag === "Loaded"
+    ? state.load.grades.map(({ course, score }) => ({
+      course: linkTo(Route.Course({ course }), courses[course]),
+      score: String(score)
+    }))
+    : []
 
 export const student = program<
   { state: State; message: Own | LinkFollowed; command: Command; event: Opened; flags: Flags }
@@ -56,7 +63,7 @@ export const student = program<
     switch (message._tag) {
       // The page links only to the courses it shows a grade of.
       case "LinkFollowed":
-        return isGraded(state, message.target)
+        return shownOf(state).some((grade) => Equal.equals(grade.course.follow.target, message.target))
           ? { state, events: [{ _tag: "Opened", target: message.target }] }
           : reject
       case "GradesLoaded":
@@ -83,17 +90,15 @@ export const student = program<
     ),
   makeModel: (state) => {
     const { load } = state
+    const grades = shownOf(state)
     return {
-      grades: load._tag === "Loaded"
-        ? Shown.Loaded({
-          grades: load.grades.map(({ course, score }) => ({
-            course: linkTo(Route.Course({ course }), courses[course]),
-            score: String(score)
-          }))
-        })
+      grades: load._tag === "Loading"
+        ? Shown.Loading()
         : load._tag === "Failed"
         ? Shown.Failed({ retry: Own.RetryClicked() })
-        : Shown.Loading()
+        : grades.length === 0
+        ? Shown.NoGrades()
+        : Shown.Graded({ grades })
     }
   }
 })

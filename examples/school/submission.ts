@@ -1,6 +1,6 @@
 // A student's work in a course, as its teacher grades it. It saves its grade with a command of its own, so it is a
-// child, by the student's id. What it does beyond itself it asks of its course with an event: a grade saved, which the
-// school counts, and the student's page opened, which only the school can open.
+// child, by the student's id. What it does beyond itself it asks of its course with an event: the student's page
+// opened, which only the school can open.
 import { defect, type Execution, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -48,8 +48,8 @@ export type Command = Data.TaggedEnum<{ Save: { course: CourseId; student: Stude
 
 export const Command = Data.taggedEnum<Command>()
 
-/** A grade saved, and the student's page asked for. */
-export type Event = Readonly<{ _tag: "GradeSaved" }> | Opened
+/** The student's page asked for. */
+export type Event = Opened
 
 /** The score of a text: a whole number from 0 to 100. `update` and `makeModel` both ask this. */
 export const scoreOf = (text: string): Opt.Option<number> =>
@@ -107,10 +107,7 @@ export const submission = program<
       // An answer arrives only while saving: anywhere else it is a bug, and the run dies with it.
       case "SaveSucceeded":
         return grading._tag === "Saving"
-          ? {
-            state: { ...state, grading: Grading.Editing({ text: String(message.score), last: Opt.some("Saved") }) },
-            events: [{ _tag: "GradeSaved" }]
-          }
+          ? { state: { ...state, grading: Grading.Editing({ text: String(message.score), last: Opt.some("Saved") }) } }
           : defect("A grade was saved while nothing was saving")
       case "SaveFailed":
         return grading._tag === "Saving"

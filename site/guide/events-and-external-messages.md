@@ -146,8 +146,8 @@ Stopwatch: childById(Stopwatch.stopwatch, {
 ```
 
 - The child keeps the fact in its state, from its `external`.
-- While the fact holds, the child's `update` rejects what the child's view sends. The child's `update` still takes the
-  answers of the child's commands.
+- While the fact holds, the child's `update` rejects what the child's view sends, and takes what its commands and
+  subscriptions send: a locked stopwatch ticks.
 - While the fact holds, the child's model shows no controls.
 
 A fact of each child alone, such as which row is chosen, is told by hand, since `tell` takes no id: in the `tell` of

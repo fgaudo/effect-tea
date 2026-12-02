@@ -1,5 +1,5 @@
 // A course: the work handed in, loaded as the page opens, each a child by its student's id. What a piece of work asks
-// beyond itself, the course asks of the school: the event passes on, as it is.
+// beyond itself, a student's page, the course asks of the school: the event passes on, as it is.
 import { childById, defect, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"

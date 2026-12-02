@@ -105,6 +105,20 @@ describe("list", () => {
       ])
     })
 
+    test("a running stopwatch stops, and is no longer listened to; a stopped one rejects Stop", () => {
+      const { state: running } = applyAll(list.update, [added, to(1, { _tag: "Started" })], list.init.state)
+      const { commands, events, state } = applyAll(list.update, [to(1, { _tag: "Stopped" })], running)
+      expect({ stopwatches: stopwatches(state), commands, events }).toEqual({
+        stopwatches: [
+          { id: 1, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped(), lock: Stopwatch.Lock.Unlocked() } }
+        ],
+        commands: [],
+        events: []
+      })
+      expect(list.subscriptions(state)).toEqual([])
+      expect(list.update(to(1, { _tag: "Stopped" }))(state)).toBe(reject)
+    })
+
     test("a stopwatch that asks to be removed is removed, and its late messages are rejected", () => {
       const { state } = applyAll(list.update, [added, added, to(1, { _tag: "RemoveClicked" })], list.init.state)
       expect(state.own.ids).toEqual([2])

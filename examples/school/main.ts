@@ -29,10 +29,12 @@ const address = Address.of({
   )
 })
 
-// Records kept in the page, slow to answer. The first load of physics fails, to show a failure.
+// Records kept in the page, slow to answer. The first load of physics fails, to show a failure. Each grade saved is
+// told to whoever listens to `saved` then.
 const handedIn: Record<CourseId, ReadonlyArray<StudentId>> = { algebra: ["ada", "alan", "grace"], physics: ["ada"] }
 const scores = new Map<string, number>([["algebra/ada", 92]])
 let physicsFailed = false
+const listeners = new Set<() => void>()
 const slowly = <A>(answer: () => A) => Effect.sleep("400 millis").pipe(Effect.andThen(Effect.sync(answer)))
 const records = Records.of({
   submissions: (course) => {
@@ -51,7 +53,21 @@ const records = Records.of({
         return score === undefined ? [] : [{ course, score }]
       })
     ),
-  grade: (course, student, score) => slowly(() => void scores.set(`${course}/${student}`, score))
+  grade: (course, student, score) =>
+    slowly(() => {
+      scores.set(`${course}/${student}`, score)
+      for (const listener of listeners) listener()
+    }),
+  saved: Stream.callback<void>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listener = () => Queue.offerUnsafe(queue, undefined)
+        listeners.add(listener)
+        return listener
+      }),
+      (listener) => Effect.sync(() => listeners.delete(listener))
+    )
+  )
 })
 
 const { app, run } = start(school, { flags: { query: location.search } })

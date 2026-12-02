@@ -1,7 +1,9 @@
 // A school's records, a page at each address. The route is the program's own state: it starts from the address the
-// page was opened at, a link followed pushes the new address, and back and forward are a subscription. A page that loads what it shows is a child, there while the route names it, and started anew each
-// time it opens. A link inside a page, even two levels down, is the page's own message, and the event it raises
-// passes up to the program, which alone knows the address bar. So does a grade saved, which the header counts.
+// page was opened at, a link followed pushes the new address, and back and forward are a subscription. A page that
+// loads what it shows is a child, there while the route names it, and started anew each time it opens. A link inside
+// a page, even two levels down, is the page's own message, and the event it raises passes up to the program, which
+// alone knows the address bar. The header counts the grades saved from the records, a subscription too: a save
+// outlives the page that asked for it, whose answer a page left no longer hears.
 import {
   childWhen,
   defect,
@@ -30,7 +32,7 @@ import {
   students,
   type Target
 } from "./route.ts"
-import { Address } from "./services.ts"
+import { Address, Records } from "./services.ts"
 import * as Student from "./student.ts"
 
 export type Own = Readonly<{ route: Route; saved: number }>
@@ -38,7 +40,10 @@ export type Own = Readonly<{ route: Route; saved: number }>
 /** What the program starts from: the query of the address the page was opened at. */
 export type Flags = Readonly<{ query: string }>
 
-export type OwnMessage = LinkFollowed | Readonly<{ _tag: "AddressPopped"; query: string }>
+export type OwnMessage =
+  | LinkFollowed
+  | Readonly<{ _tag: "AddressPopped"; query: string }>
+  | Readonly<{ _tag: "GradeSaved" }>
 
 export type Command = Data.TaggedEnum<{ PushAddress: { href: string } }>
 
@@ -60,14 +65,27 @@ const open = (state: Own, target: Target) =>
 
 const opened = (event: Opened) => (state: Own) => open(state, event.target)
 
-// Back and forward, for as long as the page is open: a history that ends is a defect of what provides it.
+// What the page hears for as long as it is open: a stream that ends is a defect of what provides it.
+const endless = <A>(stream: Stream.Stream<A>, ended: string) =>
+  Stream.toChannel(stream).pipe(Channel.flattenArray, Channel.concatWith(() => Channel.die(new Error(ended))))
+
+// Back and forward.
 const popped: Subscription<OwnMessage, Address> = Channel.unwrap(
   Effect.map(Effect.service(Address), (address) =>
-    Stream.toChannel(address.popped).pipe(
-      Channel.flattenArray,
-      Channel.map((query): OwnMessage => ({ _tag: "AddressPopped", query })),
-      Channel.concatWith(() => Channel.die(new Error("The history of the page ended")))
+    endless(address.popped, "The history of the page ended").pipe(
+      Channel.map((query): OwnMessage => ({ _tag: "AddressPopped", query }))
     ))
+)
+
+// Each grade saved, whichever page asked for it.
+const saved: Subscription<OwnMessage, Records> = Channel.unwrap(
+  Effect.map(
+    Effect.service(Records),
+    (records) =>
+      endless(records.saved, "The records stopped telling the grades saved").pipe(
+        Channel.map((): OwnMessage => ({ _tag: "GradeSaved" }))
+      )
+  )
 )
 
 const titleOf = (route: Route): string => {
@@ -102,7 +120,7 @@ const there = <A>(model: Opt.Option<A>, page: string): A =>
   Opt.getOrElse(model, () => defect(`The route shows ${page}, and its page is not there`))
 
 export const school = program<
-  { state: Own; message: OwnMessage; command: Command; flags: Flags; key: "popped" }
+  { state: Own; message: OwnMessage; command: Command; flags: Flags; key: "popped" | "saved" }
 >().withChildren({
   Course: childWhen(Course.course, {
     there: (state) => state.route._tag === "Course" ? Opt.some({ course: state.route.course }) : Opt.none()
@@ -124,17 +142,15 @@ export const school = program<
         const route = routeOf(message.query)
         return shows(state, route) ? reject : { state: { ...state, route } }
       }
+      case "GradeSaved":
+        return { state: { ...state, saved: state.saved + 1 } }
     }
   },
-  onEvent: {
-    Course: (event) => (state) =>
-      event._tag === "GradeSaved" ? { state: { ...state, saved: state.saved + 1 } } : open(state, event.target),
-    Student: opened
-  },
+  onEvent: { Course: opened, Student: opened },
   runCommand: ({ href }) =>
     Effect.flatMap(Effect.service(Address), (address) => address.push(href)).pipe(Effect.as(Opt.none())),
-  subscriptions: () => ["popped"],
-  listen: () => popped,
+  subscriptions: () => ["popped", "saved"],
+  listen: (key) => key === "popped" ? popped : saved,
   makeModel: (state, children) => {
     const { route } = state
     return {

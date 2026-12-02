@@ -60,6 +60,10 @@ export type LinkFollowed = Readonly<{ _tag: "LinkFollowed"; target: Target }>
 /** A link as a model holds it: where it goes, what it reads, and the message of its click. */
 export type Link = Readonly<{ href: string; title: string; follow: LinkFollowed }>
 
+/**
+ * The link of a target, which builds its message. Exported, against the guide's advice on `Message`, because two
+ * programs share it, the student's page and a piece of work: no view imports it, and each takes only the types here.
+ */
 export const linkTo = (target: Target, title: string): Link => ({
   href: hrefOf(target),
   title,

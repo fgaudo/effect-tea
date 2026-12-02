@@ -58,37 +58,19 @@ child whose program is loaded as the run goes, parked.
 
 ## Next, in order
 
-Steps 133 and 134 are what the readings for 0.12.0 found and did not close; 133 is done. Steps 135 to 137, done, came
-of a weighing that the owner asked for on 2 December 2026, of what the code could share, or drop for a promise given
-up, so that a bug is less likely: a rehearsal runs no subscription, what the engine tells a tool is what `send`
-returns, and one fiber does every job. Once 134 is done, 0.12.0 is released (`release`, from its point 2), with the
-leads weighed first, if any.
+Steps 133 to 137, done, closed what the readings for 0.12.0 found, and what a weighing that the owner asked for on 2
+December 2026 found the code could share or drop. What is left before the release is the release itself.
 
-### 134. `school` keeps the rules of the guide
+### 138. Release 0.12.0
 
-Opus 5.5, `medium` (`add-example`). Depends on nothing.
+Opus 5.5, `medium` (`release`, from its point 2). Depends on nothing.
 
-The reading of the examples found `school` (new in 0.12.0) breaking rules and advice of the guide:
+The two leads above are weighed first ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test
+that reaches it, or goes to `docs/rejected.md`. The `CHANGELOG.md` section of 0.12.0 is then read whole against
+`release`, "The changelog entry".
 
-- The header's count of saved grades misses a grade whose page was left while it saved: the Course child is dropped,
-  the save ends in `Records`, and its `SaveSucceeded` is rejected, so no `GradeSaved` comes. A count that must outlive
-  a command belongs in a service, or the model says what it counts ("Commands", "Rules"). `index.html` promises that a
-  grade saved two levels down reaches the header.
-- `school.test.ts` lists ten states "in place of an arbitrary" ("Testing", rule 1: an arbitrary), never checks
-  `subscriptions` over its states (rule 2), has no test of its own for `ScoreTyped`, `SaveFailed`, the `RetryClicked`
-  of course and student, `SubmissionsLoaded`, the `LoadFailed` of course and student, `GradesLoaded`, and the student
-  page's `LinkFollowed` (rule 3; and two tests that assert a part only), tests one defect of seven (rule 4), and fills
-  one fixed text, `"55"`, where the rule of a held message draws its value.
-- `school/view.ts` decides "No grades yet" from the data ("Let the view draw, makeModel decide").
-- `student.ts` works out the linked courses from the grades in `update` and in `makeModel` apart ("Decide a condition
-  once"); `route.ts` exports `linkTo`, which builds a message ("Export `Message` as a type only"): fixed, or the
-  comment says why the advice does not hold.
-- `list.test.ts` has no test of a `Stopped` accepted.
-- "A child that must wait for its parent" (`events-and-external-messages.md`) says the child's `update` still takes the
-  answers of its commands; its example is now `list`, whose stopwatch has no command: the Advice cites an example that
-  shows it, or says it of what `list` shows.
-
-Done when: each item is fixed, or the rule it breaks is changed first (`add-example`), and the checks pass.
+Done when: the leads are weighed, the checks of `release` point 2 pass, and the commit `release 0.12.0` is tagged
+`v0.12.0`, unpushed.
 
 The readings for 0.12.0 are done over all that came after commits `9534de9` (the premises) and `6ec06c8` (the
 promises), in the commit "The readings for 0.12.0" (`git log --grep "The readings for 0.12.0"`). The next readings
