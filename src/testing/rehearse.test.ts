@@ -969,7 +969,7 @@ describe("rehearse, under fibers of the test's and of whoever runs it", () => {
   })
 })
 
-describe("rehearse, while a fiber of the test's waits for what nothing will send", () => {
+describe("rehearse, while a fiber of the test's waits for what only the end of the program gives", () => {
   // `Go` starts `Dies`, a command that dies once `Waits` has started, and `Waits`, one that never answers; every other
   // message counts.
   type Counter = Readonly<{ count: number }>
@@ -1016,6 +1016,43 @@ describe("rehearse, while a fiber of the test's waits for what nothing will send
       })
     ))
     expect(whereDied(outcome)).toEqual(["command"])
+  })
+
+  // A defect stops the program at once, as it ends the run, while the scenario goes on: the command under way is
+  // released then, not once the scenario has returned, so a scenario that waits for that release ends.
+  test("a defect of the program releases a command under way at once, while the scenario goes on", async () => {
+    type Still = Readonly<{ still: true }>
+    const started = Deferred.makeUnsafe<void>()
+    const released = Deferred.makeUnsafe<void>()
+    // `Go` starts `Hold`, a command that never answers and releases what it holds once stopped; `Boom` makes `update`
+    // throw.
+    const holding: Program<
+      { state: Still; model: Still; message: "Go" | "Boom"; command: "Hold"; commandServices: Scope.Scope }
+    > = {
+      init: { state: { still: true } },
+      update: (message) => (state) => {
+        if (message === "Boom") throw new Error("boom")
+        return { state, commands: ["Hold"] }
+      },
+      runCommand: () =>
+        Effect.acquireRelease(Effect.void, () => Deferred.succeed(released, undefined)).pipe(
+          Effect.andThen(Deferred.succeed(started, undefined)),
+          Effect.andThen(Effect.never)
+        ),
+      subscriptions: () => [],
+      makeModel: (state) => state
+    }
+    const outcome = await outcomeOf(rehearse(
+      holding,
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.send(() => Opt.some("Go"))
+        yield* Effect.forkChild(rehearsal.run(() => true))
+        yield* Deferred.await(started)
+        yield* Effect.exit(rehearsal.send(() => Opt.some("Boom")))
+        yield* Deferred.await(released)
+      })
+    ))
+    expect(whereDied(outcome)).toEqual(["update"])
   })
 })
 

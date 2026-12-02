@@ -58,28 +58,11 @@ child whose program is loaded as the run goes, parked.
 
 ## Next, in order
 
-Steps 133 and 134 are what the readings for 0.12.0 found and did not close. Steps 135 to 137, done, came of a
-weighing that the owner asked for on 2 December 2026, of what the code could share, or drop for a promise given up, so
-that a bug is less likely: a rehearsal runs no subscription, what the engine tells a tool is what `send` returns, and
-one fiber does every job. Once 133 and 134 are done, 0.12.0 is released (`release`, from its point 2), with the leads
-weighed first, if any.
-
-### 133. The test of what a defect stops in `rehearse`
-
-Opus 5.5, `high`. Depends on nothing open.
-
-The reading of the promises found two parts of the comment of `Rehearsal` that no test holds. Step 135 took the
-second out with its sentence, a call that waits "for what its message stops to release", and the subscription of the
-first. What is left:
-
-- "A defect of the program stops the program at once, as it ends the run." Every test would pass if, at a defect,
-  only the fiber of effects were stopped and the commands under way were interrupted once the scenario returned. The
-  test: after a `send` that dies, the scenario awaits a `Deferred` that only the release of a command under way,
-  through a forked `run`, completes, then returns; the rehearsal fails with the defect.
-
-The test is seen to fail once, with the code changed so that its sentence is false.
-
-Done when: the test is in, seen to fail as said, and the checks pass.
+Steps 133 and 134 are what the readings for 0.12.0 found and did not close; 133 is done. Steps 135 to 137, done, came
+of a weighing that the owner asked for on 2 December 2026, of what the code could share, or drop for a promise given
+up, so that a bug is less likely: a rehearsal runs no subscription, what the engine tells a tool is what `send`
+returns, and one fiber does every job. Once 134 is done, 0.12.0 is released (`release`, from its point 2), with the
+leads weighed first, if any.
 
 ### 134. `school` keeps the rules of the guide
 
