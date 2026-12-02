@@ -2877,10 +2877,8 @@ describe("flags", () => {
     expect(child(ticker, { flags: () => 1 })).toBeDefined()
     // @ts-expect-error: by id too.
     expect(childById(ticker, { flags: (): ReadonlyArray<readonly [number, number]> => [[1, 1]] })).toBeDefined()
-    // Options that are no literal: their fields are not checked as fields too many.
-    const options = { there: () => true, flags: () => 1 }
-    // @ts-expect-error: nor where it may not be there, however its options are written.
-    expect(childWhen(ticker, options)).toBeDefined()
+    // @ts-expect-error: nor where it may not be there.
+    expect(childWhen(ticker, { there: () => true, flags: () => 1 })).toBeDefined()
   })
 
   test("a child with flags is declared with them", () => {
@@ -2963,13 +2961,6 @@ describe("flags", () => {
     expect(childWhen(seeded, { there: () => Opt.some(1), key: (state: Ticks) => state.ticks })).toBeDefined()
     // @ts-expect-error: nor where it is always there.
     expect(child(seeded, { flags: () => 1, key: (state: Ticks) => state.ticks })).toBeDefined()
-    // Options that are no literal: their fields are not checked as fields too many.
-    const keyedAlways = { flags: () => 1, key: () => 1 }
-    const keyedSometimes = { there: () => Opt.some(1), key: () => 1 }
-    // @ts-expect-error: nor however its options are written, always there…
-    expect(child(seeded, keyedAlways)).toBeDefined()
-    // @ts-expect-error: …or not.
-    expect(childWhen(seeded, keyedSometimes)).toBeDefined()
     const ids = (): ReadonlyArray<number> => [1]
     // @ts-expect-error: one value for all the children of the declaration.
     expect(childById(counter, { ids, tell: (_: Ticks, id: number) => (id > 0 ? cleared : cleared) })).toBeDefined()
@@ -2979,15 +2970,11 @@ describe("flags", () => {
 
   test("a child is declared in one form, always there or not", () => {
     const optionsOf = (open: boolean) => (open ? { there: (state: Ticks) => state.ticks > 0 } : undefined)
-    const eitherOf = (open: boolean) => (open ? { there: () => true } : { key: (state: Ticks) => state.ticks })
-    const flaggedOf = (open: boolean) => (open ? { there: () => Opt.some(1) } : { flags: () => 1 })
     const seedOf = (open: boolean) => (open ? () => Opt.some(1) : undefined)
-    // @ts-expect-error: a child always there takes no `there`, in options that may be missing…
-    expect(child(ticker, optionsOf(true))).toBeDefined()
-    // @ts-expect-error: …nor in options of either form…
-    expect(child(ticker, eitherOf(true))).toBeDefined()
+    // @ts-expect-error: a child always there takes no `there`…
+    expect(child(ticker, { there: (state: Ticks) => state.ticks > 0 })).toBeDefined()
     // @ts-expect-error: …with flags too.
-    expect(child(seeded, flaggedOf(true))).toBeDefined()
+    expect(child(seeded, { flags: () => 1, there: () => Opt.some(1) })).toBeDefined()
     // @ts-expect-error: and a child that may not be there takes a `there` that is not missing…
     expect(childWhen(seeded, { there: seedOf(true) })).toBeDefined()
     // @ts-expect-error: …in options that are not missing…
@@ -2996,43 +2983,36 @@ describe("flags", () => {
     expect(childWhen(ticker, { key: (state: Ticks) => state.ticks })).toBeDefined()
   })
 
-  test("an option that a declaration does not take says what to write", () => {
+  test("a piece of a type that the program does not name does not compile, alone or as a parent", () => {
     const { make, withChildren } = program<{ state: Ticks }>()
-    // What the compiler prints where the option is given.
-    type Rule<Options, K extends string> = keyof NonNullable<NonNullable<Options>[K & keyof NonNullable<Options>]>
-    type Always<P extends AnyProgram> = Parameters<typeof child<Ticks, P>>[1]
-    type When<P extends AnyProgram> = Parameters<typeof childWhen<Ticks, P>>[1]
-    expectTypeOf<Rule<Always<typeof ticker>, "there">>()
-      .toEqualTypeOf<"a child that may not be there is declared with childWhen">()
-    expectTypeOf<Rule<Always<typeof seeded>, "there">>()
-      .toEqualTypeOf<"a child that may not be there is declared with childWhen">()
-    expectTypeOf<Rule<Always<typeof ticker>, "flags">>()
-      .toEqualTypeOf<"a child without flags is declared without them">()
-    expectTypeOf<Rule<When<typeof ticker>, "flags">>()
-      .toEqualTypeOf<"a child without flags is declared without them">()
-    expectTypeOf<Rule<When<typeof seeded>, "flags">>()
-      .toEqualTypeOf<"a child that may not be there is given its flags by there">()
-    expectTypeOf<Rule<Always<typeof seeded>, "key">>()
-      .toEqualTypeOf<"a child with flags starts again from other flags, and takes no key">()
-    expectTypeOf<Rule<When<typeof seeded>, "key">>()
-      .toEqualTypeOf<"a child with flags starts again from other flags, and takes no key">()
-    expectTypeOf<Rule<Always<typeof ticker>, "tell">>()
-      .toEqualTypeOf<"a child without external messages is told nothing">()
-    // `make` refuses the pieces of what the program does not name, alone or as a parent.
     const parent = withChildren({ Ticker: child(ticker) })
-    type Pieces = Parameters<typeof make<null>>[0] | Parameters<typeof parent.make<null>>[0]
-    expectTypeOf<Rule<Pieces, "update">>()
-      .toEqualTypeOf<"a program has an update only where its types name messages">()
-    expectTypeOf<Rule<Pieces, "external">>()
-      .toEqualTypeOf<"a program has an external only where its types name external messages">()
-    expectTypeOf<Rule<Pieces, "output">>()
-      .toEqualTypeOf<"a program has an output only where its types name one">()
-    expectTypeOf<Rule<Pieces, "runCommand">>()
-      .toEqualTypeOf<"a program has a runCommand only where its types name commands">()
-    expectTypeOf<Rule<Pieces, "subscriptions">>()
-      .toEqualTypeOf<"a program has subscriptions only where its types name keys">()
-    expectTypeOf<Rule<Pieces, "listen">>()
-      .toEqualTypeOf<"a program has a listen only where its types name keys">()
+    const init = { state: noTicks }
+    const makeModel = (state: Ticks) => state.ticks
+    expect([make({ init, makeModel }), parent.make({ init, makeModel })]).toHaveLength(2)
+    // @ts-expect-error: it names no messages.
+    expect(make({ init, update: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    // @ts-expect-error: as a parent too.
+    expect(parent.make({ init, update: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    // @ts-expect-error: no external messages.
+    expect(make({ init, external: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    // @ts-expect-error: as a parent too.
+    expect(parent.make({ init, external: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    // @ts-expect-error: no output.
+    expect(make({ init, output: (state: Ticks) => state.ticks, makeModel })).toBeDefined()
+    // @ts-expect-error: as a parent too.
+    expect(parent.make({ init, output: (state: Ticks) => state.ticks, makeModel })).toBeDefined()
+    // @ts-expect-error: no commands.
+    expect(make({ init, runCommand: () => Effect.never, makeModel })).toBeDefined()
+    // @ts-expect-error: as a parent too.
+    expect(parent.make({ init, runCommand: () => Effect.never, makeModel })).toBeDefined()
+    // @ts-expect-error: no keys.
+    expect(make({ init, subscriptions: (): ReadonlyArray<never> => [], makeModel })).toBeDefined()
+    // @ts-expect-error: as a parent too.
+    expect(parent.make({ init, subscriptions: (): ReadonlyArray<never> => [], makeModel })).toBeDefined()
+    // @ts-expect-error: nor what listens to them.
+    expect(make({ init, listen: () => ticks, makeModel })).toBeDefined()
+    // @ts-expect-error: as a parent too.
+    expect(parent.make({ init, listen: () => ticks, makeModel })).toBeDefined()
   })
 
   test("the options of a child declared in the call of withChildren take the parent's state, without annotations", () => {

@@ -236,8 +236,8 @@ const rehearsing = Effect.fnUntraced(function*<
   scenario: (
     rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, SubscriptionServices>
   ) => Effect.Effect<A, E, R>,
-  ...[{ flags } = {}]: [Flags] extends [never] ? [options?: FlagsOption<never>]
-    : [options: FlagsOption<NoInfer<Flags>>]
+  // `rehearse` gives the options of a program with flags alone.
+  { flags }: Readonly<{ flags?: Flags }> = {}
 ): Effect.fn.Return<A, E, R> {
   const listenTo = listenOf(program)
   // The register of the run: what the engine's thunk and its fibers die of, the program's defects and what is thrown
@@ -607,7 +607,7 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  *
  * @param program - The program to rehearse.
  * @param scenario - What the test does, through the {@link Rehearsal} it is given.
- * @param options - `flags`, when the program has them.
+ * @param options - `{ flags }`, for a program with flags alone: a program without flags is rehearsed with no options.
  * @returns What `scenario` returns.
  *
  * @example
@@ -667,7 +667,7 @@ export const rehearse = <
       Listened<P, SubscriptionServices>
     >
   ) => Effect.Effect<A, E, R>,
-  ...options: [Flags] extends [never] ? [options?: FlagsOption<never>] : [options: FlagsOption<NoInfer<Flags>>]
+  ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]
 ): Effect.Effect<A, E, R> => rehearsing(program, scenario, ...options)
 
 // A program without commands gives `Command` and `CommandServices` nothing to be inferred from, and an alias that

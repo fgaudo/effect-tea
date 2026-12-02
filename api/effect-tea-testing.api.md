@@ -91,11 +91,7 @@ type Field<T, K extends string> = T extends {
 } ? V : never;
 
 // @public
-type FlagsOption<Flags> = [Flags] extends [never] ? {
-    readonly flags?: {
-        readonly "a program is given flags only where its types name them": never;
-    };
-} : {
+type FlagsOption<Flags> = [Flags] extends [never] ? object : {
     readonly flags: Flags;
 };
 
@@ -195,7 +191,7 @@ export const rehearse: <P extends AnyProgram, State, Model, Message, Command = n
     event: Event;
     flags: Flags;
     key: Listened<P, Key>;
-}>, scenario: (rehearsal: Rehearsal<State, Model, Message, Commanded<P, Command>, Event, Commanded<P, CommandServices>, Listened<P, SubscriptionServices>>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [options?: FlagsOption<never>] : [options: FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R>;
+}>, scenario: (rehearsal: Rehearsal<State, Model, Message, Commanded<P, Command>, Event, Commanded<P, CommandServices>, Listened<P, SubscriptionServices>>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R>;
 
 // @public
 const reject: unique symbol;

@@ -167,7 +167,7 @@ export type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, 
 
 /**
  * What a program starts from, among the options of whoever starts the program: required exactly when the program has
- * flags.
+ * flags, and absent when it has none.
  *
  * @example
  * ```ts
@@ -177,10 +177,8 @@ export type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, 
  * @group Types of the signatures
  * @see The guide, "Anatomy of a program".
  */
-// Without flags, `flags` is typed by the rule that says what to write, as `Refused` of `compose.ts` says.
-export type FlagsOption<Flags> = [Flags] extends [never]
-  ? { readonly flags?: { readonly "a program is given flags only where its types name them": never } }
-  : { readonly flags: Flags }
+// `object`, not the `unknown` of `compose.ts`: `rehearse` passes it on where an object of options is taken.
+export type FlagsOption<Flags> = [Flags] extends [never] ? object : { readonly flags: Flags }
 
 // A program's pieces, of the types given in a row. Kept to this module: the API and the rest of the library name a
 // program by `Program<{ … }>`, which gives these types by name.

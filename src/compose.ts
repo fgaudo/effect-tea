@@ -32,11 +32,6 @@ import {
 import type { Listen, Subscription, Subscriptions } from "./subscription.ts"
 import { reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
 
-// An option or a piece that a declaration or a program does not take, typed by the rule that says what to write: the
-// compiler prints the rule where it is given. No value has the type, so the run never reads one. Each site writes
-// `Refused<"…">` itself: an alias of one rule would print its own name, not the rule.
-type Refused<Rule extends string> = { readonly [K in Rule]: never }
-
 /**
  * A child that the library keeps: the number of its start, what it was started from, and its state.
  *
@@ -321,13 +316,13 @@ type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Ev
     onEvent: OnEvents<State, C, Command, Event>
   }>
 
-// Each piece below is required exactly when the type it takes is named, and refused when it is not: the rule is written
-// once, for a program without children and for a parent, which give it the function it is. A parent's functions take
-// its children's outputs last, and a program without children's take nothing more.
+// Each piece below is required exactly when its type is named, and absent when it is not, so that the compiler refuses
+// it as a property that does not exist: the rule is written once, for a program without children and for a parent,
+// which give it the function it is. A parent's functions take its children's outputs last, and a program without
+// children's take nothing more.
 
-/** `update` is required exactly when the program names messages of its own, and refused when it names none. */
-type UpdateOf<Own, Piece> = [Own] extends [never]
-  ? Readonly<{ update?: Refused<"a program has an update only where its types name messages"> }>
+/** `update` is required exactly when the program names messages of its own, and absent when it names none. */
+type UpdateOf<Own, Piece> = [Own] extends [never] ? unknown
   : Readonly<{
     /**
      * What the program's own messages do: the step, as a function of its own state, or `reject`.
@@ -341,12 +336,10 @@ type UpdateOf<Own, Piece> = [Own] extends [never]
   }>
 
 /**
- * `external` is required exactly when the program names external messages, and refused when it names none: what its
+ * `external` is required exactly when the program names external messages, and absent when it names none: what its
  * parent sends it is answered in every state.
  */
-type ExternalHandlerOf<External, Piece> = [External] extends [never] ? Readonly<{
-    external?: Refused<"a program has an external only where its types name external messages">
-  }>
+type ExternalHandlerOf<External, Piece> = [External] extends [never] ? unknown
   : Readonly<{
     /**
      * What each external message does: the step, as a function of the state.
@@ -361,9 +354,8 @@ type ExternalHandlerOf<External, Piece> = [External] extends [never] ? Readonly<
     external: Piece
   }>
 
-/** `output` is required exactly when the program names an output, and refused when it names none. */
-type OutputHandlerOf<Output, Piece> = [Output] extends [never]
-  ? Readonly<{ output?: Refused<"a program has an output only where its types name one"> }>
+/** `output` is required exactly when the program names an output, and absent when it names none. */
+type OutputHandlerOf<Output, Piece> = [Output] extends [never] ? unknown
   : Readonly<{
     /**
      * What the program's parent reads of it: a value of its state, as whether a stopwatch runs.
@@ -379,9 +371,11 @@ type OutputHandlerOf<Output, Piece> = [Output] extends [never]
     output: Piece
   }>
 
-/** `runCommand` is required exactly when the program has commands of its own, so that none goes uninterpreted. */
-type RunCommandOf<OwnCommand, Message, Ran> = [OwnCommand] extends [never]
-  ? Readonly<{ runCommand?: Refused<"a program has a runCommand only where its types name commands"> }>
+/**
+ * `runCommand` is required exactly when the program has commands of its own, so that none goes uninterpreted, and
+ * absent when it has none.
+ */
+type RunCommandOf<OwnCommand, Message, Ran> = [OwnCommand] extends [never] ? unknown
   : Readonly<{
     /**
      * Runs one of the program's own commands.
@@ -410,11 +404,8 @@ type NoClash<Own, OwnCommand, C> =
 type NoKeyClash<OwnKey, C> = [TagsTaken<OwnKey, keyof C & string>] extends [never] ? unknown
   : { readonly "an own key takes the name of a child": TagsTaken<OwnKey, keyof C & string> }
 
-/** `subscriptions` and `listen` are required exactly when the program names keys of its own. */
-type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? Readonly<{
-    subscriptions?: Refused<"a program has subscriptions only where its types name keys">
-    listen?: Refused<"a program has a listen only where its types name keys">
-  }>
+/** `subscriptions` and `listen` are required exactly when the program names keys of its own, and absent otherwise. */
+type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknown
   : Readonly<{
     /**
      * The keys of the program's own subscriptions in a state, as data, from its own state. A parent takes its
@@ -1085,7 +1076,7 @@ type DeclaredTypes = Readonly<{
   model?: unknown
   /** Its own messages, those its `update` takes, if it has any: a program that names none has no `update`. */
   message?: unknown
-  /** Its own commands, if it has any. */
+  /** Its own commands, if it has any: what its `runCommand` runs. */
   command?: unknown
   /** The events it raises, if it raises any. */
   event?: unknown
@@ -1103,7 +1094,8 @@ type DeclaredTypes = Readonly<{
   subscriptionServices?: Inferred
 }>
 
-// Services named in `program` would be ignored, since `make` infers them: a type named there does not compile.
+// Services named in `program` would be ignored, since `make` infers them: a type named there does not compile. A
+// member, and not its absence: a type argument gets no check of a property too many, so it would compile without one.
 type Inferred = Readonly<{ "the services are inferred, never named": never }>
 
 /**
@@ -1206,6 +1198,10 @@ export interface ProgramMaker<T extends DeclaredTypes> {
    * the services of its `runCommand`, and its subscriptions the services of its `listen`. Nothing names these
    * services: they are inferred.
    *
+   * `update`, `external`, `output`, `runCommand`, and `subscriptions` with `listen`, are each there exactly where
+   * `program` names their type: `message`, `external`, `output`, `command` and `key`. Where it names none, the
+   * compiler says that the piece does not exist: name the type in `program`, or leave the piece out.
+   *
    * @param config - Its `init` and `makeModel`, and its `update`, `external`, `output`, `runCommand`, `subscriptions`
    * and `listen` where it has them.
    * @returns The program, which runs alone or as a child of another.
@@ -1230,15 +1226,17 @@ type Listening<State> = Readonly<{ listening?: (state: State) => boolean }>
 // What a child is told in a state: an external message of its own, and nothing for a child that has none. A
 // conditional type, which the compiler resolves before it types the function: as a function type alone, a literal
 // that the function returns loses its tag (`_tag: string`), and needs `as const`.
-/** What a child is told from its parent's state. Without it, only what a step lists in `tell`. */
-type Telling<State, P> = Readonly<{
+/**
+ * What a child is told from its parent's state, for a child with external messages. Without it, only what a step lists
+ * in `tell`.
+ */
+type Telling<State, P> = [ExternalOf<P>] extends [never] ? unknown : Readonly<{
   /**
    * What the child is told in a state, an external message of its own: as it starts, and again only where it gives
    * another value, by `Equal`, than the one it last told the child, apart from what a step lists in `tell`. One value
    * for all the children of the declaration.
    */
-  tell?: [ExternalOf<P>] extends [never] ? Refused<"a child without external messages is told nothing">
-    : (state: State) => ExternalOf<P>
+  tell?: (state: State) => ExternalOf<P>
 }>
 
 // A child with flags is declared with them. In the options, and not on the program: inferred from `P & …`, `P` would
@@ -1250,8 +1248,6 @@ type AlwaysOptions<State, P> = [FlagsOf<P>] extends [never] ? [
       & Readonly<{
         /** A value from the parent's state: another value, by `Equal`, starts the child again. */
         key?: (state: State) => unknown
-        there?: Refused<"a child that may not be there is declared with childWhen">
-        flags?: Refused<"a child without flags is declared without them">
       }>
       & Listening<State>
       & Telling<State, P>
@@ -1261,8 +1257,6 @@ type AlwaysOptions<State, P> = [FlagsOf<P>] extends [never] ? [
       & Readonly<{
         /** The child's flags in a state: other flags, by `Equal`, start it again. */
         flags: (state: State) => FlagsOf<P>
-        there?: Refused<"a child that may not be there is declared with childWhen">
-        key?: Refused<"a child with flags starts again from other flags, and takes no key">
       }>
       & Listening<State>
       & Telling<State, P>
@@ -1278,13 +1272,10 @@ type WhenOptions<State, P> =
        * child again.
        */
       key?: (state: State) => unknown
-      flags?: Refused<"a child without flags is declared without them">
     }>
     : Readonly<{
       /** The child's flags in the states where it is there, `None` in the others: other flags start it again. */
       there: (state: State) => Opt.Option<FlagsOf<P>>
-      flags?: Refused<"a child that may not be there is given its flags by there">
-      key?: Refused<"a child with flags starts again from other flags, and takes no key">
     }>)
   & Listening<State>
   & Telling<State, P>
@@ -1540,6 +1531,8 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   `withChildren`, then of the ids, each child to its end, from the parent's state as it is at the child's turn. A
    *   child that an answer to it dropped or started again is told nothing of what the step lists.
    * - `init` is a step of the parent's own: the library starts the children that its state lists.
+   * - Its own pieces are there as those of a program without children are: `update` where `program` names its own
+   *   `message`, and so on. What its children bring names none of them.
    * - The parent's commands need the services of its `runCommand` and of its children's commands, and its
    *   subscriptions those of its `listen` and of its children's subscriptions. Nothing names them: they are inferred.
    *

@@ -75,43 +75,12 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
     "Upgrading Effect") where the scheduler still reads the loop, the premise's entry and its tests say what Effect does
     now or are gone, `change-engine`'s checks pass, and the measure is in the commit, with the design not taken in
     `docs/rejected.md`.
-- **Step 131. A type of options holds what can be given, and nothing else: `Refused` goes.** Opus 5.5, `high`: the
-  types of every function that declares or makes a program. Depends on nothing: step 130 took the `Refused` of `Id`
-  and the two of `ByIdForm`, and made the options of `childById` a conditional type over `P` alone.
-  - The fact: the owner's report of 1 December 2026, as a user. `child` lists `there`, an option of `childWhen`, and
-    `flags` for a program that has none: an editor offers each, and each is an error once written. The members are
-    typed by the rule that refuses them (`Refused` in `src/compose.ts`, 14 sites today, and `FlagsOption` in
-    `src/program.ts`), by what value 2 said until that day, that a refusal by the types says what to write instead.
-    Step 114 chose them (`docs/rejected.md`, "A child alone, always there or not, declared by one function, …"). The
-    owner had value 2 written again on 1 December 2026 ("Deciding" in `AGENTS.md`): a type holds only what can be
-    given, the compiler refuses by its own error, the doc comment says what to write, and a type names a rule only
-    where the mistake would compile without it. The step brings the types to it.
-  - The form: a piece or an option that a program does not take is absent from the type. The compiler refuses it by
-    its own error, a property that does not exist, as it refuses by its own error a piece that is missing: named,
-    a piece is required, and not named, it is not there. What to write instead is in the doc comment of the export,
-    which says it already for most: each is read, and completed where it does not. `start` refuses so today the
-    `flags` of a program without them.
-  - Site by site, since the compiler checks a property too many only in an object written in place, and not against
-    an empty type. Each refusal has its test of the types, as a user writes it, seen to fail without what refuses it.
-    Where the type left is empty, the parameter goes: the options of `rehearse` for a program without flags. A site
-    where the absence lets a mistake of a form of the guide compile keeps its member, as value 2 says, with the reason
-    in a comment at the member. The tests of options that are no literal (`keyedAlways`, `keyedSometimes`) go: no page
-    shows the form.
-  - Not touched: the members that a clash of names requires (`NoClash`, `NoKeyClash`) and the member typed `never` of
-    a defect. They offer nothing to write, and refuse what would compile without them.
-  - Reasoned, with no compiler run: what the errors read like once the members are gone is seen in the step. The cost
-    known beforehand is one: a program that gives `update` and names no `message` is told that `update` does not exist,
-    where today it is told to name its messages.
-  - Done when no type of the API has a member that no program gives, but those kept with a reason; the doc comments
-    and `skills/effect-tea/SKILL.md` say what to write where the compiler's error does not; the changelog has its entry;
-    `docs/rejected.md` has the members typed by their rule, with what would reopen them; and `change-api`'s checks
-    pass, the smoke test's count explained where it moved.
 
 The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
 121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
 (`git log --grep "The promises read again for 0.11.0"`). The next readings start from those two commits, and are due
-before the release that follows 0.11.0, which step 131 comes before: 0.12.0, since step 128 broke a promise of
-`rehearse`, and step 130 the `listening` of `childById`.
+before the release that follows 0.11.0: 0.12.0, since step 128 broke a promise of `rehearse`, step 130 the `listening`
+of `childById`, and step 131 the options of `rehearse` for a program without flags.
 
 ## For the owner
 

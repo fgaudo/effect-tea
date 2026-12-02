@@ -16,14 +16,10 @@ import { YieldableError } from 'effect/Cause';
 type AlwaysOptions<State, P> = [FlagsOf<P>] extends [never] ? [
 options?: Readonly<{
     key?: (state: State) => unknown;
-    there?: Refused<"a child that may not be there is declared with childWhen">;
-    flags?: Refused<"a child without flags is declared without them">;
 }> & Listening<State> & Telling<State, P>
 ] : [
 options: Readonly<{
     flags: (state: State) => FlagsOf<P>;
-    there?: Refused<"a child that may not be there is declared with childWhen">;
-    key?: Refused<"a child with flags starts again from other flags, and takes no key">;
 }> & Listening<State> & Telling<State, P>
 ];
 
@@ -215,9 +211,7 @@ export type EventOf<P> = Returned<P, "events">;
 export type Execution<Message, R = never> = Effect.Effect<Opt.Option<Message>, never, R>;
 
 // @public
-type ExternalHandlerOf<External, Piece> = [External] extends [never] ? Readonly<{
-    external?: Refused<"a program has an external only where its types name external messages">;
-}> : Readonly<{
+type ExternalHandlerOf<External, Piece> = [External] extends [never] ? unknown : Readonly<{
     external: Piece;
 }>;
 
@@ -252,11 +246,7 @@ export type FlagsOf<P> = P extends {
 } ? F : never;
 
 // @public
-export type FlagsOption<Flags> = [Flags] extends [never] ? {
-    readonly flags?: {
-        readonly "a program is given flags only where its types name them": never;
-    };
-} : {
+export type FlagsOption<Flags> = [Flags] extends [never] ? object : {
     readonly flags: Flags;
 };
 
@@ -356,10 +346,7 @@ type Listening<State> = Readonly<{
 }>;
 
 // @public
-type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? Readonly<{
-    subscriptions?: Refused<"a program has subscriptions only where its types name keys">;
-    listen?: Refused<"a program has a listen only where its types name keys">;
-}> : Readonly<{
+type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknown : Readonly<{
     subscriptions: Piece;
     listen: (key: OwnKey) => Heard & Subscription<Message, any>;
 }>;
@@ -495,9 +482,7 @@ export type Origin = {
 };
 
 // @public
-type OutputHandlerOf<Output, Piece> = [Output] extends [never] ? Readonly<{
-    output?: Refused<"a program has an output only where its types name one">;
-}> : Readonly<{
+type OutputHandlerOf<Output, Piece> = [Output] extends [never] ? unknown : Readonly<{
     output: Piece;
 }>;
 
@@ -592,11 +577,6 @@ type ReadInstance<C> = C extends ChildByIdOf<infer Id, any> ? (id: Id) => number
 // @public
 type ReadOutput<C> = C extends ChildByIdOf<infer Id, infer P> ? (id: Id) => OutputOf<P> : IsAlways<C> extends true ? () => OutputOf<ProgramOf<C>> : () => Opt.Option<OutputOf<ProgramOf<C>>>;
 
-// @public (undocumented)
-type Refused<Rule extends string> = {
-    readonly [K in Rule]: never;
-};
-
 // @public
 export const reject: unique symbol;
 
@@ -618,9 +598,7 @@ type Routed<Message> = Message extends Readonly<{
 export type RunCommand<Command, Message, R = never> = (command: Command) => Execution<Message, R>;
 
 // @public
-type RunCommandOf<OwnCommand, Message, Ran> = [OwnCommand] extends [never] ? Readonly<{
-    runCommand?: Refused<"a program has a runCommand only where its types name commands">;
-}> : Readonly<{
+type RunCommandOf<OwnCommand, Message, Ran> = [OwnCommand] extends [never] ? unknown : Readonly<{
     runCommand: (command: OwnCommand) => Ran & Execution<Message, any>;
 }>;
 
@@ -684,8 +662,8 @@ export type SubscriptionServicesOf<P> = P extends {
 type TagsTaken<M, Names> = M extends unknown ? "_tag" extends keyof M ? Extract<M[keyof M & "_tag"], Names> : never : never;
 
 // @public
-type Telling<State, P> = Readonly<{
-    tell?: [ExternalOf<P>] extends [never] ? Refused<"a child without external messages is told nothing"> : (state: State) => ExternalOf<P>;
+type Telling<State, P> = [ExternalOf<P>] extends [never] ? unknown : Readonly<{
+    tell?: (state: State) => ExternalOf<P>;
 }>;
 
 // @public
@@ -703,9 +681,7 @@ export type Transition<State, Command = never, Event = never, Tell = never> = St
 export type Update<State, Message, Command = never, Event = never> = (message: Message) => (state: State) => Transition<State, Command, Event>;
 
 // @public
-type UpdateOf<Own, Piece> = [Own] extends [never] ? Readonly<{
-    update?: Refused<"a program has an update only where its types name messages">;
-}> : Readonly<{
+type UpdateOf<Own, Piece> = [Own] extends [never] ? unknown : Readonly<{
     update: Piece;
 }>;
 
@@ -713,11 +689,8 @@ type UpdateOf<Own, Piece> = [Own] extends [never] ? Readonly<{
 type WhenOptions<State, P> = ([FlagsOf<P>] extends [never] ? Readonly<{
     there: (state: State) => boolean;
     key?: (state: State) => unknown;
-    flags?: Refused<"a child without flags is declared without them">;
 }> : Readonly<{
     there: (state: State) => Opt.Option<FlagsOf<P>>;
-    flags?: Refused<"a child that may not be there is given its flags by there">;
-    key?: Refused<"a child with flags starts again from other flags, and takes no key">;
 }>) & Listening<State> & Telling<State, P>;
 
 // @public

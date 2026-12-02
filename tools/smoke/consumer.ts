@@ -430,6 +430,17 @@ export const rehearsed = rehearse(
   })
 )
 export const rehearsedChecked: Effect.Effect<unknown, never, never> = rehearsed
+// A program without flags is rehearsed with no options.
+// @ts-expect-error
+rehearse(quiet, () => Effect.void, {})
+
+// A piece of a type that the program does not name does not exist: one that names no messages has no `update`.
+program<{ state: State }>().make({
+  init: { state: first },
+  // @ts-expect-error
+  update: () => (state: State) => ({ state }),
+  makeModel: () => null
+})
 
 // An own message that takes a child's name does not compile.
 // @ts-expect-error

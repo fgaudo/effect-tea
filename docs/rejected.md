@@ -323,6 +323,17 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   forms of `childById`, the `Id` of `ids` did not reach a `listening` that took the id; step 130, once `listening`
   took none (below), made `childById` that conditional over `P` alone. _Reopen if_ the run can tell the form of a
   child from the types of its declaration, or TypeScript reports a failed overloaded call against the overload meant.
+- **A piece or an option that a program does not take, typed by the rule that refuses it**: `update?:` typed
+  `{ "a program has an update only where its types name messages": never }`, and so for 13 more members of `make` and
+  of the declarations of a child (`Refused` of `compose.ts`), and the `flags` of `FlagsOption<never>`. Chosen in step
+  114 by value 2 as it read then, that a refusal by the types says what to write instead, and removed in step 131,
+  2 December 2026, after the owner's report as a user of 1 December: an editor offered each member, and each was an
+  error once written. Value 2 was written again that day: a type holds only what can be given. The compiler refuses
+  such a member as a property that does not exist, in an object written in place, the one form the guide shows, and
+  the doc comment says what to write. The cost: a program that gives `update` and names no `message` is told that
+  `update` does not exist, not to name its messages; options that are no literal are not refused. _Reopen if_ a user
+  writes a piece or an option that the compiler's error and the doc comment did not tell them how to fix, or
+  TypeScript stops refusing a property too many in an object written in place.
 - **A `listening` of children by id that takes the id, `(state, id) => boolean`, or one boolean for all of them.** The
   first was the form until step 130, 2 December 2026. TypeScript types the functions of an object in the order they
   are written, and fixes a type parameter at the first that takes it as a parameter: a `listening` written before

@@ -62,7 +62,10 @@ back to that table.
 
 What is left to you comes first: no type refuses a break of it, and most often the run goes on, so check each one by
 reading the code. What the compiler refuses is in the doc comments of `program`, `Program`, `child`, `childWhen` and
-`childById`. Advice binds nothing: each piece gives its reason, and the case where it does not hold.
+`childById`. A piece or an option that the compiler says does not exist is one that the program's types, or the form of
+its declaration, do not take: `update` with no `message` named, `flags` for a program without flags, `there` in `child`.
+Those doc comments say what to write instead. Advice binds nothing: each piece gives its reason, and the case where it
+does not hold.
 
 ### [Guarantees](../../site/guide/guarantees.md), "What is left to you"
 

@@ -27,7 +27,7 @@ import { child, childById, childWhen, program } from "./compose.ts"
 import { CompositionDefect, defect, type DefectSite, InvariantDefect, ProgramDefect } from "./defect.ts"
 import { forwardTo } from "./dispatch.ts"
 import type { Applied, Ignored, Origin, RunOptions } from "./engine.ts"
-import type { FlagsOption, Program } from "./program.ts"
+import type { Program } from "./program.ts"
 import { type App, start, type Started } from "./run.ts"
 import type { Subscription } from "./subscription.ts"
 import { reject, type Step } from "./update.ts"
@@ -720,9 +720,6 @@ describe("the run", () => {
     expect(() => start(seeded, {})).toBeDefined()
     // @ts-expect-error: it starts without flags.
     expect(() => start(counter, { flags: 5 })).toBeDefined()
-    // What the compiler prints where they are given: the rule, which `drive` and `rehearse` read too.
-    expectTypeOf<keyof NonNullable<FlagsOption<never>["flags"]>>()
-      .toEqualTypeOf<"a program is given flags only where its types name them">()
   })
 
   test("only a program without events starts: no parent would handle them", () => {
