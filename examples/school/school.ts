@@ -1,6 +1,5 @@
-// A school's records, a page at each address. The route is the program's own state, as in `routing`: it starts from
-// the address the page was opened at, a link followed pushes the new address, and back and forward are a
-// subscription. A page that loads what it shows is a child, there while the route names it, and started anew each
+// A school's records, a page at each address. The route is the program's own state: it starts from the address the
+// page was opened at, a link followed pushes the new address, and back and forward are a subscription. A page that loads what it shows is a child, there while the route names it, and started anew each
 // time it opens. A link inside a page, even two levels down, is the page's own message, and the event it raises
 // passes up to the program, which alone knows the address bar. So does a grade saved, which the header counts.
 import {

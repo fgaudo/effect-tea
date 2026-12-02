@@ -92,8 +92,10 @@ for itself, and how a check is built, in the engine and in the testing tools.
     microtask after each notice, and after each message its view's `dispatch` sends, whether it made a state or not
     (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser calls. The notices
     of one task are drawn once; a message a listener sends during a patch is drawn after it, in a microtask of its own;
-    a draw asked for before the bridge stops is not made after it. The check that asks one microtask for a task's
-    notices (`if (queued) return`) has no mutation: a second one draws the model drawn last, which patches nothing.
+    a draw asked for before the bridge stops is not made after it. A `thunk` that skipped its view keeps the listener
+    of its element (`listenerKept`), so that the element runs the handlers of the view drawn last. The check that asks
+    one microtask for a task's notices (`if (queued) return`) has no mutation: a second one draws the model drawn last,
+    which patches nothing.
   - No check holds an event that the program's own code dispatches before a draw (`element.click()`, `focus()`), whose
     handler runs on the view of before the notice: `bridges/browser.test.ts` shows it in real browsers.
 - **A dispatch is a function, and needs no services**: it applies its message on its caller's stack, and records what
@@ -272,6 +274,8 @@ which `run` begins once: a run begun inside a step is a form that no page shows.
 - What an entry owes (`owe`) is done in the `finally` alone, once `applying` is reset, and at once outside a step:
   the offer of the jobs first, then, in the order owed, the wake of what waits on `died`, the mark of an end, and the
   waits of `drive`. A thunk owed there that applies a message makes an outermost call of its own, before the next thunk.
+  That the offer comes first has no mutation: each offer takes all of `waiting`, first in, first out, and the queue
+  wakes the fiber of effects in a task of its own, so no thunk owed after it is seen to run before it.
 
 Three entries act at once instead:
 
@@ -296,8 +300,10 @@ Four actors enter the engine, each at six moments:
 - **At a yield of the scheduler**: between two operations of a fiber of the run or of a tool, where Effect's scheduler
   may run another fiber, or a task.
 - **In a job**: on the stack of the fiber of effects as it does a job (`perform`), where it starts a subscription or a
-  command, and where a tool is told (`released`, the `done` of a job that only tells). A message sent there is the
-  outermost call of its own, and its job is offered after the one under way.
+  command, and where a tool is told (`released`, the `done` of a job that only tells), and on the run's own fiber as
+  it does the jobs that waited for it, before any fiber of effects is there (`waited`): those of the first state, and
+  of the messages sent before `run`. A message sent there is the outermost call of its own, and its job is offered
+  after the one under way.
 - **In a callback of a step**: on the stack of an option, of a notice, or of a fiber that one of them wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
   what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own.

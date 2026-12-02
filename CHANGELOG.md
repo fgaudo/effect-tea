@@ -31,10 +31,12 @@ version, and everything else, features included, the patch version.
   `listening: (state) => state.ids.filter((id) => test(state, id))`, or a list of ids that the state keeps.
 - **Breaking**: `rehearse` of a program without flags takes no options, where it took `{}`.
   Upgrade: `rehearse(program, scenario, {})` becomes `rehearse(program, scenario)`.
+- **Breaking**: unspecified, and no longer promised: that `rehearse` lists in `pending` the commands of a message
+  applied as a defect of the program came.
+  Upgrade: a scenario reads `pending` before the defect, or not at all: the rehearsal fails with the defect.
 - A piece of `make` that the program's types do not name, as `update` with no `message`, and an option that a child
   does not take, as `there` in `child`, are refused as a property that does not exist: an editor no longer offers them.
-- `rehearse` and `simulate`: a defect stops the program at once, as it ends the run. A call waiting for a release fails
-  with the defect, and the commands of a message applied as the defect came may not be pending.
+- `rehearse`: a defect stops the program at once, as it ends the run, and a call waiting for a release fails with it.
 
 ### Fixed
 

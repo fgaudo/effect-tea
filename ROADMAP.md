@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None open.
+None open but step 132's.
 
 ## Leads
 
@@ -50,13 +50,80 @@ None open.
 
 ## Next, in order
 
-None open.
+Steps 132 to 134 are what the readings for 0.12.0 found and did not close. Once they are done, 0.12.0 is released
+(`release`, from its point 2), with the leads weighed first, if any.
 
-The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
-121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
-(`git log --grep "The promises read again for 0.11.0"`). The next readings start from those two commits, and are due
-before the release that follows 0.11.0: 0.12.0, since step 128 broke a promise of `rehearse`, step 130 the `listening`
-of `childById`, and step 131 the options of `rehearse` for a program without flags.
+### 132. A `hear` in a fiber the scenario did not join ends as the rehearsal ends
+
+Opus 5.5, `high` (`change-engine`). Depends on nothing.
+
+The review of the premises of the testing tools found it: in a fiber the scenario forked and did not join, a `hear`
+whose start has not begun waits for `starting.begun` (`src/testing/rehearse.ts`, in `hear`), and only the job that
+begins the start completes it. Where that job waits for a release that only the end gives, nothing ends the `hear`
+once the rehearsal has returned: `halted` tells the waits on `told`, and the last step of `play` every `hearNext`,
+but not this wait. It breaks "a call never waits for what only the end gives" (`docs/invariants.md`), in the cell of
+the scenario of a testing tool during the end, and the doc comment of `Rehearsal`: "what it asks for once the
+rehearsal has ended is interrupted". The test is in `src/testing/rehearse.test.ts`, `test.failing`: "a hear still
+waiting for its start to begin in a fiber the scenario did not join ends as the rehearsal ends". The reviewer's lead
+for a fix: `hear` waits for `stage.afterJobs(() => undefined)` instead of `begun`, a job that only tells and that
+`halted` already cuts, and `Start.begun` goes. The same wait is met, the reviewer notes, where the end comes before the
+fiber of effects takes the job: the fix covers both.
+
+The same comment of `Rehearsal` says that what a detached fiber asks for once the rehearsal has ended is interrupted,
+where after a defect such a call fails with the defect (`cutting` in `stage.ts`, as `failedOr` did in 0.11.0): the
+sentence is set to the code, or the case made unspecified, with a test of a detached call after a defect.
+
+Done when: the mark is gone and the test passes; the rule of fixes of `docs/premises.md` is kept (the cell named, the
+generator or contract row that would have found it, the places checked); the checks of `change-engine` pass.
+
+### 133. The tests of what a defect stops in `rehearse`
+
+Opus 5.5, `high`. Depends on step 132, which changes the same waits.
+
+The reading of the promises found two parts of the comment of `Rehearsal` that no test holds:
+
+- "A defect of the program stops the program at once, as it ends the run" (and `hearNext`: "a defect of the program"
+  interrupts the subscription). Every test would pass if, at a defect, only the fiber of effects were stopped and the
+  subscriptions and commands under way were interrupted once the scenario returned. The test: after a `send` that
+  dies, the scenario awaits a `Deferred` that only the release of a subscription started by `hearNext` completes
+  (and one for a command under way, through a forked `run`), then returns; the rehearsal fails with the defect.
+- "and so does a call that was waiting: … any of them for what its message stops to release" holds for `send` alone
+  (`rehearse.test.ts`, "a defect cuts the job of a step applied before it…"). The test: the same program with the call
+  that waits on the release being a `run` whose answer drops the key, then a `hearNext` whose message does.
+
+Each test is seen to fail once, with the code changed so that its sentence is false.
+
+Done when: both tests are in, seen to fail as said, and the checks pass.
+
+### 134. `school` keeps the rules of the guide
+
+Opus 5.5, `medium` (`add-example`). Depends on nothing.
+
+The reading of the examples found `school` (new in 0.12.0) breaking rules and advice of the guide:
+
+- The header's count of saved grades misses a grade whose page was left while it saved: the Course child is dropped,
+  the save ends in `Records`, and its `SaveSucceeded` is rejected, so no `GradeSaved` comes. A count that must outlive
+  a command belongs in a service, or the model says what it counts ("Commands", "Rules"). `index.html` promises that a
+  grade saved two levels down reaches the header.
+- `school.test.ts` lists ten states "in place of an arbitrary" ("Testing", rule 1: an arbitrary), never checks
+  `subscriptions` over its states (rule 2), has no test of its own for `ScoreTyped`, `SaveFailed`, the `RetryClicked`
+  of course and student, `SubmissionsLoaded`, the `LoadFailed` of course and student, `GradesLoaded`, and the student
+  page's `LinkFollowed` (rule 3; and two tests that assert a part only), tests one defect of seven (rule 4), and fills
+  one fixed text, `"55"`, where the rule of a held message draws its value.
+- `school/view.ts` decides "No grades yet" from the data ("Let the view draw, makeModel decide").
+- `student.ts` works out the linked courses from the grades in `update` and in `makeModel` apart ("Decide a condition
+  once"); `route.ts` exports `linkTo`, which builds a message ("Export `Message` as a type only"): fixed, or the
+  comment says why the advice does not hold.
+- `list.test.ts` has no test of a `Stopped` accepted.
+- "A child that must wait for its parent" (`events-and-external-messages.md`) says the child's `update` still takes the
+  answers of its commands; its example is now `list`, whose stopwatch has no command: the Advice cites an example that
+  shows it, or says it of what `list` shows.
+
+Done when: each item is fixed, or the rule it breaks is changed first (`add-example`), and the checks pass.
+
+The readings for 0.12.0 are done over all that came after commits `9534de9` (the premises) and `6ec06c8` (the
+promises), in the commit "The readings for 0.12.0" (`git log --grep "The readings for 0.12.0"`). The next readings
+start from it, and are due before the release that follows 0.12.0, where it breaks a promise.
 
 ## For the owner
 

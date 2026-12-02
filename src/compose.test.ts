@@ -2879,6 +2879,9 @@ describe("flags", () => {
     expect(childById(ticker, { flags: (): ReadonlyArray<readonly [number, number]> => [[1, 1]] })).toBeDefined()
     // @ts-expect-error: nor where it may not be there.
     expect(childWhen(ticker, { there: () => true, flags: () => 1 })).toBeDefined()
+    const ids = (): ReadonlyArray<number> => [1]
+    // @ts-expect-error: by id, beside its ids too.
+    expect(childById(ticker, { ids, flags: (): ReadonlyArray<readonly [number, number]> => [[1, 1]] })).toBeDefined()
   })
 
   test("a child with flags is declared with them", () => {
@@ -3013,6 +3016,27 @@ describe("flags", () => {
     expect(make({ init, listen: () => ticks, makeModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
     expect(parent.make({ init, listen: () => ticks, makeModel })).toBeDefined()
+  })
+
+  test("what a parent's children bring names none of its own pieces", () => {
+    const busy = program<{ state: Ticks; message: "Tick"; command: "Go"; external: "Stop"; output: number }>().make({
+      init: { state: noTicks },
+      update: () => (state) => ({ state }),
+      external: () => (state) => ({ state }),
+      output: (state) => state.ticks,
+      runCommand: () => Effect.never,
+      makeModel: (state) => state.ticks
+    })
+    const parent = program<{ state: Ticks }>().withChildren({ Busy: child(busy) })
+    const init = { state: noTicks }
+    const makeModel = (state: Ticks) => state.ticks
+    expect(parent.make({ init, makeModel })).toBeDefined()
+    // @ts-expect-error: the child's commands are no commands of the parent.
+    expect(parent.make({ init, runCommand: () => Effect.never, makeModel })).toBeDefined()
+    // @ts-expect-error: nor its external messages.
+    expect(parent.make({ init, external: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    // @ts-expect-error: nor its output.
+    expect(parent.make({ init, output: (state: Ticks) => state.ticks, makeModel })).toBeDefined()
   })
 
   test("the options of a child declared in the call of withChildren take the parent's state, without annotations", () => {
@@ -3455,6 +3479,8 @@ describe("what the types reject", () => {
     childById(silent, { ids, tell: () => LOCKED })
     // @ts-expect-error: alone.
     child(silent, { tell: () => LOCKED })
+    // @ts-expect-error: there in some states.
+    childWhen(silent, { there: () => true, tell: () => LOCKED })
     expect(taken).toHaveLength(10)
   })
 
@@ -4320,11 +4346,12 @@ describe("a child's subscriptions in a run", () => {
     expect({ bumps: app.model(), starts }).toEqual({ bumps: 3, starts: 1 })
   })
 
-  // Each message carries its id made anew, a new array or object: only `Equal` finds the child, and its key, again.
+  // Each message carries its id made anew, a new array or object, and so does `listening` at each state: only `Equal`
+  // finds the child, and its key, again.
   // The messages are sent once both rows listen, so that a key not found again would start a row's subscription over.
   // The command of each row's second bump is the witness, as above: the second that runs was started once the last
   // job was done.
-  test("a child by id keeps its subscription running from one state to the next, its id a tuple or a struct made anew", async () => {
+  test("a child by id keeps its subscription running from one state to the next, its id a tuple or a struct made anew, in ids and in listening", async () => {
     let starts = 0
     let noted = 0
     const listening = Deferred.makeUnsafe<void>()
@@ -4351,8 +4378,14 @@ describe("a child's subscriptions in a run", () => {
     type Store = Readonly<{ pairs: ReadonlyArray<Pair>; shelves: ReadonlyArray<Shelf> }>
     const { withChildren } = program<{ state: Store }>()
     const store = withChildren({
-      Pairs: childById(bumping, { ids: (state) => state.pairs }),
-      Shelves: childById(bumping, { ids: (state) => state.shelves })
+      Pairs: childById(bumping, {
+        ids: (state) => state.pairs,
+        listening: (state) => state.pairs.map(([name, rank]) => [name, rank] as const)
+      }),
+      Shelves: childById(bumping, {
+        ids: (state) => state.shelves,
+        listening: (state) => state.shelves.map(({ shelf }) => ({ shelf }))
+      })
     }).make({
       init: { state: { pairs: [["milk", 1]], shelves: [{ shelf: "top" }] } },
       makeModel: (_, children) => [children.Pairs(["milk", 1]), children.Shelves({ shelf: "top" })]

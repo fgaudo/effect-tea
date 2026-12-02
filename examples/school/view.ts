@@ -1,5 +1,5 @@
 // Each link is a real one, with its address: the browser opens it in a tab of its own, as it does any link, and a
-// plain click is the program's, as in `routing`. Each page is drawn through a dispatch of its own, and each piece of
+// plain click is the program's. Each page is drawn through a dispatch of its own, and each piece of
 // work through one by its student, so snabbdom's `thunk` draws again only what changed.
 import { type Dispatch, forwardTo } from "@fgaudo/effect-tea"
 import type { View } from "@fgaudo/effect-tea/snabbdom"

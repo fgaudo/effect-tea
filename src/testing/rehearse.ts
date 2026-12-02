@@ -74,7 +74,8 @@ export type Rehearsal<
   readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>
   /**
    * The commands `update` started that have not run yet, oldest first. A step's commands are pending once what it
-   * stops has released what it held.
+   * stops has released what it held, but where its message was applied as a defect of the program came: those may not
+   * be.
    *
    * @see The guide, "Testing tools".
    */

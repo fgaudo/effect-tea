@@ -170,6 +170,8 @@ describe("rehearse", () => {
     expect(() => rehearse(seeded, () => Effect.void, {})).toBeDefined()
     // @ts-expect-error: and an editor without flags starts without them.
     expect(() => rehearse({ ...seeded, init: from }, () => Effect.void, { flags: "eggs" })).toBeDefined()
+    // @ts-expect-error: and takes no options at all.
+    expect(() => rehearse({ ...seeded, init: from }, () => Effect.void, {})).toBeDefined()
     // @ts-expect-error: it starts from its init, given its flags.
     expect(() => rehearse(seeded, () => Effect.void, { flags: "eggs", from })).toBeDefined()
   })
@@ -1544,8 +1546,8 @@ describe("rehearse, under fibers of the test's and of whoever runs it", () => {
     expect(diesOfRelease(exit)).toBe(true)
   })
 
-  // The scenario returns while the job waits for the release, and the key has already left the state: the fiber of
-  // effects finishes the job, and the rehearsal returns once the release has ended.
+  // The scenario returns while the job waits for the release, and the key has already left the state: the end stops
+  // the program at once, and the rehearsal returns once the release has ended.
   test("it returns once a release under way when the scenario returns has ended, its key already gone", async () => {
     let released = false
     await Effect.runPromise(Effect.gen(function*() {
@@ -1730,6 +1732,43 @@ describe("rehearse, while a fiber of the test's waits for what nothing will send
     expect(Opt.isSome(outcome) && Exit.isFailure(outcome.value) && String(Cause.squash(outcome.value.cause))).toContain(
       "The subscription under k was stopped while hearNext waited for its message"
     )
+  })
+
+  // Found by the review of the premises of the testing tools of 2 December 2026. `Close` takes `k` away and brings
+  // `late`: its job waits for the release of `k`, which waits for that of `other`, which only the end gives, so the job
+  // never begins `late`. A `hear` on `late` waits for its start to begin, a job that the end will not do: the end
+  // tells the calls that wait for a job (`halted`) and every `hearNext` (`calls`), and this one too should end.
+  test.failing("a hear still waiting for its start to begin in a fiber the scenario did not join ends as the rehearsal ends", async () => {
+    type Late = Readonly<{ open: boolean; ticks: number }>
+    const outcome = await Effect.runPromise(Effect.gen(function*() {
+      const released = yield* Deferred.make<void>()
+      const late: Program<{ state: Late; model: Late; message: "Tick" | "Close"; key: "k" | "other" | "late" }> = {
+        init: { state: { open: true, ticks: 0 } },
+        update: (message) => (state) =>
+          message === "Close" ? { state: { ...state, open: false } } : { state: { ...state, ticks: state.ticks + 1 } },
+        subscriptions: ({ open }) => [open ? "k" as const : "late" as const, "other" as const],
+        listen: (key) =>
+          key === "late"
+            ? Channel.never
+            : Channel.succeed<"Tick">("Tick").pipe(
+              Channel.concatWith(() => Channel.never),
+              Channel.ensuring(key === "k" ? Deferred.await(released) : Deferred.succeed(released, undefined))
+            ),
+        makeModel: (state) => state
+      }
+      const call = yield* rehearse(
+        late,
+        Effect.fnUntraced(function*(rehearsal) {
+          yield* rehearsal.hearNext((key) => key === "k")
+          yield* rehearsal.hearNext((key) => key === "other")
+          yield* Effect.forkChild(Effect.exit(rehearsal.send(() => Opt.some("Close" as const))))
+          while ((yield* rehearsal.state).open) yield* Effect.yieldNow
+          return yield* Effect.forkDetach(rehearsal.hear((key) => key === "late", "Tick"), { startImmediately: true })
+        })
+      )
+      return yield* Effect.timeoutOption(Fiber.await(call), "1 second")
+    }))
+    expect(Opt.isSome(outcome) && Exit.isFailure(outcome.value)).toBe(true)
   })
 })
 
