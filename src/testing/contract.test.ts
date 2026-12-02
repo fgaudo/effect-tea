@@ -2117,11 +2117,284 @@ describe("an end that comes while the job that stops a key waits for a release t
   }
 })
 
+// Found by the review of the premises for 0.12.0: a `hear` in a fiber the scenario did not join waited for its start
+// to begin on a `Deferred` that the end did not know, and never ended. The end cut the waits of a call by enumeration,
+// and nothing could say that one was missing; now each is a `Wait` of the stage, which the end cuts. The cell is the
+// scenario of a testing tool during the end (`docs/invariants.md`, "Who may act, and when"): each call, made where
+// what it waits for is held, in a fiber that the scenario joins or detaches, crossed with what brings the end. `Close`
+// takes `k` away, and its job waits for the release of `k`, which waits for that of `other`, which only the end gives:
+// a job held in a release, and the jobs after it, which the fiber of effects never takes. The oracle: `rehearse` ends,
+// and no fiber is left once every task has run. And a detached call ends as the comment of `Rehearsal` says: with the
+// defect where the program died, and interrupted otherwise.
+describe("a call left waiting as the rehearsal ends, by call, fiber, end and place of its job", () => {
+  type Door = Readonly<{ open: boolean; later: boolean; boom: boolean; ticks: number }>
+  type Knock = "Tick" | "Close" | "Later" | "Boom" | "Work" | "Shut" | "Hang"
+  type Labour = "Work" | "Shut" | "Hang"
+  type Signals = Readonly<{
+    holding: Deferred.Deferred<void>
+    released: Deferred.Deferred<void>
+    gate: Deferred.Deferred<void>
+    hanging: Deferred.Deferred<void>
+    ready: Deferred.Deferred<void>
+  }>
+  const signals = Effect.all({
+    holding: Deferred.make<void>(),
+    released: Deferred.make<void>(),
+    gate: Deferred.make<void>(),
+    hanging: Deferred.make<void>(),
+    ready: Deferred.make<void>()
+  })
+  // A message named as a command starts it: `Work` answers `Tick`, `Shut` answers `Close`, and `Hang` never answers.
+  // `late` comes as `k` goes, `later` with `Later`, and `gated` sends once `gate` opens. `Boom` makes a model that dies.
+  const door = ({ gate, hanging, holding, released }: Signals): Program<{
+    state: Door
+    model: Door
+    message: Knock
+    command: Labour
+    key: "k" | "late" | "later" | "other" | "gated"
+  }> => ({
+    init: { state: { open: true, later: false, boom: false, ticks: 0 } },
+    update: (message) => (state) => {
+      switch (message) {
+        case "Tick":
+          return { state: { ...state, ticks: state.ticks + 1 } }
+        case "Close":
+          return { state: { ...state, open: false } }
+        case "Later":
+          return { state: { ...state, later: true } }
+        case "Boom":
+          return { state: { ...state, boom: true } }
+        default:
+          return { state, commands: [message] }
+      }
+    },
+    runCommand: (command) =>
+      command === "Work"
+        ? Effect.succeedSome<Knock>("Tick")
+        : command === "Shut"
+        ? Effect.succeedSome<Knock>("Close")
+        : Effect.andThen(Deferred.succeed(hanging, undefined), Effect.never),
+    subscriptions: ({ later, open }) => [
+      open ? "k" as const : "late" as const,
+      "other" as const,
+      "gated" as const,
+      ...(later ? ["later" as const] : [])
+    ],
+    listen: (key) => {
+      switch (key) {
+        case "k":
+          return Channel.succeed<Knock>("Tick").pipe(
+            Channel.concatWith(() => Channel.never),
+            Channel.ensuring(Effect.andThen(Deferred.succeed(holding, undefined), Deferred.await(released)))
+          )
+        case "other":
+          return Channel.succeed<Knock>("Tick").pipe(
+            Channel.concatWith(() => Channel.never),
+            Channel.ensuring(Deferred.succeed(released, undefined))
+          )
+        case "gated":
+          return Channel.unwrap(Effect.as(Deferred.await(gate), Channel.succeed<Knock>("Tick"))).pipe(
+            Channel.concatWith(() => Channel.never)
+          )
+        default:
+          return Channel.never
+      }
+    },
+    makeModel: (state) => {
+      if (state.boom) throw new Error("A model that dies")
+      return state
+    }
+  })
+  type Door$ = Rehearsal<Door, Door, Knock, Labour>
+  const until = (rehearsal: Door$, done: (state: Door) => boolean): Effect.Effect<void> =>
+    Effect.flatMap(
+      rehearsal.state,
+      (state) => done(state) ? Effect.void : Effect.andThen(Effect.yieldNow, until(rehearsal, done))
+    )
+  // Where the call stands to the job that `Close` holds: it holds it itself, it is made once it is held, or it is
+  // made before, its own job done (a `send` that returns says so), and the job held after it.
+  type Order = "holds it" | "after it" | "before it"
+  type Case = Readonly<{
+    // What the scenario does first, after the subscriptions under `k` and `other` run.
+    before?: (rehearsal: Door$) => Effect.Effect<void>
+    order: Order
+    call: (rehearsal: Door$) => Effect.Effect<unknown>
+    // What the scenario waits for once the job is held and the call made, until the call waits.
+    placed?: (rehearsal: Door$, given: Signals) => Effect.Effect<void>
+  }>
+  const sending = (message: Knock) => (rehearsal: Door$) => rehearsal.send(() => Opt.some(message))
+  const cases: ReadonlyArray<readonly [string, Case]> = [
+    ["a send whose own job a release holds", { order: "holds it", call: sending("Close") }],
+    ["a send whose job waits behind one a release holds", { order: "after it", call: sending("Tick") }],
+    ["a run whose command is under way", {
+      before: sending("Hang"),
+      order: "after it",
+      call: (rehearsal) => rehearsal.run((command) => command === "Hang"),
+      placed: (_, { hanging }) => Deferred.await(hanging)
+    }],
+    ["a run whose answer's job a release holds", {
+      before: sending("Shut"),
+      order: "holds it",
+      call: (rehearsal) => rehearsal.run((command) => command === "Shut")
+    }],
+    ["a run whose answer's job waits behind one a release holds", {
+      before: sending("Work"),
+      order: "after it",
+      call: (rehearsal) => rehearsal.run((command) => command === "Work")
+    }],
+    ["a runAll whose answer's job waits behind one a release holds", {
+      before: sending("Work"),
+      order: "after it",
+      call: (rehearsal) => rehearsal.runAll
+    }],
+    ["a hear on a start that the job a release holds begins", {
+      order: "after it",
+      call: (rehearsal) => rehearsal.hear((key) => key === "late", "Tick")
+    }],
+    ["a hear on a start that a job behind one a release holds begins", {
+      order: "after it",
+      call: (rehearsal) =>
+        Effect.andThen(
+          Effect.forkChild(sending("Later")(rehearsal), { startImmediately: true }),
+          rehearsal.hear((key) => key === "later", "Tick")
+        )
+    }],
+    ["a hearNext whose job waits behind one a release holds", {
+      order: "after it",
+      call: (rehearsal) => rehearsal.hearNext((key) => key === "other")
+    }],
+    ["a hearNext waiting for its message", {
+      order: "before it",
+      call: (rehearsal) => rehearsal.hearNext((key) => key === "gated")
+    }],
+    ["a hearNext whose message's job waits behind one a release holds", {
+      order: "before it",
+      call: (rehearsal) => rehearsal.hearNext((key) => key === "gated"),
+      placed: (rehearsal, { gate }) =>
+        Effect.flatMap(
+          rehearsal.state,
+          ({ ticks }) =>
+            Effect.andThen(Deferred.succeed(gate, undefined), until(rehearsal, (state) => state.ticks > ticks))
+        )
+    }]
+  ]
+  type Fibered = "joined" | "detached"
+  type Ending = "the scenario returns" | "the scenario fails" | "the scenario is interrupted" | "a defect"
+  // Each row runs where Effect's scheduler is stepped by hand: every task, until none is left. A rehearsal that never
+  // ends, or a fiber that waits for ever, is then still running, with no clock to wait for.
+  const row = ({ before, call, order, placed }: Case, fibered: Fibered, ending: Ending) => {
+    let live = 0
+    const metrics: Metric.FiberRuntimeMetricsService = {
+      recordFiberStart: () => {
+        live += 1
+      },
+      recordFiberEnd: () => {
+        live -= 1
+      }
+    }
+    let made: Fiber.Fiber<unknown, unknown> | undefined
+    const tasks: Array<() => void> = []
+    const scheduler = new Scheduler.MixedScheduler("async", (task) => (tasks.push(task), () => undefined))
+    const ends = (rehearsal: Door$, given: Signals) => {
+      switch (ending) {
+        case "the scenario returns":
+          return Effect.void
+        case "the scenario fails":
+          return Effect.fail("the scenario failed")
+        case "the scenario is interrupted":
+          return Deferred.succeed(given.ready, undefined)
+        case "a defect":
+          return Effect.asVoid(Effect.exit(sending("Boom")(rehearsal)))
+      }
+    }
+    const scenario = (given: Signals) =>
+      Effect.fnUntraced(function*(rehearsal: Door$) {
+        yield* rehearsal.hearNext((key) => key === "k")
+        yield* rehearsal.hearNext((key) => key === "other")
+        if (before !== undefined) yield* before(rehearsal)
+        const hold = Effect.andThen(
+          Effect.forkChild(Effect.exit(sending("Close")(rehearsal))),
+          Deferred.await(given.holding)
+        )
+        const fork = Effect.suspend(() => {
+          const effect = call(rehearsal)
+          return fibered === "joined"
+            ? Effect.forkChild(effect, { startImmediately: true })
+            : Effect.forkDetach(effect, { startImmediately: true })
+        }).pipe(Effect.tap((fiber) => Effect.sync(() => void (made = fiber))))
+        if (order === "after it") yield* hold
+        const fiber = yield* fork
+        if (order === "before it") {
+          yield* sending("Tick")(rehearsal)
+          yield* hold
+        }
+        if (order === "holds it") yield* Deferred.await(given.holding)
+        if (placed !== undefined) yield* placed(rehearsal, given)
+        if (fibered === "detached") {
+          yield* ends(rehearsal, given)
+          if (ending === "the scenario is interrupted") return yield* Effect.never
+          return
+        }
+        yield* Effect.forkChild(ends(rehearsal, given))
+        yield* Fiber.join(fiber)
+      })
+    const outer = Effect.gen(function*() {
+      const given = yield* signals
+      const rehearsing = yield* Effect.forkChild(rehearse(door(given), scenario(given)))
+      if (ending === "the scenario is interrupted") {
+        yield* Deferred.await(given.ready)
+        yield* Fiber.interrupt(rehearsing)
+      }
+      yield* Fiber.await(rehearsing)
+    })
+    const root = Effect.runFork(outer.pipe(Effect.provideService(Metric.FiberRuntimeMetrics, metrics)), { scheduler })
+    let ran = 0
+    while (tasks.length > 0 && ran < 1_000_000) {
+      tasks.shift()?.()
+      ran += 1
+    }
+    const callExit = made?.pollUnsafe()
+    const call$ = made === undefined
+      ? "never made"
+      : callExit === undefined
+      ? "still running"
+      : Exit.isSuccess(callExit)
+      ? "returned"
+      : Cause.hasInterruptsOnly(callExit.cause)
+      ? "interrupted"
+      : (() => {
+        const failure = Cause.squash(callExit.cause)
+        return failure instanceof ProgramDefect
+          ? failure.where
+          : String(failure)
+      })()
+    return { ended: root.pollUnsafe() !== undefined, left: live, call: call$ }
+  }
+  for (const [name, each] of cases) {
+    for (const fibered of ["joined", "detached"] as const) {
+      // A scenario that joins the call returns or fails only once the call has ended, which waits for the end.
+      const endings: ReadonlyArray<Ending> = fibered === "joined"
+        ? ["the scenario is interrupted", "a defect"]
+        : ["the scenario returns", "the scenario fails", "the scenario is interrupted", "a defect"]
+      for (const ending of endings) {
+        test(`${name}, ${fibered}, as ${ending}: rehearse ends, and no fiber is left`, () => {
+          const { call, ended, left } = row(each, fibered, ending)
+          expect({ ended, left }).toEqual({ ended: true, left: 0 })
+          if (fibered === "detached") {
+            expect(call).toBe(ending === "a defect" ? "render" : "interrupted")
+          }
+        })
+      }
+    }
+  }
+})
+
 // Found as suspects by the review of the premises of the testing tools of 26 November 2026. `Swap` stops `a`, whose
 // release waits for `gate`, and starts `b` and `c`, with `Cmd`; `b` sends `Heard` as it starts, which drops `c` and
 // starts `Reply`. While the release holds the job of `Swap`, `hear` on `b` waits for the start of `b`, which that job
-// begins: the call then applies `Heard` on the stack of the fiber of effects, in the middle of the job, before `c`
-// starts and before `Cmd` is owed. `Boom`, a command of `init` where a test gives it, dies once `boom` is done.
+// begins: the call once went on as the start began, on the stack of the fiber of effects, in the middle of the job,
+// before `c` started and before `Cmd` was owed, and now waits for a job that only tells, after that one. `Boom`, a
+// command of `init` where a test gives it, dies once `boom` is done.
 describe("a message heard while the job of its own start is under way", () => {
   // `simulate` runs no subscription.
   type Job = Readonly<{ a: boolean; b: boolean; c: boolean; applied: ReadonlyArray<"Swap" | "Heard"> }>

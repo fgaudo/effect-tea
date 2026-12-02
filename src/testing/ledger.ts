@@ -68,9 +68,8 @@ export type Hearing<S, W, M> =
  * forgotten as its key goes, though its fiber still begins; and the calls that waited on a start whose key went away,
  * to tell once its fiber has released what it held. The calls of `hearNext` whose job has not made
  * them wait on a start yet, each with the start it looked up: one that leaves before is no longer among them, and its
- * job makes it wait on nothing. And every call of `hearNext` from the thunk that looks its key up until it ends,
- * whatever its job has made of it: the end of the rehearsal tells them all, those a step it interrupted took out of
- * their start included.
+ * job makes it wait on nothing. The end of the rehearsal tells none of them: it cuts what each call waits on
+ * (`Stage.Wait`), whatever the ledger still says of it.
  */
 export type Ledger<Command, P, S, W, M> = Readonly<{
   pending: Pending<Command, P>
@@ -81,7 +80,6 @@ export type Ledger<Command, P, S, W, M> = Readonly<{
   starting: ReadonlyMap<Generation, S>
   stopped: ReadonlyMap<Generation, ReadonlyArray<W>>
   asking: ReadonlyMap<W, Generation>
-  calls: ReadonlySet<W>
 }>
 
 export const start = <Command, P, S, W, M>(): Ledger<Command, P, S, W, M> => ({
@@ -92,8 +90,7 @@ export const start = <Command, P, S, W, M>(): Ledger<Command, P, S, W, M> => ({
   hearings: new Map(),
   starting: new Map(),
   stopped: new Map(),
-  asking: new Map(),
-  calls: new Set()
+  asking: new Map()
 })
 
 /** The ledger with commands whose fiber the engine has started, after those pending. */
@@ -274,7 +271,7 @@ export const script = <Command, P, S, W, M>(
 
 /**
  * The ledger with `call`, a call of `hearNext` that found its key under the start `generation`, among those its job
- * has not made wait yet, and among its calls until it leaves.
+ * has not made wait yet.
  */
 export const enter = <Command, P, S, W, M>(
   ledger: Ledger<Command, P, S, W, M>,
@@ -282,8 +279,7 @@ export const enter = <Command, P, S, W, M>(
   generation: Generation
 ): Ledger<Command, P, S, W, M> => ({
   ...ledger,
-  asking: new Map([...ledger.asking, [call, generation]]),
-  calls: new Set([...ledger.calls, call])
+  asking: new Map([...ledger.asking, [call, generation]])
 })
 
 /**
@@ -413,7 +409,7 @@ export const hear = <Command, P, S, W, M>(
 
 /**
  * The call `call` of `hearNext` has ended, having heard a message or not: it is no longer asking, nor waiting on a
- * start, nor among the calls, and what it asked for is the next call's.
+ * start, and what it asked for is the next call's.
  */
 export const leave = <Command, P, S, W, M>(
   ledger: Ledger<Command, P, S, W, M>,
@@ -421,13 +417,11 @@ export const leave = <Command, P, S, W, M>(
 ): Ledger<Command, P, S, W, M> => {
   const asking = new Map(ledger.asking)
   asking.delete(call)
-  const calls = new Set(ledger.calls)
-  calls.delete(call)
   const hearings = new Map(ledger.hearings)
   for (const [generation, hearing] of hearings) {
     if (hearing._tag === "Opened" && hearing.waiting.includes(call)) {
       hearings.set(generation, { ...hearing, waiting: hearing.waiting.filter((each) => each !== call) })
     }
   }
-  return { ...ledger, asking, calls, hearings }
+  return { ...ledger, asking, hearings }
 }

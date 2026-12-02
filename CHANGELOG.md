@@ -22,6 +22,10 @@ version, and everything else, features included, the patch version.
   what a message had still to do where the scenario did not wait for the call that sent it.
   Upgrade: a scenario joins a call that it forked before it returns, where the test reads what the call's message
   releases.
+- **Breaking**: a `hearNext` of `rehearse` still waiting for its message as the rehearsal ends, in a fiber that outlives
+  the scenario, is interrupted, as every call left waiting is, where it failed with "was stopped while hearNext waited
+  for its message". It fails so where its key went away, once the subscription has released what it held.
+  Upgrade: nothing, since that failure reached no test; a scenario that reads how the call ends joins it.
 - **Breaking**: the `listening` of `childById` lists the ids of the children that listen, among those that are there,
   and takes no id: `(state) => Iterable<Id>`. Its options compile in any order, where a `listening` that took the id
   was written after `ids` or `flags`. An id that it lists and that is not there, or that it lists twice, is no defect.
@@ -42,6 +46,9 @@ version, and everything else, features included, the patch version.
 
 - `rehearse` never ended where a message took a key away while its release waited for what only the end of a run stops,
   as the release of a command under way. It ends as the run ends, and fails with a defect there too.
+- `rehearse`: a `hear` in a fiber that the scenario did not join, on a key whose subscription had not started, never
+  ended where the rehearsal ended first. It ends as any call left waiting does: with the defect, where the program
+  died, and interrupted otherwise, as the comment of `Rehearsal` now says of a detached fiber.
 - `drawInto`: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
 
 ## 0.11.0 (2026-11-28)

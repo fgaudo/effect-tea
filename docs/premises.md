@@ -208,9 +208,9 @@ moment, of the table of [`invariants.md`](invariants.md), "Who may act, and when
 the generator that the search lacked for that cell, or the row of `src/testing/contract.test.ts`, checked by the
 property of a step, and not only the test of its sequence. An actor or a moment that the table lacks is added to it,
 with every cell it opens. The fix then looks for the same entry in every place of the engine, of the tools and of the
-bridges that ends a run, applies a message or releases what a fiber holds, and leaves a test at each place it can
-reach. Two kinds of bug are of no cell, and are fixed by their form: a cost in memory or in time that grows with the
-messages, and a tool that does otherwise than what it imitates.
+bridges that ends a run, applies a message, releases what a fiber holds, or waits for what a job or a fiber gives, and
+leaves a test at each place it can reach. Two kinds of bug are of no cell, and are fixed by their form: a cost in memory
+or in time that grows with the messages, and a tool that does otherwise than what it imitates.
 
 ## Premises that no test reaches yet
 

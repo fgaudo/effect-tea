@@ -5,10 +5,11 @@
 // through the handle the run makes, with the fibers of its starts, and `simulate` with starts that run nothing
 // (`docs/records/tools-on-the-engine.md`). The engine ends as it ends in the run (`Engine.run`): at a death, at once,
 // and where the stage interrupts its run, once the scenario has ended. A call of a tool waits in one way, given here:
-// raced with a death until its message is applied (`waiting`, `afterJobs`, a `run` until its command answers), and
-// then for the job of that message, or for the end of the engine that cuts the job (what `apply` and `dispatch`
-// return, and a `run` once its command answers): it then fails with the defects, where the engine died, and is
-// interrupted otherwise. The lint holds the tools to it: they await no `Deferred` themselves.
+// on a `Wait`, which the stage makes and the end cuts where nothing has told it (`halted`), never on a `Deferred` of
+// its own. Cut, it fails with the defects, where the engine died, and is interrupted otherwise: so a death fails every
+// call that waits once the end has stopped the fiber of effects, and a `run` that waits for its command's fiber as soon
+// as it comes, since the end waits for that fiber's release. The lint holds the tools to it: they await no `Deferred`
+// themselves.
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
@@ -34,9 +35,22 @@ type Given<Message, R> = Readonly<{
   answer: Deferred.Deferred<Effect.Effect<void>>
 }>
 
+/**
+ * What a call waits on: told once, by `tell`, or by the end of the engine, which cuts every wait still untold
+ * (`halted`), with the defects, where the engine died, and an interruption otherwise. A death ends the engine at once,
+ * so a call that waits fails with the defect once the end has stopped the fiber of effects, whatever the job under way
+ * waits for.
+ */
+export type Wait<A> = Readonly<{
+  /** Tells the wait, where nothing has: the first that tells it, the end included, is kept. */
+  tell: (exit: Exit.Exit<A>) => void
+  /** What the call waits for: what the wait was told. */
+  told: Effect.Effect<A>
+}>
+
 /** The fiber the engine started for a command, once it has begun, and what a `run` gives it. */
 export type Parked<Message, R> = Readonly<{
-  fiber: Deferred.Deferred<Fiber.Fiber<void>>
+  fiber: Wait<Fiber.Fiber<void>>
   given: Deferred.Deferred<Given<Message, R>>
 }>
 
@@ -104,10 +118,10 @@ export interface Stage<State, Message, Command, Event, CommandServices, Key, S, 
    */
   readonly decided: () => ReadonlyArray<Command>
   /**
-   * How a call waits before its message is applied, for a start, a subscription's message or a command: raced with a
-   * death, whichever fiber dies, as the run dies at once, since what it waits for would come in a run that died.
+   * A wait of a call's, made in a thunk. Once the end has cut the others, it is cut as it is made. What tells it
+   * removes it from those the end cuts, and a wait that nothing will tell is told by the call that leaves it.
    */
-  readonly waiting: <A>(deferred: Deferred.Deferred<A>) => Effect.Effect<A>
+  readonly wait: <A>() => Wait<A>
   /**
    * Runs `decide` in one thunk with the check of the end: once the end is marked, `decide` is not called, and what is
    * asked is `refused`, called in that thunk. For what a fiber of the engine asks, a command's answer or a
@@ -125,7 +139,7 @@ export interface Stage<State, Message, Command, Event, CommandServices, Key, S, 
   readonly call: <A, E, R>(decide: () => Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
   /**
    * Offers, at once, a job that only tells, after every job offered so far: `then`, then its completion, which the
-   * effect returned waits for, as a call waits before its message is applied (`waiting`).
+   * effect returned waits for (`Wait`).
    */
   readonly afterJobs: (then: () => void) => Effect.Effect<void>
   /**
@@ -153,11 +167,10 @@ export interface Stage<State, Message, Command, Event, CommandServices, Key, S, 
   /**
    * Runs the engine in a fiber of its own, plays `scenario` once the effects of the first state have started, and
    * stops that run as the scenario ends: what the scenario ended with, or the defects first, with the ledger as the
-   * scenario ended. `last` is done once the engine has ended, its fibers stopped, at a death too.
+   * scenario ended.
    */
   readonly play: <A, E, R>(
-    scenario: Effect.Effect<A, E, R>,
-    last?: () => Effect.Effect<void>
+    scenario: Effect.Effect<A, E, R>
   ) => Effect.Effect<readonly [A, StageLedger<Message, Command, CommandServices, S, W>], E, R>
 }
 
@@ -185,7 +198,8 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
   // Given once, by `on`, before anything below that reads it runs: the engine's thunk and its jobs run only once the
   // engine is made, and a call only once the stage is.
   let engine: Engine.Engine<State, Message, never, Key>
-  // A death fails the wait (`waiting`), once no step is under way.
+  // A death fails the wait of a `run` for its command's fiber, once no step is under way: the end that the death begins
+  // waits for that fiber's release, which may wait for what the test holds.
   const orDead = <A, E, R>(wait: Effect.Effect<A, E, R>) =>
     Effect.raceFirst(wait, Effect.andThen(engine.died, failedOr(Effect.never)))
   const submit = <A, E, R>(decide: () => Effect.Effect<A, E, R>, refused: () => Effect.Effect<A, E, R>) =>
@@ -199,15 +213,32 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
   // A death ends the engine by itself, while the scenario goes on: a call that finds the end marked reads the register
   // in the same thunk. No check of the register stands in front of this one: a call made between a death and the mark
   // of the end that it begins is decided, and what it then gives the engine is dead (`applying`), as what it waits for
-  // (`waiting`).
+  // (`Wait`).
   const call = <A, E, R>(decide: () => Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => submit(decide, cutting)
   // Added to in place, and copied as they are read: a copy at each message would make a long test quadratic.
   const events: Array<Event> = []
   const ignored: Array<Message> = []
-  // The completions of the jobs that only tell that are not done yet, and whether the end of the engine has cut them
-  // (`halted`): a job it stops before it is done does not tell, and one asked for after is not done either.
-  const undelivered = new Set<Deferred.Deferred<void>>()
+  // The waits of the calls that nothing has told yet, each by what cuts it, and whether the end of the engine has cut
+  // them (`halted`): a job it stops before it is done does not tell, nor does a subscription it stops, or a command's
+  // fiber it stops before it began. The one set of them, so that no call waits on what the end does not know.
+  const untold = new Set<() => void>()
   let cut = false
+  // The check and the add are one thunk. A wait made once the end has cut the others is cut as it is made: a death
+  // that a step records may end the engine as the call that applied it returns, on that stack, before the call makes
+  // its wait.
+  const wait = <A>(): Wait<A> => {
+    const deferred = Deferred.makeUnsafe<A>()
+    const cutIt = () => void Deferred.doneUnsafe(deferred, cutting())
+    if (cut) cutIt()
+    else untold.add(cutIt)
+    return {
+      tell: (exit) => {
+        untold.delete(cutIt)
+        Deferred.doneUnsafe(deferred, exit)
+      },
+      told: Deferred.await(deferred)
+    }
+  }
   // The commands of the steps told so far, in the order the fiber of effects starts them in, and how many of them it
   // has started (`answering`): the rest no job has reached yet, and they fail a rehearsal whose end comes first, as
   // those pending do. Emptied whenever the fiber of effects has caught up, so that it holds what waits, and never
@@ -236,30 +267,26 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
     }
   }
   // Told by the end of the engine once its fiber of effects is stopped, before the other fibers are, whose releases
-  // may wait for what a call holds: every call that waits for a job is told that it will not be done.
+  // may wait for what a call holds: every call that waits is told that nothing more comes, a job, a message or a
+  // command's fiber.
   const halted = () => {
     cut = true
-    const waits = Arr.fromIterable(undelivered)
-    undelivered.clear()
-    for (const done of waits) Deferred.doneUnsafe(done, cutting())
+    const cuts = Arr.fromIterable(untold)
+    untold.clear()
+    for (const cutIt of cuts) cutIt()
   }
-  const told = (then: () => void = () => undefined): Deferred.Deferred<void> => {
-    const done = Deferred.makeUnsafe<void>()
-    // The check and the ask are one thunk. A job asked for once the end has cut the others is not done: a death that
-    // a step records may end the engine as the call that applied it returns, on that stack, before the call asks.
-    if (cut) {
-      Deferred.doneUnsafe(done, cutting())
-      return done
+  // A job that only tells, after every job offered so far, and the wait for it. A job asked for once the end has cut
+  // the others is not asked for: its wait is cut already.
+  const told = (then: () => void = () => undefined): Wait<void> => {
+    const done = wait<void>()
+    if (!cut) {
+      engine.after(() => {
+        then()
+        done.tell(Exit.void)
+      })
     }
-    undelivered.add(done)
-    engine.after(() => {
-      then()
-      undelivered.delete(done)
-      Deferred.doneUnsafe(done, Exit.void)
-    })
     return done
   }
-  const waiting = <A>(deferred: Deferred.Deferred<A>) => orDead(Deferred.await(deferred))
   // The pure half of a step is the engine's, called in a thunk that has checked the end: what it came to decides what
   // the call waits for, the job of its step and those before. A step that a defect stopped leaves the call to the
   // defect: `update` or `subscriptions` threw, which the engine recorded where it happened, or the run had died. A
@@ -272,7 +299,11 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
     arrival = Opt.none()
     engine.send(message, source)
     const arrived = arrival
-    if (Opt.isNone(arrived)) return failedOr(Effect.never)
+    // A call gives the engine its message in a thunk of its own, never during a step, so the thunk always tells what
+    // it came to, but where the run had died as the call returned.
+    if (Opt.isNone(arrived)) {
+      return failedOr(Effect.die(new Error("A message a tool gave the engine came to nothing: a bug of effect-tea")))
+    }
     const step = arrived.value
     switch (step._tag) {
       case "Dead":
@@ -289,7 +320,7 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
       case "Applied":
         accepted(message, step)
     }
-    return Deferred.await(told())
+    return told().told
   }
   const apply = (source: Source<Key>, message: Message) => applying(source, message, Opt.none())
   const dispatch = (
@@ -317,7 +348,7 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
   // with nothing to do, since one that interrupts itself is a defect. However the fiber ends, the command is no longer
   // under way.
   const answering = (command: Command): Effect.Effect<void> => {
-    const parked: Parked<Message, CommandServices> = { fiber: Deferred.makeUnsafe(), given: Deferred.makeUnsafe() }
+    const parked: Parked<Message, CommandServices> = { fiber: wait(), given: Deferred.makeUnsafe() }
     stage.ledger = Ledger.owe(stage.ledger, [{ command, handle: parked }])
     reached += 1
     if (reached === decided.length) {
@@ -326,7 +357,7 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
     }
     return Effect.flatMap(Effect.fiber, (own) => {
       // The engine forks it to run what this function returns, which succeeds with nothing and cannot fail.
-      Deferred.doneUnsafe(parked.fiber, Exit.succeed(own as Fiber.Fiber<void>))
+      parked.fiber.tell(Exit.succeed(own as Fiber.Fiber<void>))
       return Effect.flatMap(Deferred.await(parked.given), ({ answer, context, effect, ticket }) => {
         // What the `run` does last is the wait for the job of the answer, once it is applied, and nothing otherwise:
         // with no answer, or one refused. The completion that follows the fiber's body leaves an earlier one as it is.
@@ -356,13 +387,14 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
   // included. It returns what the fiber left to do last, the wait for the job of its answer, which `runFirst` awaits.
   // A fiber that did not answer died, or was stopped: by the end of the engine, which a death begins at once, or by its
   // interrupted `run`. The call ends as one that the end cuts: with the defects, where there are any, and never with
-  // the stop of the fiber, which the cause of a fiber that died may hold too.
+  // the stop of the fiber, which the cause of a fiber that died may hold too. A fiber that the end stopped before it
+  // began cuts the wait for it (`halted`).
   const answered = (
     { parked, answer }: Readonly<
       { parked: Parked<Message, CommandServices>; answer: Deferred.Deferred<Effect.Effect<void>> }
     >
   ) =>
-    Deferred.await(parked.fiber).pipe(
+    parked.fiber.told.pipe(
       Effect.flatMap(Fiber.await),
       Effect.flatMap((exit) => Exit.isSuccess(exit) ? Deferred.await(answer) : cutting())
     )
@@ -411,7 +443,7 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
               Effect.sync(() => {
                 stage.ledger = Ledger.cancel(stage.ledger, taking.ticket)
               }),
-              Effect.flatMap(Deferred.await(taking.parked.fiber), stopping)
+              Effect.flatMap(taking.parked.fiber.told, stopping)
             )
             : Effect.void
       ).pipe(Effect.tap((ran) => ran._tag === "Ran" ? ran.answer : Effect.void)))
@@ -428,29 +460,16 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
   // and the stop that awaits it, are one region nothing interrupts but in its scenario, so that an interruption from
   // outside as it sets up meets the end too.
   const play = <A, E, R>(
-    scenario: Effect.Effect<A, E, R>,
-    last: () => Effect.Effect<void> = () => Effect.void
+    scenario: Effect.Effect<A, E, R>
   ): Effect.Effect<readonly [A, StageLedger<Message, Command, CommandServices, S, W>], E, R> =>
     Effect.uninterruptibleMask(Effect.fnUntraced(function*(restore) {
       // Completed once the engine has started the effects of the first state: its subscriptions have begun, and its
       // commands are pending. They always start, unless the stage is interrupted first: the first jobs run nothing of
       // the program, since the fiber of a start waits for an ask, and that of a command for a `run`.
       const begun = Deferred.makeUnsafe<void>()
-      // Once the engine has ended, its fibers stopped, in the region of its run: a `run` interrupted before the fiber
-      // of its command began, which the end stopped, waits no more, and `last` is done.
-      const ended = Effect.gen(function*() {
-        yield* Effect.forEach(
-          [...stage.ledger.underWay.values(), ...stage.ledger.cancelled],
-          ({ handle }) => Deferred.interrupt(handle.fiber),
-          { discard: true }
-        )
-        yield* Effect.suspend(last)
-      })
       // Forked, the run is interruptible though the stage is not, as `drive`'s is.
       const running = yield* Effect.forkChild(
-        Effect.uninterruptibleMask((restore) =>
-          Effect.andThen(engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void)), ended)
-        )
+        Effect.uninterruptibleMask((restore) => engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void)))
       )
       let owed = stage.ledger
       // Suspended, so that a scenario that throws before it returns its effect still meets the end.
@@ -483,10 +502,10 @@ export const make = <State, Message, Command, Event, CommandServices, Key, S = n
     ignored: () => [...ignored],
     deadOr: failedOr,
     decided: () => decided.slice(reached),
-    waiting,
+    wait,
     submit,
     call,
-    afterJobs: (then) => waiting(told(then)),
+    afterJobs: (then) => told(then).told,
     apply,
     dispatch,
     runFirst,

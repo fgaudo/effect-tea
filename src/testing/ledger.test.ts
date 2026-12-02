@@ -220,17 +220,4 @@ describe("the starts heard", () => {
     expect([...released.asking]).toEqual([["two", 2]])
     expect(Ledger.opening(released, 1, "one")).toEqual({ _tag: "Left" })
   })
-
-  // What the end of the rehearsal tells: a call a step took out of its start, to tell it afterwards, is still one.
-  test("a call is among the calls from the thunk that looks its key up until it leaves, whatever its job made of it", () => {
-    const offered = entered(openedOne(empty), "call")
-    expect([...offered.calls]).toEqual(["call"])
-    const [, waited] = Ledger.ask(offered, 1, "call")
-    expect([...waited.calls]).toEqual(["call"])
-    expect([...Ledger.release(Ledger.listened(waited, [1], []), [1])[1].calls]).toEqual(["call"])
-    const heard = heardBy(Ledger.send(waited, 1, { message: "m", last: false })).ledger
-    expect([...heard.calls]).toEqual(["call"])
-    expect([...Ledger.leave(heard, "call").calls]).toEqual([])
-    expect([...Ledger.leave(offered, "call").calls]).toEqual([])
-  })
 })

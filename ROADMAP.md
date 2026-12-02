@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None open but step 132's.
+None open.
 
 ## Leads
 
@@ -46,71 +46,20 @@ from another's defect, and both were weighed and rejected the same day, each on 
 The two designs weighed with them are in `docs/rejected.md` too: a child whose defect its parent hears, rejected, and a
 child whose program is loaded as the run goes, parked.
 
-None open.
+- That the waits of a call that the stage holds stay as many as the calls that wait (`untold` in
+  `src/testing/stage.ts`): no test fails if `tell` no longer removes a wait, nor if a `hearNext` that leaves untold no
+  longer tells its own, and each would hold one wait for each message of a long test. Shown by a test of the heap over
+  many messages and many `hearNext` interrupted, as `run.test.ts` does with `objectHeap`, with a mutation that drops
+  the removal. Found by the review of step 132 on 2 December 2026; the code removes each wait today.
 
 ## Next, in order
 
-Steps 132 to 134 are what the readings for 0.12.0 found and did not close. Once they are done, 0.12.0 is released
+Steps 133 and 134 are what the readings for 0.12.0 found and did not close. Once they are done, 0.12.0 is released
 (`release`, from its point 2), with the leads weighed first, if any.
-
-### 132. A wait of a call and what ends it are one mechanism
-
-Opus 5.5, `high` (`change-engine`). Depends on nothing. Its design was weighed by Fable 5.2 at `high` on 2 December
-2026, after the review of the premises for 0.12.0 found the bug below.
-
-The bug: in a fiber the scenario forked and did not join, a `hear` whose start has not begun waits for
-`starting.begun` (`src/testing/rehearse.ts`, in `hear`), which only the job that begins the start completes, and
-`Stage.waiting` races it with a death alone. Where the job never comes (it waits for a release that only the end
-gives, or the scenario ends before the fiber of effects takes it), the `hear` never ends once the rehearsal has
-returned. It is as old as step 19: 0.10.0 and 0.11.0 hang so where the scenario fails (probed), and where it returned
-the whole rehearsal hung, step 128's bug, which hid this one. It breaks "a call never waits for what only the end
-gives" (`docs/invariants.md`), in the cell of the scenario of a testing tool during the end, and the comment of
-`Rehearsal`: "what it asks for once the rehearsal has ended is interrupted". Its test is in
-`src/testing/rehearse.test.ts`, `test.failing`: "a hear still waiting for its start to begin in a fiber the scenario
-did not join ends as the rehearsal ends".
-
-Why it escaped: the end cuts the waits of a call by enumeration. A call waits on four kinds of `Deferred`, each with
-its own registry and cutter: the jobs that tell (`undelivered`, cut by `halted`), what a `hearNext` hears
-(`ledger.calls`, swept by the last step of `play`), the handle's fiber (`ended`), and `begun`, with none.
-`Stage.waiting` takes any `Deferred`, so the lint makes a wait go through the stage, but not be known to the end. No
-mutation can say that a cut is missing; the search (`src/interleaving.test.ts`) drives `start` alone, never a tool;
-and the contracts of step 128 leave only a `send` waiting.
-
-What the step does:
-
-1. **The stage makes each `Deferred` a call waits on, in the one set that the end completes**, as "a fiber and how it
-   stops" is one mechanism already. `hear` waits through `afterJobs` instead of `begun`, a job that only tells and that
-   `halted` cuts, and `Start.begun` goes. `Stage.waiting(deferred)` leaves the stage's interface, so that no call can
-   wait on what the end does not know. `ledger.calls` and the sweep of the last step may then merge with
-   `undelivered`. To decide in the step: a `hearNext` cut at `halted` ends as a call that `cutting` ends does, not as
-   one stopped, which is a changelog entry if a user can see it; and `hear` then resumes after the job, not inside it,
-   so `contract.test.ts`, "a message heard while the job of its own start is under way", is read again.
-2. **The tool's row of the table of the actors gets a table of calls with one oracle**, in `contract.test.ts`, in
-   place of the per-call tests of a fiber not joined: each call (`send`, `run`, `runAll`, `hear` on a start not
-   begun, `hearNext` before and after its job), in a fiber forked and joined or detached, by each end (the scenario
-   returns, fails, is interrupted, a defect), by each place of the job (held in a release, not yet taken). The oracle:
-   `rehearse` ends, and no fiber of the call is left once every task has run. It holds the waits inside `stage.ts`
-   too (`answered`, the release of `runFirst`), which point 1 does not govern.
-3. **Amendments**: the rule of fixes of `docs/premises.md` names, among the places a fix checks, what waits for what a
-   job or a fiber gives; `docs/invariants.md` cites the table of point 2 for the tool's row; the message of the lint in
-   `.oxlintrc.json`, "for its job whole", is set to the stage as it now is.
-4. **Not done, and why**: a random generator of scenarios, since the table of point 2 is exhaustive over its axes and
-   cheaper (reopen if a hang of a tool is found outside them); making a fiber not joined unspecified, since with point
-   1 its behaviour is defined at no cost.
-
-The same comment of `Rehearsal` says that what a detached fiber asks for once the rehearsal has ended is interrupted,
-where after a defect such a call fails with the defect (`cutting` in `stage.ts`): the sentence is set to the code, as
-point 1 leaves it, with a row of point 2. `applying` in `stage.ts` returns `failedOr(Effect.never)` where nothing
-arrived and nothing died: unreachable as read, it becomes an `InvariantDefect` if point 1 leaves it.
-
-Done when: the mark is gone and the test passes; no call of a tool waits on a `Deferred` the end does not complete,
-`Stage.waiting` is gone, and the lint holds it; the table of point 2 passes, and a row of it fails with `hear` waiting
-on a `Deferred` of its own again; the rule of fixes of `docs/premises.md` is kept; the checks of `change-engine` pass;
-and the line of 0.10.0 and 0.11.0 in "For the owner" says the release that fixes it.
 
 ### 133. The tests of what a defect stops in `rehearse`
 
-Opus 5.5, `high`. Depends on step 132, which changes the same waits.
+Opus 5.5, `high`. Depends on nothing: step 132, which changed the same waits, is done.
 
 The reading of the promises found two parts of the comment of `Rehearsal` that no test holds:
 
@@ -168,8 +117,8 @@ owner does it.
   defect of a later listener.
 - **0.11.0** is published. It holds the bug of the hunt of 28 November 2026 in the bridge to snabbdom, which the next
   release fixes: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
-- **0.10.0 and 0.11.0 hold a hang of `rehearse`**, which step 132 fixes: a `hear` in a fiber the scenario did not
-  join, whose start has not begun as the scenario fails, never ends. 0.9.0 has the same wait, and was not probed.
+- **0.10.0 and 0.11.0 hold a hang of `rehearse`**, which 0.12.0 fixes (step 132): a `hear` in a fiber the scenario did
+  not join, whose start has not begun as the scenario fails, never ends. 0.9.0 has the same wait, and was not probed.
 - **Issue fgaudo/effect-tea#1**, the job `unreleased` failing at Effect's `main` from commit `ddc5b589c6cb`, which
   Effect 4.2.0 holds: answered by step 129, whose scheduler of the tests reads no loop of Effect's. It may be closed.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months, as the owner

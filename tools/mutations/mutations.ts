@@ -1275,18 +1275,22 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a call of rehearse's hearNext is not among those its end tells",
-    file: "src/testing/ledger.ts",
-    from: "  calls: new Set([...ledger.calls, call])\n",
+    name: "a wait of a call is not among those the end of a stage cuts",
+    file: "src/testing/stage.ts",
+    from: "    else untold.add(cutIt)\n",
     to: "",
     killedBy: [
       [
-        "src/testing/ledger.test.ts",
-        "a call is among the calls from the thunk that looks its key up until it leaves, whatever its job made of it"
+        "src/testing/contract.test.ts",
+        "a send whose job waits behind one a release holds, detached, as the scenario returns: rehearse ends, and no fiber is left"
       ],
       [
-        "src/testing/rehearse.test.ts",
-        "a hearNext still waiting in a fiber the scenario did not join fails as the rehearsal ends"
+        "src/testing/contract.test.ts",
+        "a hear on a start that the job a release holds begins, detached, as the scenario returns: rehearse ends, and no fiber is left"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "a hearNext waiting for its message, detached, as the scenario returns: rehearse ends, and no fiber is left"
       ]
     ]
   },
@@ -3194,8 +3198,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "    wait",
     killedBy: [
       [
-        "src/testing/contract.test.ts",
-        "hear waiting for the start of its key fails as soon as another fiber of the test's dies, as hearNext does"
+        "src/testing/rehearse.test.ts",
+        "the run fails with the defect as soon as it comes, before the release it would wait for"
       ]
     ]
   },
@@ -3240,7 +3244,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse leaves the command of an interrupted run running",
     file: "src/testing/stage.ts",
-    from: "              Effect.flatMap(Deferred.await(taking.parked.fiber), stopping)\n",
+    from: "              Effect.flatMap(taking.parked.fiber.told, stopping)\n",
     to: "              Effect.void\n",
     killedBy: [
       ["src/testing/rehearse.test.ts", "the command is released before the interrupted call returns"]
@@ -3249,8 +3253,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a stage stops the command of an interrupted run with no mark of its own",
     file: "src/testing/stage.ts",
-    from: "              Effect.flatMap(Deferred.await(taking.parked.fiber), stopping)\n",
-    to: "              Effect.flatMap(Deferred.await(taking.parked.fiber), Fiber.interrupt)\n",
+    from: "              Effect.flatMap(taking.parked.fiber.told, stopping)\n",
+    to: "              Effect.flatMap(taking.parked.fiber.told, Fiber.interrupt)\n",
     killedBy: [
       ["src/testing/rehearse.test.ts", "when a run interrupted while its command runs leaves the command unanswered"],
       ["src/testing/simulate.test.ts", "interrupted while a command runs, it ends interrupted, with no defect"]
@@ -3275,10 +3279,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/rehearse.test.ts",
         "a hearNext whose job finds its start played by hear fails the test, and the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext still waiting as the rehearsal ends fails, and the rehearsal returns"
       ],
       [
         "src/testing/rehearse.test.ts",
@@ -3319,10 +3319,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/testing/rehearse.test.ts",
-        "a hearNext still waiting as the rehearsal ends fails, and the rehearsal returns"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
         "a send that update rejects, of a message whose tag throws, fails with the tool's error"
       ],
       [
@@ -3354,7 +3350,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse leaves a call waiting on a start whose key went away, once it is released",
     file: "src/testing/rehearse.ts",
-    from: "    for (const { heard } of told) Deferred.doneUnsafe(heard, Exit.succeed(stopped))\n",
+    from: "    for (const { heard } of told) heard.tell(Exit.succeed(stopped))\n",
     to: "",
     killedBy: [
       [
@@ -3364,39 +3360,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse leaves a hearNext waiting as its end stops the subscription",
-    file: "src/testing/rehearse.ts",
-    from:
-      "      Effect.forEach(Arr.fromIterable(stage.ledger.calls), ({ heard }) => Deferred.succeed(heard, stopped), {\n        discard: true\n      })\n",
-    to: "      Effect.void\n",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext still waiting in a fiber the scenario did not join fails as the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext waiting on a start whose key went away fails, though the scenario failed"
-      ]
-    ]
-  },
-  {
-    name: "the end of rehearse tells only the calls still waiting on a start",
-    file: "src/testing/rehearse.ts",
-    from: "Effect.forEach(Arr.fromIterable(stage.ledger.calls), ",
-    to:
-      "Effect.forEach(Arr.fromIterable(stage.ledger.hearings.values()).flatMap((each) => each._tag === \"Opened\" ? each.waiting : []), ",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext waiting on a start whose key went away fails, though the scenario failed"
-      ]
-    ]
-  },
-  {
     name: "rehearse's hearNext lets no call leave as it ends",
     file: "src/testing/rehearse.ts",
-    from: "        if (entered !== undefined) stage.ledger = Ledger.leave(stage.ledger, entered)\n",
+    from: "        stage.ledger = Ledger.leave(stage.ledger, entered)\n",
     to: "",
     killedBy: [
       [
@@ -3523,7 +3489,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "hear plays a start whose fiber has not begun",
     file: "src/testing/rehearse.ts",
-    from: "      if (starting !== undefined) {",
+    from: "      if (stage.ledger.starting.has(generation)) {",
     to: "      if (false) {",
     killedBy: [
       [
@@ -3540,7 +3506,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "rehearse tells the calls waiting on a start that it has ended before its end value is applied",
     file: "src/testing/rehearse.ts",
     from: "      const applied = stage.apply({ _tag: \"Subscription\", key, generation }, message)\n",
-    to: "      for (const { heard } of told) Deferred.doneUnsafe(heard, Exit.succeed(ended))\n"
+    to: "      for (const { heard } of told) heard.tell(Exit.succeed(ended))\n"
       + "      const applied = stage.apply({ _tag: \"Subscription\", key, generation }, message)\n",
     killedBy: [
       [
@@ -3552,8 +3518,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "hear plays, after the wait for its start's fiber, the start it found before",
     file: "src/testing/rehearse.ts",
-    from: "Effect.andThen(stage.waiting(starting.begun), hear(select, message))",
-    to: "Effect.andThen(stage.waiting(starting.begun), stage.submit(() => play(key, generation, message)))",
+    from: "Effect.andThen(stage.afterJobs(() => undefined), hear(select, message))",
+    to: "Effect.andThen(stage.afterJobs(() => undefined), stage.call(() => play(key, generation, message)))",
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
@@ -3685,7 +3651,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the end of the engine leaves the calls of a stage waiting for a job it stopped",
     file: "src/testing/stage.ts",
-    from: "    for (const done of waits) Deferred.doneUnsafe(done, cutting())\n",
+    from: "    for (const cutIt of cuts) cutIt()\n",
     to: "",
     killedBy: [
       [
@@ -3697,8 +3663,8 @@ export const mutations: ReadonlyArray<Mutation> = [
         "a scenario that failed stops the fiber of effects at once, its job under way included"
       ],
       [
-        "src/testing/rehearse.test.ts",
-        "a hearNext whose message's job the end stops, as the scenario failed, is interrupted as a send is"
+        "src/testing/contract.test.ts",
+        "a hearNext whose message's job waits behind one a release holds, detached, as the scenario fails: rehearse ends, and no fiber is left"
       ],
       [
         "src/testing/rehearse.test.ts",
@@ -3709,8 +3675,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a call of a stage waits for a job asked for once the engine has ended",
     file: "src/testing/stage.ts",
-    from: "    if (cut) {\n      Deferred.doneUnsafe(done, cutting())\n      return done\n    }\n",
-    to: "",
+    from: "    if (cut) cutIt()\n    else untold.add(cutIt)\n",
+    to: "    untold.add(cutIt)\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -3735,26 +3701,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext still waiting in a fiber the scenario did not join fails as the rehearsal ends"
-      ]
-    ]
-  },
-  {
-    name: "a stage does nothing last once the engine has ended",
-    file: "src/testing/stage.ts",
-    from: "Effect.andThen(engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void)), ended)",
-    to: "engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void))",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext still waiting in a fiber the scenario did not join fails as the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext still waiting as the rehearsal ends fails, and the rehearsal returns"
       ]
     ]
   },
