@@ -25,13 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-- The search does not reach "a defect after a stop asked in its step" on every seed:
-  `INTERLEAVINGS_SEED=439317414 bun run interleavings` fails "the scenarios reach every message, every way of dying,
-  and what each property checks", at `bf65079` too, before the change that met it. `bun run interleavings` failed twice
-  in 26 runs on 2 December 2026, and the seed of the second was kept. No order of a program is wrong: the generator
-  draws that case too seldom for the 2000 runs of that test to meet it on every seed, so a check of `change-engine`
-  fails by chance. Its fix makes the generator draw the case more often, or gives that test the runs it takes, until
-  this seed and a hundred drawn ones pass.
+None.
 
 ## Leads
 

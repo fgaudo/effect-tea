@@ -1154,6 +1154,8 @@ const sinceFirstDefect = (events: ReadonlyArray<Event>, tags: ReadonlyArray<Even
 test("the scenarios reach every message, every way of dying, and what each property checks", () => {
   const seed = Opt.getOrElse(chosen.seed, () => Math.floor(Math.random() * 2 ** 31))
   const reached = new Set<string>()
+  // The rarest case, a defect after a stop asked in its step, comes some 3 times in 2000 scenarios, and 2000 missed it
+  // on a seed in 25: 6000 meet it some 10 times, and miss it on a seed in some 20000.
   property(({ events, first, made: models }) => {
     events.forEach((event, index) => {
       if (Opt.isSome(answerOf(event)) && given(events.slice(0, index)).has(Opt.getOrThrow(answerOf(event)))) {
@@ -1251,7 +1253,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
     if (reads.some((model, index) => index > 0 && reads[index - 1] === model)) {
       reached.add("a model read twice for one state")
     }
-  }, { numRuns: 2000, seed })
+  }, { numRuns: 6000, seed })
   const places: ReadonlyArray<Where> = ["command", "subscription"]
   const missing = [
     "Add",
