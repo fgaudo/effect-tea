@@ -16,26 +16,29 @@ import { view } from "./view.ts"
 
 const added: Message = { _tag: "AddClicked" }
 const stoppedAll: Message = { _tag: "StopAllClicked" }
+const locked: Message = { _tag: "LockClicked" }
+const unlocked: Message = { _tag: "UnlockClicked" }
 const to = (id: number, message: Stopwatch.Message): Message => ({ _tag: "Stopwatch", id, message })
 
 // Any valid state, made anew on each draw. The ids ascend, as each is added after the last, below the next one.
+// Each stopwatch knows the lock of the list, as it was told it.
 const states = (): fc.Arbitrary<State> =>
-  fc
-    .uniqueArray(
+  fc.record({
+    lock: fc.boolean().map((locked) => locked ? Stopwatch.Lock.Locked() : Stopwatch.Lock.Unlocked()),
+    drawn: fc.uniqueArray(
       fc.record({
         id: fc.nat(20),
-        stopwatch: fc.record({
-          seconds: fc.nat(),
-          watch: fc.boolean().map((running) => running ? Stopwatch.Watch.Running() : Stopwatch.Watch.Stopped())
-        })
+        seconds: fc.nat(),
+        watch: fc.boolean().map((running) => running ? Stopwatch.Watch.Running() : Stopwatch.Watch.Stopped())
       }),
       { selector: (entry) => entry.id, maxLength: 4 }
     )
+  })
     // The parent's own state lists the ids, and `stateOf` puts the stopwatch of each in the state given for it.
-    .map((drawn) => {
+    .map(({ drawn, lock }) => {
       const entries = [...drawn].sort((one, other) => one.id - other.id)
-      return stateOf(list, { nextId: 21, ids: entries.map((entry) => entry.id) }, {
-        Stopwatch: entries.map((entry) => [entry.id, entry.stopwatch] as const)
+      return stateOf(list, { nextId: 21, ids: entries.map((entry) => entry.id), lock }, {
+        Stopwatch: entries.map(({ id, seconds, watch }) => [id, { seconds, watch, lock }] as const)
       })
     })
 
@@ -50,13 +53,15 @@ const stopwatches = (state: State) =>
 
 // What a stopwatch's model holds, then the list's: its own messages, and each stopwatch's with its id, wrapped as
 // the list receives them. In the order the view draws them, for the test of the view below.
-const stopwatchMessages = ({ watch, remove }: Stopwatch.Model): ReadonlyArray<Stopwatch.Message> => [
-  watch._tag === "Running" ? watch.stop : watch.start,
-  remove
-]
+const stopwatchMessages = ({ controls }: Stopwatch.Model): ReadonlyArray<Stopwatch.Message> =>
+  Opt.match(controls, {
+    onNone: () => [],
+    onSome: ({ remove, watch }) => [watch._tag === "Running" ? watch.stop : watch.start, remove]
+  })
 
 const messagesOf = (model: Model): ReadonlyArray<Message> => [
   model.add,
+  model.lock._tag === "Locked" ? model.lock.unlock : model.lock.lock,
   ...Opt.toArray(model.stopAll),
   ...model.stopwatches.flatMap(({ id, model }) => stopwatchMessages(model).map((message) => to(id, message)))
 ]
@@ -72,13 +77,15 @@ const stopwatchClicks: ReadonlyArray<Stopwatch.Message> = Object.values(
   } satisfies { [Tag in Stopwatch.Message["_tag"]]: ReadonlyArray<Extract<Stopwatch.Message, { _tag: Tag }>> }
 ).flat()
 
-// What a user can ask of the list in `state`, a tag at a time: adding, stopping all, and starting, stopping or
-// removing each stopwatch. A new message of the list, or a new child, does not compile here until the test says
-// what a user could ask with it.
+// What a user can ask of the list in `state`, a tag at a time: adding, locking and unlocking, stopping all, and
+// starting, stopping or removing each stopwatch. A new message of the list, or a new child, does not compile here
+// until the test says what a user could ask with it.
 const userMessages = (state: State): ReadonlyArray<Message> =>
   Object.values(
     {
       AddClicked: [{ _tag: "AddClicked" }],
+      LockClicked: [{ _tag: "LockClicked" }],
+      UnlockClicked: [{ _tag: "UnlockClicked" }],
       StopAllClicked: [{ _tag: "StopAllClicked" }],
       Stopwatch: state.own.ids.flatMap((id) => stopwatchClicks.map((message) => ({ _tag: "Stopwatch", id, message })))
     } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
@@ -93,8 +100,8 @@ describe("list", () => {
         list.init.state
       )
       expect(stopwatches(state)).toEqual([
-        { id: 1, stopwatch: { seconds: 1, watch: Stopwatch.Watch.Running() } },
-        { id: 2, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped() } }
+        { id: 1, stopwatch: { seconds: 1, watch: Stopwatch.Watch.Running(), lock: Stopwatch.Lock.Unlocked() } },
+        { id: 2, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped(), lock: Stopwatch.Lock.Unlocked() } }
       ])
     })
 
@@ -131,10 +138,41 @@ describe("list", () => {
       expect(list.makeModel(running).stopAll).toEqual(Opt.some(stoppedAll))
     })
 
+    // The lock is declared once, as the stopwatches' `tell`: the library tells it to each as it starts, and at each
+    // change. A stopwatch added while the list is locked is told it as it starts.
+    test("locking locks every stopwatch, one added while locked too, and unlocking unlocks them", () => {
+      const lockOf = (state: State) => stopwatches(state).map((entry) => entry.stopwatch.lock._tag)
+      const { state: before } = applyAll(list.update, [added, added, to(1, { _tag: "Started" })], list.init.state)
+      const { state: locking } = applyAll(list.update, [locked], before)
+      expect(lockOf(locking)).toEqual(["Locked", "Locked"])
+      const { state: late } = applyAll(list.update, [added], locking)
+      expect(lockOf(late)).toEqual(["Locked", "Locked", "Locked"])
+      expect(list.makeModel(late).stopwatches.map(({ model }) => model.controls)).toEqual([
+        Opt.none(),
+        Opt.none(),
+        Opt.none()
+      ])
+      expect(list.update(to(3, { _tag: "Started" }))(late)).toBe(reject)
+      const { state: after } = applyAll(list.update, [unlocked], late)
+      expect(lockOf(after)).toEqual(["Unlocked", "Unlocked", "Unlocked"])
+      expect(stopwatches(after).map((entry) => entry.stopwatch.watch._tag)).toEqual(["Running", "Stopped", "Stopped"])
+    })
+
+    test("a locked stopwatch rejects what its view sends, and still ticks and halts", () => {
+      const running = { seconds: 3, watch: Stopwatch.Watch.Running(), lock: Stopwatch.Lock.Locked() }
+      expect(Stopwatch.update({ _tag: "Stopped" })(running)).toBe(reject)
+      expect(Stopwatch.update({ _tag: "RemoveClicked" })(running)).toBe(reject)
+      expect(Stopwatch.update({ _tag: "Started" })({ ...running, watch: Stopwatch.Watch.Stopped() })).toBe(reject)
+      expect(applyAll(Stopwatch.update, [{ _tag: "Ticked" }], running).state.seconds).toBe(4)
+      expect(applyAll(Stopwatch.stopwatch.external, [{ _tag: "Halted" }], running).state.watch).toEqual(
+        Stopwatch.Watch.Stopped()
+      )
+    })
+
     test("a halt stops a running stopwatch, and leaves a stopped one as it was", () => {
       const halted: Stopwatch.External = { _tag: "Halted" }
-      const running = { seconds: 3, watch: Stopwatch.Watch.Running() }
-      const stopped = { seconds: 3, watch: Stopwatch.Watch.Stopped() }
+      const running = { seconds: 3, watch: Stopwatch.Watch.Running(), lock: Stopwatch.Lock.Unlocked() }
+      const stopped = { seconds: 3, watch: Stopwatch.Watch.Stopped(), lock: Stopwatch.Lock.Unlocked() }
       expect(applyAll(Stopwatch.stopwatch.external, [halted], running)).toEqual({
         state: stopped,
         commands: [],
@@ -191,11 +229,9 @@ describe("list", () => {
     }))
   })
 
-  test("the list listens to the ticks of each stopwatch that its model shows running, and of no other", () => {
+  test("the list listens to the ticks of each stopwatch that runs, and of no other", () => {
     fc.assert(fc.property(state, (before) => {
-      const running = list.makeModel(before).stopwatches.flatMap(({ id, model }) =>
-        model.watch._tag === "Running" ? [id] : []
-      )
+      const running = stopwatches(before).flatMap(({ id, stopwatch }) => stopwatch.watch._tag === "Running" ? [id] : [])
       expect(list.subscriptions(before).map((key) => [key.id, key.key])).toEqual(running.map((id) => [id, "ticks"]))
     }))
   })
@@ -222,8 +258,11 @@ describe("list", () => {
     // stopwatch, and its subscription starts once the run does.
     app.dispatch(app.model().add)
     const [first] = app.model().stopwatches
-    if (first !== undefined && first.model.watch._tag === "Stopped") {
-      forwardTo(app.dispatch, "Stopwatch", first.id)(first.model.watch.start)
+    if (first !== undefined) {
+      const watch = Opt.map(first.model.controls, (controls) => controls.watch)
+      if (Opt.isSome(watch) && watch.value._tag === "Stopped") {
+        forwardTo(app.dispatch, "Stopwatch", first.id)(watch.value.start)
+      }
     }
     await Effect.runPromise(
       // The run is interrupted once three seconds have been counted.

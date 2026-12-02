@@ -1,0 +1,298 @@
+/* School: an exercise book in daylight, a blackboard in the dark. The page is a ruled sheet with a red margin, and the
+   menu is the tabs of a binder beside it. Every line of the sheet is 2rem, and so is every line of text on it. */
+body.school {
+  --paper: #fcfdff;
+  --rule: #d6e2f3;
+  --ink: #1c2b4a;
+  --margin: #d94b4b;
+  --pencil: #66707f;
+  --marker: #ffe867;
+  --marker-ink: #1c2b4a;
+  --line: 2rem;
+  --rounded: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
+  padding: 2rem 1rem 4rem;
+  background: #eef2f8;
+  color: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  body.school {
+    --paper: #1f2c29;
+    --rule: rgb(231 236 227 / 0.08);
+    --ink: #e7ece3;
+    --margin: #e0796c;
+    --pencil: #9aa8a2;
+    --marker: #f0d673;
+    --marker-ink: #1f2c29;
+    background: #17211f;
+  }
+}
+
+body.school > header {
+  max-width: 56rem;
+  margin: 0 auto 2rem;
+}
+
+body.school > header h1 {
+  font-family: var(--rounded);
+  font-size: 2rem;
+  letter-spacing: -0.01em;
+}
+
+body.school > header p {
+  max-width: 40rem;
+  color: var(--pencil);
+}
+
+body.school > header a {
+  color: var(--ink);
+  text-decoration-color: var(--margin);
+}
+
+/* The console: the binder's tabs, then the sheet. */
+.console {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: start;
+  max-width: 56rem;
+  margin: 0 auto;
+}
+
+.console > header {
+  position: sticky;
+  top: 1rem;
+  max-width: none;
+  margin: 0;
+  padding-top: calc(var(--line) * 2);
+}
+
+.console > header ul {
+  gap: 0;
+}
+
+.console > header li {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.console > header li a,
+.console > header li strong {
+  display: block;
+  padding: 0 1rem;
+  border-radius: 0.75rem 0 0 0.75rem;
+  color: var(--pencil);
+  font-weight: 500;
+  line-height: 2.25rem;
+  text-decoration: none;
+}
+
+.console > header li a:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
+/* The page shown is the tab that touches the sheet. */
+.console > header li strong {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: -2px 0 0 var(--margin) inset;
+}
+
+.console > header .grades {
+  margin: 1.5rem 0 0;
+  padding: 0 1rem;
+  color: var(--pencil);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sheet: ruled lines, a red margin, and text that sits on the lines. */
+.console > main {
+  display: block;
+  max-width: none;
+  min-height: 28rem;
+  margin: 0;
+  padding: var(--line) 2.5rem calc(var(--line) * 2) 5rem;
+  border: 0;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background:
+    linear-gradient(to right, transparent 3.5rem, var(--margin) 3.5rem, var(--margin) calc(3.5rem + 2px), transparent
+      calc(3.5rem + 2px)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px)
+      var(--line)),
+    var(--paper);
+  background-position: 0 0, 0 -0.375rem, 0 0;
+  box-shadow: 0 1px 2px rgb(28 43 74 / 0.08), 0 12px 32px -16px rgb(28 43 74 / 0.25);
+  line-height: var(--line);
+}
+
+.console main h1 {
+  margin: 0 0 var(--line);
+  font-family: var(--rounded);
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
+  line-height: calc(var(--line) * 2);
+}
+
+.console main p,
+.console main table {
+  margin: 0;
+}
+
+.console main a {
+  color: var(--ink);
+  text-decoration-color: var(--margin);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+
+.console main a:hover {
+  background: linear-gradient(transparent 55%, var(--marker) 55% 90%, transparent 90%);
+  color: var(--marker-ink);
+}
+
+/* Each piece of work on a line of its own: its student, its score and its button. */
+.console main ul {
+  gap: 0;
+}
+
+.console main li {
+  display: flex;
+  align-items: center;
+  gap: 0 0.75rem;
+  min-height: var(--line);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.console main li a {
+  min-width: 8rem;
+}
+
+.console main input {
+  width: 4ch;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-bottom: 2px solid var(--pencil);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.console main input:focus {
+  outline: none;
+  border-bottom-color: var(--margin);
+}
+
+.console main input[readonly] {
+  color: var(--pencil);
+}
+
+.console main button {
+  height: 1.75rem;
+  padding: 0 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--rounded);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.console main button:disabled {
+  opacity: 0.3;
+}
+
+.console :focus-visible,
+.console main button:focus-visible {
+  outline: 2px solid var(--margin);
+  outline-offset: 2px;
+}
+
+.console main .loading,
+.console main .status {
+  color: var(--pencil);
+  font-style: italic;
+}
+
+.console main .failed {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.console main .failed p {
+  color: var(--margin);
+  font-weight: 600;
+}
+
+/* A student's grades: each course on its line, its score beside it. */
+.console main table {
+  border-collapse: collapse;
+}
+
+.console main th,
+.console main td {
+  height: var(--line);
+  padding: 0 2rem 0 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.console main th {
+  color: var(--pencil);
+  font-weight: 500;
+}
+
+/* On a phone, the tabs run along the top of the sheet. */
+@media (max-width: 44rem) {
+  body.school {
+    padding: 1.5rem 0.5rem 3rem;
+  }
+
+  .console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console > header {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0;
+  }
+
+  .console > header ul {
+    flex-direction: row;
+  }
+
+  .console > header li a,
+  .console > header li strong {
+    border-radius: 0.75rem 0.75rem 0 0;
+    box-shadow: none;
+  }
+
+  .console > header .grades {
+    margin: 0 0 0 auto;
+  }
+
+  .console > main {
+    padding: var(--line) 1rem var(--line) 2.75rem;
+    background:
+      linear-gradient(to right, transparent 1.75rem, var(--margin) 1.75rem, var(--margin) calc(1.75rem + 2px),
+        transparent calc(1.75rem + 2px)),
+      repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px)
+        var(--line)),
+      var(--paper);
+    background-position: 0 0, 0 -0.375rem, 0 0;
+  }
+}

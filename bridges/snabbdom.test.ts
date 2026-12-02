@@ -707,8 +707,9 @@ describe("the counts of the stocktake", () => {
 })
 
 // A view of the program of `examples/list`, each stopwatch drawn by a thunk whose own element is its one button.
+// The list is never locked here, so each stopwatch has its controls.
 const stopwatchButton = (model: Stopwatch.Model, dispatch: Dispatch<Stopwatch.Message>): VNode => {
-  const { watch } = model
+  const { watch } = Opt.getOrThrow(model.controls)
   return watch._tag === "Running"
     ? h("button", { on: { click: () => dispatch(watch.stop) } }, "Stop")
     : h("button", { on: { click: () => dispatch(watch.start) } }, "Start")

@@ -822,8 +822,8 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
     (step 120). _Reopen if_ a type over keys takes them through another door.
   - oxlint's `oxc/no-accumulating-spread`, against the lists copied at each message. Run on the three sites as they
     were before the fix, it reports none of them (closures called for each message, a copy behind `appendStep`), and its
-    one report today is the idiomatic `reduce` of `examples/cart/cart.test.ts`. A count in the benchmark sees no copy
-    either. _Reopen if_ a quadratic cost is found in a form the rule sees.
+    one report then was the idiomatic `reduce` of a test of an example since removed, `cart`. A count in the
+    benchmark sees no copy either. _Reopen if_ a quadratic cost is found in a form the rule sees.
   - A hunt for bugs as a procedure of its own, before each release. `premise-review` is one already: reviewers apart,
     each finding a test that fails. What it lacked was its brief and its scope, which step 121 widens. _Reopen if_ a
     review over all of the code misses a bug that a reader with another brief then finds.

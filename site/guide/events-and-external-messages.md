@@ -135,13 +135,13 @@ its own may still be a child.
 If the parts are children, the operation is a fact that all the children see as one. The parent declares it with
 `tell`, which gives an external message of the child from the parent's state. Each child is told it as it starts,
 and again only where the state gives another value, by `Equal`, than it last told the child (see
-[what you can rely on](./guarantees.md#what-you-can-rely-on)). [`cart`](../../examples/cart/cart.ts) locks its rows
-from the payment on:
+[what you can rely on](./guarantees.md#what-you-can-rely-on)). [`list`](../../examples/list/list.ts) locks its
+stopwatches while the list is locked:
 
 ```ts
-Row: childById(Row.row, {
-  ids: (state) => state.ids,
-  tell: (state) => ({ _tag: "LockChanged", locked: isLocked(state) })
+Stopwatch: childById(Stopwatch.stopwatch, {
+  ids: (state: Own) => state.ids,
+  tell: (state: Own) => ({ _tag: "LockChanged", lock: state.lock })
 })
 ```
 

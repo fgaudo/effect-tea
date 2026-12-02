@@ -5,7 +5,18 @@ version, and everything else, features included, the patch version.
 
 ## 0.12.0 (unreleased)
 
+### Added
+
+- The example `school`: a page at each address, as `routing` had, where a page that loads what it shows is a child,
+  there while the route names it, and a piece of work is a child of its course. A link and a grade saved two levels
+  down reach the program by events that each level passes on, and the header counts the grades. It takes the place of
+  `routing`.
+
 ### Changed
+
+- The examples `routing` and `cart` are gone. `school` shows routing, with pages that are children. `list` shows the
+  lesson of `cart`, a `tell` declared from the parent's state: a lock that each stopwatch is told as it starts, one
+  added while it holds too, and at each change.
 
 - **Breaking**: once its scenario returns, `rehearse` stops the program at once, as once it fails: it no longer finishes
   what a message had still to do where the scenario did not wait for the call that sent it.
