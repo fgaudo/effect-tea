@@ -73,39 +73,13 @@ a death or an interruption must cut. Step 140, done, took those waits away: `reh
 in the fiber of their scenario, and the bug of the second reading went with the wait that it was in, and with step
 139, which was to fix it. Steps 141 and 142 take away what else the bugs were in, in place of a wider net, and come
 before the release. Step 141, done, took the options of `start` from `drive`, so that no scenario enters a step.
-
-### 142. No test holds what the guide leaves unspecified of an interruption or of several releases
-
-Opus 5.5, `high` (`change-engine`). Depends on nothing.
-
-`docs/premises.md` lists two parts of premises as open that hold no promise: that a fiber keeps an interruption of its
-own beside those it received, and what `Scope.close` dies of where several of its finalizers died. By its rule a
-premise is listed only where a test, a tool or a killer of a mutation rests on it, and the guide leaves both
-unspecified: whether a command or a subscription that interrupts itself while the run stops it dies of a defect, and
-which defects of several releases of one command or one subscription are in the cause. So tests hold what nothing
-promises, at the price of a premise read again at each upgrade of Effect.
-
-The step lists first what rests on each part, by the names that `docs/premises.md` cites and by
-`bun run mutations --discover`: known are the two tests of `run.test.ts`, "a command that interrupts itself as whoever
-runs the run interrupts it is a defect in the command" and "a subscription that interrupts itself as the run stops it
-is a defect in the subscription", and their mutation. A test that holds only what is unspecified goes with its
-mutation, and so does code that served it alone; one that holds an invariant stays, and names it. The part of the
-premise goes with its test of `test/premises.test.ts` where nothing rests on it any more. The premise of
-`Effect.interruptible` holds gates of tests alone. Step 140 left four: `untilReceived` in `engine.test.ts`,
-`receivedFrom` and `untilInterrupted` in `run.test.ts`, and `untilInterrupted` in `testing/contract.test.ts`, where the
-rows of `rehearse` and of `simulate` use it too ("a command interrupting itself as whoever runs it interrupts it"). The
-step drops the premise where none is left.
-
-Not part of the step, weighed on 2 December 2026 (`docs/rejected.md`): the order of the defects stays kept, with the
-premise of `Effect.onExit`.
-
-Done when: each open premise of `docs/premises.md` names the test, the tool or the killer that rests on it, and none
-rests on a test of what the guide leaves unspecified; `docs/invariants.md` agrees; and the checks of `change-engine`
-pass, every mutation killed. No changelog entry: nothing promised changes.
+Step 142, done, took away the tests of what the guide leaves unspecified of a fiber that the program interrupts as the
+run stops it, and of several releases that die, with their mutations, the stopper that the run's mark named, and the
+open parts of two premises.
 
 ### 138. Release 0.12.0
 
-Opus 5.5, `medium` (`release`, from its point 2). Depends on steps 141 and 142.
+Opus 5.5, `medium` (`release`, from its point 2). Depends on nothing.
 
 The readings are due again first, over what steps 140 to 142 changed (`premise-review`, `promise-reading`): step 140
 changed promises of `rehearse` and rewrote what it and `simulate` run commands by, so the reviewer of the testing

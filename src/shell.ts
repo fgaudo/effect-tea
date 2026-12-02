@@ -19,13 +19,13 @@ import type { Subscription } from "./subscription.ts"
 // the effects of a step run (`docs/records/shared-core.md`).
 
 /**
- * Interrupts `fiber` as the current fiber does, with a mark of the run made for this stop, which names `fiber` and
- * the fiber that stops it (`Core.Stopped`), and waits for it to end, its release included: how the run stops each
- * fiber of the program, so that `diesIn` tells this interruption from one the program makes, with the same fiber id
- * too, and from the stop of another fiber.
+ * Interrupts `fiber` as the current fiber does, with a mark of the run made for this stop, which names `fiber`
+ * (`Core.Stopped`), and waits for it to end, its release included: how the run stops each fiber of the program, so
+ * that `diesIn` tells this interruption from one the program makes, with the same fiber id too, and from the stop of
+ * another fiber.
  */
 export const stopping = <A, E>(fiber: Fiber.Fiber<A, E>): Effect.Effect<void> =>
-  Effect.flatMap(Effect.fiberId, (id) => Fiber.interruptAs(fiber, id, Context.make(Core.Stopped, { fiber, by: id })))
+  Effect.flatMap(Effect.fiberId, (id) => Fiber.interruptAs(fiber, id, Context.make(Core.Stopped, { fiber })))
 
 /** What a defect of a fiber of the run says besides where it happened: the key of a subscription's, or nothing. */
 export type Details = Readonly<{ key?: unknown }>
@@ -34,12 +34,10 @@ export type Details = Readonly<{ key?: unknown }>
  * Where a defect happened is known only where it is caught: the run dies with it, and with where, and leaves
  * reporting it to whoever runs the program. Every defect of the cause is wrapped (`wrapDefects`), and a
  * self-interruption, or a failure the types rule out, is a defect too (`otherwiseDefect`). The fiber is one the run
- * forks, which only the run stops: an interruption is the run's stop of it only with the mark that names it and the
- * fiber that stopped it, and is kept as it is, and any other is the program's, by whatever fiber. An effect that
- * interrupts itself as the run stops it ends with both in its cause (Effect adds what the fiber received to a failure
- * that skips its handlers), and its own is still a defect, as a defect would be. The defects are wrapped there too, so
- * that those of an interrupted effect are: what a subscription the run stopped dies with while it releases what it
- * holds.
+ * forks, which only the run stops: an interruption is the run's stop of it only with the mark that names it, and is
+ * kept as it is, and any other is the program's, by whatever fiber. An effect that dies as the run stops it keeps its
+ * defect, beside the stop. The defects are wrapped there too, so that those of an interrupted effect are: what a
+ * subscription the run stopped dies with while it releases what it holds.
  */
 // The details are data, a key or nothing, so that saying where a defect happened throws nothing.
 const diesIn = (
@@ -92,9 +90,9 @@ const dying = <E>(
  * from what the release dies of by what this fiber kept of it, never by the register: a release may die with a defect
  * another fiber recorded, handed to the program by whoever runs it, and that is a defect of its own.
  */
-// The scope is closed here, not by `Effect.scoped`, which joins what the effect ended with and what the release died of
-// with `Cause.combine`: that keeps one of two defects equal by `Equal`, before the register sees them. What the close
-// dies of is taken as it is (`docs/premises.md`), and joined by `Core.released`.
+// The scope is closed here, not by `Effect.scoped`, which would give what the effect ended with and what the release
+// died of as one cause: what the release dies of is wrapped and recorded only apart from it. What the close dies of is
+// taken as it is (`docs/premises.md`), and joined by `Core.released`.
 export const scopedIn = (
   deaths: Deaths,
   where: DefectSite,

@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -633,154 +632,6 @@ describe("what the run dies of, and the tools fail on", () => {
     "subscription"
   )
 
-  // One that interrupts itself just as it is interrupted, with both interruptions in its cause, is still a defect
-  // (`diesIn`). The gate is the fiber's own: uninterruptible, it waits until the interruption has reached it, then
-  // joins a fiber it interrupted.
-  const untilInterrupted: Effect.Effect<void> = Effect.suspend(() =>
-    Effect.exit(Effect.interruptible(Effect.void)).pipe(
-      Effect.flatMap((exit) =>
-        Exit.isFailure(exit) ? Effect.void : Effect.yieldNow.pipe(Effect.andThen(untilInterrupted))
-      )
-    )
-  )
-
-  const interruptsItselfOnceInterrupted = Effect.fnUntraced(function*(started: Deferred.Deferred<void>) {
-    yield* Deferred.succeed(started, undefined)
-    yield* untilInterrupted
-    const interrupted = yield* Effect.forkChild(Effect.never)
-    yield* Fiber.interrupt(interrupted)
-    return yield* Fiber.join(interrupted)
-  }, Effect.uninterruptible)
-
-  const lingering = (started: Deferred.Deferred<void>) =>
-    ({
-      ...quitting,
-      runCommand: () => interruptsItselfOnceInterrupted(started)
-    }) satisfies typeof quitting
-
-  // Fails with what the play ended with, interrupted once the command has started.
-  const interruptedOnce = Effect.fnUntraced(function*(
-    running: (started: Deferred.Deferred<void>) => Effect.Effect<unknown, unknown>
-  ) {
-    const started = yield* Deferred.make<void>()
-    const fiber = yield* Effect.forkChild(running(started))
-    yield* Deferred.await(started)
-    yield* Fiber.interrupt(fiber)
-    return yield* Fiber.join(fiber)
-  })
-
-  eachTool(
-    dies("in a command, on a command interrupting itself as whoever runs it interrupts it"),
-    {
-      "the run": interruptedOnce((started) =>
-        drive(lingering(started), (driver) => driver.send(() => Opt.some("Go")).pipe(Effect.andThen(Effect.never)))
-      ),
-      rehearse: interruptedOnce((started) =>
-        rehearse(
-          lingering(started),
-          (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
-        )
-      ),
-      simulate: interruptedOnce((started) => simulate(lingering(started), ["Go"], quitting.init))
-    },
-    diedIn,
-    "command"
-  )
-
-  const stopping = (
-    started: Deferred.Deferred<void>
-  ): Program<{ state: Row; model: number; message: "Seen"; key: "ticks" }> => ({
-    ...row,
-    subscriptions: ({ seen }) => seen === 0 ? ["ticks" as const] : [],
-    listen: () => Channel.fromEffectDone(interruptsItselfOnceInterrupted(started))
-  })
-
-  eachTool(
-    dies("in a subscription, on a subscription interrupting itself as it is stopped"),
-    {
-      "the run": Effect.flatMap(Deferred.make<void>(), (started) =>
-        drive(
-          stopping(started),
-          Effect.fnUntraced(function*(driver) {
-            yield* Deferred.await(started)
-            yield* driver.send(() => Opt.some("Seen"))
-            return yield* driver.waitFor(() => Opt.none())
-          })
-        )),
-      rehearse: "runs no subscription",
-      simulate: "runs no subscription"
-    },
-    diedIn,
-    "subscription"
-  )
-
-  // Whoever stops a command as its caller's fiber, which may have interrupted a fiber before, makes a command that
-  // joins it, as it is stopped, interrupt itself with the very fiber id of what it received: the run stops it with a
-  // mark of its own, which tells the two apart.
-  const joinsOnceInterrupted = (started: Deferred.Deferred<void>, stale: Fiber.Fiber<never>) =>
-    ({
-      ...quitting,
-      runCommand: () =>
-        Effect.uninterruptible(Effect.gen(function*() {
-          yield* Deferred.succeed(started, undefined)
-          yield* untilInterrupted
-          return yield* Fiber.join(stale)
-        }))
-    }) satisfies typeof quitting
-
-  // The end of the run stops a command still under way with its mark, not as the fiber that ends it.
-  const underWayAtTheEnd = Effect.fnUntraced(function*<A, E>(
-    tool: (stale: Fiber.Fiber<never>, started: Deferred.Deferred<void>) => Effect.Effect<A, E>
-  ) {
-    const stale = yield* Effect.forkDetach(Effect.never)
-    yield* Fiber.interrupt(stale)
-    return yield* tool(stale, yield* Deferred.make<void>())
-  })
-
-  eachTool(
-    dies("in a command, on a command joining, as the end stops it, a fiber its caller interrupted"),
-    {
-      "the run": underWayAtTheEnd((stale, started) =>
-        drive(
-          joinsOnceInterrupted(started, stale),
-          (driver) => Effect.andThen(driver.send(() => Opt.some("Go")), Deferred.await(started))
-        )
-      ),
-      rehearse: "runs each command to its answer in the call that runs it, so that none is under way at its end",
-      simulate: "waits for each command's answer, so that none is under way at its end"
-    },
-    diedIn,
-    "command"
-  )
-
-  // Likewise a subscription still running at the end, which the close of the tool's scope would interrupt as the fiber
-  // that ends it.
-  const listensOnceInterrupted = (
-    started: Deferred.Deferred<void>,
-    stale: Fiber.Fiber<never>
-  ): Program<{ state: Row; model: number; message: "Seen"; key: "ticks" }> => ({
-    ...row,
-    listen: () =>
-      Channel.fromEffectDone(Effect.uninterruptible(Effect.gen(function*() {
-        yield* Deferred.succeed(started, undefined)
-        yield* untilInterrupted
-        return yield* Fiber.join(stale)
-      })))
-  })
-
-  eachTool(
-    dies("in a subscription, on a subscription joining, as the end stops it, a fiber its caller interrupted"),
-    {
-      "the run": underWayAtTheEnd((stale, started) =>
-        drive(listensOnceInterrupted(started, stale), () => Deferred.await(started))
-      ),
-      rehearse: "runs no subscription",
-      simulate: "runs no subscription"
-    },
-    diedIn,
-    "subscription"
-  )
-
   // Each function of the program that a tool calls fails it in the site the run dies in, with what the run says of
   // it: `update` with the message it was given, by its tags.
   const said = (exit: Exit.Exit<unknown, unknown>) => {
@@ -958,19 +809,6 @@ describe("what the run dies of, and the tools fail on", () => {
     rehearse: rehearse(program, (rehearsal) => Effect.andThen(rehearsal.send(go), rehearsal.runAll)),
     simulate: simulate(program, ["Go"], program.init)
   })
-
-  // Two releases that die of defects equal by `Equal` die of two all the same, beside the command's own. Made by one
-  // function, so that no engine tells them apart by where they were made.
-  class Closing extends Data.TaggedError("Closing")<object> {}
-  const closing = () => new Closing()
-  const twoReleasesDie = Effect.addFinalizer(() => Effect.die(closing())).pipe(Effect.andThen(Effect.die(new Boom())))
-
-  eachTool(
-    dies("of each of two equal defects of what a command that dies releases"),
-    witnessed(witnessing(twoReleasesDie, () => Effect.die(closing()))),
-    wheres,
-    ["command", "command", "command"]
-  )
 
   // A release that fails with the cause it is given dies of the defect of its command, which is already in it: one
   // defect, in each tool.

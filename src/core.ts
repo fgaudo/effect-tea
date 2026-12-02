@@ -12,25 +12,20 @@ import { reject, type Step, type Update } from "./update.ts"
 
 /**
  * The mark of an interruption the run makes (`Shell.stopping`), made anew for each stop, among the annotations of its
- * reason: the fiber it stops, and the id of the fiber that stops it, which is the id of its reason. A fiber id tells
- * no interruption of the run's from one the program makes: `FiberMap`, `FiberSet` and `FiberHandle` interrupt as the
- * fiber -1, and a fiber of the program learns the id of the fiber that stops it from the interruption it receives
- * (`Cause.interruptors`), and can interrupt another fiber as that id, then join it. The program cannot make the mark,
- * whose key is the library's. One that it finds, and puts on an interruption of its own, names the fiber the run
- * stopped and the fiber that stopped it: it is the run's stop only in that fiber, on a reason of that id.
+ * reason: the fiber it stops. A fiber id tells no interruption of the run's from one the program makes: `FiberMap`,
+ * `FiberSet` and `FiberHandle` interrupt as the fiber -1, and a fiber of the program learns the id of the fiber that
+ * stops it from the interruption it receives (`Cause.interruptors`). The program cannot make the mark, whose key is the
+ * library's. One that it finds names the fiber the run stopped: it is the run's stop only in that fiber.
  */
-export class Stopped
-  extends Context.Service<Stopped, Readonly<{ fiber: object; by: number }>>()("@fgaudo/effect-tea/Stopped")
-{}
+export class Stopped extends Context.Service<Stopped, Readonly<{ fiber: object }>>()("@fgaudo/effect-tea/Stopped") {}
 
-const markOf = (reason: Cause.Reason<unknown>): Readonly<{ fiber: object; by: number }> | undefined =>
+const markOf = (reason: Cause.Reason<unknown>): Readonly<{ fiber: object }> | undefined =>
   Context.getOrUndefined(Cause.reasonAnnotations(reason), Stopped)
 
-// Whether `reason` is the run's stop of `fiber`: an interruption with the run's mark, of that fiber, by the fiber the
-// mark names.
+// Whether `reason` is the run's stop of `fiber`: an interruption with the run's mark, of that fiber.
 const stops = (reason: Cause.Reason<unknown>, fiber: object): boolean => {
   const mark = markOf(reason)
-  return Cause.isInterruptReason(reason) && mark !== undefined && mark.fiber === fiber && mark.by === reason.fiberId
+  return Cause.isInterruptReason(reason) && mark !== undefined && mark.fiber === fiber
 }
 
 /**
@@ -41,11 +36,10 @@ const stops = (reason: Cause.Reason<unknown>, fiber: object): boolean => {
  * failure a cast let through), which would end the run with no defect to report. Beside the defects of the cause
  * too: a release that interrupts itself after its effect died is a second defect.
  *
- * `fiber` is the fiber whose cause it is. An interruption whose mark names that fiber, and the id of the reason as
- * its stopper, is a stop of it by the run (`Stopped`), kept as it is, beside the defect, and no defect itself. Only
- * the run stops a fiber of the program, so any other is the program's: one with no mark, one with the mark of another
- * fiber's stop, which the fiber joined or was handed, and one that the program made with the mark of the fiber's own
- * stop, as another fiber. A cause with nothing else is returned as it is.
+ * `fiber` is the fiber whose cause it is. An interruption whose mark names that fiber is a stop of it by the run
+ * (`Stopped`), kept as it is, beside the defect, and no defect itself. Only the run stops a fiber of the program, so
+ * any other is the program's: one with no mark, and one with the mark of another fiber's stop, which the fiber joined
+ * or was handed. A cause with nothing else is returned as it is.
  */
 export const otherwiseDefect = (cause: Cause.Cause<unknown>, fiber: object): Cause.Cause<never> => {
   const own = (reason: Cause.Reason<unknown>) => !Cause.isDieReason(reason) && !stops(reason, fiber)

@@ -173,15 +173,15 @@ for itself, and how a check is built, in the engine and in the testing tools.
     and in each tool, has a mutation that takes it out or gives it another site, and one that drops the key or the
     message it names: where is what a report groups defects by.
   - The run stops each fiber of the program with a mark of its own, made anew for each stop, which names the fiber it
-    stops and the fiber that stops it (`stopping` in `shell.ts`, `Stopped` in `core.ts`). `diesIn` takes an
-    interruption for the run's stop of its fiber only with a mark that names that fiber, and the id of the reason as
-    its stopper, read from the cause alone, with no question to Effect of what the fiber received (`dying`). An id
-    alone the program can make too (`FiberMap`, `FiberSet` and `FiberHandle` interrupt as the fiber -1, and
-    `Cause.interruptors` gives a fiber the id of its interrupter), and a mark that the program finds says whose stop
-    it was: on a reason that reaches another fiber, which joined that one or was interrupted with its annotations, or
-    on one that the stopped fiber makes as another fiber, it is the program's. Never stop a fiber of the program
-    otherwise. `rehearse` and `simulate` stop so the fiber of their scenario, which runs their commands (`play` in
-    `testing/stage.ts`).
+    stops (`stopping` in `shell.ts`, `Stopped` in `core.ts`). `diesIn` takes an interruption for the run's stop of its
+    fiber only with a mark that names that fiber, read from the cause alone, with no question to Effect of what the
+    fiber received (`dying`). An id alone the program can make too (`FiberMap`, `FiberSet` and `FiberHandle` interrupt
+    as the fiber -1, and `Cause.interruptors` gives a fiber the id of its interrupter), and a mark that the program
+    finds says whose stop it was: on a reason that reaches another fiber, which joined that one or was interrupted with
+    its annotations, it is the program's. An interruption that the program makes in a fiber as the run stops it, with
+    the fiber's mark or without, the guide leaves unspecified: the engine takes it as it finds it, and no test holds it.
+    Never stop a fiber of the program otherwise. `rehearse` and `simulate` stop so the fiber of their scenario, which
+    runs their commands (`play` in `testing/stage.ts`).
   - Only the run interrupts a fiber the run forks. Such a fiber takes an interruption that is not the run's stop of it
     (`Core.otherwiseDefect`) for one the program made, in two places. Its scope (`scopedIn`) takes it while the effect
     runs and as it releases, and records the death before the scope releases, so that from it on no message applies.
@@ -204,13 +204,13 @@ for itself, and how a check is built, in the engine and in the testing tools.
     renderer gives `die`. A defect of `makeModel` is recorded where the model is read, once for each state, and a
     listener's site and `die` take that very defect as it is, as they take the defect of an `init` that threw. Once the
     run has ended, `die` throws back a defect the register lacks, checked after it records.
-  - `scopedIn` closes the scope itself and takes each defect of each release as it is: never join them with
-    `Cause.combine`, which keeps one of two defects equal by `Equal`. What `scopedIn` ends with once the scope has
-    closed (`Core.released`) is read only by the register and by a tool's `run`, so that join has no mutation.
-  - The order of the defects is the engine's to keep, and no promise: the guide leaves it unspecified, with what else
-    rests on a premise that Effect may change (`premises.md`, "The rule"): a self-interruption as the run stops the
-    fiber, and which defects of several releases of one command or one subscription are in the cause. No promise rests
-    on such a premise.
+  - `scopedIn` closes the scope itself, so that what the release dies of is wrapped and recorded apart from what the
+    effect died of, each defect as it is. What `scopedIn` ends with once the scope has closed (`Core.released`) is
+    read only by the register and by a tool's `run`, so that join has no mutation.
+  - The order of the defects is the engine's to keep, and no promise: the guide leaves it unspecified, as it rests on
+    a premise that Effect may change (`premises.md`, "The rule"). The guide leaves unspecified too, and no test holds,
+    whether a fiber that the program interrupts as the run stops it dies of a defect, and which defects of several
+    releases of one command or one subscription are in the cause.
   - The register is read once, as the run ends. One function runs the engine and ends it (`run` in `engine.ts`, called
     by `startWith`): its effects end once a defect is recorded (`died`), or as whoever runs it interrupts it, and the
     end follows. The run then reads the register, and ends with the defects first, in that order, then what else it

@@ -53,37 +53,33 @@ run afresh) is none of theirs.
   source. Its tests are of an effect that dies and of one that is interrupted. Open, and not asked: how the failures
   of cleanups combine is among what Effect-TS/effect#10683 declined. It holds no promise: the guide leaves the order
   of the defects unspecified.
-- **`Scope.close` dies with every defect its finalizers die of, none merged by `Equal`**, those of the scopes forked
-  from it included: so `scopedIn` records each defect of a release as a defect of its site. `Effect.scoped` is no such
-  close: it joins with `Cause.combine`, which keeps one of two reasons equal by `Equal` (documented). The JSDoc of
-  `Scope.close` says how the finalizers run, not what the close dies of, which is read in the source
-  (`scopeCloseFinalizers`, `exitAsVoidAll`). Its tests are of two finalizers closed with a success and with a defect,
-  and of one in a scope forked from it. Not asked. That the close dies of the defect of the one finalizer that died is
-  by the model: the close runs the finalizer, and an effect that runs one that dies, dies of it, unless it says that it
-  recovers. What it dies of where several died is open, how the failures of cleanups combine being among what
-  Effect-TS/effect#10683 declined, and holds no promise: of several releases of one command or one subscription that
-  die, the guide promises that the run dies, and leaves unspecified which of their defects are in the cause ("Running",
-  "The defects in the cause").
-- **A fiber that fails as it is interrupted keeps its own reasons and gets those it received added**: so `diesIn`
-  tells a self-interruption from the run's stop that meets it, each by its own reason. Which reasons it fails with is
-  read in the source (`exitFailCause`, `causeAddInterrupts`). Its test interrupts a fiber that then interrupts itself,
-  where it is uninterruptible. Not asked. That the fiber keeps a defect of its own is by the model: an interruption
-  that meets a failure takes nothing from it, as the JSDoc says of `Effect.awaitAllChildren` ("both the original
-  failure and the interruption are retained in the cause"). That it keeps an interruption of its own beside those it
-  received is open, and holds no promise: the guide leaves unspecified whether a fiber that interrupts itself as the
-  run stops it dies of a defect.
+- **`Scope.close` dies with the defect of a finalizer that dies**, one of a scope forked from it included: so
+  `scopedIn` records the defect of a release as a defect of its site. The JSDoc of `Scope.close` says how the
+  finalizers run, not what the close dies of, which is read in the source (`scopeCloseFinalizers`, `exitAsVoidAll`).
+  Its tests are of a finalizer closed with a success and with a defect, and of one in a scope forked from it. By the
+  model, and not asked: the close runs the finalizer, and an effect that runs one that dies, dies of it, unless it says
+  that it recovers. What it dies of where several died is no premise: nothing rests on it, and the guide leaves
+  unspecified which defects of several releases of one command or one subscription are in the cause ("Running", "The
+  defects in the cause").
+- **A fiber interrupted where it is uninterruptible keeps each interruption it received, and its defect**: so a
+  command or a subscription that another fiber of the program interrupts before the run stops it, or that dies as the
+  run stops it, is a defect of its site (`diesIn`), each told by its own reason ("an interruption made by another
+  fiber of the program" and "a command that dies, uninterruptible, once an interrupted run has interrupted it ends the
+  run with it", in `run.test.ts`). Read in the source (`interruptUnsafe`, `exitFailCause`, `causeAddInterrupts`). Its
+  tests interrupt such a fiber twice, and it then leaves the region or dies. By the model, and not asked: an
+  interruption that meets another, or a failure, takes nothing from it, as the JSDoc says of `Effect.awaitAllChildren`
+  ("both the original failure and the interruption are retained in the cause"). Whether a fiber that interrupts itself
+  as it is interrupted keeps its own interruption is no premise: nothing rests on it, and the guide leaves unspecified
+  whether a fiber that the program interrupts as the run stops it dies of a defect.
 - **`Effect.interruptible`, entered by an interrupted fiber where it is uninterruptible, fails each time with those it
   received.** No guarantee rests on it, and no code of the library: only gates of tests, by which a fiber of a test's
-  program waits, uninterruptible, until it has received an interruption, or two, or reads who stopped it
-  (`untilReceived` in `engine.test.ts`, `receivedFrom` in `run.test.ts`), or enters
-  `Effect.interruptible` again once `untilInterrupted` caught one (`run.test.ts`, `testing/contract.test.ts`). Should it
-  fall, those tests fail, and the library stays correct: `untilReceived` dies once it has given up, so that no test
-  goes on in an order that a count of yields made, and the other gates, which have no bound, wait until the test's
-  timeout. Until step 106, of 26 November 2026, the engine asked each
-  fiber the same question, and a promise rested on the answer ([`rejected.md`](rejected.md), "Asking a fiber which
-  interruptions it received"). That a pending interruption takes effect as the fiber enters `Effect.interruptible` is
-  documented; that one already caught makes it fail again, and with which reasons, is read in the source. Its test
-  enters the region twice with one interruption, and again with two. Open, and not asked.
+  program waits, uninterruptible, until it has received an interruption, and enters `Effect.interruptible` again once
+  it caught one (`untilInterrupted` in `run.test.ts`). Should it fall, those tests fail, or wait until the test's
+  timeout, and the library stays correct. Until step 106, of 26 November 2026, the engine asked each fiber the same
+  question, and a promise rested on the answer ([`rejected.md`](rejected.md), "Asking a fiber which interruptions it
+  received"). That a pending interruption takes effect as the fiber enters `Effect.interruptible` is documented; that
+  one already caught makes it fail again, and with which reasons, is read in the source. Its test enters the region
+  twice with one interruption. Open, and not asked.
 - **One channel runs afresh each time it is run, one run after another or several at once**: so a `listen` that gives
   the same value for every start, as `listen: () => ticks` in the guide and the examples, starts it anew each time its
   key comes back. The library's code makes no channel that runs twice: the form the guide gives rests on it. Taken in
@@ -183,10 +179,10 @@ reasoned. A new one is taken only where no design without it is as good (value 5
 - A guarantee says what it promises in the library's terms, never in those of a function of Effect (the order of the
   defects is no promise, since a user would rely on what `Cause.squash` returns). What keeps a guarantee may rest on a
   premise by the model, as the defect of a release does. What an open premise holds is kept by the engine and left by
-  the guide. Unspecified: the order of the defects; a fiber that interrupts itself, or that another fiber of the program
-  interrupts, as the run stops it, which is a defect where the interruption reaches the fiber before its root has ended;
-  and several releases of one command or one subscription that die, each of whose defects is in the cause, two equal by
-  `Equal` too ("Running", "The defects in the cause"). [`premises-and-range.md`](records/premises-and-range.md) sorted
+  the guide: the order of the defects ("Running", "The defects in the cause"). What the guide leaves unspecified
+  and no test, tool or killer rests on is no premise, whatever Effect does there: a fiber that interrupts itself, or
+  that another fiber of the program interrupts, as the run stops it, and which defects of several releases of one
+  command or one subscription that die are in the cause. [`premises-and-range.md`](records/premises-and-range.md) sorted
   what fell with each premise of 23 November 2026.
 - What the dependencies of development do is no premise, but for the bridges' renderers: the bridges are entries of
   the package, each names in its opening comment the versions it was checked with, and a daily job

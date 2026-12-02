@@ -8,9 +8,6 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import * as FiberHandle from "effect/FiberHandle"
-import * as FiberMap from "effect/FiberMap"
-import * as FiberSet from "effect/FiberSet"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
@@ -103,16 +100,6 @@ const endedAfter = <A, E>(fiber: Fiber.Fiber<A, E>, done: Effect.Effect<unknown>
       Effect.andThen(Fiber.await(fiber))
     )
   )
-
-/** Runs `running`, interrupts it once it says it has started, and returns how it ended. */
-const interruptedOnce = (running: (started: Deferred.Deferred<void>) => Effect.Effect<void>) =>
-  Effect.runPromiseExit(Effect.gen(function*() {
-    const started = yield* Deferred.make<void>()
-    const fiber = yield* Effect.forkChild(running(started))
-    yield* Deferred.await(started)
-    yield* Fiber.interrupt(fiber)
-    return yield* Fiber.await(fiber)
-  })).then((outcome) => Exit.isSuccess(outcome) ? outcome.value : outcome)
 
 // A gate on the fiber's own state: uninterruptible, it waits until an interruption has reached it.
 const untilInterrupted: Effect.Effect<void> = Effect.suspend(() =>
@@ -2738,18 +2725,9 @@ describe("the end of the run", () => {
   })
 })
 
-// An effect that interrupts itself while the run is interrupting it ends with both interruptions in its cause, its
-// own first: Effect adds the ones the fiber received, which skip its handlers. The run tells them apart by the mark of
-// its stop, which names the fiber it stops, and the effect's own is still a defect, as a defect in its place would be.
-describe("a self-interruption as the run interrupts", () => {
-  const interruptsItselfOnceInterrupted = Effect.fnUntraced(function*(started: Deferred.Deferred<void>) {
-    yield* Deferred.succeed(started, undefined)
-    yield* untilInterrupted
-    const interrupted = yield* Effect.forkChild(Effect.never)
-    yield* Fiber.interrupt(interrupted)
-    return yield* Fiber.join(interrupted)
-  }, Effect.uninterruptible)
-
+// The run's stop of a fiber has the run's mark, which names that fiber: an interruption with it that reaches another
+// fiber of the program is the program's, and a defect, as one with no mark is.
+describe("the run's stop of a fiber, met by another", () => {
   const selfInterruptions = (exit: Exit.Exit<unknown>) =>
     Exit.isFailure(exit)
       ? exit.cause.reasons.flatMap((reason) =>
@@ -2775,204 +2753,6 @@ describe("a self-interruption as the run interrupts", () => {
         )
       )
     }))
-
-  test(
-    "a command that interrupts itself as whoever runs the run interrupts it is a defect in the command",
-    async () => {
-      const exit = await interruptedOnce((started) =>
-        start({
-          ...counter,
-          init: { state: { count: 0 }, commands: ["Ping"] },
-          runCommand: () => interruptsItselfOnceInterrupted(started)
-        }).run
-      )
-      expect(selfInterruptions(exit)).toEqual(["command: It was interrupted by the program, which only the run may do"])
-    }
-  )
-
-  test("a subscription that interrupts itself as the run stops it is a defect in the subscription", async () => {
-    const started = Deferred.makeUnsafe<void>()
-    const exit = await stopsOnceStarted(started, {
-      ...counter,
-      subscriptions: ({ count }) => count === 0 ? ["k"] : [],
-      listen: () => Channel.fromEffectDone(interruptsItselfOnceInterrupted(started))
-    })
-    expect(selfInterruptions(exit)).toEqual([
-      "subscription: It was interrupted by the program, which only the run may do"
-    ])
-  })
-
-  // Every `FiberMap`, `FiberSet` and `FiberHandle` interrupts as the fiber -1: the interruption a subscription makes
-  // itself, by joining a fiber that a map of its own interrupted, has no mark, and is not taken for the one the run
-  // gives it as it stops it, which has one (`stopping`). The same join is a defect, as with no interruption by the
-  // run.
-  const joinsWhatItsMapInterrupted = Effect.fnUntraced(
-    function*(started: Deferred.Deferred<void>) {
-      const map = yield* FiberMap.make<string>()
-      const work = yield* FiberMap.run(map, "work", Effect.never)
-      yield* Deferred.succeed(started, undefined)
-      yield* untilInterrupted
-      yield* FiberMap.remove(map, "work")
-      return yield* Fiber.join(work)
-    },
-    Effect.uninterruptible,
-    Effect.scoped
-  )
-
-  // The same through a `FiberSet` and a `FiberHandle` of the subscription's: both interrupt as the fiber -1 too.
-  const joinsWhatItsSetInterrupted = Effect.fnUntraced(
-    function*(started: Deferred.Deferred<void>) {
-      const set = yield* FiberSet.make()
-      const work = yield* FiberSet.run(set, Effect.never)
-      yield* Deferred.succeed(started, undefined)
-      yield* untilInterrupted
-      yield* FiberSet.clear(set)
-      return yield* Fiber.join(work)
-    },
-    Effect.uninterruptible,
-    Effect.scoped
-  )
-
-  const joinsWhatItsHandleInterrupted = Effect.fnUntraced(
-    function*(started: Deferred.Deferred<void>) {
-      const handle = yield* FiberHandle.make()
-      const work = yield* FiberHandle.run(handle, Effect.never)
-      yield* Deferred.succeed(started, undefined)
-      yield* untilInterrupted
-      yield* FiberHandle.clear(handle)
-      return yield* Fiber.join(work)
-    },
-    Effect.uninterruptible,
-    Effect.scoped
-  )
-
-  for (
-    const [name, joins] of [
-      ["FiberMap", joinsWhatItsMapInterrupted],
-      ["FiberSet", joinsWhatItsSetInterrupted],
-      ["FiberHandle", joinsWhatItsHandleInterrupted]
-    ] as const
-  ) {
-    test(
-      `a subscription that joins a fiber its own ${name} interrupted, as the run stops it, is a defect in the subscription`,
-      async () => {
-        const started = Deferred.makeUnsafe<void>()
-        const exit = await stopsOnceStarted(started, {
-          ...counter,
-          subscriptions: ({ count }) => count === 0 ? ["k"] : [],
-          listen: () => Channel.fromEffectDone(joins(started))
-        })
-        expect(selfInterruptions(exit)).toEqual([
-          "subscription: It was interrupted by the program, which only the run may do"
-        ])
-      }
-    )
-  }
-
-  // A fiber that the fiber the run is in interrupted before, which an effect of the program joins as the run ends,
-  // fails with an interruption the effect did not receive: the run stops the effect from a fiber of its own, never
-  // from that one. It is a defect, as it is when joined in a run that goes on. A fiber interrupted with the very id
-  // the effect received, told apart by the mark alone, is the case of the tests after these.
-  const joinsOnceInterrupted = Effect.fnUntraced(
-    function*(started: Deferred.Deferred<void>, stale: Fiber.Fiber<never>) {
-      yield* Deferred.succeed(started, undefined)
-      yield* untilInterrupted
-      return yield* Fiber.join(stale)
-    },
-    Effect.uninterruptible
-  )
-
-  /** Runs what `running` gives in a fiber that interrupted `stale` itself, and interrupts that fiber once started. */
-  const endedByTheFiberThatInterrupted = (
-    running: (started: Deferred.Deferred<void>, stale: Fiber.Fiber<never>) => Effect.Effect<void>
-  ) =>
-    interruptedOnce(Effect.fnUntraced(function*(started) {
-      const stale = yield* Effect.forkDetach(Effect.never)
-      yield* Fiber.interrupt(stale)
-      yield* running(started, stale)
-    }))
-
-  test(
-    "a command that joins a fiber the fiber of the run interrupted, as the run ends, is a defect in the command",
-    async () => {
-      const exit = await endedByTheFiberThatInterrupted((started, stale) =>
-        start({
-          ...counter,
-          init: { state: { count: 0 }, commands: ["Ping"] },
-          runCommand: () => joinsOnceInterrupted(started, stale)
-        }).run
-      )
-      expect(selfInterruptions(exit)).toEqual(["command: It was interrupted by the program, which only the run may do"])
-    }
-  )
-
-  test(
-    "a subscription that joins a fiber the fiber of the run interrupted, as the run ends, is a defect in the subscription",
-    async () => {
-      const exit = await endedByTheFiberThatInterrupted((started, stale) =>
-        start({
-          ...counter,
-          subscriptions: () => ["k"],
-          listen: () => Channel.fromEffectDone(joinsOnceInterrupted(started, stale))
-        }).run
-      )
-      expect(selfInterruptions(exit)).toEqual([
-        "subscription: It was interrupted by the program, which only the run may do"
-      ])
-    }
-  )
-
-  // Waits, uninterruptible, until an interruption reaches the fiber, and gives the fiber ids of those it received.
-  const receivedFrom: Effect.Effect<ReadonlySet<number>> = Effect.suspend(() =>
-    Effect.exit(Effect.interruptible(Effect.void)).pipe(
-      Effect.flatMap((exit) =>
-        Exit.isFailure(exit)
-          ? Effect.succeed(Cause.interruptors(exit.cause))
-          : Effect.yieldNow.pipe(Effect.andThen(receivedFrom))
-      )
-    )
-  )
-
-  // Learns the fiber id of the fiber that stops it from the interruption it received, interrupts a fiber of its own as
-  // that id, and joins it: an interruption with the very fiber id of one it received, and without its mark, is one the
-  // program made, and a defect.
-  const joinsAsTheStopper = Effect.fnUntraced(function*(started: Deferred.Deferred<void>) {
-    yield* Deferred.succeed(started, undefined)
-    const [by] = yield* receivedFrom
-    const stale = yield* Effect.forkDetach(Effect.never)
-    yield* Fiber.interruptAs(stale, by!)
-    return yield* Fiber.join(stale)
-  }, Effect.uninterruptible)
-
-  test(
-    "a command that joins a fiber it interrupted as the fiber that stops it, as the run ends, is a defect in the command",
-    async () => {
-      const exit = await interruptedOnce((started) =>
-        start({
-          ...counter,
-          init: { state: { count: 0 }, commands: ["Ping"] },
-          runCommand: () => joinsAsTheStopper(started)
-        }).run
-      )
-      expect(selfInterruptions(exit)).toEqual(["command: It was interrupted by the program, which only the run may do"])
-    }
-  )
-
-  test(
-    "a subscription that joins a fiber it interrupted as the fiber that stops it, as the run ends, is a defect in the subscription",
-    async () => {
-      const exit = await interruptedOnce((started) =>
-        start({
-          ...counter,
-          subscriptions: () => ["k"],
-          listen: () => Channel.fromEffectDone(joinsAsTheStopper(started))
-        }).run
-      )
-      expect(selfInterruptions(exit)).toEqual([
-        "subscription: It was interrupted by the program, which only the run may do"
-      ])
-    }
-  )
 
   // The run's stop of a subscription has the run's mark, which names that subscription: a command that joins its fiber
   // fails with the stop of another fiber, and is a defect, as it is with no mark. The second `Ping` is sent once the
@@ -3047,35 +2827,6 @@ describe("a self-interruption as the run interrupts", () => {
         listen: () => Channel.fromEffectDone(passesItsStopOn)
       })
       expect(selfInterruptions(exit)).toEqual(["command: It was interrupted by the program, which only the run may do"])
-    }
-  )
-
-  // A subscription that the run stops reads the annotations of its stop, and then interrupts itself with them, as
-  // another fiber: the mark names the fiber that stopped it, so an interruption by any other is the program's.
-  test(
-    "a subscription that interrupts itself with the annotations of its stop, as another fiber, is a defect in the subscription",
-    async () => {
-      const started = Deferred.makeUnsafe<void>()
-      const interruptsItselfAsAnother = Effect.onExit(
-        Effect.andThen(Deferred.succeed(started, undefined), Effect.never),
-        (exit) =>
-          Effect.forEach(
-            Exit.isFailure(exit) ? exit.cause.reasons.filter(Cause.isInterruptReason) : [],
-            (reason) =>
-              Effect.failCause(
-                Cause.annotate(Cause.interrupt((reason.fiberId ?? 0) + 1), Cause.reasonAnnotations(reason))
-              ),
-            { discard: true }
-          )
-      )
-      const exit = await stopsOnceStarted(started, {
-        ...counter,
-        subscriptions: ({ count }) => count === 0 ? ["k"] : [],
-        listen: () => Channel.fromEffectDone(interruptsItselfAsAnother)
-      })
-      expect(selfInterruptions(exit)).toEqual([
-        "subscription: It was interrupted by the program, which only the run may do"
-      ])
     }
   )
 })
@@ -3154,47 +2905,6 @@ describe("a release that interrupts itself", () => {
       }).run
     )
     expect(said(exit)).toEqual(["boom", "It was interrupted by the program, which only the run may do"])
-  })
-})
-
-// Two releases in the scope the run gives that die with errors equal by `Equal`, though not the same object, are two
-// defects: `Cause.combine`, which `Effect.scoped` would join the causes of the close with, keeps one of two equal
-// reasons (`scopedIn` in `shell.ts`).
-describe("releases that die with errors equal by Equal", () => {
-  class Closing extends Data.TaggedError("Closing")<object> {}
-
-  const releasesThatDie = Effect.gen(function*() {
-    yield* Effect.addFinalizer(() => Effect.die(new Closing()))
-    yield* Effect.addFinalizer(() => Effect.die(new Closing()))
-  })
-
-  const sites = (exit: Exit.Exit<unknown>) =>
-    Exit.isFailure(exit)
-      ? exit.cause.reasons.filter(Cause.isDieReason).map(({ defect }) =>
-        defect instanceof ProgramDefect ? [defect.where, defect.cause instanceof Closing ? "Closing" : "own"] : defect
-      )
-      : []
-
-  test("of a command that dies are each a defect of the command", async () => {
-    const exit = await Effect.runPromiseExit(
-      start({
-        ...counter,
-        init: { state: { count: 0 }, commands: ["Ping"] },
-        runCommand: () => releasesThatDie.pipe(Effect.andThen(Effect.die("own")))
-      }).run
-    )
-    expect(sites(exit)).toEqual([["command", "own"], ["command", "Closing"], ["command", "Closing"]])
-  })
-
-  test("of a subscription the run stops are each a defect of the subscription", async () => {
-    const { app, run } = start({
-      ...counter,
-      subscriptions: ({ count }) => count === 0 ? ["k"] : [],
-      listen: () => Channel.unwrap(Effect.as(releasesThatDie, Channel.never))
-    })
-    const fiber = Effect.runFork(run)
-    app.dispatch("Increment")
-    expect(sites(await ended(fiber))).toEqual([["subscription", "Closing"], ["subscription", "Closing"]])
   })
 })
 

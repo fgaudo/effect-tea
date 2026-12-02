@@ -6,10 +6,8 @@
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
-import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FiberMap from "effect/FiberMap"
@@ -165,52 +163,55 @@ describe("what the cleanup of Effect.onExit fails with comes after the cause of 
 
 // `interruptUnsafe` gives the interruption with no wait, so that it is received before the gate opens:
 // `Fiber.interrupt` is it followed by an await.
-describe("a fiber that fails as it is interrupted keeps its own reasons and gets those it received added", () => {
-  test("to an interruption of its own", async () => {
-    const [own, by, exit] = await Effect.runPromise(Effect.gen(function*() {
+describe("a fiber interrupted where it is uninterruptible keeps each interruption it received, and its defect", () => {
+  // Interrupted as `first`, then as `second`, before the gate lets it end as `ending` says.
+  const interruptedTwice = (ending: Effect.Effect<void>) =>
+    Effect.runPromise(Effect.gen(function*() {
       const gate = yield* Deferred.make<void>()
       const fiber = yield* started((running) =>
-        Effect.uninterruptible(running.pipe(Effect.andThen(Deferred.await(gate)), Effect.andThen(Effect.interrupt)))
+        Effect.uninterruptible(running.pipe(Effect.andThen(Deferred.await(gate)), Effect.andThen(ending)))
       )
-      const by = yield* Effect.fiberId
-      fiber.interruptUnsafe(by)
+      const first = yield* Effect.fiberId
+      fiber.interruptUnsafe(first)
+      fiber.interruptUnsafe(first + 1)
       yield* Deferred.succeed(gate, undefined)
-      return [fiber.id, by, yield* Fiber.await(fiber)] as const
+      return [first, yield* Fiber.await(fiber)] as const
     }))
-    expect(described(exit)).toEqual([["Interrupt", own], ["Interrupt", by]])
+
+  test("as it leaves the region", async () => {
+    const [first, exit] = await interruptedTwice(Effect.interruptible(Effect.never))
+    expect(described(exit)).toEqual(expect.arrayContaining([["Interrupt", first], ["Interrupt", first + 1]]))
+  })
+
+  test("as it dies", async () => {
+    const [first, exit] = await interruptedTwice(Effect.die("own"))
+    expect(described(exit)).toEqual(
+      expect.arrayContaining([["Die", "own"], ["Interrupt", first], ["Interrupt", first + 1]])
+    )
   })
 })
 
 describe("Effect.interruptible, entered by an interrupted fiber where it is uninterruptible, fails each time with those it received", () => {
-  test("with one, and again with two once a second has come", async () => {
-    const [by, first, again, second] = await Effect.runPromise(Effect.gen(function*() {
+  test("twice, with the one it received", async () => {
+    const [by, first, again] = await Effect.runPromise(Effect.gen(function*() {
       const gate = yield* Deferred.make<void>()
-      const asked = yield* Deferred.make<void>()
-      const more = yield* Deferred.make<void>()
-      const answers = yield* Deferred.make<ReadonlyArray<Exit.Exit<void>>>()
+      const answers = yield* Deferred.make<readonly [Exit.Exit<void>, Exit.Exit<void>]>()
       const entering = Effect.exit(Effect.interruptible(Effect.void))
       const fiber = yield* started((running) =>
         Effect.uninterruptible(Effect.gen(function*() {
           yield* running
           yield* Deferred.await(gate)
           const first = yield* entering
-          const again = yield* entering
-          yield* Deferred.succeed(asked, undefined)
-          yield* Deferred.await(more)
-          yield* Deferred.succeed(answers, [first, again, yield* entering])
+          yield* Deferred.succeed(answers, [first, yield* entering])
         }))
       )
       const by = yield* Effect.fiberId
       fiber.interruptUnsafe(by)
       yield* Deferred.succeed(gate, undefined)
-      yield* Deferred.await(asked)
-      fiber.interruptUnsafe(by + 1)
-      yield* Deferred.succeed(more, undefined)
       return [by, ...(yield* Deferred.await(answers))] as const
     }))
-    expect(first === undefined ? [] : described(first)).toEqual([["Interrupt", by]])
-    expect(again === undefined ? [] : described(again)).toEqual([["Interrupt", by]])
-    expect(second === undefined ? [] : described(second)).toEqual([["Interrupt", by], ["Interrupt", by + 1]])
+    expect(described(first)).toEqual([["Interrupt", by]])
+    expect(described(again)).toEqual([["Interrupt", by]])
   })
 })
 
@@ -377,11 +378,8 @@ describe("Effect keeps nothing of a fiber that has ended, nor of what its scope 
   })
 })
 
-describe("Scope.close dies with every defect its finalizers die of, none merged by Equal", () => {
-  class Closing extends Data.TaggedError("Closing")<object> {}
-
-  // One function makes each, so that no engine tells them apart by where they were made.
-  const closing = () => new Closing()
+describe("Scope.close dies with the defect of a finalizer that dies", () => {
+  const closing = new Error("closing")
 
   const closed = (exit: Exit.Exit<unknown, unknown>, fill: (scope: Scope.Scope) => Effect.Effect<void>) =>
     Effect.runPromiseExit(Effect.gen(function*() {
@@ -390,27 +388,18 @@ describe("Scope.close dies with every defect its finalizers die of, none merged 
       return yield* Scope.close(scope, exit)
     }))
 
-  const twoDie = (scope: Scope.Scope) =>
-    Effect.andThen(Scope.addFinalizer(scope, Effect.die(closing())), Scope.addFinalizer(scope, Effect.die(closing())))
+  const dies = (scope: Scope.Scope) => Scope.addFinalizer(scope, Effect.die(closing))
 
-  test("two finalizers that die of defects equal by Equal, closed with a success", async () => {
-    expect(Equal.equals(closing(), closing())).toBe(true)
-    expect(described(await closed(Exit.void, twoDie))).toEqual([["Die", closing()], ["Die", closing()]])
+  test("closed with a success", async () => {
+    expect(described(await closed(Exit.void, dies))).toContainEqual(["Die", closing])
   })
 
-  test("two finalizers that die of defects equal by Equal, closed with a defect", async () => {
-    expect(described(await closed(Exit.die("own"), twoDie))).toEqual([["Die", closing()], ["Die", closing()]])
+  test("closed with a defect", async () => {
+    expect(described(await closed(Exit.die("own"), dies))).toContainEqual(["Die", closing])
   })
 
-  test("a finalizer of a scope forked from it, beside one of its own", async () => {
-    const exit = await closed(
-      Exit.void,
-      Effect.fnUntraced(function*(scope) {
-        yield* Scope.addFinalizer(scope, Effect.die(closing()))
-        const child = yield* Scope.fork(scope)
-        yield* Scope.addFinalizer(child, Effect.die(closing()))
-      })
-    )
-    expect(described(exit)).toEqual([["Die", closing()], ["Die", closing()]])
+  test("of a scope forked from it", async () => {
+    const exit = await closed(Exit.void, (scope) => Effect.flatMap(Scope.fork(scope), dies))
+    expect(described(exit)).toContainEqual(["Die", closing])
   })
 })

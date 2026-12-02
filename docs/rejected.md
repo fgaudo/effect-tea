@@ -45,20 +45,21 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   false `ProgramDefect`s in `init` under some interruptions, nothing added once the fiber is asked what it received,
   and a self-interruption in a stopped fiber's release always lost, for one premise saved (documented since 4.1.5). The
   owner kept the mark; weighed again on 24 November 2026, read and not run. Since 26 November 2026 the mark names
-  the fiber it stops and the fiber that stops it, which tells the run's stop from a self-interruption with no question
-  to the fiber, reason by reason, so a flag would add nothing still. _Reopen if_ Effect no longer carries a request's
+  the fiber it stops, which tells the run's stop from an interruption of the program's with no question to the fiber,
+  reason by reason, so a flag would add nothing still. _Reopen if_ Effect no longer carries a request's
   annotations on its `Interrupt` reason, which it documents.
-- **Asking a fiber which interruptions it received**, by entering `Effect.interruptible` where it is uninterruptible,
-  to take for the program's each interruption of its cause that it did not receive. The engine's way until 26 November
+- **Asking a fiber which interruptions it received**, by entering `Effect.interruptible` where it is uninterruptible, to
+  take for the program's each interruption of its cause that it did not receive. The engine's way until 26 November
   2026, dropped in step 106: what that region fails with is not documented, so "Only the run, and whoever runs it,
   interrupt them" rested on what Effect may change. It also took for the run's an interruption that a fiber of the
-  program made with the annotations of another fiber's stop, which the fiber did receive. Run, not only reasoned: a
-  mark that names the fiber it stops, and the fiber that stops it (`Stopped` in `core.ts`), needs no answer of
-  Effect's, and was taken, with a test of each case in `run.test.ts`; gates of tests still ask the question
-  ([`premises.md`](premises.md)). Reasoned, and not taken, since the first held: a request to Effect for the rule of
-  what an interrupted fiber fails with as it enters an interruptible region, and a check of that premise as each run
-  starts. _Reopen if_ a stop by the run must be told where no mark can reach, as in a fiber the run does not stop
-  itself.
+  program made with the annotations of another fiber's stop, which the fiber did receive. Run, not only reasoned: a mark
+  that names the fiber it stops (`Stopped` in `core.ts`) needs no answer of Effect's, and was taken, with a test of each
+  case in `run.test.ts`; gates of tests still ask the question ([`premises.md`](premises.md)). The mark named the fiber
+  that stops it too, until step 142 of 2 December 2026: that told only an interruption that the program makes with the
+  mark as the run stops the fiber, which the guide leaves unspecified. Reasoned, and not taken, since the first held: a
+  request to Effect for the rule of what an interrupted fiber fails with as it enters an interruptible region, and a
+  check of that premise as each run starts. _Reopen if_ a stop by the run must be told where no mark can reach, as in a
+  fiber the run does not stop itself.
 - **Promising the order of the defects.** Reasoned, 13 November 2026 (`858b819`): the owner would not bind a
   guarantee to what a function of Effect makes of a cause, even a stable one (`Cause.squash` takes the first defect).
   The run keeps the order; the guide promises that every defect is in the cause, with where. _Reopen if_ the promise

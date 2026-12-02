@@ -200,30 +200,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "scopedIn joins what its release died of to what its effect died of by Equal, as Effect.scoped does",
-    guarantees: ["Nothing ends in silence"],
-    file: "src/shell.ts",
-    from: "return Scope.close(scope, exit).pipe(\n",
-    to: "return Scope.close(scope, exit).pipe(\n"
-      + "              Effect.catchCause((cause) => Effect.failCause(Cause.combine(own, cause))),\n",
-    killedBy: [
-      ["src/run.test.ts", "of a command that dies are each a defect of the command"],
-      ["src/run.test.ts", "of a subscription the run stops are each a defect of the subscription"],
-      [
-        "src/testing/contract.test.ts",
-        "the run dies of each of two equal defects of what a command that dies releases"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "simulate fails, as the run dies, of each of two equal defects of what a command that dies releases"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, of each of two equal defects of what a command that dies releases"
-      ]
-    ]
-  },
-  {
     name: "what a fiber with a scope of its own ends with tells defects apart by value",
     guarantees: ["Nothing ends in silence"],
     file: "src/core.ts",
@@ -317,7 +293,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a fiber the run forks takes an interruption without the run's mark for the run's",
     guarantees: ["Nothing ends in silence"],
     file: "src/core.ts",
-    from: "Cause.isInterruptReason(reason) && mark !== undefined && mark.fiber === fiber && mark.by === reason.fiberId",
+    from: "Cause.isInterruptReason(reason) && mark !== undefined && mark.fiber === fiber",
     to: "Cause.isInterruptReason(reason)",
     killedBy: [
       ["src/core.test.ts", "a self-interruption is a defect, holding the interruption"],
@@ -368,50 +344,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       ["src/run.test.ts", "a run interrupted by whoever runs it is no defect"],
       ["src/run.test.ts", "a subscription stopped inside an uninterruptible region is no defect"]
-    ]
-  },
-  {
-    name: "a self-interruption beside the run's stop of the fiber is no defect",
-    guarantees: ["Nothing ends in silence"],
-    file: "src/core.ts",
-    from: "!Cause.isDieReason(reason) && !stops(reason, fiber)",
-    to: "!Cause.isDieReason(reason)\n"
-      + "    && !(Cause.isInterruptReason(reason) && cause.reasons.some((stop) => stops(stop, fiber)))",
-    killedBy: [
-      [
-        "src/core.test.ts",
-        "the run's stop of the fiber is kept as it is, beside the defect its own interruption is"
-      ],
-      ["src/core.test.ts", "an interruption with the fiber id of the run's stop, and not its mark, is a defect"],
-      [
-        "src/run.test.ts",
-        "a command that interrupts itself as whoever runs the run interrupts it is a defect in the command"
-      ],
-      ["src/run.test.ts", "a subscription that interrupts itself as the run stops it is a defect in the subscription"],
-      [
-        "src/run.test.ts",
-        "a command that joins a fiber it interrupted as the fiber that stops it, as the run ends, is a defect in the command"
-      ],
-      [
-        "src/run.test.ts",
-        "a subscription that joins a fiber it interrupted as the fiber that stops it, as the run ends, is a defect in the subscription"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "the run dies in a command, on a command interrupting itself as whoever runs it interrupts it"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a command, on a command interrupting itself as whoever runs it interrupts it"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "simulate fails, as the run dies, in a command, on a command interrupting itself as whoever runs it interrupts it"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "the run dies in a subscription, on a subscription interrupting itself as it is stopped"
-      ]
     ]
   },
   {
@@ -511,7 +443,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: " && mark.fiber === fiber",
     to: "",
     killedBy: [
-      ["src/core.test.ts", "the run's stop of another fiber is a defect, beside the fiber's own stop too"],
+      ["src/core.test.ts", "the run's stop of another fiber is a defect"],
       ["src/run.test.ts", "a command that joins a subscription the run stopped is a defect in the command"],
       [
         "src/run.test.ts",
@@ -520,24 +452,10 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "an interruption with the mark of the fiber's stop, as another fiber, is taken for the run's",
-    guarantees: ["Nothing ends in silence"],
-    file: "src/core.ts",
-    from: " && mark.by === reason.fiberId",
-    to: "",
-    killedBy: [
-      ["src/core.test.ts", "an interruption with the mark of the fiber's stop, as another fiber, is a defect"],
-      [
-        "src/run.test.ts",
-        "a subscription that interrupts itself with the annotations of its stop, as another fiber, is a defect in the subscription"
-      ]
-    ]
-  },
-  {
     name: "the run stops its fibers with no mark of its own",
     guarantees: ["Nothing outlives what acquired it"],
     file: "src/shell.ts",
-    from: "Fiber.interruptAs(fiber, id, Context.make(Core.Stopped, { fiber, by: id }))",
+    from: "Fiber.interruptAs(fiber, id, Context.make(Core.Stopped, { fiber }))",
     to: "Fiber.interruptAs(fiber, id)",
     killedBy: [
       ["src/run.test.ts", "a run interrupted by whoever runs it is no defect"],
@@ -2680,14 +2598,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "simulate: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a command, on a command interrupting itself as whoever runs it interrupts it"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "simulate fails, as the run dies, in a command, on a command interrupting itself as whoever runs it interrupts it"
       ]
     ]
   },
@@ -2701,10 +2611,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "drive: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "the run dies in a command, on a command interrupting itself as whoever runs it interrupts it"
       ],
       ["src/testing/drive.test.ts", "fails on a defect of what a subscription releases"]
     ]
