@@ -228,6 +228,17 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   npm does, and the check would read Effect's version as the program runs, one more premise, to refuse an Effect on
   which the library's tests pass (4.1.5, in step 109). The changelog puts the entry of a peer range first instead.
   _Reopen if_ a program is found to misbehave, with no error, on an Effect below the range.
+- **A child whose defect its parent hears**: a declaration under which a defect of the child's functions, of its
+  commands or of its subscriptions drops that instance and tells the parent, which shows something else or starts the
+  child again, while the run goes on. Reasoned, 2 December 2026, on no report. The engine could do it: a step that
+  throws leaves the state as it was, and an instance already bounds the answers of a child. But a defect is a bug, and
+  the run that dies of it is how the bug is loud ("Deciding" in [`AGENTS.md`](../AGENTS.md), value 1; "Running", "When
+  a defect happens"): a parent that hears it and goes on hides it wherever its handler shows something else. Nor is
+  the child the bound of the bug: what a child's `external` rules out rests on what its parent tells it, so the defect
+  may be the parent's, whose state the run would keep. A failure that is no bug is a message already, since a command
+  cannot fail, and a piece that must outlive the bug of another is a program with a run of its own. _Reopen if_ a user
+  reports an application that a bug in a piece it could do without took down, where a run of its own could not hold
+  that piece.
 
 ## The API
 
@@ -894,3 +905,12 @@ reopened goes back there; one decided against becomes an entry above.
   tests pass on Chromium and WebKit, 294 of them, and step 87 renames, with no behaviour of a bridge changed.
   _Reopen if_ Firefox starts on this machine (a newer Playwright, or a cause found with `sxstrace.exe`, which needs an
   administrator), or the CI runs `test:browsers` on Firefox: then it runs once at the commit that closed step 87.
+- **A child whose program is loaded as the run goes**, so that a bundler may split its code from its parent's. Deferred
+  on 2 December 2026, reasoned and not run, on no report: `child`, `childWhen` and `childById` take the program
+  itself, before `make`, so the code of a parent holds its children's. A declaration that took an effect giving the
+  program would have the library run the load, keep a child that the state lists and that is not loaded yet, and tell
+  the parent of a load that failed: a state of a child that every tool and every reading of `children` would learn,
+  for a use that no program has shown. Until then an application loads the code before `start`, or runs the piece as a
+  program of its own once its code is there. Added later, it breaks nothing. _Reopen if_ a user's application is too
+  large to load whole before its first draw, and the piece to load later must be a child, for what its parent tells it
+  or reads of it.

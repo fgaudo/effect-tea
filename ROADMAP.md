@@ -40,7 +40,19 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
 hunt of 28 November 2026 and of step 130 were weighed on 2 December 2026: two taken, each as the test that reaches it,
 and one rejected.
 
-None open.
+Those below were found on 2 December 2026, by argument, weighing how a large program is composed and how a piece of it
+is kept from another's defect. The two designs weighed with them are in `docs/rejected.md`: a child whose defect its
+parent hears, rejected, and a child whose program is loaded as the run goes, parked.
+
+- **What composition costs a large program.** No example declares more than two children, nor a child of a child with
+  children of its own. Would show it: a program of about twenty pages, with three levels of children, lists and
+  routing, that an agent writes from the documentation alone (`add-example`), read for what repeats: an event passed
+  up level by level, chains of `forwardTo`, a `makeModel` that only passes models on. With it, the benchmark of many
+  children ("Any time").
+- **No page says how a piece outlives the defect of another.** Such a piece is a program of its own, with a run of its
+  own, as a second `Host`: the form exists, and no page shows it, nor how two runs talk. Would show it: a reader's
+  check (`guide-reader`) of a program in which a piece that the application could do without must not take the rest
+  down. If it holds, an "Advice" of "Running", or an example.
 
 ## Next, in order
 
