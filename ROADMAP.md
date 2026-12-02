@@ -42,13 +42,10 @@ and one rejected.
 
 Those below were found on 2 December 2026, by argument, weighing how a large program is composed and how a piece of it
 is kept from another's defect. The two designs weighed with them are in `docs/rejected.md`: a child whose defect its
-parent hears, rejected, and a child whose program is loaded as the run goes, parked.
+parent hears, rejected, and a child whose program is loaded as the run goes, parked. The first lead, what composition
+costs a large program, was weighed the same day on a program of twenty pages and rejected (`docs/rejected.md`, "A
+declaration of the composition of a large program").
 
-- **What composition costs a large program.** No example declares more than two children, nor a child of a child with
-  children of its own. Would show it: a program of about twenty pages, with three levels of children, lists and
-  routing, that an agent writes from the documentation alone (`add-example`), read for what repeats: an event passed
-  up level by level, chains of `forwardTo`, a `makeModel` that only passes models on. With it, the benchmark of many
-  children ("Any time").
 - **No page says how a piece outlives the defect of another.** Such a piece is a program of its own, with a run of its
   own, as a second `Host`: the form exists, and no page shows it, nor how two runs talk. Would show it: a reader's
   check (`guide-reader`) of a program in which a piece that the application could do without must not take the rest
@@ -101,7 +98,8 @@ owner left them here on 25 November 2026, while the steps of "Next, in order" ar
   that `make` composes, and through a dispatch with its model read; neither runs in the CI. A CI machine's times
   vary, so what fails is a count that does not: how often `makeModel` runs, how many keys one message reconciles.
   What one step with many keys costs was measured by hand in step 57 ([`left-points.md`](docs/records/left-points.md),
-  the last item): a start for its cases.
+  the last item): a start for its cases. A tree of children costs no more than a list of as many, as measured by hand
+  on 2 December 2026 ([`rejected.md`](docs/rejected.md), "A declaration of the composition of a large program").
 - **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }` and
   replay through `applyAll`.
 - **An example of hot module reloading** that keeps the state, which the guide hints at (the view lives in a

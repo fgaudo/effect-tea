@@ -698,6 +698,19 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   given, which leaving it out says. Without the compiler's option, a consumer may still write it, and the run reads it
   as a member left out, which stays unspecified. _Reopen if_ an option comes to have a meaning for `undefined` of its
   own, or a user's program cannot be written without it.
+- **A declaration of the composition of a large program**: an event of a child passed on to the parent's own events
+  with no handler, one child among several read as a tagged union of its name and model, or a tool of the tests that
+  wraps a message of a grandchild by a path. Weighed on 2 December 2026, on the lead "What composition costs a large
+  program": an agent wrote, from the package alone (`guide-reader`, package mode), a school's console of twenty pages
+  with links, an event and a feed three levels of children down, in 3,063 lines that compiled and passed their 12
+  tests at the first run. What repeats costs one line for each child at each level: an `onEvent` that passes an event
+  on (3 in all), a `forwardTo` (19, one for each child's view, never a chain), a case of the page's `makeModel` and of
+  its view (13 each). A page added takes about seven edits in two files, as Elm's pages do. Each design would save
+  those lines with a second way to do what `onEvent`, `makeModel` or a literal does (value 3), and the page's case
+  would stay in the view. Measured the same day, a tree of children costs no more than a list: with a root, 100
+  sections and 100 rows in each, a message to a row costs 2.6 µs of `update`, runs two `makeModel`s and 73 µs of
+  `subscriptions`, where a list of 10,000 rows costs 440 µs (`bun run bench`). _Reopen if_ a user's program pays more
+  than a line for each child at each level, or a tree of children costs more than its keys.
 
 ## The bridges
 

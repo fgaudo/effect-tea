@@ -94,6 +94,12 @@ version.
      tests and the 41 acceptance tests; the agent left `effect` below the new peer range, whose entry was then marked
      breaking; brought to 0.11.0 on 2026-11-28, it used none of the names that release changed, and passed its 34
      tests and the 41 acceptance tests as it was).
+   - a school's console: twenty pages chosen by the address bar and its back button, pages as children, a course's
+     assignments as children by id, each with a feed of submissions that closes, a typed grade saved three levels
+     down and counted in a header beside the unread messages of a feed, and a search whose older answers are not
+     shown, under snabbdom, compiled and not run in a DOM (2026-12-02, package, children in fixed places and by id;
+     no acceptance tests, as it was written for what composition costs a large program; 12 of 12 of its own tests
+     passed at the first run; not kept).
 4. Make the project, from the repository's root, with the versions the repository is developed with:
 
    ```bash
