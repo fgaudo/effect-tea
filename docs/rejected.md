@@ -250,10 +250,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   effects does not have, or the region of the fork goes.
 - **A child alone kept as children by id of one id**, so that `reconcile` in `compose.ts` has one body, as `sync`
   already reads a child alone as the one id `undefined`. Proposed by the same weighing, and rejected the same day,
-  reasoned: `Kept` is exported, and says that a child alone is an `Option`, in a state that a program is given back
-  as `init: { state }`. The form would change that shape for a reader, or keep it and move the fork into what reads
-  and writes a slot, for two short bodies whose rules differ: an id listed twice, and the listing skipped by its
-  identity, are of the children by id alone. _Reopen if_ a bug is found in one body that the other does not have.
+  reasoned, and weighed again once the owner said that a break was no obstacle. `makeParent` forks on the kind of a
+  child in eleven places. Six are of shapes that a user writes or reads, and are right to differ: a child alone has
+  no `id` in its messages nor in its defects, none in its handler of `onEvent`, none in what reads its model and its
+  output, one state in `stateOf`, and a boolean for `listening`. Five are of how a child is kept: three of one line
+  (`entryAt`, `putAt`, `empty`), one in `sync`, and `reconcile`, two short bodies whose rules differ, since an id
+  listed twice, and a listing skipped by its identity, are of the children by id alone. One form would save some
+  twenty lines of 480, and `Kept`, which is exported, would say `HashMap<undefined, Instance>` where an `Option` says
+  that the child is there or not (`AGENTS.md`, value 2: a type holds only what can be given). _Reopen if_ a bug is
+  found in one body that the other does not have.
 
 ## The API
 
