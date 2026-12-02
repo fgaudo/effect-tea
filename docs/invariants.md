@@ -348,9 +348,12 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - Between two tasks, the search interrupts the run when the program is quiet, a second time where it stopped the run
     before, and `start.test.ts` runs a program twice, late, or never.
   - At a yield, the sweep interrupts the run at each yield of its beginning, of a program that holds a command and a
-    subscription from its first state. Past the beginning, the search stops the run before an act, once it has started
-    an effect, while the user goes on acting, jobs are under way and releases are awaited (`Stop` in
-    `src/interleaving.test.ts`).
+    subscription from its first state. Where a message sent before the run took a key away, the fiber that starts the
+    effects stops that key and waits for its release: a run interrupted at each turn of that release is in
+    `start.test.ts` ("interrupted while a key that a message sent before it took away is released"), and no row of the
+    sweep, under whose scheduler the stop comes before the subscription has acquired anything. Past the beginning, the
+    search stops the run before an act, once it has started an effect, while the user goes on acting, jobs are under
+    way and releases are awaited (`Stop` in `src/interleaving.test.ts`).
   - In a job, the end begins where a command or a subscription that the job starts makes whoever runs the program stop
     it (`engine.test.ts`, "a command whose runCommand begins the end of the engine as it is called is interrupted by
     that end", and the same of a subscription).

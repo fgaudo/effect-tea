@@ -1,12 +1,13 @@
 // `messagesSentBy`, the snabbdom bridge's own way to find what a view sends, does what its comment says, without a DOM;
-// then its premise on snabbdom (`docs/premises.md`), checked against snabbdom itself, in a DOM (happy-dom).
-import { type Dispatch, forwardTo, type MessageOf, type ModelOf, program } from "@fgaudo/effect-tea"
+// then its premise on snabbdom (`docs/premises.md`), checked against snabbdom itself, in a DOM (happy-dom), and what
+// `drawInto` draws over several models, checked against it.
+import { type Dispatch, forwardTo, type MessageOf, type ModelOf, program, reject, start } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as fc from "fast-check"
 import { eventListenersModule, h, init, propsModule, thunk, type VNode } from "snabbdom"
 import { messagesSentBy } from "./snabbdom-testing.ts"
-import type { View } from "./snabbdom.ts"
+import { drawInto, type View } from "./snabbdom.ts"
 
 describe("messagesSentBy", () => {
   type Row = "Tapped"
@@ -247,6 +248,18 @@ const drawThunk = (tree: Tree, path: string, dispatch: Dispatch<string>): VNode 
 
 const viewOf = (tree: Tree): View<null, string> => (_, dispatch) => h("main", [draw(tree, "0", dispatch)])
 
+// Each element is clicked, then given an input, in the order of the document, and neither event bubbles: each listener
+// is called once, in the order of the tree. It gives what they sent into `sent`.
+const fire = <Message>(sent: Array<Message>): ReadonlyArray<Message> => {
+  sent.length = 0
+  const main = document.querySelector("main")!
+  for (const element of [main, ...main.querySelectorAll("*")]) {
+    element.dispatchEvent(new Event("click"))
+    element.dispatchEvent(new Event("input"))
+  }
+  return [...sent]
+}
+
 describe("snabbdom, as messagesSentBy rests on it", () => {
   beforeAll(() => GlobalRegistrator.register())
   afterAll(() => GlobalRegistrator.unregister())
@@ -256,23 +269,65 @@ describe("snabbdom, as messagesSentBy rests on it", () => {
       const view = viewOf(tree)
       const sent: Array<string> = []
       const dispatch: Dispatch<string> = (message) => void sent.push(message)
-      // Each element is clicked, then given an input, in the order of the document, and neither event bubbles: each
-      // listener is called once, in the order of the tree.
-      const fire = () => {
-        sent.length = 0
-        const main = document.querySelector("main")!
-        for (const element of [main, ...main.querySelectorAll("*")]) {
-          element.dispatchEvent(new Event("click"))
-          element.dispatchEvent(new Event("input"))
-        }
-        return [...sent]
-      }
       document.body.innerHTML = "<div id=\"app\"></div>"
       const patch = init([propsModule, eventListenersModule])
       const first = patch(document.querySelector("#app")!, view(null, dispatch))
-      expect(messagesSentBy(view, null)).toEqual(fire())
+      expect(messagesSentBy(view, null)).toEqual(fire(sent))
       patch(first, view(null, dispatch))
-      expect(messagesSentBy(view, null)).toEqual(fire())
+      expect(messagesSentBy(view, null)).toEqual(fire(sent))
+    }))
+  })
+})
+
+// The rows of a list drawn over several models: each row by a thunk, keyed by the row, of one of the row's two trees,
+// which may be one tree. A row given what it was given in the draw before skips its view, wherever the row has moved,
+// and a row given its other tree draws again, with other listeners, since their messages name the tree: so a model is
+// drawn after one whose thunks skipped, as after one that drew them. Half the trees are in an element that listens, so
+// that a row's own element often has a listener, and is patched, not replaced, as the row draws again.
+type Rows = ReadonlyArray<Readonly<{ row: number; other: boolean; tree: Tree }>>
+type Next = Readonly<{ _tag: "Next" }>
+const rowsView: View<Rows, string | Next> = (rows, dispatch) =>
+  h(
+    "main",
+    rows.map(({ row, other, tree }) =>
+      thunk(selOf(tree), String(row), drawThunk, [tree, `${row}${other ? "'" : ""}`, dispatch])
+    )
+  )
+const rowTrees = fc.tuple(trees, fc.boolean()).map(([tree, bare]): Tree =>
+  bare ? tree : { kind: "element", sel: "div", key: false, click: "one", input: 0, children: [tree] }
+)
+const pair = fc.tuple(rowTrees, fc.option(rowTrees)).map(([tree, other]) => [tree, other ?? tree] as const)
+const models = fc.tuple(pair, pair, pair).chain((pairs) =>
+  fc.array(
+    fc.tuple(fc.shuffledSubarray([0, 1, 2], { minLength: 2 }), fc.tuple(fc.boolean(), fc.boolean(), fc.boolean())).map((
+      [shown, others]
+    ): Rows => shown.map((row) => ({ row, other: others[row]!, tree: pairs[row]![others[row] ? 1 : 0] }))),
+    { minLength: 3, maxLength: 6 }
+  )
+)
+
+describe("drawInto, over models drawn one after another", () => {
+  beforeAll(() => GlobalRegistrator.register())
+  afterAll(() => GlobalRegistrator.unregister())
+
+  test("after each draw, the elements call the listeners that messagesSentBy finds in the model drawn last", async () => {
+    await fc.assert(fc.asyncProperty(models, async (models) => {
+      const sent: Array<string | Next> = []
+      const shown = program<{ state: number; message: string | Next }>().make({
+        init: { state: 0 },
+        update: (message) => (state) => typeof message === "string" ? reject : { state: state + 1 },
+        makeModel: (state): Rows => models[state] ?? []
+      })
+      const { app } = start(shown, { onIgnored: ({ message }) => void sent.push(message) })
+      document.body.innerHTML = "<div id=\"app\"></div>"
+      const stop = drawInto(document.querySelector("#app")!, { app, view: rowsView })
+      // The message after the last model draws no row.
+      for (const model of models) {
+        expect(fire(sent)).toEqual(messagesSentBy(rowsView, model))
+        app.dispatch({ _tag: "Next" })
+        await new Promise<void>((resolve) => queueMicrotask(resolve))
+      }
+      stop()
     }))
   })
 })

@@ -3979,6 +3979,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "bridges/snabbdom.test.ts",
         "drawn, skipped, then drawn again, its element's listener runs the handlers of the view drawn last"
+      ],
+      [
+        "bridges/snabbdom-testing.test.ts",
+        "after each draw, the elements call the listeners that messagesSentBy finds in the model drawn last"
       ]
     ]
   },

@@ -373,6 +373,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   output and an external message. A `reject` would take back the step of the parent that told, as the entry above
   says, and would make silent what only a bug brings, where the child's `defect` is loud. _Reopen if_ a child must
   refuse what it is told in a state that its parent could not read from its output.
+- **A list of ids that refuses a string.** A string is an `Iterable<string>`: where the ids are strings,
+  `listening: (state) => state.focused`, meant for one row, compiles, and lists the rows whose ids are the characters
+  of that id, as an `ids` given one string lists a row for each of its characters. A lead of step 130, weighed on
+  2 December 2026, reasoned. What the run does is defined, so value 2 owes the mistake no refusal: it is the user's own
+  bug, and shows as the program is first tried, in rows that do not listen. The types could refuse it only by a member
+  that no program gives, on the `Iterable<Id>` of `ids` and of `listening` (a `charAt?: never`): it would print in the
+  declarations of both, and its error would name a method of `String`, not the option or its rule. _Reopen if_ a user
+  gives one id where a list is taken, and finds the cause late.
 - **A child's subscriptions paused by an external message, in place of `listening`.** Reasoned, 24 November 2026, in
   step 61: the two would do one job, but a parent says from its own state when a child listens, as it says when the
   child is there, and each child that can be hidden would keep a state and an external message for it. _Reopen if_ a

@@ -36,19 +36,11 @@ the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they 
 and one not taken then goes to `docs/rejected.md`.
 
 Those found before the reading of the promises for 0.11.0 were weighed on 27 November 2026, and the last of them taken
-on 28 November 2026. The one the reading found was weighed and rejected that day (`docs/rejected.md`).
+on 28 November 2026. The one the reading found was weighed and rejected that day (`docs/rejected.md`). Those of the
+hunt of 28 November 2026 and of step 130 were weighed on 2 December 2026: two taken, each as the test that reaches it,
+and one rejected.
 
-- The sweep of interruptions in `contract.test.ts` interrupts a run whose one waiting job is the first state's. A
-  message sent before `run` that takes a key away adds a stop inside `waited` (`engine.ts`), on the fiber that starts
-  the effects; a row of the sweep for such a program, interrupted at each yield, would show whether a region there is
-  held.
-- The property of trees of `bridges/snabbdom-testing.test.ts` draws each tree twice with the same arguments, so it
-  never draws again a `thunk` that skipped its view, where the bug of the thunk's listener was. Trees drawn by
-  `drawInto` over a sequence of models, each thunk's arguments kept or changed, with every event fired after each draw
-  and compared with `messagesSentBy` of the last model, would reach it.
-- A string is an `Iterable<string>`: with string ids, `listening: (state) => state.focused`, meant for one row,
-  compiles and lists the rows whose ids are its characters, as `ids` would. A test of the types that refuses a
-  `string` where a list of ids is taken would hold it, if a user meets it.
+None open.
 
 ## Next, in order
 

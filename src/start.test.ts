@@ -98,6 +98,59 @@ describe("a program started", () => {
     expect(app.model()).toBe(before)
   })
 
+  // A key that a message sent before the run took away is stopped by the fiber that starts the effects, which waits
+  // for its release before it starts the command of that message: there is no fiber of effects yet for the end to
+  // stop first. The release takes three turns: the run is interrupted before each, after them, and once the command
+  // has started.
+  test("interrupted while a key that a message sent before it took away is released, its run ends with all released", async () => {
+    const outcome = async (turns: number | "started") => {
+      const log: Array<string> = []
+      const releasing = Deferred.makeUnsafe<void>()
+      const started = Deferred.makeUnsafe<void>()
+      const dropping: Program<{ state: boolean; model: boolean; message: "Drop"; command: "Hold"; key: "held" }> = {
+        init: { state: true },
+        update: () => () => ({ state: false, commands: ["Hold"] }),
+        runCommand: () =>
+          Effect.acquireUseRelease(
+            Effect.sync(() => {
+              log.push("command started")
+              Deferred.doneUnsafe(started, Exit.void)
+            }),
+            () => Effect.never,
+            () => Effect.sync(() => log.push("command released"))
+          ),
+        subscriptions: (listens) => listens ? ["held" as const] : [],
+        listen: () =>
+          Channel.unwrap(
+            Effect.acquireRelease(
+              Effect.sync(() => log.push("subscription started")),
+              () =>
+                Deferred.succeed(releasing, undefined).pipe(
+                  Effect.andThen(Effect.yieldNow),
+                  Effect.andThen(Effect.yieldNow),
+                  Effect.andThen(Effect.yieldNow),
+                  Effect.andThen(Effect.sync(() => log.push("subscription released")))
+                )
+            ).pipe(Effect.as(Channel.never))
+          ),
+        makeModel: (state) => state
+      }
+      const { app, run } = start(dropping)
+      app.dispatch("Drop")
+      const fiber = Effect.runFork(run)
+      await Effect.runPromise(Deferred.await(releasing))
+      if (turns === "started") await Effect.runPromise(Deferred.await(started))
+      else for (let turn = 0; turn < turns; turn++) await Effect.runPromise(Effect.yieldNow)
+      const exit = await interrupted(fiber)
+      return { interrupted: Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause), log }
+    }
+    const early = { interrupted: true, log: ["subscription started", "subscription released"] }
+    const late = { interrupted: true, log: [...early.log, "command started", "command released"] }
+    expect(await outcome(0)).toEqual(early)
+    for (const turns of [1, 2, 3, 4, 5]) expect([early, late]).toContainEqual(await outcome(turns))
+    expect(await outcome("started")).toEqual(late)
+  })
+
   test("is run once: a second run dies, and the first goes on", async () => {
     const log: Array<string> = []
     const { app, run } = start(loader(log, Deferred.makeUnsafe<void>()))
