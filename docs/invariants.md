@@ -318,8 +318,8 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
 
 - **The program's effects** are a command, a subscription and what they release: they send an answer, a message or an
   end value, die, interrupt themselves, and end.
-  - Between two tasks and at a yield, the search draws each of them (`Fates`), under the scheduler of the tests in both
-    its modes, which makes any fiber yield between two of its steps.
+  - Between two tasks and at a yield, the search draws each of them (`Fates`), under the scheduler of the tests, which
+    makes any fiber yield between two of its steps.
   - In a job, a subscription sends as it starts, and the job of its message comes after the one under way
     (`contract.test.ts`, "a message heard while the job of its own start is under way"). The subscriptions of the
     search wait a turn before they send.
@@ -360,10 +360,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - In a callback of a step, the options hear and throw in the search. Whoever runs the program stops it there through
     a fiber that awaits a `Deferred` that a notice, or `onApplied`, completes, as the tests of the examples `list` and
     `pages` race the run (`start.test.ts`, "the end of a run"), and the search draws such a stop, with a message that
-    the listener sends after it in the step: under `'inline'` alone, the stop runs inside the step, since `'queued'`
-    resumes a fiber woken or interrupted there in a task of its own. From `onIgnored`, and by plain code that interrupts
-    the fiber in the callback itself, no page shows it: unspecified, and the search draws them at the price of the same
-    generator, so a failure that only they meet is no finding.
+    the listener sends after it in the step: Effect resumes the fiber that stops it inside the step, unless the
+    scheduler of the tests makes it yield as it resumes. From `onIgnored`, and by plain code that interrupts the fiber
+    in the callback itself, no page shows it: unspecified, and the search draws them at the price of the same generator,
+    so a failure that only they meet is no finding.
   - In a wake of the `finally`, the run ends itself as `died` wakes it (`engine.test.ts`, "died wakes no fiber inside a
     step: a defect a listener throws completes it once every listener is told"; `start.test.ts`, "the end of a run"),
     and `drive`, which runs the run, interrupts it as its scenario returns from a wait that the return of the call woke

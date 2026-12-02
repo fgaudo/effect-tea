@@ -2156,7 +2156,7 @@ describe("rehearse, as a fiber of the test's runs a command while it ends", () =
 // Found by the sixth premise review of November 2026. `run` and `hearNext` take what their command or their
 // subscription gives inside `restore`, in a child fiber of `Effect.raceFirst` (`orDead`), and once gave it to the loop
 // only once the call resumed: an interruption that reached the call in between found nothing to hold it. Each runs under
-// prioritized schedules, with the resumptions Effect's own scheduler makes (`inline`), and a failure names its seed.
+// prioritized schedules, and a failure names its seed.
 // What holds them now are regions that hold no code of the program, so these are alarms of the search, and no
 // mutation names them ("one thunk" in `docs/invariants.md`).
 describe("rehearse, as a call is interrupted between what it took and its job", () => {
@@ -2200,12 +2200,12 @@ describe("rehearse, as a call is interrupted between what it took and its job", 
     return { seen, unanswered: Exit.isSuccess(exit) && !exit.value, answeredAndCancelled: answered && cancelled }
   })
 
-  const runs = { runs: 1000, depth: 3, first: 1, resumptions: "inline" } as const
+  const runs = { runs: 1000, depth: 3, first: 1 } as const
 
   // The command has answered when the interruption reaches the call: its answer is given to nobody, and it is
   // neither under way nor cancelled.
   test("a run interrupted once its command has answered applies the answer, or fails the rehearsal", () => {
-    prioritizedSchedules(interrupted, { ...runs, pinned: [10, 11, 14, 26] }, (exit) => {
+    prioritizedSchedules(interrupted, runs, (exit) => {
       if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
       expect(exit.value.unanswered && exit.value.seen.includes("answered")).toBe(false)
     })
@@ -2215,7 +2215,7 @@ describe("rehearse, as a call is interrupted between what it took and its job", 
   // the call cancels the command before it stops the fiber that would run it, so the command is never left
   // unanswered and uncancelled.
   test("a run interrupted before the effect of its command begins fails the rehearsal", () => {
-    prioritizedSchedules(interrupted, { ...runs, pinned: [8, 17, 29, 44] }, (exit) => {
+    prioritizedSchedules(interrupted, runs, (exit) => {
       if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
       expect(exit.value.unanswered && !exit.value.seen.includes("started")).toBe(false)
     })
@@ -2224,7 +2224,7 @@ describe("rehearse, as a call is interrupted between what it took and its job", 
   // The interruption reaches the call as the command answers: the answer is applied, or the command is cancelled,
   // never both.
   test("a run interrupted as its command answers applies the answer or reports it cancelled, never both", () => {
-    prioritizedSchedules(interrupted, { ...runs, pinned: [105, 132, 225, 253] }, (exit) => {
+    prioritizedSchedules(interrupted, runs, (exit) => {
       if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
       expect(exit.value.answeredAndCancelled).toBe(false)
     })
@@ -2264,7 +2264,7 @@ describe("rehearse, as a call is interrupted between what it took and its job", 
   })
 
   test("a message hearNext took is applied, or heard by the next call, though the call is interrupted", () => {
-    prioritizedSchedules(heard, { ...runs, pinned: [35, 52, 98, 158] }, (exit) => {
+    prioritizedSchedules(heard, runs, (exit) => {
       expect(exit).toEqual(Exit.succeed(1))
     })
   }, Infinity)
@@ -2275,7 +2275,7 @@ describe("rehearse, as a call is interrupted between what it took and its job", 
 // neither applied nor reported. A `run` forked and not joined, as the tutorial warns against, leaves its command under
 // way as the scenario returns: the rehearsal fails on it, or on the command its answer started. The command's fiber is
 // ready as the scenario returns (`Effect.yieldNow` after its gate), and a preemption of the scenario's fiber lets it
-// run, as Effect's budget of operations does; resumptions are inline, as under Effect's own scheduler.
+// run, as Effect's budget of operations does.
 describe("rehearse, as its end is marked while a command left under way answers", () => {
   type Answering = Readonly<{ answered: boolean }>
   const left = Effect.gen(function*() {
@@ -2306,7 +2306,7 @@ describe("rehearse, as its end is marked while a command left under way answers"
   })
 
   test("a command under way as the scenario returns fails the rehearsal, or its answer is applied", () => {
-    prioritizedSchedules(left, { runs: 1000, depth: 3, first: 1, pinned: [123], resumptions: "inline" }, (exit) => {
+    prioritizedSchedules(left, { runs: 1000, depth: 3, first: 1 }, (exit) => {
       if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
       expect(Exit.isFailure(exit.value)).toBe(true)
     })
@@ -2348,7 +2348,7 @@ describe("rehearse, as a defect ends the engine while a hearNext waits for its m
   test("the hearNext fails with the defect, whichever of the death and the end reaches it first", () => {
     prioritizedSchedules(
       waiting,
-      { runs: 1000, depth: 3, first: 1, pinned: [13, 92], resumptions: "inline" },
+      { runs: 1000, depth: 3, first: 1 },
       (exit) => {
         expect(exit).toEqual(Exit.succeed("command"))
       }
@@ -2380,7 +2380,7 @@ describe("rehearse, as a defect ends the engine while a run waits for its comman
   test(
     "the run, and the rehearsal, fail with the defects alone, whichever of the death and the fiber's end reaches the call first",
     () => {
-      prioritizedSchedules(quitting, { runs: 1000, depth: 3, resumptions: "inline" }, (exit) => {
+      prioritizedSchedules(quitting, { runs: 1000, depth: 3 }, (exit) => {
         expect(Exit.isSuccess(exit) && exit.value.every((tag) => tag === "Die")).toBe(true)
       })
     },
@@ -3219,7 +3219,7 @@ describe("rehearse, as the job of a hearNext comes once the end is marked, a mes
   })
 
   test("the call ends, whether its job comes before the end is marked, after, or never", () => {
-    prioritizedSchedules(left, { runs: 1000, depth: 3, pinned: [10], resumptions: "inline" }, (exit) => {
+    prioritizedSchedules(left, { runs: 1000, depth: 3 }, (exit) => {
       expect(exit).toEqual(Exit.succeed("ended"))
     })
   }, Infinity)

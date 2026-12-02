@@ -1112,12 +1112,11 @@ const firstStop = (events: ReadonlyArray<Event>) => {
 
 const depth = 3
 
-// A search that checks a lead or a change names its seed, its runs and its mode (`change-engine`): each property
-// then runs that seed, at least that many runs, under that mode of the scheduler. Otherwise fast-check draws the seed.
+// A search that checks a lead or a change names its seed and its runs (`change-engine`): each property then runs that
+// seed, at least that many runs. Otherwise fast-check draws the seed.
 const chosen = {
   seed: Opt.map(Opt.fromUndefinedOr(process.env["INTERLEAVINGS_SEED"]), Number),
-  runs: Opt.map(Opt.fromUndefinedOr(process.env["INTERLEAVINGS_RUNS"]), Number),
-  resumptions: process.env["INTERLEAVINGS_RESUMPTIONS"] === "inline" ? "inline" as const : "queued" as const
+  runs: Opt.map(Opt.fromUndefinedOr(process.env["INTERLEAVINGS_RUNS"]), Number)
 }
 
 const property = (
@@ -1131,7 +1130,7 @@ const property = (
       // its heap reached 350 MB in 1500 scenarios, 11 MB once collected. So it is collected as the property goes, or
       // the peak of the process depends on when Bun chooses to collect, and the memory guard ends some runs.
       if (++scenarios % 50 === 0) collectGarbage()
-      const runs = { runs: schedules, depth, first, resumptions: chosen.resumptions }
+      const runs = { runs: schedules, depth, first }
       prioritizedSchedules(runScenario(fates, acts), runs, (exit) => {
         if (Exit.isFailure(exit)) throw new Error(`the scenario failed: ${Cause.pretty(exit.cause)}`)
         check(exit.value)

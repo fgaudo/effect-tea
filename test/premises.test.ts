@@ -1,8 +1,7 @@
 /**
  * The premises of `docs/premises.md`, one test each, named after its entry: what `effect` (the lockfile's) or the
- * JavaScript engine does, checked on the smallest program that shows it, with nothing of the library. The premise of
- * the scheduler of the tests has a file of its own, `effect-scheduler.test.ts`, for the harness it needs, and those of
- * the bridges on their renderers lie in the bridges' tests, where the DOM is.
+ * JavaScript engine does, checked on the smallest program that shows it, with nothing of the library. Those of the
+ * bridges on their renderers lie in the bridges' tests, where the DOM is.
  */
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"

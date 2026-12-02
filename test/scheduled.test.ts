@@ -1,7 +1,4 @@
-/**
- * The scheduler the engine's tests run under (`scheduled.test_scheduler.ts`): its rules are those of
- * `effect-scheduler.test.ts`, which tests them one by one against Effect; here, what the explorations add.
- */
+/** The scheduler the engine's tests run under (`scheduled.test_scheduler.ts`): its rules, and what its strategies reach. */
 import { expect, test } from "bun:test"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -18,7 +15,6 @@ import {
   replayed,
   type Run,
   scheduled,
-  seeds,
   type Strategy,
   unpreempted
 } from "./scheduled.test_scheduler.ts"
@@ -70,84 +66,42 @@ test("a run given the schedule another recorded takes the same decisions, and en
   // A schedule the run does not follow to its end is refused, and so is a pick of no task.
   const { schedule } = scheduled(twoWriters, inOrder)
   expect(() => replayed(twoWriters, { ...schedule, picks: [...schedule.picks, 0] })).toThrow(/asked/)
-  expect(() => scheduled(twoWriters, { ...inOrder, pick: (ready) => ready.length })).toThrow(/picked task/)
+  expect(() => scheduled(twoWriters, { ...inOrder, pick: (ready) => ready })).toThrow(/picked task/)
 })
 
-test("a strategy is asked only where its answer can change the run", () => {
-  // A pick with more than one task ready, a preemption with another ready; a run of one fiber asks nothing.
+test("a strategy is asked of a pick with more than one task ready, and of a preemption each time a fiber asks", () => {
+  // Effect asks whether a fiber yields at its steps, whether or not a task is ready: a run of one fiber asks too.
   const asked: Array<string> = []
   const run = scheduled(twoWriters, {
     pick: (ready) => {
-      asked.push(`pick of ${ready.length}`)
+      asked.push(`pick of ${ready}`)
       return 0
     },
     preempt: (_fiber, ready) => {
-      asked.push(`preempt with ${ready.length}`)
+      asked.push(`preempt with ${ready}`)
       return false
     }
   })
   expect(value(run)).toBe("aaaabbbb")
-  expect(asked.length).toBeGreaterThan(0)
-  expect(asked.filter((question) => question === "pick of 1" || question === "preempt with 0")).toEqual([])
-  expect(scheduled(Effect.succeed(1), inOrder).schedule).toEqual({ picks: [], preemptions: [] })
+  expect(asked.filter((question) => question.startsWith("pick")).length).toBeGreaterThan(0)
+  expect(asked).not.toContain("pick of 1")
+  expect(asked).toContain("preempt with 0")
+  const alone = scheduled(Effect.succeed(1), inOrder).schedule
+  expect(alone.picks).toEqual([])
+  expect(alone.preemptions.length).toBeGreaterThan(0)
 })
 
-test("a strategy is told the fiber a preemption made yield, among the tasks ready", () => {
-  let preempted: number | undefined
-  const seen: Array<ReadonlyArray<number | undefined>> = []
-  scheduled(twoWriters, {
-    pick: (ready) => {
-      seen.push(ready.map(({ fiber }) => fiber))
-      return 0
-    },
+test("a strategy is told the fiber that asks, counted from the root", () => {
+  const asking = new Set<number>()
+  const run = scheduled(twoWriters, {
+    pick: () => 0,
     preempt: (fiber) => {
-      if (preempted !== undefined) return false
-      preempted = fiber
-      return true
+      asking.add(fiber)
+      return false
     }
   })
-  expect(preempted).toBeDefined()
-  expect(seen.flat()).toContain(preempted)
-})
-
-test("a strategy is told the fibers counted from the root, and a fork names none", () => {
-  // The root, fiber 0, is preempted at its first two steps with another task ready: as it forks `a`, and as it
-  // forks `b`. Each time its own task is named, and the fork beside it names no fiber.
-  let preempted = 0
-  const seen: Array<ReadonlyArray<number | undefined>> = []
-  const run = scheduled(twoWriters, {
-    pick: (ready) => {
-      seen.push(ready.map(({ fiber }) => fiber))
-      return 0
-    },
-    preempt: (fiber) => fiber === 0 && preempted++ < 2
-  })
   expect(value(run)).toBe("aaaabbbb")
-  expect(preempted).toBeGreaterThanOrEqual(2)
-  expect(seen.filter((ready) => ready.length === 2 && ready[0] === undefined && ready[1] === 0).length).toBe(2)
-})
-
-test("a strategy is told the fiber a resumption made yield", () => {
-  // Two waiters a Deferred resumes inline, `a` then `b`, fibers 1 and 2: each yields before it goes on, its task
-  // named.
-  const body = Effect.gen(function*() {
-    const deferred = yield* Deferred.make<void>()
-    const a = yield* Effect.forkChild(Deferred.await(deferred))
-    const b = yield* Effect.forkChild(Deferred.await(deferred))
-    yield* Effect.yieldNow
-    yield* Deferred.succeed(deferred, undefined)
-    yield* Fiber.join(a)
-    yield* Fiber.join(b)
-  })
-  const seen: Array<ReadonlyArray<number | undefined>> = []
-  scheduled(body, {
-    pick: (ready) => {
-      seen.push(ready.map(({ fiber }) => fiber))
-      return 0
-    },
-    preempt: () => false
-  })
-  expect(seen).toContainEqual([1, 2])
+  expect([...asking].sort((a, b) => a - b)).toEqual([0, 1, 2])
 })
 
 test("a run counts the tasks it leaves ready, which a fiber the root did not wait for leaves", () => {
@@ -196,7 +150,7 @@ test("every schedule within two deviations is every one, each run once", () => {
     const asked: Array<number> = []
     scheduled(twoIncrements, {
       pick: (ready) => {
-        asked.push(ready.length)
+        asked.push(ready)
         return deviation !== undefined && deviation[0] === asked.length - 1 ? deviation[1] : 0
       },
       preempt: () => {
@@ -221,14 +175,19 @@ test("a run that does not end fails its exploration", () => {
   expect(() => everySchedule(Effect.never, { bound: 0 }, () => {})).toThrow(/did not end/)
 })
 
-test("under prioritized schedules a fiber yields to a higher one ready, and at a change of priority", () => {
+test("under prioritized schedules a fiber yields at its change, and from then on to any task ready", () => {
   for (let seed = 0; seed < 50; seed++) {
-    // With no change, of two fibers exactly one yields to the other.
-    const strategy = prioritized(seed, 1, 100)
-    expect(strategy.preempt(0, [{ fiber: 1 }])).not.toBe(strategy.preempt(1, [{ fiber: 0 }]))
-    // Its first priority above any task that names no fiber, a fiber yields to one only at its change.
-    expect(prioritized(seed, 2, 1).preempt(0, [{ fiber: undefined }])).toBe(true)
-    expect(prioritized(seed, 1, 1).preempt(0, [{ fiber: undefined }])).toBe(false)
+    // With no change, no fiber yields.
+    const none = prioritized(seed, 1, 100)
+    expect([none.preempt(0, 1), none.preempt(1, 1), none.preempt(0, 0)]).toEqual([false, false, false])
+    // At its change a fiber yields, with no task ready too; lowered, it yields to any task ready, and the others do not.
+    const one = prioritized(seed, 2, 1)
+    expect([one.preempt(0, 0), one.preempt(0, 1), one.preempt(0, 0), one.preempt(1, 1)]).toEqual([
+      true,
+      true,
+      false,
+      false
+    ])
   }
 })
 
@@ -243,7 +202,7 @@ test("every schedule within one deviation reaches the lost update, and names wha
   } catch (error) {
     named = error instanceof Error ? error.message : ""
   }
-  const found = /^under deviated\((\[\[\d+,1\]\]), 'queued'\)/.exec(named)
+  const found = /^under deviated\((\[\[\d+,1\]\])\)/.exec(named)
   expect(found).not.toBeNull()
   // What it names replays the lost update alone.
   expect(value(deviated(twoIncrements, JSON.parse(found?.[1] ?? "[]")))).toBe(1)
@@ -268,17 +227,12 @@ test("every schedule within a bound stops past its runs, rather than running for
 test("prioritized schedules reach the lost update at depth 2, and name the seed that replays it", () => {
   expect(() => prioritizedSchedules(twoIncrements, { runs: 50, depth: 2 }, counted(2)))
     .toThrow(/^under prioritized\(\d+, 2, \d+\)/)
-  // At depth 1 no priority changes: a fiber is preempted only by a higher one woken, and none is here.
+  // At depth 1 no fiber is lowered, and none is preempted.
   prioritizedSchedules(twoIncrements, { runs: 50, depth: 1 }, counted(2))
 })
 
-test("the seeds of prioritized schedules are those pinned, each once, then the range from the first", () => {
-  expect(seeds({ count: 3 })).toEqual([0, 1, 2])
-  expect(seeds({ first: 1_000, count: 3, pinned: [7, 1_001, 7] })).toEqual([7, 1_001, 1_000, 1_002])
-})
-
-test("prioritized schedules run the seeds pinned, then those from the first seed given, and name each that fails", () => {
-  // A seed of the first 50 that reaches the lost update fails again alone, as the first or as a seed pinned.
+test("prioritized schedules run the seeds from the first given, and name each that fails", () => {
+  // A seed of the first 50 that reaches the lost update fails again alone, as the first.
   let failed = -1
   try {
     prioritizedSchedules(twoIncrements, { runs: 50, depth: 2 }, counted(2))
@@ -288,19 +242,18 @@ test("prioritized schedules run the seeds pinned, then those from the first seed
   expect(failed).toBeGreaterThanOrEqual(0)
   const alone = new RegExp(`^under prioritized\\(${failed}, 2,`)
   expect(() => prioritizedSchedules(twoIncrements, { runs: 1, depth: 2, first: failed }, counted(2))).toThrow(alone)
-  expect(() => prioritizedSchedules(twoIncrements, { runs: 0, depth: 2, pinned: [failed] }, counted(2))).toThrow(alone)
 })
 
 test("prioritized schedules change the priority at as many steps as their depth asks", () => {
-  // Over 2 steps, a depth of 3 changes the priority at both, whatever the seed. A fiber with only its own task
-  // ready yields at a change alone.
+  // Over 2 steps, a depth of 3 changes the priority at both, whatever the seed. A fiber with no task ready yields at
+  // a change alone.
   for (let seed = 0; seed < 50; seed++) {
     const strategy = prioritized(seed, 3, 2)
-    expect([strategy.preempt(0, [{ fiber: 0 }]), strategy.preempt(0, [{ fiber: 0 }])]).toEqual([true, true])
+    expect([strategy.preempt(0, 0), strategy.preempt(1, 0)]).toEqual([true, true])
   }
 })
 
-test("fibers a Deferred resumes inline wait for their pick, in either order", () => {
+test("fibers a Deferred resumes inline run in either order, the first made to yield as it resumes", () => {
   const body = Effect.gen(function*() {
     const log: Array<string> = []
     const deferred = yield* Deferred.make<void>()
@@ -338,7 +291,7 @@ test("a fiber interrupted before it starts does not run, under every schedule", 
   expect([...ends].sort()).toEqual(["ended, ran", "interrupted, did not run"])
 })
 
-test("a fiber that yielded and is interrupted runs its finalizer only once picked, under every schedule", () => {
+test("a fiber that yielded and is interrupted runs its finalizer inline, or once picked if made to yield", () => {
   const body = Effect.gen(function*() {
     let started = false
     let finalized = false
@@ -354,31 +307,17 @@ test("a fiber that yielded and is interrupted runs its finalizer only once picke
     const exit = yield* Fiber.await(fiber)
     return { finalizedInline, interrupted: Exit.hasInterrupts(exit), finalized }
   })
+  // Effect runs the fiber interrupted on the stack of the fiber that interrupts it.
+  const ends = new Set<boolean>()
   everySchedule(body, { bound: 2 }, (exit) => {
-    expect(Exit.isSuccess(exit) ? exit.value : undefined).toEqual({
-      finalizedInline: false,
+    const end = Exit.isSuccess(exit) ? exit.value : undefined
+    expect(end && { interrupted: end.interrupted, finalized: end.finalized }).toEqual({
       interrupted: true,
       finalized: true
     })
+    if (end !== undefined) ends.add(end.finalizedInline)
   })
-})
-
-test("a fiber whose run ends interrupts its children before they go on, under every schedule", () => {
-  const body = Effect.gen(function*() {
-    let count = 0
-    let atEnd = -1
-    const parent = yield* Effect.forkChild(Effect.gen(function*() {
-      yield* Effect.forkChild(Effect.forever(Effect.andThen(Effect.sync(() => count++), Effect.yieldNow)))
-      while (count === 0) yield* Effect.yieldNow
-      atEnd = count
-    }))
-    yield* Fiber.await(parent)
-    return count - atEnd
-  })
-  const run = everySchedule(body, { bound: 2 }, (exit) => {
-    expect(Exit.isSuccess(exit) ? exit.value : undefined).toBe(0)
-  })
-  expect(run).toBeGreaterThan(1)
+  expect(ends).toEqual(new Set([false, true]))
 })
 
 test("a fiber that spins on its own yield starves no other under prioritized schedules", () => {
@@ -402,9 +341,8 @@ test("a fiber that spins on its own yield starves no other under prioritized sch
   })
 })
 
-test("under inline resumptions a fiber a Deferred resumes runs before its resumer goes on, as under Effect", () => {
-  // Effect resumes the waiter on the stack of the fiber that completes the Deferred. Queued, the waiter waits for
-  // its pick, and the resumer goes on first.
+test("a fiber a Deferred resumes runs before its resumer goes on, as under Effect, or after it if made to yield", () => {
+  // Effect resumes the waiter on the stack of the fiber that completes the Deferred.
   const body = Effect.gen(function*() {
     const log: Array<string> = []
     const deferred = yield* Deferred.make<void>()
@@ -417,53 +355,17 @@ test("under inline resumptions a fiber a Deferred resumes runs before its resume
     return log.join(" ")
   })
   expect(Effect.runSync(body)).toBe("waiter resumer")
-  expect(value(scheduled(body, inOrder, "inline"))).toBe("waiter resumer")
-  expect(value(scheduled(body, inOrder))).toBe("resumer waiter")
-  // Preempted, the waiter lets the resumer go on, as Effect's budget may make it: both orders inline. Queued, the
-  // waiter never runs before the resumer's next step, which Effect's own order is: so queued is no superset of it.
-  const orders = (resumptions: "inline" | "queued") => {
-    const ends = new Set<string>()
-    everySchedule(body, { bound: 1, resumptions }, (exit) => {
-      if (Exit.isSuccess(exit)) ends.add(exit.value)
-    })
-    return [...ends].sort()
-  }
-  expect(orders("inline")).toEqual(["resumer waiter", "waiter resumer"])
-  expect(orders("queued")).toEqual(["resumer waiter"])
-})
-
-test("a strategy is asked to preempt a fiber from the second step of its run, never at its first", () => {
-  // Effect yields at the second step of a run under a budget of 2, and a yield at the first is a `queued` resumption's
-  // (decision 0244).
-  const resumes = Effect.gen(function*() {
-    const deferred = yield* Deferred.make<void>()
-    const waiter = yield* Effect.forkChild(Effect.andThen(Deferred.await(deferred), Effect.yieldNow))
-    yield* Effect.yieldNow
-    yield* Deferred.succeed(deferred, undefined)
-    yield* Fiber.join(waiter)
-    return "ended"
+  expect(value(scheduled(body, inOrder))).toBe("waiter resumer")
+  const ends = new Set<string>()
+  everySchedule(body, { bound: 1 }, (exit) => {
+    if (Exit.isSuccess(exit)) ends.add(exit.value)
   })
-  const steps: Array<number> = []
-  const always: Strategy = {
-    pick: () => 0,
-    preempt: () => {
-      steps.push(Fiber.getCurrent()?.currentOpCount ?? 0)
-      return true
-    }
-  }
-  for (const resumptions of ["inline", "queued"] as const) {
-    expect(value(scheduled(twoWriters, always, resumptions))).toBeDefined()
-    expect(value(scheduled(resumes, always, resumptions))).toBe("ended")
-  }
-  expect(steps.length).toBeGreaterThan(0)
-  expect(Math.min(...steps)).toBe(2)
+  expect([...ends].sort()).toEqual(["resumer waiter", "waiter resumer"])
 })
 
-test("a fiber started inline yields with no task ready, and gives its parent back as a budget of Effect does", () => {
-  // A child started inline, on its parent's stack, gives its parent back when it yields. Effect does so under a
-  // budget the child reaches first, which gives the two orders below (effect-tea-persistent's
-  // `spikes/effect-inline-start-yields.test.ts`).
-  // The scheduler of the tests asks the child even with no task ready, and so reaches both (decision 0117).
+test("a fiber started inline gives its parent back as it yields, with no task ready", () => {
+  // A child started inline runs on its parent's stack: made to yield at a step, it lets its parent go on, as a budget
+  // of Effect's scheduler that the child reaches there does.
   const body = Effect.gen(function*() {
     const log: Array<string> = []
     const step = (name: string) => Effect.sync(() => log.push(name))
@@ -480,22 +382,19 @@ test("a fiber started inline yields with no task ready, and gives its parent bac
     yield* Fiber.join(child)
     return log.join(" ")
   })
-  for (const resumptions of ["inline", "queued"] as const) {
-    const ends = new Set<string>()
-    everySchedule(body, { bound: 1, resumptions }, (exit) => {
-      if (Exit.isSuccess(exit)) ends.add(exit.value)
-    })
-    expect([...ends]).toContain("c1 p c2 c3 c4")
-    expect([...ends]).toContain("c1 c2 c3 p c4")
-  }
-  // Under prioritized schedules the child yields with no task ready at a change of priority alone: so a run in which
-  // no change falls on the child keeps it going, and one in which a change does gives its parent back.
-  const ends = new Set<string>()
-  prioritizedSchedules(body, { runs: 200, depth: 2, resumptions: "inline" }, (exit) => {
-    if (Exit.isSuccess(exit)) ends.add(exit.value)
+  const interleaved = (ends: ReadonlySet<string>) => [...ends].some((end) => /^c1 .*p.* c4$/.test(end))
+  const every = new Set<string>()
+  everySchedule(body, { bound: 1 }, (exit) => {
+    if (Exit.isSuccess(exit)) every.add(exit.value)
   })
-  expect([...ends]).toContain("c1 c2 c3 c4 p")
-  expect([...ends]).toContain("c1 p c2 c3 c4")
+  expect(every).toContain("c1 c2 c3 c4 p")
+  expect(interleaved(every)).toBe(true)
+  const prioritizedEnds = new Set<string>()
+  prioritizedSchedules(body, { runs: 200, depth: 2 }, (exit) => {
+    if (Exit.isSuccess(exit)) prioritizedEnds.add(exit.value)
+  })
+  expect(prioritizedEnds).toContain("c1 c2 c3 c4 p")
+  expect(interleaved(prioritizedEnds)).toBe(true)
 })
 
 /** A fiber that takes three turns of the scheduler, yielding between them, while its parent runs `idle`. */

@@ -85,16 +85,6 @@ afresh) is none of its own.
   interruptions it received"). That a pending interruption takes effect as the fiber enters `Effect.interruptible` is
   documented; that one already caught makes it fail again, and with which reasons, is read in the source. Its test
   enters the region twice with one interruption, and again with two. Open, and not asked.
-- **Every fiber of a run asks the `Scheduler` it is given before each step, and every task it makes goes to that
-  scheduler's dispatcher, or resumes inline where the scheduler of the tests makes it yield first**: so
-  `test/scheduled.test_scheduler.ts` decides where each fiber yields and which runs next, and the search and the
-  scheduler that `bridges/bridge.test_suite.ts` holds rest on it. Read in the source (`runLoop`), with four details of
-  the loop that the scheduler reads: a fiber asks first at a `currentOpCount` of 1 in each run of its loop; one told to
-  yield schedules its resumption as the very next task, which asks nothing at its first step; one whose run ends with
-  children runs its loop again in the same task and interrupts them there; and one that begins on the stack of another
-  gives it back as it yields, in the same task. Its tests are a file of their own, `test/effect-scheduler.test.ts`,
-  named after each. No killer of a mutation rests on it: a scheduler gone wrong costs a false alarm, or a missed one.
-  Open, and not asked: how the loop asks its scheduler is the runtime's own.
 - **One channel runs afresh each time it is run, one run after another or several at once**: so a `listen` that gives
   the same value for every start, as `listen: () => ticks` in the guide and the examples, starts it anew each time its
   key comes back. The library's code makes no channel that runs twice: the form the guide gives rests on it. Taken in

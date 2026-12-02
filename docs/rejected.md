@@ -764,9 +764,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   `bun:test`. The run was made parallel instead (162 s to 44 s on 24 processors). _Reopen if_ the list is to be judged
   for what it misses.
 - **Windows of absence awaited under the scheduler of the tests** (`idle`). Reasoned, 16 November 2026, with a second
-  opinion: no test of a check runs under that scheduler, which rests on a reading of `runLoop`. The windows with a
-  witness are awaited, and the runner runs again alone a killer that passed. _Reopen if_ a window lets a mutant survive
-  on a run alone, or the scheduler's reading becomes a premise with a test of its own.
+  opinion: no test of a check runs under that scheduler, which then rested on a reading of `runLoop`, and since step
+  129 reads none. The windows with a witness are awaited, and the runner runs again alone a killer that passed.
+  _Reopen if_ a window lets a mutant survive on a run alone.
 - **The guide tied to the inference matrix**, each item of "What does not compile" naming a `Violation`. Reasoned, 23
   November 2026, with a second opinion that ran 40 mutations: about 6 of 13 items have no `Violation`, and the CI would
   check names against a matrix it never runs. The mutations of the types named the items instead (`refuses`), until
@@ -812,6 +812,24 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
     tens of thousands of messages at each run, on Bun and on Node, and a ratio of times that the machine's load moves,
     to hold what a comment at each site says and a diff that copies again would show. _Reopen if_ a cost that grows
     with no need comes back at a site whose comment says why, or a user meets one.
+- **A scheduler of the tests that reads Effect's loop**: the one before step 129, which told by `currentOpCount` a fiber
+  that starts, resumes or ends from one that runs on, named the task of each yield it made, and ran in two modes, a
+  fiber resumed `'inline'`, where Effect resumes it, or `'queued'`, made to wait for a pick. Spiked, 2 December 2026, in
+  step 129: Effect 4.2.0 asks the scheduler less often (Effect-TS/effect#11051), and two of the rules it read fell.
+  Against it was measured the scheduler of the tests today, which asks the strategy each time a fiber asks `shouldYield`
+  and reads nothing of a task: six bugs put back by their mutations ("a subscription's channel releases its scopes
+  before its defect is recorded", "a self-interruption beside the run's stop of the fiber is no defect", "the run's stop
+  of a fiber is taken for the program's", "a command no longer under way answers", "an end that whoever runs the program
+  makes during a step begins inside it", "a message of a stopped start reaches update"), the search run three to nine
+  times under each scheduler. It found each as often as the better of the two modes or more (the end begun during a step
+  9 times of 9, against 8 `'inline'` and none `'queued'`; the self-interruption 1 of 6, as `'queued'`), raised no false
+  alarm when no bug was put back, and reached every case that the search counts in 20 runs of 20. The review of the step
+  put back two more that the search found in November 2026: "update is called after the first defect", found 3 times of
+  3, and "the fiber of effects releases the gone keys of a job one after the other", found by neither scheduler in 3
+  runs of each mode. A task named by the fiber that scheduled it lost one of the cases that the search counts, a message
+  of an earlier start of a key that came back, in 8 runs of 8: so tasks name none. The two bugs of the renderer the
+  search found in November 2026 could not be put back, the code they were in being gone. The premise of the loop went
+  with its tests. _Reopen if_ a search under a scheduler that reads the loop finds a bug that this one misses.
 
 ## The documentation
 
