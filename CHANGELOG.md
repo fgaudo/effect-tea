@@ -23,9 +23,6 @@ version, and everything else, features included, the patch version.
   another, and a `run` runs its command in the scenario's fiber, until its answer is applied.
   Upgrade: a scenario that forked `rehearsal.run(…)` to hold a command leaves the command pending instead, and runs it
   where the test wants its answer; one that forked a `send` or a `hear` calls it in line.
-- **Breaking**: unspecified, and no longer promised: that what the commands of `rehearse` log is kept out of the span of
-  whoever runs it. They run in the fiber of the scenario, and log where the scenario logs.
-  Upgrade: a test that reads the events of its span gives the command a span of its own, as `Effect.fn` does.
 - **Breaking**: `rehearse` runs no subscription, and `hearNext` is gone, with the last type parameter of `Rehearsal`,
   `SubscriptionServices`. `hear` applies its message at once to the key that `select` matches in the current state,
   where it waited for a key that had just appeared to start, and hears a key whose subscription has ended too.

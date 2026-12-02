@@ -426,10 +426,12 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   which its cleanup cancels, so that the commands of `init` start once
   ([`store-and-effects.md`](records/store-and-effects.md), "Decided", 4). The guide leaves it unspecified, since it
   rests on a premise of React.
-- **No span lives as long as the run**: the `run` and the engine's `effects` are untraced, and the run's fibers see the
-  span of whoever runs it as an external one (`withExternalSpan`), since Effect keeps every log as an event of the
-  current span until it ends. A command of `rehearse` or of `simulate` runs in the fiber of its scenario, and logs
-  into the span of whoever runs the tool, which ends with the test.
+- **No span lives as long as the run**: the `run` and the engine's `effects` are untraced, and a command or a
+  subscription sees the span of whoever runs it as an external one, since Effect keeps every log as an event of the
+  current span until it ends. That is a step of what its fiber runs (`underExternalSpan`, in `commandFiber` and
+  `startFiber` of `shell.ts`), not of whoever forks it: so a command of `rehearse` or of `simulate`, which runs in the
+  fiber of its scenario, logs where a command of the run does (`contract.test.ts`, "what the commands log, under a
+  span of whoever runs the program"). The fiber of effects sees that span as it is, and logs nothing.
 
 ## How a check is built, and how the testing tools follow
 
@@ -493,9 +495,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   tools" in the guide), since a tool that plays a program applies its messages by the engine's thunk. `rehearse` and
   `simulate` play on a store of the engine (`Engine.store`), with the register of the run: the step is the engine's,
   held by its tests and mutations, and a command runs by the function that the run's fiber of a command runs it by
-  (`commandFiber` in `shell.ts`): its scope, its site, its root and its record. `drive` acts only as a user can,
-  through `run` and the run's dispatch. A tool decides at most when a command runs, when a subscription's message is
-  heard, and what fails the test; it makes no step, no scope of a subscription or a command, and no site of a defect.
+  (`commandFiber` in `shell.ts`): its scope, its site, its root, its record and its span. `drive` acts only as a user
+  can, through `run` and the run's dispatch. A tool decides at most when a command runs, when a subscription's message
+  is heard, and what fails the test; it makes no step, no scope of a subscription or a command, and no site of a
+  defect.
   A state it makes is one that a start makes, `stateOf` with the states given for the children in place of their first
   states: so what holds of the states that the program makes holds of it, and a test of that over random histories
   starts from both (`compose.test.ts`, "what a declaration tells its children, over random histories"). The lint holds

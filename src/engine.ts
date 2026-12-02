@@ -20,7 +20,7 @@ import type { RunCommand } from "./command.ts"
 import * as Core from "./core.ts"
 import type { DefectSite } from "./defect.ts"
 import { describeByTag } from "./log.ts"
-import { commandFiber, type Deaths, startFiber, stopping, withExternalSpan } from "./shell.ts"
+import { commandFiber, type Deaths, startFiber, stopping } from "./shell.ts"
 import type { Listen, Subscriptions } from "./subscription.ts"
 import type { Step, Update } from "./update.ts"
 
@@ -505,11 +505,11 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
   }
   // The effects of an engine, over the store: the fiber of effects, the fibers of its jobs, and the end.
   const effectsOf = <R>(runCommand: RunCommand<Command, Message, R>, listen: Listen<K, Message, R>) => {
-    // Untraced: a span of its own would be the one its fibers log into (see `withExternalSpan`).
+    // Untraced: a span of its own would be the one its fibers log into (see `underExternalSpan` in `shell.ts`).
     const effectsIn = Effect.gen(function*() {
       // The run's context, its scope included: what a command or a subscription acquires goes into a scope of its own,
       // which `scopedIn` puts in front of this one.
-      const context = withExternalSpan(yield* Effect.context<Exclude<R, Scope.Scope>>())
+      const context = yield* Effect.context<Exclude<R, Scope.Scope>>()
       const queued = yield* Effect.acquireRelease(Queue.unbounded<Job<Command, K>>(), Queue.shutdown)
       // The fiber of effects and the commands.
       const fibers = yield* FiberSet.make<unknown, never>()

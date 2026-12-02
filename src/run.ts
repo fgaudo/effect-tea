@@ -249,11 +249,12 @@ export const startWith = <State, Model, Message, Command, CommandServices, Subsc
   }
   const { app, engine, end } = partsOf(program, options, deaths, (config) => Engine.build({ ...config, ...fibers }))
   let begun = false
-  // Not an `Effect.fn`: a span of its own would be the one the run's fibers log into (see `Shell.withExternalSpan`).
-  // The region nothing interrupts is the first operation of the run, and holds the check of `begun`, its mark, and the
-  // run of the engine with its end (`Engine.run`): a fiber interrupted before it leaves the handle as it was, and one
-  // that has marked it always stops the engine, though interrupted at a yield of the scheduler before the scope of the
-  // effects has added the engine's own stop. With no engine, `init` threw, and the register holds its defect.
+  // Not an `Effect.fn`: a span of its own would be the one the run's fibers log into (`underExternalSpan` in
+  // `shell.ts`). The region nothing interrupts is the first operation of the run, and holds the check of `begun`, its
+  // mark, and the run of the engine with its end (`Engine.run`): a fiber interrupted before it leaves the handle as it
+  // was, and one that has marked it always stops the engine, though interrupted at a yield of the scheduler before the
+  // scope of the effects has added the engine's own stop. With no engine, `init` threw, and the register holds its
+  // defect.
   const run = Effect.uninterruptibleMask((restore) =>
     Effect.suspend(() => {
       if (begun) return Effect.die(new Error("A program that was started is run once: start it again to run it again"))

@@ -10,10 +10,12 @@ import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Hash from "effect/Hash"
+import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as Opt from "effect/Option"
 import * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
+import type * as Tracer from "effect/Tracer"
 import { ProgramDefect } from "../defect.ts"
 import type { Applied, Ignored } from "../engine.ts"
 import type { Program } from "../program.ts"
@@ -211,6 +213,63 @@ describe("the testing tools and the run, on the same program and inputs", () => 
     expect(result).toEqual(rehearsed.state)
     expect(ignored.map(({ message }) => message)).toEqual([...rehearsed.ignored])
   })
+})
+
+// A command sees the span of whoever runs the program as an external one, in the run and in each tool, where the fiber
+// that runs it is the scenario's too (`underExternalSpan` in `shell.ts`): that span keeps nothing of what a command
+// logs, and is the parent of the spans that a command opens.
+describe("what the commands log, under a span of whoever runs the program", () => {
+  type Count = Readonly<{ count: number }>
+  const times = 3
+  const logging = (
+    parents: Array<string>
+  ): Program<{ state: Count; model: Count; message: "Next"; command: "Go" }> => ({
+    init: { state: { count: 0 }, commands: ["Go"] },
+    update: () => ({ count }) => ({ state: { count: count + 1 }, commands: count + 1 < times ? ["Go"] : [] }),
+    // Logs outside a span of its own, where the span is the one it is given, then opens one.
+    runCommand: () =>
+      Effect.logInfo("Go").pipe(
+        Effect.andThen(
+          Effect.orDie(Effect.currentSpan).pipe(
+            Effect.map((span) => void parents.push(span.parent._tag === "Some" ? span.parent.value.spanId : "")),
+            Effect.withSpan("Go")
+          )
+        ),
+        Effect.as(Opt.some<"Next">("Next"))
+      ),
+    subscriptions: () => [],
+    makeModel: (state) => state
+  })
+  // Plays under a span, and gives how many logs that span kept, and whether it is the parent of each span a command
+  // opened.
+  const under = Effect.fnUntraced(
+    function*(play: (program: ReturnType<typeof logging>) => Effect.Effect<unknown, unknown>) {
+      const parents: Array<string> = []
+      yield* play(logging(parents))
+      const caller = yield* Effect.orDie(Effect.currentSpan)
+      return {
+        kept: (caller as Tracer.NativeSpan).events.length,
+        parents: parents.map((parent) => parent === caller.spanId)
+      }
+    },
+    Effect.withSpan("caller"),
+    Effect.provide(Logger.layer([Logger.tracerLogger]))
+  )
+  eachTool(
+    (tool) =>
+      tool === "the run"
+        ? "the run keeps none of it in that span, which is the parent of the spans they open"
+        : `${tool} keeps none of it in that span, which is the parent of the spans they open, as in the run`,
+    {
+      "the run": under((program) =>
+        drive(program, (driver) => driver.waitFor(({ count }) => count === times ? Opt.some(count) : Opt.none()))
+      ),
+      rehearse: under((program) => rehearse(program, (rehearsal) => rehearsal.runAll)),
+      simulate: under((program) => simulate(program, [], program.init))
+    },
+    valueOf,
+    { kept: 0, parents: [true, true, true] }
+  )
 })
 
 describe("the order of the answers of commands started together", () => {

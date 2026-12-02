@@ -433,7 +433,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the run's fibers log into the span of whoever runs it",
+    name: "a command or a subscription logs into the span of whoever runs it",
     guarantees: ["Logs do not pile up in a span"],
     file: "src/shell.ts",
     from: "if (span === undefined || span._tag === \"ExternalSpan\") return context",
@@ -442,6 +442,18 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "what runs in a run logs nothing into the span of whoever runs it, which stays the parent of their spans"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "the run keeps none of it in that span, which is the parent of the spans they open"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "rehearse keeps none of it in that span, which is the parent of the spans they open, as in the run"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "simulate keeps none of it in that span, which is the parent of the spans they open, as in the run"
       ]
     ]
   },
@@ -1240,8 +1252,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the run does not record what the root of a command dies of",
     guarantees: ["Nothing ends in silence"],
     file: "src/shell.ts",
-    from: "    rootedIn(\"command\"),\n    deaths.recorded\n",
-    to: "    rootedIn(\"command\")\n",
+    from: "    rootedIn(\"command\"),\n    deaths.recorded,\n",
+    to: "    rootedIn(\"command\"),\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -1266,8 +1278,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the run does not record what the root of a subscription dies of",
     guarantees: ["Nothing ends in silence"],
     file: "src/shell.ts",
-    from: "    rootedIn(\"subscription\", { key }),\n    deaths.recorded\n",
-    to: "    rootedIn(\"subscription\", { key })\n",
+    from: "    rootedIn(\"subscription\", { key }),\n    deaths.recorded,\n",
+    to: "    rootedIn(\"subscription\", { key }),\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",
