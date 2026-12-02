@@ -147,7 +147,7 @@ type ChildByIdDeclaration<State, Id, P> = {
   // The ids, or, where `flagged`, each id with its flags.
   readonly listed: (state: State) => Iterable<unknown>
   readonly flagged: boolean
-  readonly listening?: (state: State, id: Id) => boolean
+  readonly listening?: (state: State) => Iterable<Id>
   readonly tell?: (state: State) => ExternalOf<P>
 }
 
@@ -163,7 +163,7 @@ type Children<State> = Readonly<
 
 type ProgramOf<C> = C extends Child<any, infer P, any> | ChildById<any, infer _, infer P> ? P : never
 
-// Told by the id `listening` takes, which the type declares whether or not the child has one.
+// Told by its id, which the type declares whether or not the child has a `listening` that lists it.
 type ChildByIdOf<Id, P> = ChildById<any, Id, P>
 
 /**
@@ -526,7 +526,8 @@ type UntypedChild = Readonly<{
   key?: (own: unknown) => Opt.Option<unknown>
   listed?: (own: unknown) => Iterable<unknown>
   flagged?: boolean
-  listening?: (own: unknown, id?: unknown) => boolean
+  // A boolean for a child alone, the ids that listen for children by id.
+  listening?: (own: unknown) => boolean | Iterable<unknown>
   tell?: (own: unknown) => unknown
 }>
 
@@ -1008,18 +1009,24 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       // thousand keys on every change of state, each made once for each state of its child.
       const keys: Array<unknown> = [...own]
       const listen = (place: Place, entry: Entry) => {
-        const { listening } = childOf(place.name)
-        if (listening !== undefined && !(isById(place.name) ? listening(whole.own, place.id) : listening(whole.own))) {
-          return
-        }
         for (const key of liftedAt(place, entry)) keys.push(key)
       }
       for (const name of names) {
         const slot = whole.children[name] as Slot
-        if (isById(name)) {
+        const { listening } = childOf(name)
+        if (!isById(name)) {
+          if (Opt.isSome(slot as Opt.Option<Entry>) && (listening === undefined || listening(whole.own) === true)) {
+            listen({ name, id: undefined }, (slot as Opt.Some<Entry>).value)
+          }
+        } else if (listening === undefined) {
           for (const [id, entry] of slot as HashMap.HashMap<unknown, Entry>) listen({ name, id }, entry)
-        } else if (Opt.isSome(slot as Opt.Option<Entry>)) {
-          listen({ name, id: undefined }, (slot as Opt.Some<Entry>).value)
+        } else {
+          // One lookup for each id listed: a child that is not listed is not visited. An id listed twice lists its keys
+          // twice, which the run counts once.
+          for (const id of listening(whole.own) as Iterable<unknown>) {
+            const entry = HashMap.get(slot as HashMap.HashMap<unknown, Entry>, id)
+            if (Opt.isSome(entry)) listen({ name, id }, entry.value)
+          }
         }
       }
       return keys
@@ -1282,22 +1289,21 @@ type WhenOptions<State, P> =
   & Listening<State>
   & Telling<State, P>
 
-// Both lists optional in a type that holds `Id` as it is, and the one the program takes made required by a conditional
-// over `P` alone: an `Id` inferred from `ids` reaches `listening`, beside it in the same object, only through types
-// that hold it as they are.
-type ByIdOptions<State, Id, Flags> = Readonly<{
-  /** The ids of the children that are there. */
-  ids?: (state: State) => Iterable<Id>
-  /** The ids of the children that are there, each with its flags: other flags start the child again. */
-  flags?: (state: State) => Iterable<readonly [Id, Flags]>
-  /** Whether the child at an id listens. Without it, every child does. */
-  listening?: (state: State, id: Id) => boolean
-}>
-
-/** A program with flags is declared with them, and one without is declared without. */
-type ByIdForm<P> = [FlagsOf<P>] extends [never]
-  ? Readonly<{ ids: object; flags?: Refused<"a child without flags is declared with its ids"> }>
-  : Readonly<{ flags: object; ids?: Refused<"a child with flags is declared with its flags"> }>
+// `Id` is inferred from `ids` or `flags` alone, in whatever order the options are written: no option takes it as a
+// parameter, which would fix it at the first one that the compiler types.
+/** The ids of the children that are there, and those that listen. */
+type ByIdOptions<State, Id, P> = [FlagsOf<P>] extends [never] ? Readonly<{
+    /** The ids of the children that are there. */
+    ids: (state: State) => Iterable<Id>
+    /** The ids of the children that listen, among those that are there. Without it, every child does. */
+    listening?: (state: State) => Iterable<NoInfer<Id>>
+  }>
+  : Readonly<{
+    /** The ids of the children that are there, each with its flags: other flags start the child again. */
+    flags: (state: State) => Iterable<readonly [Id, FlagsOf<P>]>
+    /** The ids of the children that listen, among those that are there. Without it, every child does. */
+    listening?: (state: State) => Iterable<NoInfer<Id>>
+  }>
 
 // The parent's state is a parameter of each function, which TypeScript infers from the children that `withChildren`
 // expects, where a child is declared in its call, and from the annotation of an option, where it is declared apart.
@@ -1327,9 +1333,7 @@ export type DeclareChildWhen = <State, P extends AnyProgram>(
 ) => Child<State, P, "sometimes">
 
 // `Id` is inferred from the options alone, never from the type a child is expected to have: in the call of
-// `withChildren`, that is the `any` of `Children`. TypeScript types the functions of the options in the order they are
-// written, and fixes `Id` at a `listening` that takes it with no annotation: before `ids` or `flags`, with no
-// inference, it is the default, which they then refuse. An annotation of a child declared apart gives no `Id` either:
+// `withChildren`, that is the `any` of `Children`. An annotation of a child declared apart gives no `Id` either:
 // literals that it would have kept are widened, and refused against it.
 /**
  * The type of `childById`.
@@ -1337,13 +1341,9 @@ export type DeclareChildWhen = <State, P extends AnyProgram>(
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export type DeclareChildById = <
-  State,
-  P extends AnyProgram,
-  Id = Refused<"listening is written after ids or flags, which give its id">
->(
+export type DeclareChildById = <State, P extends AnyProgram, Id>(
   program: P,
-  options: ByIdOptions<State, Id, FlagsOf<P>> & ByIdForm<P> & Telling<State, P>
+  options: ByIdOptions<State, Id, P> & Telling<State, P>
 ) => ChildById<State, NoInfer<Id>, P>
 
 /**
@@ -1465,20 +1465,23 @@ export const childWhen: DeclareChildWhen = ((
  *
  * - `ids` lists the ids of the children that are there. For a program with flags, `flags` lists each id with its
  *   flags, and other flags start the child again.
+ * - `listening` lists the ids of the children whose subscriptions run, among those that are there. Without it, they
+ *   all run. An id that it lists and that is not there, or that it lists twice, is no defect.
  * - `children.Row(id)` is a row's model, and `forwardTo(dispatch, 'Row', id)` is the row's dispatch.
- * - Ids are compared by value, with `Equal`. An id listed twice is a defect, a `CompositionDefect`.
+ * - Ids are compared by value, with `Equal`. An id that `ids` or `flags` lists twice is a defect, a
+ *   `CompositionDefect`.
  * - A row removed, and listed again at the same id in a later step, is another instance, which starts again.
  * - `tell` gives one external message for all the children, which each is told as `child` says, in the order of
  *   the ids as `ids`, or `flags`, lists them. It takes no id.
  *
  * It takes `ids`, or `flags` for a program with flags, and does not compile without one, or with the other. The id
- * is the one they give: a `listening` that takes it with no annotation is written after them, and does not compile
- * before. Its options take the parent's state as those of `child` do. The program is checked as `child` checks it,
- * and `tell` too. Nor does it compile for a type parameter, as `child` does not.
+ * is the one they give, and `listening` lists no other, whatever the order of the options. Its options take the
+ * parent's state as those of `child` do. The program is checked as `child` checks it, and `tell` too. Nor does it
+ * compile for a type parameter, as `child` does not.
  *
  * @param program - The program of each child.
- * @param options - The ids of the children in a state, `listening`, which says whether the child at an id listens,
- * and `tell`, what every child is told.
+ * @param options - The ids of the children in a state, `listening`, the ids of those that listen, and `tell`, what
+ * every child is told.
  * @returns The children, for `withChildren`.
  *
  * @example
@@ -1493,7 +1496,7 @@ export const childById: DeclareChildById = ((
   options: Readonly<{
     ids?: (state: unknown) => Iterable<unknown>
     flags?: (state: unknown) => Iterable<readonly [unknown, unknown]>
-    listening?: (state: unknown, id: unknown) => boolean
+    listening?: (state: unknown) => Iterable<unknown>
     tell?: (state: unknown) => unknown
   }>
 ) =>

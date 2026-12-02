@@ -314,18 +314,28 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   `as const`. The owner chose `withChildren(children).make(config)`
   ([`kept-children.md`](records/kept-children.md), "Decided, under the store"). _Reopen if_ TypeScript keeps the literal
   types of a return inferred against a contextual type that holds a type parameter being inferred.
-- **A child alone, always there or not, declared by one function, and children by id by overloads or by a conditional
-  type of their two forms.** Spiked in steps 111 and 114, 27 November 2026, with TypeScript 5.9, 6.0 and 7.0. One
-  `child`, whose form is read from what `there` returns, types options of either form, or that may be `undefined`, as
-  a child that may not be there, and runs it as one always there. Its overloads print the error of the last one, at
-  the option of the other form, and a last overload whose result is no child is a refusal at `withChildren`. Under a
-  conditional type of the two forms of `childById`, the `Id` of `ids` does not reach `listening`, which takes `any`
-  among the children of `withChildren`; a refusal of the other list typed `never` loses it too. Step 114 gave each
-  form of a child alone a function, `child` and `childWhen`, read by the run from the function called, and
-  `childById` one signature, whose lists are optional in a type that holds `Id` and whose conditional over `P` alone
-  makes one required. An option of the other form is refused by a member that says what to write. _Reopen if_ the run
-  can tell the form of a child from the types of its declaration, or TypeScript reports a failed overloaded call
-  against the overload meant.
+- **A child alone, always there or not, declared by one function, and children by id by overloads.** Spiked in steps
+  111 and 114, 27 November 2026, with TypeScript 5.9, 6.0 and 7.0. One `child`, whose form is read from what `there`
+  returns, types options of either form, or that may be `undefined`, as a child that may not be there, and runs it as
+  one always there. Its overloads print the error of the last one, at the option of the other form, and a last
+  overload whose result is no child is a refusal at `withChildren`. Step 114 gave each form of a child alone a
+  function, `child` and `childWhen`, read by the run from the function called. Under a conditional type of the two
+  forms of `childById`, the `Id` of `ids` did not reach a `listening` that took the id; step 130, once `listening`
+  took none (below), made `childById` that conditional over `P` alone. _Reopen if_ the run can tell the form of a
+  child from the types of its declaration, or TypeScript reports a failed overloaded call against the overload meant.
+- **A `listening` of children by id that takes the id, `(state, id) => boolean`, or one boolean for all of them.** The
+  first was the form until step 130, 2 December 2026. TypeScript types the functions of an object in the order they
+  are written, and fixes a type parameter at the first that takes it as a parameter: a `listening` written before
+  `ids` or `flags` did not compile, which the owner met as a user on 1 December 2026. Step 130 made `listening` list
+  the ids that listen, `(state) => Iterable<Id>`, probed with TypeScript 5.9, 6.0 and 7.0 in both orders, and gave
+  `childById` the plain errors of the compiler. The second, `(state) => boolean`, loses a row that listens alone.
+  Measured on 2 December 2026, on `subscriptions` over 2,000 states that each change one row, in a script not kept:
+  at 1,000 and 10,000 rows, half of them listening, a list that the state keeps costs 27 µs and 354 µs a state,
+  where `(state, id) => id % 2 === 0` cost 37 µs and 401 µs; a list made at each state 30 µs and 395 µs; every id
+  listed 60 µs and 708 µs, where `() => true` cost 56 µs and 487 µs, and no `listening` costs as before. Ids listed
+  told apart by `Equal`, in a set kept for each list, cost 174 µs and 2.5 ms for a list made at each state: an id
+  listed twice lists its keys twice, which the run counts once. _Reopen if_ TypeScript infers a type parameter from a later
+  function of an object before it types an earlier one that takes it.
 - **`childById` with one list for every program**: `ids`, and `flags: (state, id) => FlagsOf<P>`, required exactly
   when the program has flags, in place of the two lists and `ByIdForm`, so that `flags` has in `childById` the form it
   has in `child`. Probed in the review of 27 November 2026, with a signature declared and no body, with TypeScript 5.9,

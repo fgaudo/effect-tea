@@ -163,10 +163,11 @@ For children by id, such as the rows of a list, use `childById` in place of `chi
 - **`ids` lists the ids of the children that are there**: `childById(Stopwatch.stopwatch, { ids: (state) => state.ids })`.
   For a program with flags, `flags` lists each id with its flags:
   `{ flags: (state) => state.rows.map((row) => [row.id, row.flags] as const) }`.
+- **`listening` lists the ids of the rows that listen**: `(state) => state.running`.
 - **A row is read by its id.** `children.Row(id)` is its model, `children.Row.output(id)` its output, and
-  `forwardTo(dispatch, 'Row', id)` its dispatch. `listening` takes the id too: `(state, id) => …`.
-- **Ids are compared by value**, with `Equal`, as flags and keys are. An id can be a string, a number, or a tuple or a
-  struct of them. An id listed twice is a defect.
+  `forwardTo(dispatch, 'Row', id)` its dispatch.
+- **Ids are compared by value**, with `Equal`. An id can be a string, a number, or a tuple or a struct of them.
+  An id that `ids` or `flags` lists twice is a defect.
 - **Ids that come back.** A row removed in one step, and listed again at the same id in a later step, is another
   instance. It starts again, from its `init`, and the old row's answers are rejected. A click on a view drawn for the
   old row reaches the new one, unless the ids are never reused, or the view's dispatch names its instance (see

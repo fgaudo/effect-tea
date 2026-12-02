@@ -656,17 +656,26 @@ describe("children by id", () => {
     ])
   })
 
-  test("a row where listening does not hold runs no subscription, and still takes its messages", () => {
+  test("a row that listening does not list runs no subscription, and still takes its messages", () => {
     type Listening = Readonly<{ ids: ReadonlyArray<number>; listening: ReadonlyArray<number> }>
     const Tickers = program<{ state: Listening }>()
     const some = Tickers.withChildren({
-      Tickers: childById(ticker, {
-        ids: (state) => state.ids,
-        listening: (state, id) => state.listening.includes(id)
-      })
+      Tickers: childById(ticker, { ids: (state) => state.ids, listening: (state) => state.listening })
     }).make({ init: { state: { ids: [7, 8], listening: [7] } }, makeModel: () => null })
     expect(some.subscriptions(some.init.state)).toEqual([{ _tag: "Tickers", id: 7, instance: 1, key: "ticks" }])
     expect(some.update({ _tag: "Tickers", id: 8, message: { _tag: "Tick" } })(some.init.state)).not.toBe(reject)
+  })
+
+  test("an id that listening lists and that is not there listens to nothing, and one listed twice listens once", () => {
+    type Listening = Readonly<{ ids: ReadonlyArray<number>; listening: ReadonlyArray<number> }>
+    const Tickers = program<{ state: Listening }>()
+    const some = Tickers.withChildren({
+      Tickers: childById(ticker, { ids: (state) => state.ids, listening: (state) => state.listening })
+    }).make({ init: { state: { ids: [7, 8], listening: [9, 8, 8] } }, makeModel: () => null })
+    // The run counts a key listed twice once.
+    expect(new Set(some.subscriptions(some.init.state).map(keyText))).toEqual(
+      new Set([keyText({ _tag: "Tickers", id: 8, instance: 2, key: "ticks" })])
+    )
   })
 
   test("the model of a child at an id that is not there is a defect that names it and its id", () => {
@@ -798,7 +807,7 @@ const Rows = program<{ state: Rows; message: RowsMessage; command: RowsCommand }
 const rowList = Rows.withChildren({
   Row: childById(labelled, {
     flags: (state) => state.rows.map(({ id, label }) => [id, label] as const),
-    listening: (state) => !state.quiet
+    listening: (state) => state.quiet ? [] : state.rows.map(({ id }) => id)
   })
 }).make({
   init: { state: { rows: [], onLeft: "heard", quiet: false } },
@@ -1378,7 +1387,7 @@ describe("what a parent tells its children", () => {
     ])
   })
 
-  test("without listening every child listens, and with it those where it holds", () => {
+  test("every child listens that listening lists", () => {
     const listening = after(added(1), added(2)).state
     expect(rowList.subscriptions(listening).map(keyText).sort()).toEqual([
       keyText({ _tag: "Row", id: 1, instance: 1, key: "bumps" }),
@@ -2888,69 +2897,65 @@ describe("flags", () => {
     // @ts-expect-error: by id neither.
     expect(childById(seeded, { ids: (): ReadonlyArray<number> => [1] })).toBeDefined()
     // @ts-expect-error: nor with options that list neither ids nor flags.
-    expect(childById(seeded, { listening: () => true })).toBeDefined()
+    expect(childById(seeded, { listening: () => [1] })).toBeDefined()
     const ids = (): ReadonlyArray<number> => [1]
     const flags = (_: Ticks): ReadonlyArray<readonly [number, number]> => [[1, 1]]
     // @ts-expect-error: nor with both.
     expect(childById(seeded, { ids, flags })).toBeDefined()
-    // `listening` takes the id that `ids` gives, inferred from it, and the one that `flags` gives.
+    // The id is the one that `ids` gives, and the one that `flags` gives, whatever `listening` lists.
     expectTypeOf(
-      childById(ticker, { ids: (state: Ticks) => (state.ticks > 0 ? [1] : []), listening: (_, id) => id > 0 })
+      childById(ticker, { ids: (state: Ticks) => (state.ticks > 0 ? [1] : []), listening: () => [1] })
     )
       .toEqualTypeOf<ChildById<Ticks, number, typeof ticker>>()
-    expectTypeOf(childById(seeded, { flags, listening: (_, id) => id > 0 }))
+    expectTypeOf(childById(seeded, { flags, listening: () => [1] }))
       .toEqualTypeOf<ChildById<Ticks, number, typeof seeded>>()
   })
 
-  test("listening takes the id of children by id among the children of withChildren too", () => {
-    const { withChildren } = program<{ state: Ticks }>()
-    const parent = withChildren({
-      Rows: childById(ticker, {
-        ids: (state) => [state.ticks],
-        listening: (_, id) => {
-          expectTypeOf(id).toEqualTypeOf<number>()
-          return true
-        }
-      }),
-      Seeds: childById(seeded, {
-        flags: (state) => [[String(state.ticks), state.ticks] as const],
-        listening: (_, id) => {
-          expectTypeOf(id).toEqualTypeOf<string>()
-          return true
-        }
-      }),
-      // A `listening` that takes the state alone may come first: it takes no id.
-      Quiet: childById(ticker, { listening: (state) => state.ticks > 0, ids: (state) => [state.ticks] })
+  test("listening lists the ids that ids or flags give, written before them or after", () => {
+    type Listed = Readonly<{ ticks: number; on: ReadonlyArray<number>; names: ReadonlyArray<string> }>
+    const { withChildren } = program<{ state: Listed }>()
+    expect(withChildren({
+      Before: childById(ticker, { listening: (state) => state.on, ids: (state) => [state.ticks] }),
+      After: childById(ticker, { ids: (state) => [state.ticks], listening: (state) => state.on }),
+      SeedsBefore: childById(seeded, { listening: (state) => state.on, flags: (state) => [[state.ticks, 1] as const] }),
+      SeedsAfter: childById(seeded, { flags: (state) => [[state.ticks, 1] as const], listening: (state) => state.on })
+    }))
+      .toBeDefined()
+    expect(withChildren({
+      // @ts-expect-error: ids of another type than those that are there.
+      Before: childById(ticker, { listening: (state) => state.names, ids: (state) => [state.ticks] })
+    }))
+      .toBeDefined()
+    expect(withChildren({
+      // @ts-expect-error: after them too.
+      After: childById(ticker, { ids: (state) => [state.ticks], listening: (state) => state.names })
+    }))
+      .toBeDefined()
+    expect(withChildren({
+      // @ts-expect-error: and beside flags.
+      Seeds: childById(seeded, { listening: (state) => state.names, flags: (state) => [[state.ticks, 1] as const] })
+    }))
+      .toBeDefined()
+    // Apart from `withChildren`, both orders give one type.
+    expectTypeOf(childById(ticker, { listening: (state: Listed) => state.on, ids: (state) => [state.ticks] }))
+      .toEqualTypeOf<ChildById<Listed, number, typeof ticker>>()
+    expectTypeOf(childById(ticker, { ids: (state: Listed) => [state.ticks], listening: (state) => state.on }))
+      .toEqualTypeOf<ChildById<Listed, number, typeof ticker>>()
+    expectTypeOf(
+      childById(seeded, { listening: (state: Listed) => state.on, flags: (state) => [[state.ticks, 1] as const] })
+    )
+      .toEqualTypeOf<ChildById<Listed, number, typeof seeded>>()
+    const rows: ChildById<Listed, number, typeof ticker> = childById(ticker, {
+      listening: (state) => state.on,
+      ids: (state) => [state.ticks]
     })
-    expect(parent).toBeDefined()
-  })
-
-  test("a listening that takes the id is written after the ids or flags that give it", () => {
-    const { withChildren } = program<{ state: Ticks }>()
-    const listening = (_: Ticks, id: number) => id > 0
-    expect(withChildren({
-      // @ts-expect-error: before them, the id would be taken from nothing.
-      Rows: childById(ticker, { listening: (_, id) => id > 0, ids: (state) => [state.ticks] })
-    }))
-      .toBeDefined()
-    expect(withChildren({
-      // @ts-expect-error: whatever `listening` does with it.
-      Rows: childById(ticker, { listening: (_, id) => id !== undefined, ids: (state) => [state.ticks] })
-    }))
-      .toBeDefined()
-    expect(withChildren({
-      // @ts-expect-error: nor before `flags`.
-      Seeds: childById(seeded, { listening: (_, id) => id > 0, flags: (state) => [[state.ticks, 1] as const] })
-    }))
-      .toBeDefined()
-    type Rows = ChildById<Ticks, number, typeof ticker>
-    // @ts-expect-error: nor apart, where the type it is given names the id.
-    const rows: Rows = childById(ticker, { listening: (_, id) => id > 0, ids: (state) => [state.ticks] })
     expect(rows).toBeDefined()
-    // With the id of `listening` annotated, or `ids`'s state, the order is free.
-    expect(withChildren({ Rows: childById(ticker, { listening, ids: (state) => [state.ticks] }) })).toBeDefined()
-    expectTypeOf(childById(ticker, { listening: (_, id) => id > 0, ids: (state: Ticks) => [state.ticks] }))
-      .toEqualTypeOf<ChildById<Ticks, number, typeof ticker>>()
+    // Literal ids are kept, and `listening` lists among them.
+    expectTypeOf(childById(ticker, { listening: () => ["a"] as const, ids: (_: Listed) => ["a", "b"] as const }))
+      .toEqualTypeOf<ChildById<Listed, "a" | "b", typeof ticker>>()
+    // @ts-expect-error: an id that `ids` cannot give.
+    expect(childById(ticker, { listening: () => ["c"] as const, ids: (_: Listed) => ["a", "b"] as const }))
+      .toBeDefined()
   })
 
   test("a child with flags takes no key beside them, and the tell of children by id takes no id", () => {
@@ -2997,7 +3002,6 @@ describe("flags", () => {
     type Rule<Options, K extends string> = keyof NonNullable<NonNullable<Options>[K & keyof NonNullable<Options>]>
     type Always<P extends AnyProgram> = Parameters<typeof child<Ticks, P>>[1]
     type When<P extends AnyProgram> = Parameters<typeof childWhen<Ticks, P>>[1]
-    type ById<P extends AnyProgram> = Parameters<typeof childById<Ticks, P, unknown>>[1]
     expectTypeOf<Rule<Always<typeof ticker>, "there">>()
       .toEqualTypeOf<"a child that may not be there is declared with childWhen">()
     expectTypeOf<Rule<Always<typeof seeded>, "there">>()
@@ -3014,10 +3018,6 @@ describe("flags", () => {
       .toEqualTypeOf<"a child with flags starts again from other flags, and takes no key">()
     expectTypeOf<Rule<Always<typeof ticker>, "tell">>()
       .toEqualTypeOf<"a child without external messages is told nothing">()
-    expectTypeOf<Rule<ById<typeof ticker>, "flags">>()
-      .toEqualTypeOf<"a child without flags is declared with its ids">()
-    expectTypeOf<Rule<ById<typeof seeded>, "ids">>()
-      .toEqualTypeOf<"a child with flags is declared with its flags">()
     // `make` refuses the pieces of what the program does not name, alone or as a parent.
     const parent = withChildren({ Ticker: child(ticker) })
     type Pieces = Parameters<typeof make<null>>[0] | Parameters<typeof parent.make<null>>[0]
@@ -3072,10 +3072,9 @@ describe("flags", () => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
           return state.ids
         },
-        listening: (state, id) => {
+        listening: (state) => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
-          expectTypeOf(id).toEqualTypeOf<number>()
-          return true
+          return state.ids
         }
       }),
       SeededById: childById(seeded, {
@@ -3083,9 +3082,9 @@ describe("flags", () => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
           return state.ids.map((id) => [id, state.generation] as const)
         },
-        listening: (_, id) => {
-          expectTypeOf(id).toEqualTypeOf<number>()
-          return true
+        listening: (state) => {
+          expectTypeOf(state).toEqualTypeOf<Shown>()
+          return state.ids
         }
       })
     })
@@ -4170,7 +4169,7 @@ describe("what the types reject", () => {
 
   test("children by id list their ids: ids is required", () => {
     // @ts-expect-error: without it, no child would be there.
-    expect(childById(counter, { listening: () => true })).toBeDefined()
+    expect(childById(counter, { listening: () => [1] })).toBeDefined()
     expect(childById(counter, { ids: (state: ListState) => state.ids })).toBeDefined()
   })
 

@@ -46,6 +46,9 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
   never draws again a `thunk` that skipped its view, where the bug of the thunk's listener was. Trees drawn by
   `drawInto` over a sequence of models, each thunk's arguments kept or changed, with every event fired after each draw
   and compared with `messagesSentBy` of the last model, would reach it.
+- A string is an `Iterable<string>`: with string ids, `listening: (state) => state.focused`, meant for one row,
+  compiles and lists the rows whose ids are its characters, as `ids` would. A test of the types that refuses a
+  `string` where a list of ids is taken would hold it, if a user meets it.
 
 ## Next, in order
 
@@ -72,42 +75,12 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
     "Upgrading Effect") where the scheduler still reads the loop, the premise's entry and its tests say what Effect does
     now or are gone, `change-engine`'s checks pass, and the measure is in the commit, with the design not taken in
     `docs/rejected.md`.
-- **Step 130. The options of `childById` are read in any order: `listening` lists the ids that listen.** Opus 5.5,
-  `high`: the types of an export, probed under three compilers before they are written. Depends on nothing.
-  - The fact: the owner's report of 1 December 2026, as a user of the library. A `listening` that takes the id, written
-    before `ids`, does not compile, and the same options in the other order do, where the order of an object's keys
-    means nothing. TypeScript types the functions of an object in the order written, and fixes a type parameter at the
-    first function that takes it as a parameter. So an option whose parameter is typed by what another option returns
-    is read in order, and the default of `Id`, `Refused<"listening is written after ids or flags, …">`, names the rule
-    without removing it. Reasoned from `src/compose.ts`, with no compiler run that day.
-  - The form: no option takes an id. `listening: (state) => Iterable<Id>` lists the ids of the children that listen,
-    among those that are there, as `ids` lists those that are there: `there` is to `ids` what the `listening` of
-    `child` is to this one. `Id` comes from `ids` or `flags` alone (`NoInfer` in `listening`), and has no default. An
-    id listed that is not there, or listed twice, listens no more than a child that is there, once: no defect. Without
-    `listening`, every child listens, as today.
-  - Probed first, with TypeScript 5.9, 6.0 and 7.0, as a signature with no body: both orders of the keys compile and
-    give one type, in the call of `withChildren` and apart from it; literal ids are kept as today. Then whether the
-    two forms are a conditional type over `P` alone, `ids` for a program without flags and `flags` for one with them:
-    `docs/rejected.md` found that the `Id` of `ids` did not reach `listening` under it ("A child alone, …, and
-    children by id by overloads or by a conditional type"), which no longer needs it. Where it holds, `ByIdForm` and
-    the two optional lists go, with their two `Refused`.
-  - If the probe fails, `listening` is that of `child`, `(state) => boolean`, for all the children of the declaration,
-    as `tell` gives one value for all: it loses a row that listens alone, which no example writes. The form not taken
-    goes to `docs/rejected.md`, as does `(state, id) => boolean`, with what would reopen it.
-  - What one state costs is measured against today's, at 1,000 and 10,000 children (`bun run bench`): one call and a
-    lookup for each id listed, with no set made for a state whose list is the very same.
-  - Done when a test of the types has both orders, for `ids` and for `flags`, in place of "a listening that takes the
-    id is written after the ids or flags that give it"; the tests of `compose.test.ts` hold a child that listens alone,
-    an id listed that is not there and one listed twice; the doc comment of `childById` and "Composition" say the new
-    form, under the page's ceiling; the changelog has its `**Breaking**` entry with its `Upgrade:`, in the section
-    of 0.12.0; and `change-api`'s checks pass (`inference`, `api`, `smoke` under the three compilers,
-    `comments`), with `change-engine`'s for `compose.ts`.
 - **Step 131. A type of options holds what can be given, and nothing else: `Refused` goes.** Opus 5.5, `high`: the
-  types of every function that declares or makes a program. Depends on step 130, which takes the `Refused` of `Id`
-  and may take the two of `ByIdForm`.
+  types of every function that declares or makes a program. Depends on nothing: step 130 took the `Refused` of `Id`
+  and the two of `ByIdForm`, and made the options of `childById` a conditional type over `P` alone.
   - The fact: the owner's report of 1 December 2026, as a user. `child` lists `there`, an option of `childWhen`, and
     `flags` for a program that has none: an editor offers each, and each is an error once written. The members are
-    typed by the rule that refuses them (`Refused` in `src/compose.ts`, 17 sites today, and `FlagsOption` in
+    typed by the rule that refuses them (`Refused` in `src/compose.ts`, 14 sites today, and `FlagsOption` in
     `src/program.ts`), by what value 2 said until that day, that a refusal by the types says what to write instead.
     Step 114 chose them (`docs/rejected.md`, "A child alone, always there or not, declared by one function, …"). The
     owner had value 2 written again on 1 December 2026 ("Deciding" in `AGENTS.md`): a type holds only what can be
@@ -137,8 +110,8 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
 The readings for 0.11.0 are done over all that came after commit `5f13b2b`: the review of the premises in step
 121, commit `9534de9`, and the reading of the promises in the commit "The promises read again for 0.11.0"
 (`git log --grep "The promises read again for 0.11.0"`). The next readings start from those two commits, and are due
-before the release that follows 0.11.0, which steps 130 and 131 come before: 0.12.0, since step 128 broke a promise of
-`rehearse`, and step 130 breaks.
+before the release that follows 0.11.0, which step 131 comes before: 0.12.0, since step 128 broke a promise of
+`rehearse`, and step 130 the `listening` of `childById`.
 
 ## For the owner
 

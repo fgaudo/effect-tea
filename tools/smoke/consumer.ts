@@ -103,7 +103,7 @@ export const children = {
   Main: child(counter),
   Row: childById(counter, {
     ids: (state: State) => state.ids,
-    listening: (_, id) => id > 0,
+    listening: (state) => state.ids.filter((id) => id > 0),
     tell: () => ({ _tag: "Reset" })
   }),
   Keyed: child(quiet, { key: (state: State) => state.fulls }),
@@ -114,14 +114,14 @@ export const children = {
 
 // In the call of `withChildren`, the options take the parent's state with no annotation.
 withChildren({
-  Row: childById(counter, { ids: (state) => state.ids, listening: (_, id) => id > 0 }),
+  Row: childById(counter, { listening: (state) => state.ids.filter((id) => id > 0), ids: (state) => state.ids }),
   Shown: childWhen(quiet, { there: (state) => state.fulls > 0 }),
   Started: child(greeter, { flags: (state) => state.fulls })
 })
-// The id is the one `ids` gives: a `listening` that takes it, written before them, would take it from nothing.
+// The id is the one `ids` gives: `listening`, written before or after them, lists no other.
 withChildren({
   // @ts-expect-error
-  Row: childById(counter, { listening: (_, id) => id > 0, ids: (state) => state.ids })
+  Row: childById(counter, { listening: () => ["1"], ids: (state) => state.ids })
 })
 // Apart from it, the state is `unknown`.
 // @ts-expect-error

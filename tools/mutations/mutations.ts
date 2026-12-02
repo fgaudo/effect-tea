@@ -1195,14 +1195,41 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a child listens where listening does not hold",
+    name: "a child alone listens where listening does not hold",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/compose.ts",
-    from: "        if (listening !== undefined && !(",
-    to: "        if (false && !(",
+    from: "(listening === undefined || listening(whole.own) === true)",
+    to: "true",
     killedBy: [
-      ["src/compose.test.ts", "without listening every child listens, and with it those where it holds"],
-      ["src/compose.test.ts", "a row where listening does not hold runs no subscription, and still takes its messages"]
+      ["src/compose.test.ts", "a child listens under its name and its instance, and only where listening holds"],
+      [
+        "src/compose.test.ts",
+        "a child that may not be there listens where it is there and listening holds, and keeps its state where it does not listen"
+      ]
+    ]
+  },
+  {
+    name: "a row listens that listening does not list",
+    guarantees: ["Subscriptions follow their keys"],
+    file: "src/compose.ts",
+    from: "        } else if (listening === undefined) {\n",
+    to: "        } else if (true) {\n",
+    killedBy: [
+      ["src/compose.test.ts", "every child listens that listening lists"],
+      ["src/compose.test.ts", "a row that listening does not list runs no subscription, and still takes its messages"]
+    ]
+  },
+  {
+    name: "a row that listening lists and that is not there is read",
+    guarantees: ["Subscriptions follow their keys"],
+    file: "src/compose.ts",
+    from: "            if (Opt.isSome(entry)) listen(",
+    to: "            if (true) listen(",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "an id that listening lists and that is not there listens to nothing, and one listed twice listens once"
+      ]
     ]
   },
   {

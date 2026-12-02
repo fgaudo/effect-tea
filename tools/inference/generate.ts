@@ -274,8 +274,9 @@ const childOptionsOf = (c: Case, a: (type: string) => string) => {
     const listed = c.kidFlags
       ? `flags: (${s}) => state.ids.map((id) => [id, state.n] as const)`
       : `ids: (${s}) => state.ids`
-    const listening = c.childOptions === "listening" ? `, listening: (${s}, id${a("number")}) => id > 0` : ""
-    return `, { ${listed}${listening} }`
+    // Written before the list that gives the ids, which it lists among.
+    const listening = c.childOptions === "listening" ? `listening: (${s}) => state.ids.filter((id) => id > 0), ` : ""
+    return `, { ${listening}${listed} }`
   }
   const fields = [
     ...(c.kidFlags && c.childOptions !== "there" ? [`flags: (${s}) => state.n`] : []),

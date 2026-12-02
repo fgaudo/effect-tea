@@ -11,6 +11,13 @@ version, and everything else, features included, the patch version.
   what a message had still to do where the scenario did not wait for the call that sent it.
   Upgrade: a scenario joins a call that it forked before it returns, where the test reads what the call's message
   releases.
+- **Breaking**: the `listening` of `childById` lists the ids of the children that listen, among those that are there,
+  and takes no id: `(state) => Iterable<Id>`. Its options compile in any order, where a `listening` that took the id
+  was written after `ids` or `flags`. An id that it lists and that is not there, or that it lists twice, is no defect.
+  An option of the other form, `ids` for a program with flags or `flags` for one without, is refused as a property
+  that does not exist.
+  Upgrade: `listening: (state, id) => test(state, id)` becomes
+  `listening: (state) => state.ids.filter((id) => test(state, id))`, or a list of ids that the state keeps.
 - `rehearse` and `simulate`: a defect stops the program at once, as it ends the run. A call waiting for a release fails
   with the defect, and the commands of a message applied as the defect came may not be pending.
 

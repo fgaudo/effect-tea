@@ -69,19 +69,12 @@ type At<C> = C extends ChildByIdOf<infer Id, any> ? Readonly<{
 }> : unknown;
 
 // @public
-type ByIdForm<P> = [FlagsOf<P>] extends [never] ? Readonly<{
-    ids: object;
-    flags?: Refused<"a child without flags is declared with its ids">;
+type ByIdOptions<State, Id, P> = [FlagsOf<P>] extends [never] ? Readonly<{
+    ids: (state: State) => Iterable<Id>;
+    listening?: (state: State) => Iterable<NoInfer<Id>>;
 }> : Readonly<{
-    flags: object;
-    ids?: Refused<"a child with flags is declared with its flags">;
-}>;
-
-// @public (undocumented)
-type ByIdOptions<State, Id, Flags> = Readonly<{
-    ids?: (state: State) => Iterable<Id>;
-    flags?: (state: State) => Iterable<readonly [Id, Flags]>;
-    listening?: (state: State, id: Id) => boolean;
+    flags: (state: State) => Iterable<readonly [Id, FlagsOf<P>]>;
+    listening?: (state: State) => Iterable<NoInfer<Id>>;
 }>;
 
 // @public
@@ -106,7 +99,7 @@ type ChildByIdDeclaration<State, Id, P> = {
     readonly program: P;
     readonly listed: (state: State) => Iterable<unknown>;
     readonly flagged: boolean;
-    readonly listening?: (state: State, id: Id) => boolean;
+    readonly listening?: (state: State) => Iterable<Id>;
     readonly tell?: (state: State) => ExternalOf<P>;
 };
 
@@ -183,7 +176,7 @@ type CompositionFields = Readonly<{
 export type DeclareChild = <State, P extends AnyProgram>(program: P, ...options: AlwaysOptions<State, P>) => Child<State, P, "always">;
 
 // @public
-export type DeclareChildById = <State, P extends AnyProgram, Id = Refused<"listening is written after ids or flags, which give its id">>(program: P, options: ByIdOptions<State, Id, FlagsOf<P>> & ByIdForm<P> & Telling<State, P>) => ChildById<State, NoInfer<Id>, P>;
+export type DeclareChildById = <State, P extends AnyProgram, Id>(program: P, options: ByIdOptions<State, Id, P> & Telling<State, P>) => ChildById<State, NoInfer<Id>, P>;
 
 // @public
 export type DeclareChildren<T extends DeclaredTypes> = <C extends Children<Field<T, "state">>>(children: C) => ParentMaker<T, C>;

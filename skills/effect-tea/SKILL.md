@@ -193,6 +193,7 @@ reading the code. What the compiler refuses is in the doc comments of `program`,
   - A dispatch may name the instance of its child
 - Children by id
   - `ids` lists the ids of the children that are there
+  - `listening` lists the ids of the rows that listen
   - A row is read by its id
   - Ids are compared by value
   - Ids that come back
