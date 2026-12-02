@@ -1131,9 +1131,9 @@ describe("rehearse, as the release of what died lets another fiber die", () => {
 })
 
 describe("rehearse after the first defect", () => {
-  // The order no yield of the scheduler needs: `send` checks the register in the thunk that applies its message, and
-  // the death is recorded after its check of the end, in that thunk, by a command that the test's `select` runs and
-  // that dies at once, its fiber started as it is forked, before `update`.
+  // The order no yield of the scheduler needs: a command that the test's `select` runs dies at once, its fiber started
+  // as it is forked, before `update`. The end that the death begins is marked at once, the run already waiting for a
+  // death, and the thunk that applies the message checks the end and the register both.
   test("send calls no update once a command run in its select has died", async () => {
     type Count = Readonly<{ n: number }>
     let late = 0
@@ -1158,8 +1158,8 @@ describe("rehearse after the first defect", () => {
     expect(Exit.isFailure(exit)).toBe(true)
   })
 
-  // `run` checks the register, takes its command and calls `runCommand` in one thunk, with no check in front of it:
-  // a run that follows the death reaches the check with no schedule, and leaves its command pending.
+  // `run` checks the register and the end, takes its command and calls `runCommand` in one thunk, with no check in
+  // front of it: a run that follows the death reaches the checks with no schedule, and leaves its command pending.
   test("run calls no runCommand once a command has died", async () => {
     type Count = Readonly<{ n: number }>
     let died = false

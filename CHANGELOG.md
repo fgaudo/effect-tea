@@ -42,6 +42,10 @@ version, and everything else, features included, the patch version.
 - A piece of `make` that the program's types do not name, as `update` with no `message`, and an option that a child
   does not take, as `there` in `child`, are refused as a property that does not exist: an editor no longer offers them.
 - `rehearse`: a defect stops the program at once, as it ends the run.
+- The effects of the first state, and of a message sent before `run`, start as those of every later state do, once the
+  run's fiber of effects runs, and no longer on the stack of whoever forks `run`: the guide left that unspecified.
+  Upgrade: a test that reads what a subscription or a command did on the line after it forks `run` awaits it first,
+  as a `Deferred` that the effect completes as it starts.
 
 ### Fixed
 

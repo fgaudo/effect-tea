@@ -243,8 +243,8 @@ for itself, and how a check is built, in the engine and in the testing tools.
     after steps that can be interrupted, at a yield of the scheduler, and a scope interrupted before it closes without
     it.
   - `drive` starts the program by plain code (`startWith`), subscribes before its first read, forks its run, stops and
-    awaits it however it ends, and begins its scenario once the run has started the effects of the first state
-    (`began`), unless the program has died. It reads each model in its listener (`readEach`), so a defect of `makeModel`
+    awaits it however it ends, and begins its scenario once the jobs of the first state are done (`began`, told by a
+    job), unless the program has died. It reads each model in its listener (`readEach`), so a defect of `makeModel`
     is the run's, and the scenario races only the end of the run. A scenario of `rehearse` goes on after a death, and a
     call of it races its waits with the death until it has applied its message, then waits for the job of that
     message, or for the end that cuts it ("The testing tools behave like the engine").
@@ -300,10 +300,9 @@ Four actors enter the engine, each at six moments:
 - **At a yield of the scheduler**: between two operations of a fiber of the run or of a tool, where Effect's scheduler
   may run another fiber, or a task.
 - **In a job**: on the stack of the fiber of effects as it does a job (`perform`), where it starts a subscription or a
-  command, and where a tool is told (the `done` of a job that only tells), and on the run's own fiber as
-  it does the jobs that waited for it, before any fiber of effects is there (`waited`): those of the first state, and
-  of the messages sent before `run`. A message sent there is the outermost call of its own, and its job is offered
-  after the one under way.
+  command, and where a tool is told (the `done` of a job that only tells). It does every job, those of the first state
+  and of the messages sent before `run` too. A message sent there is the outermost call of its own, and its job is
+  offered after the one under way.
 - **In a callback of a step**: on the stack of an option, of a notice, or of a fiber that one of them wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
   what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own.
@@ -354,8 +353,8 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - Between two tasks, the search interrupts the run when the program is quiet, a second time where it stopped the run
     before, and `start.test.ts` runs a program twice, late, or never.
   - At a yield, the sweep interrupts the run at each yield of its beginning, of a program that holds a command and a
-    subscription from its first state. Where a message sent before the run took a key away, the fiber that starts the
-    effects stops that key and waits for its release: a run interrupted at each turn of that release is in
+    subscription from its first state. Where a message sent before the run took a key away, the fiber of effects stops
+    that key, and the end stops that fiber first and waits for the release: a run interrupted at each turn of it is in
     `start.test.ts` ("interrupted while a key that a message sent before it took away is released"), and no row of the
     sweep, under whose scheduler the stop comes before the subscription has acquired anything. Past the beginning, the
     search stops the run before an act, once it has started an effect, while the user goes on acting, jobs are under
@@ -568,7 +567,7 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     the program: its stops stop fibers that run nothing, and it forks a command's fiber without waiting for it.
   - What a command is to the test is the ledger's (`ledger.ts`): pending, under way by its ticket, or cancelled.
   - A tool ends its engine as the run ends, and by nothing of its own. `Stage.play` forks the engine's `run`, as `drive`
-    forks the run, plays its scenario once the effects of the first state have started (`began`), marks the end as the
+    forks the run, plays its scenario once the jobs of the first state are done (`told`), marks the end as the
     scenario ends, and interrupts the fork and waits for it, as whoever runs a program stops its run. A defect ends the
     engine by itself, at once, while the scenario goes on: its calls fail with the defect. The stage reads the commands
     under way in the thunk that marks the engine's end (`end`, given the read; an alarm of the search,

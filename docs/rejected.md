@@ -162,10 +162,11 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   - A call that returns at a defect while the engine goes on ("raced throughout", tried and dropped in `e4331a4`): what
     is `pending` changed after the call had failed. Here the engine has stopped once a call fails. _Reopen if_ the end
     of the engine can no longer come before the call is told.
-  - The run of the engine started on the stack of the stage (a fork with `startImmediately`), as the run starts its
-    first effects on the stack of whoever runs it. Spiked: the scenario's wait for the first effects then has no
-    deterministic test, since they have always started when the fork returns, but under a scheduler that preempts.
-    _Reopen if_ a turn of the scheduler for each rehearsal is measured as a cost.
+  - The run of the engine started on the stack of the stage (a fork with `startImmediately`). Spiked while the run
+    started its first effects on the stack of whoever ran it: the scenario's wait for them then had no deterministic
+    test, since they had always started when the fork returned, but under a scheduler that preempts. Since step 137 the
+    fiber of effects does them in a task of its own, and the stage awaits a job that tells: the fork would save no
+    turn. _Reopen if_ a turn of the scheduler for each rehearsal is measured as a cost.
 - **What the tools do with a step that does nothing** ([`inert-steps.md`](records/inert-steps.md), "Alternatives"):
   `reject` in `onEvent`, whole (spiked: a child could no longer rely on its own transitions) or only where the child's
   step changed nothing (reasoned); a gate on a child, which would reject its own commands' answers; `Inert` by
@@ -245,7 +246,7 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   that piece.
 - **The jobs that waited offered before the fiber of effects is forked**, so that one fiber does every job, and the
   effects of the first state still start on the stack of whoever forks `run`. Spiked, 2 December 2026, on `e89b794`,
-  not kept, beside the form that step 137 of the roadmap takes, which forks first: `test` (1243) and `interleavings`
+  not kept, beside the form that step 137 of the roadmap took, which forks first: `test` (1243) and `interleavings`
   (25) passed with no test changed. Not taken: the first effects start there only because a `Queue.take` on a queue
   that holds values takes them without yielding, which [`store-and-effects.md`](records/store-and-effects.md) saw,
   and Effect does not document, and four tests of `start.test.ts` would rest on it. Forked first, the effects of the

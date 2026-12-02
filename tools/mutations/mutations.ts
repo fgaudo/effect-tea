@@ -35,12 +35,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "a message the run does not apply after a defect starts no command and no subscription, and onApplied does not hear it"
-      ],
-      [
-        "src/run.test.ts",
-        "a run whose subscription of init dies as it starts applies no message after: an answer starts nothing, and onApplied does not hear it"
-      ],
-      ["src/testing/rehearse.test.ts", "send calls no update once a command run in its select has died"]
+      ]
     ]
   },
   {
@@ -2679,8 +2674,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the engine's run ends without the mark of the end, though its scope closed without its stop",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "    ).pipe(Effect.tap(() => end()))\n",
-    to: "    )\n",
+    from: ".pipe(Effect.tap(() => end()))\n",
+    to: "\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -2700,7 +2695,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/engine.test.ts",
-        "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
+        "run starts the effects, whose first jobs a job that only tells follows, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
       ],
       [
         "src/engine.test.ts",
@@ -2722,22 +2717,24 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/engine.test.ts",
-        "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
+        "run starts the effects, whose first jobs a job that only tells follows, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
       ]
     ]
   },
   {
-    name: "the engine's run says that its effects began before it starts them",
-    file: "src/engine.ts",
-    from: "restore(effectsIn.pipe(Effect.andThen(Effect.sync(began)), Effect.andThen(dying), Effect.scoped))",
-    to: "restore(Effect.sync(began).pipe(Effect.andThen(effectsIn), Effect.andThen(dying), Effect.scoped))",
+    name: "a started program says that its effects began before the fiber of effects has done the first jobs",
+    file: "src/run.ts",
+    from: "      if (engine !== undefined && began !== undefined) engine.after(began)\n",
+    to: "      if (engine !== undefined && began !== undefined) began()\n",
     killedBy: [
       [
-        "src/engine.test.ts",
-        "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
+        "src/testing/contract.test.ts",
+        "drive fails, as the run dies, on a defect of what a subscription releases when the scenario ends"
       ],
-      ["src/testing/rehearse.test.ts", "runAll runs the commands that the commands it runs start"],
-      ["src/testing/simulate.test.ts", "runs the commands of the starting step first"]
+      [
+        "src/testing/contract.test.ts",
+        "drive fails, as rehearse does, with the defect first, then with what the scenario ended with"
+      ]
     ]
   },
   // The testing tools (`docs/records/synchronous-dispatch.md`, stage 2).
@@ -2836,7 +2833,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       "          if (dead()) return failedOr(Effect.never)\n          if (engine.ended()) return Effect.interrupt\n",
     to: "          if (engine.ended()) return Effect.interrupt\n",
     killedBy: [
-      ["src/testing/rehearse.test.ts", "run calls no runCommand once a command has died"]
+      [
+        "src/testing/rehearse.test.ts",
+        "after a defect, send, run, runAll, hear and model fail with it, and state, pending, events and ignored stay readable"
+      ]
     ]
   },
   {
@@ -3211,9 +3211,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a stage plays its scenario before the engine has started the effects of the first state",
+    name: "a stage plays its scenario before the fiber of effects has done the jobs of the first state",
     file: "src/testing/stage.ts",
-    from: "restore(Effect.andThen(Deferred.await(begun), Effect.suspend(() => scenario)))",
+    from: "restore(Effect.andThen(begun.told, Effect.suspend(() => scenario)))",
     to: "restore(Effect.suspend(() => scenario))",
     killedBy: [
       ["src/testing/rehearse.test.ts", "runAll runs the commands that the commands it runs start"],

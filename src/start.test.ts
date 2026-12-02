@@ -13,12 +13,12 @@ import type { Program } from "./program.ts"
 import { type App, start } from "./run.ts"
 
 // A loader: `init` starts the command `Load`, which answers `Loaded` once `answer` is done, and listens to `held`,
-// which logs what it acquires and releases. `More` starts another `Load`.
+// which logs what it acquires and releases. `More` starts another `Load`. `started` is called as each of them starts.
 type Loads = Readonly<{ loaded: number; asked: number }>
 
 type LoadMessage = "Loaded" | "More"
 
-const loader = (log: Array<string>, answer: Deferred.Deferred<void>) => {
+const loader = (log: Array<string>, answer: Deferred.Deferred<void>, started: () => void = () => undefined) => {
   const program: Program<{ state: Loads; model: Loads; message: LoadMessage; command: "Load"; key: "held" }> = {
     init: { state: { loaded: 0, asked: 1 }, commands: ["Load"] },
     update: (message) => (state) =>
@@ -28,6 +28,7 @@ const loader = (log: Array<string>, answer: Deferred.Deferred<void>) => {
     runCommand: () =>
       Effect.suspend(() => {
         log.push("command started")
+        started()
         return Deferred.await(answer).pipe(
           Effect.as(Opt.some<LoadMessage>("Loaded")),
           Effect.onInterrupt(() => Effect.sync(() => log.push("command interrupted")))
@@ -37,13 +38,32 @@ const loader = (log: Array<string>, answer: Deferred.Deferred<void>) => {
     listen: () =>
       Channel.unwrap(
         Effect.acquireRelease(
-          Effect.sync(() => log.push("subscription started")),
+          Effect.sync(() => {
+            log.push("subscription started")
+            started()
+          }),
           () => Effect.sync(() => log.push("subscription released"))
         ).pipe(Effect.as(Channel.never))
       ),
     makeModel: (state) => state
   }
   return program
+}
+
+/**
+ * Done on the `count`th call of `one`: the effects of a state start in the fiber of effects, the first state's too,
+ * when the scheduler runs it, so a test awaits them.
+ */
+const starts = (count: number) => {
+  const done = Deferred.makeUnsafe<void>()
+  let left = count
+  return {
+    one: () => {
+      left -= 1
+      if (left === 0) Deferred.doneUnsafe(done, Exit.void)
+    },
+    all: () => Effect.runPromise(Deferred.await(done))
+  }
 }
 
 /** What a run died of, each defect by its site and what it holds, in order. */
@@ -70,7 +90,10 @@ describe("a program started", () => {
   test("applies a message sent before run starts, and its effects wait for run, in the order of the states", async () => {
     const log: Array<string> = []
     const answer = Deferred.makeUnsafe<void>()
-    const { app, run } = start(loader(log, answer), { onApplied: ({ message }) => void log.push(`applied ${message}`) })
+    const begun = starts(3)
+    const { app, run } = start(loader(log, answer, begun.one), {
+      onApplied: ({ message }) => void log.push(`applied ${message}`)
+    })
     const told: Array<number> = []
     app.subscribe(() => told.push(app.model().asked))
     app.dispatch("More")
@@ -78,7 +101,8 @@ describe("a program started", () => {
     expect(told).toEqual([2])
     expect(log).toEqual(["applied More"])
     const fiber = Effect.runFork(run)
-    // The first state's job, then the message's: on the stack of whoever forks the run.
+    await begun.all()
+    // The first state's job, then the message's.
     expect(log).toEqual(["applied More", "subscription started", "command started", "command started"])
     Deferred.doneUnsafe(answer, Exit.void)
     await Effect.runPromise(Effect.yieldNow)
@@ -88,8 +112,10 @@ describe("a program started", () => {
 
   test("interrupted, its run stops the program: what it started is released, and a dispatch after applies nothing", async () => {
     const log: Array<string> = []
-    const { app, run } = start(loader(log, Deferred.makeUnsafe<void>()))
+    const begun = starts(2)
+    const { app, run } = start(loader(log, Deferred.makeUnsafe<void>(), begun.one))
     const fiber = Effect.runFork(run)
+    await begun.all()
     const exit = await interrupted(fiber)
     expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
     expect(log).toEqual(["subscription started", "command started", "command interrupted", "subscription released"])
@@ -98,10 +124,10 @@ describe("a program started", () => {
     expect(app.model()).toBe(before)
   })
 
-  // A key that a message sent before the run took away is stopped by the fiber that starts the effects, which waits
-  // for its release before it starts the command of that message: there is no fiber of effects yet for the end to
-  // stop first. The release takes three turns: the run is interrupted before each, after them, and once the command
-  // has started.
+  // A key that a message sent before the run took away is stopped by the fiber of effects, in the job of that message,
+  // which waits for its release before it starts the command of that message: the end stops that fiber first, and
+  // awaits the release. The release takes three turns: the run is interrupted before each, after them, and once the
+  // command has started.
   test("interrupted while a key that a message sent before it took away is released, its run ends with all released", async () => {
     const outcome = async (turns: number | "started") => {
       const log: Array<string> = []
@@ -153,7 +179,8 @@ describe("a program started", () => {
 
   test("is run once: a second run dies, and the first goes on", async () => {
     const log: Array<string> = []
-    const { app, run } = start(loader(log, Deferred.makeUnsafe<void>()))
+    const begun = starts(3)
+    const { app, run } = start(loader(log, Deferred.makeUnsafe<void>(), begun.one))
     const first = Effect.runFork(run)
     const second = await Effect.runPromiseExit(run)
     expect(wheres(second)).toEqual([
@@ -161,8 +188,7 @@ describe("a program started", () => {
     ])
     app.dispatch("More")
     expect(app.model().asked).toBe(2)
-    expect(log).toEqual(["subscription started", "command started"])
-    await Effect.runPromise(Effect.yieldNow)
+    await begun.all()
     expect(log).toEqual(["subscription started", "command started", "command started"])
     await interrupted(first)
     const third = await Effect.runPromiseExit(run)
@@ -408,8 +434,10 @@ describe("the end of a run", () => {
   // completed where the defect is recorded, the end would stop the subscription inside the step.
   test("never begins inside a step: a defect a listener throws ends the run once every listener of the step is told", async () => {
     const log: Array<string> = []
-    const { app, run } = start(loader(log, Deferred.makeUnsafe<void>()))
+    const begun = starts(2)
+    const { app, run } = start(loader(log, Deferred.makeUnsafe<void>(), begun.one))
     const fiber = Effect.runFork(run)
+    await begun.all()
     log.length = 0
     app.subscribe(() => {
       throw new Error("listener")

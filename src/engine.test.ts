@@ -1651,15 +1651,14 @@ describe("what a testing tool is given", () => {
         listen: () => Channel.never,
         halted: () => log.push("halted")
       })
-      const running = yield* Effect.forkChild(
-        Effect.uninterruptibleMask((restore) => engine.run(restore, () => log.push("began")))
-      )
+      engine.after(() => log.push("began"))
+      const running = yield* Effect.forkChild(Effect.uninterruptibleMask(engine.run))
       yield* log.reached("began")
       engine.dispatch({ _tag: "Work" })
       return { deaths, engine, log, running }
     })
 
-  test("run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber", async () => {
+  test("run starts the effects, whose first jobs a job that only tells follows, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber", async () => {
     const outcome = await Effect.runPromise(Effect.gen(function*() {
       const { deaths, engine, log, running } = yield* ran(false)
       yield* log.reached("command 1")

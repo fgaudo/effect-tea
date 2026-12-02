@@ -419,18 +419,15 @@ export const make = <State, Message, Command, Event, CommandServices, Key>(
     scenario: Effect.Effect<A, E, R>
   ): Effect.Effect<readonly [A, StageLedger<Message, Command, CommandServices>], E, R> =>
     Effect.uninterruptibleMask(Effect.fnUntraced(function*(restore) {
-      // Completed once the engine has started the effects of the first state: its subscriptions have begun, and its
-      // commands are pending. They always start, unless the stage is interrupted first: the first jobs run nothing of
-      // the program, since the fiber of a start runs nothing, and that of a command waits for a `run`.
-      const begun = Deferred.makeUnsafe<void>()
+      // Told once the fiber of effects has done the jobs of the first state: its subscriptions have begun, and its
+      // commands are pending. Cut, as every call's wait is, where the engine ends first.
+      const begun = told()
       // Forked, the run is interruptible though the stage is not, as `drive`'s is.
-      const running = yield* Effect.forkChild(
-        Effect.uninterruptibleMask((restore) => engine.run(restore, () => void Deferred.doneUnsafe(begun, Exit.void)))
-      )
+      const running = yield* Effect.forkChild(Effect.uninterruptibleMask(engine.run))
       let owed = stage.ledger
       // Suspended, so that a scenario that throws before it returns its effect still meets the end.
       const result = yield* Effect.exit(
-        restore(Effect.andThen(Deferred.await(begun), Effect.suspend(() => scenario)))
+        restore(Effect.andThen(begun.told, Effect.suspend(() => scenario)))
       ).pipe(
         // The commands under way and those cancelled are read as the end is marked, before anything else of the end:
         // what happens while the end waits changes nothing of them.

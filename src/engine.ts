@@ -190,9 +190,9 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
    */
   readonly dispatch: (message: Message) => void
   /**
-   * Starts the effects in the scope it is run in: it does the jobs that waited, in the order of the states, then forks
-   * the fiber of effects, which does the later ones. The scope's end stops the engine, interrupts its fibers and waits
-   * for them, whose defects are in the register. Run once, by `run`, and by the tests of the engine (`make`).
+   * Starts the effects in the scope it is run in: it forks the fiber of effects, which does every job, those that
+   * waited first, in the order of the states. The scope's end stops the engine, interrupts its fibers and waits for
+   * them, whose defects are in the register. Run once, by `run`, and by the tests of the engine (`make`).
    */
   readonly effects: Effect.Effect<void, never, Exclude<R, Scope.Scope> | Scope.Scope>
   /**
@@ -202,15 +202,14 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
   readonly died: Effect.Effect<void>
   /**
    * Runs the engine, and ends it: how the run and each testing tool that plays a program do both, so that a tool ends
-   * as the run ends. Called in a region nothing interrupts, whose `restore` it is given: the effects are started,
-   * `began` is called once they are, on that stack, and a death is awaited, all where `restore` lets whoever runs the
-   * engine interrupt it. However that ends, of a death or of an interruption, the end follows: the mark, the fiber of
-   * effects stopped, then every other fiber at once, their releases awaited. It gives what the effects ended with, an
-   * interruption or nothing, since what the fibers died of is in the register. Run once.
+   * as the run ends. Called in a region nothing interrupts, whose `restore` it is given: the effects are started and a
+   * death is awaited, both where `restore` lets whoever runs the engine interrupt it. However that ends, of a death or
+   * of an interruption, the end follows: the mark, the fiber of effects stopped, then every other fiber at once, their
+   * releases awaited. It gives what the effects ended with, an interruption or nothing, since what the fibers died of
+   * is in the register. Run once. Whoever must know when the first jobs are done asks `after` before it runs.
    */
   readonly run: (
-    restore: <A, E, R1>(effect: Effect.Effect<A, E, R1>) => Effect.Effect<A, E, R1>,
-    began?: () => void
+    restore: <A, E, R1>(effect: Effect.Effect<A, E, R1>) => Effect.Effect<A, E, R1>
   ) => Effect.Effect<Exit.Exit<void>, never, Exclude<R, Scope.Scope>>
   // What a testing tool is given, and the run does not use.
   /**
@@ -597,44 +596,31 @@ export const build = <State, Message, Command, R, K, Event = unknown>(
       yield* Effect.forEach(commands, runCommand, { discard: true })
       if (done !== undefined) done()
     })
-    // The jobs that waited, the first state's and those of the messages sent before, in the fiber that starts the
-    // effects, which records what it dies of here, among what the subscriptions it starts die of meanwhile. A message
-    // they send adds its job to those that wait, done in turn. So they start on the stack of whoever starts the
-    // effects, until the first of them waits.
-    const waited: Effect.Effect<void> = Effect.suspend(() => {
-      if (waiting.length === 0) return Effect.void
-      const taken = waiting
-      waiting = []
-      return Effect.forEach(taken, perform, { discard: true }).pipe(Effect.andThen(waited))
-    })
-    yield* waited.pipe(Effect.provideContext(context), recorded)
-    // The queue, the fork and its assignment are one step nothing interrupts: interrupted between the fork and the
-    // assignment, the fiber that starts the effects would close its scope with a fiber of effects `stop` does not know
-    // of. The fiber of effects is interruptible all the same, as a fiber forked where nothing interrupts is
-    // (`FiberSet.run`). A job that came after the last of those that waited is offered first.
-    yield* Effect.suspend(() => {
-      jobs = queued
-      offer()
-      return Effect.gen(function*() {
-        while (true) yield* perform(yield* Queue.take(queued))
-      }).pipe(
-        Effect.provideContext(context),
-        recorded,
-        FiberSet.run(fibers),
-        Effect.map((fiber) => {
-          effects = fiber
-        })
-      )
-    }).pipe(Effect.uninterruptible)
+    // The fork, its assignment and the queue given are one step nothing interrupts: interrupted between the fork and
+    // the assignment, the fiber that starts the effects would close its scope with a fiber of effects `stop` does not
+    // know of. The fiber of effects is interruptible all the same, as a fiber forked where nothing interrupts is
+    // (`FiberSet.run`). It does every job, those of the first state and of the messages sent before too, offered once
+    // it is kept: so the effects of the first state start as those of every later one do, never on the run's fiber.
+    yield* Effect.gen(function*() {
+      while (true) yield* perform(yield* Queue.take(queued))
+    }).pipe(
+      Effect.provideContext(context),
+      recorded,
+      FiberSet.run(fibers),
+      Effect.map((fiber) => {
+        effects = fiber
+        jobs = queued
+        offer()
+      }),
+      Effect.uninterruptible
+    )
   })
   const dying = Effect.andThen(died, outside)
   // The effects of the states until a defect, in a scope whose end is the end of the engine. Then the mark of the end
   // once more, which waits for a step under way: the scope's own stop is added after steps that can be interrupted, at
   // a yield of the scheduler, and a scope interrupted before that closes without it.
-  const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore, began = () => undefined) =>
-    Effect.exit(
-      restore(effectsIn.pipe(Effect.andThen(Effect.sync(began)), Effect.andThen(dying), Effect.scoped))
-    ).pipe(Effect.tap(() => end()))
+  const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore) =>
+    Effect.exit(restore(effectsIn.pipe(Effect.andThen(dying), Effect.scoped))).pipe(Effect.tap(() => end()))
   return {
     current: () => current,
     subscribe: (listener) => {

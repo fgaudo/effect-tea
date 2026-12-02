@@ -212,10 +212,11 @@ export const partsOf = <State, Model, Message, Command, CommandServices, Subscri
 
 /**
  * `start`, with its options as one value, recording what the program dies of in `deaths`: for a testing tool, which
- * passes the options on as it got them, and reads what the fibers died of. `began` is called once the run has started
- * the effects of the first state, on the run's own stack: a fiber forked for the run starts when the scheduler says,
- * and one interrupted before it begins leaves the program as it was, not stopped. It gives the engine's `owe` too, for
- * a tool that wakes what waits on a step, which calls what it is given at once where `init` threw.
+ * passes the options on as it got them, and reads what the fibers died of. `began` is called once the fiber of effects
+ * has done the jobs of the first state and of the messages sent before the run (`Engine.after`), unless the run ends
+ * first: a fiber forked for the run starts when the scheduler says, and one interrupted before it begins leaves the
+ * program as it was, not stopped. It gives the engine's `owe` too, for a tool that wakes what waits on a step, which
+ * calls what it is given at once where `init` threw.
  */
 export const startWith = <State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key>(
   program: Program<{
@@ -230,7 +231,7 @@ export const startWith = <State, Model, Message, Command, CommandServices, Subsc
   }>,
   options: RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>,
   deaths: Shell.Deaths,
-  began: () => void = () => undefined
+  began?: () => void
 ): Running<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>> => {
   const fibers: Engine.Fibers<Message, Command, CommandServices | SubscriptionServices, Key> = {
     runCommand: runCommandOf(program),
@@ -250,7 +251,8 @@ export const startWith = <State, Model, Message, Command, CommandServices, Subsc
       // The fiber of the run, the engine's fibers and its thunk record what they die of in one place: the defects come
       // first in the cause, in the order they died, then the rest of what the run ended with (an interruption by
       // whoever runs it), but for the defects already among them, by their identity. The read is the end of the run.
-      return (engine === undefined ? Effect.exit(restore(Effect.void)) : engine.run(restore, began)).pipe(
+      if (engine !== undefined && began !== undefined) engine.after(began)
+      return (engine === undefined ? Effect.exit(restore(Effect.void)) : engine.run(restore)).pipe(
         Effect.flatMap((exit) => {
           const read = deaths.all()
           end(read)

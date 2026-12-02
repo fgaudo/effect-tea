@@ -58,54 +58,11 @@ child whose program is loaded as the run goes, parked.
 
 ## Next, in order
 
-Step 137 comes of a weighing that the owner asked for on 2 December 2026, of what the code could share, or drop for
-a promise given up, so that a bug is less likely. Of the four things it proposed, three are steps 135 to 137, the
-last of them first rejected on a precedent and then taken on a spike, and one was rejected (`docs/rejected.md`, "A
-child alone kept as children by id of one id"). Step 135, done, took a call out: a rehearsal runs no subscription.
-Step 136, done, made what the engine tells a tool what `send` returns. Steps 133 and 134 are what the readings for
-0.12.0 found and did not close. Once the three are done, 0.12.0 is released (`release`, from its point 2), with the
-leads weighed first, if any.
-
-### 137. One fiber does every job, those of the first state too
-
-Opus 5.5, `high` (`change-engine`). Depends on nothing open.
-
-Decided on a spike of 2 December 2026, on `e89b794`, not kept. The jobs that waited before `run` are done today by the
-fiber that starts the effects (`waited` in `engine.ts`), and every later one by the fiber of effects: two paths for
-one `perform`. [`store-and-effects.md`](docs/records/store-and-effects.md), "Found on the way", kept the first so
-that the effects of the first state start on the stack of whoever forks `run`, which `Host`'s test of StrictMode
-needed then. It no longer does, since `Host` starts its run in a microtask, and that is the fact that reopens it.
-
-What the spike ran, with `waited` taken out, the fiber of effects forked before the jobs are offered, and `began`
-given as a job that only tells:
-
-- `typecheck` passed, and `interleavings` (25 properties).
-- `test` (1243) and `test:node` (936) failed on the same four tests, all of `start.test.ts`, each of which reads what
-  the first effects did on the line after `Effect.runFork(run)`: "applies a message sent before run starts, and its
-  effects wait for run, in the order of the states"; "interrupted, its run stops the program: what it started is
-  released, and a dispatch after applies nothing"; "is run once: a second run dies, and the first goes on"; and "never
-  begins inside a step: a defect a listener throws ends the run once every listener of the step is told". The tests
-  of `bridges/react.test.ts`, those of StrictMode among them, passed.
-- Not run: `mutations`, `test:browsers` and `test:react-native`.
-
-What the step does:
-
-- **The engine**: `waited` goes. In the one region that nothing interrupts, the fiber of effects is forked and kept,
-  then the queue is given and the jobs that wait are offered. `began` is a job that only tells (`after`), offered
-  after them. So the effects of the first state start as those of every later state do, in a task of the fiber of
-  effects, and never on the stack of whoever runs `run`.
-- **The four tests** await what they read, a `Deferred` that the subscription or the command completes as it starts,
-  and none sleeps (`AGENTS.md`, "A test never rests on the clock for an order"). "is run once" is the killer of a
-  mutation: it is seen to fail under it again.
-- **`docs/invariants.md`**: the moment "In a job" loses the run's own fiber, and the item on a run interrupted while
-  a key that a message sent before it took away is released says which fiber stops that key now. The premise of
-  `docs/premises.md` that no test reaches yet is read again against the new order of the region.
-- **Nothing promised changes**: "Guarantees" leaves unspecified when the effects start. A consumer can notice it, as
-  a test that reads what a subscription acquired on the line after it forks `run`: a changelog entry, under
-  "Changed", with what such a test awaits.
-
-Done when: `waited` is gone, the four tests pass with no sleep, and the checks of `change-engine`, with
-`bun run mutations` and `bun run test:browsers`, pass: `Host` was the reason for the form before.
+Steps 133 and 134 are what the readings for 0.12.0 found and did not close. Steps 135 to 137, done, came of a
+weighing that the owner asked for on 2 December 2026, of what the code could share, or drop for a promise given up, so
+that a bug is less likely: a rehearsal runs no subscription, what the engine tells a tool is what `send` returns, and
+one fiber does every job. Once 133 and 134 are done, 0.12.0 is released (`release`, from its point 2), with the leads
+weighed first, if any.
 
 ### 133. The test of what a defect stops in `rehearse`
 

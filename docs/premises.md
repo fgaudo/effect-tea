@@ -217,7 +217,8 @@ or in time that grows with the messages, and a tool that does otherwise than wha
 A lead that no test can reach yet, with what would decide it.
 
 - **An interruption never reaches the fiber that starts the effects between the fork of the fiber of effects and its
-  assignment**, which is how `stop` knows of every fiber of effects. The fork and its assignment are one region nothing
-  interrupts (`effects` in `engine.ts`), so nothing rests on it: an interruption lands there only under the scheduler of
-  the tests, which no test of a check runs under. A test that interrupts that fiber right after `FiberSet.run` returns,
-  without that scheduler, would decide it: the region would go, and the premise would join the list.
+  assignment**, which is how `stop` knows of every fiber of effects. The fork, its assignment and the offer of the jobs
+  that wait are one region nothing interrupts (`effects` in `engine.ts`), so nothing rests on it: an interruption lands
+  there only under the scheduler of the tests, which no test of a check runs under. A test that interrupts that fiber
+  right after `FiberSet.run` returns, without that scheduler, would decide it: the region would go, and the premise
+  would join the list.
