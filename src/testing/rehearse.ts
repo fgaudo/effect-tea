@@ -272,8 +272,9 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  *   of one, and so does a command that the program interrupts, itself or by another fiber.
  * - A defect of the program stops the program at once, as it ends the run, and fails the rehearsal with the
  *   `ProgramDefect` the run dies with, even when the scenario catches it, once the scenario has ended. The defect
- *   comes first in the cause, and the rehearsal checks nothing more of its commands. A test that expects a defect wraps
- *   `rehearse` itself.
+ *   comes first in the cause, and the rehearsal checks nothing more of its commands. A defect of the first state, of its
+ *   subscriptions or of its model, fails it before the scenario begins. A test that expects a defect wraps `rehearse`
+ *   itself.
  *
  * @param program - The program to rehearse.
  * @param scenario - What the test does, through the {@link Rehearsal} it is given.

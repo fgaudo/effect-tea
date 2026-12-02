@@ -213,6 +213,33 @@ describe("Effect.interruptible, entered by an interrupted fiber where it is unin
     expect(described(first)).toEqual([["Interrupt", by]])
     expect(described(again)).toEqual([["Interrupt", by]])
   })
+
+  test("then with both, once it has received a second", async () => {
+    const [by, both] = await Effect.runPromise(Effect.gen(function*() {
+      const gates = [yield* Deferred.make<void>(), yield* Deferred.make<void>()] as const
+      const entered = yield* Deferred.make<void>()
+      const answer = yield* Deferred.make<Exit.Exit<void>>()
+      const entering = Effect.exit(Effect.interruptible(Effect.void))
+      const fiber = yield* started((running) =>
+        Effect.uninterruptible(Effect.gen(function*() {
+          yield* running
+          yield* Deferred.await(gates[0])
+          yield* entering
+          yield* Deferred.succeed(entered, undefined)
+          yield* Deferred.await(gates[1])
+          yield* Deferred.succeed(answer, yield* entering)
+        }))
+      )
+      const by = yield* Effect.fiberId
+      fiber.interruptUnsafe(by)
+      yield* Deferred.succeed(gates[0], undefined)
+      yield* Deferred.await(entered)
+      fiber.interruptUnsafe(by + 1)
+      yield* Deferred.succeed(gates[1], undefined)
+      return [by, yield* Deferred.await(answer)] as const
+    }))
+    expect(described(both)).toEqual(expect.arrayContaining([["Interrupt", by], ["Interrupt", by + 1]]))
+  })
 })
 
 describe("one channel runs afresh each time it is run, one run after another or several at once", () => {

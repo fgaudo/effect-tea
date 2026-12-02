@@ -2961,12 +2961,25 @@ describe("an interruption made by another fiber of the program", () => {
     expect(site(await endedWithin(start(listening).run))).toBe("subscription")
   })
 
-  // The release waits for `gate` once the interrupter has begun, and whoever runs the run interrupts it meanwhile: the
-  // run stops the command with its mark, and the program's interruption lands beside it once the scope has closed.
-  test("of a command, as its scope releases what it holds while whoever runs the run interrupts it, is a defect in the command", async () => {
-    const exit = await Effect.runPromise(Effect.gen(function*() {
+  // Uninterruptible, it waits until `count` interruptions have reached it (`docs/premises.md`, "`Effect.interruptible`,
+  // entered by an interrupted fiber where it is uninterruptible, fails each time with those it received").
+  const untilReceived = (count: number): Effect.Effect<void> =>
+    Effect.suspend(() =>
+      Effect.exit(Effect.interruptible(Effect.void)).pipe(
+        Effect.flatMap((exit) =>
+          Exit.isFailure(exit) && exit.cause.reasons.filter(Cause.isInterruptReason).length >= count
+            ? Effect.void
+            : Effect.yieldNow.pipe(Effect.andThen(untilReceived(count)))
+        )
+      )
+    )
+
+  // The release has a fiber of its own interrupt the command, and once that interruption has reached it, whoever runs
+  // the run interrupts it: the run's stop reaches the command too, still releasing, and both are in its cause. The
+  // program's interruption came first, so it is a defect all the same.
+  test("of a command, before the run stops it as it releases, is a defect in the command, beside the stop", async () => {
+    const exit = await endedWithin(Effect.gen(function*() {
       const began = yield* Deferred.make<void>()
-      const gate = yield* Deferred.make<void>()
       const program: Program<
         { state: Count; model: Model; message: Message; command: Command; commandServices: Scope.Scope }
       > = {
@@ -2976,8 +2989,9 @@ describe("an interruption made by another fiber of the program", () => {
           const self = yield* Effect.fiber
           yield* Effect.addFinalizer(() =>
             Effect.forkDetach(Fiber.interrupt(self), { startImmediately: true }).pipe(
+              Effect.andThen(untilReceived(1)),
               Effect.andThen(Deferred.succeed(began, undefined)),
-              Effect.andThen(Deferred.await(gate))
+              Effect.andThen(untilReceived(2))
             )
           )
           return Opt.some<Message>("Increment")
@@ -2986,10 +3000,15 @@ describe("an interruption made by another fiber of the program", () => {
       const fiber = yield* Effect.forkChild(start(program).run)
       yield* Deferred.await(began)
       yield* Effect.forkChild(Fiber.interrupt(fiber), { startImmediately: true })
-      yield* Deferred.succeed(gate, undefined)
-      return yield* Fiber.await(fiber)
+      return yield* Fiber.join(fiber)
     }))
-    expect(site(exit)).toBe("command")
+    expect(
+      Exit.isFailure(exit)
+        ? exit.cause.reasons.filter(Cause.isDieReason).map(({ defect }) =>
+          defect instanceof ProgramDefect ? defect.where : String(defect)
+        )
+        : []
+    ).toEqual(["command"])
   })
 })
 

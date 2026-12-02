@@ -2648,7 +2648,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/testing/contract.test.ts",
-        "drive fails, as rehearse does, in render alone: the scenario that would catch it never meets it"
+        "drive fails, as rehearse does, on a first state that dies, alone: the scenario that would catch it never begins"
       ]
     ]
   },
@@ -2661,6 +2661,32 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/rehearse.test.ts",
         "hear fails the test when select matches more than one key, naming each"
+      ]
+    ]
+  },
+  {
+    name: "a program's interruption beside the run's stop of the fiber is no defect",
+    guarantees: ["Nothing ends in silence"],
+    file: "src/core.ts",
+    from: "!Cause.isDieReason(reason) && !stops(reason, fiber)",
+    to: "!Cause.isDieReason(reason)\n"
+      + "    && !(Cause.isInterruptReason(reason) && cause.reasons.some((stop) => stops(stop, fiber)))",
+    killedBy: [
+      [
+        "src/run.test.ts",
+        "of a command, before the run stops it as it releases, is a defect in the command, beside the stop"
+      ]
+    ]
+  },
+  {
+    name: "a runCommand that throws before its effect in the run is no defect of its command",
+    file: "src/engine.ts",
+    from: "commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand))",
+    to: "commandFiber(deaths, runCommand(command), sending(Core.fromCommand))",
+    killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "the run dies in a command, on a runCommand that throws before it returns its effect"
       ]
     ]
   },
@@ -2817,6 +2843,10 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "    return Effect.void\n",
     killedBy: [
       [
+        "src/testing/contract.test.ts",
+        "rehearse applies the message whose model dies, as the run does, and its call and what is asked after fail with the defect"
+      ],
+      [
         "src/testing/rehearse.test.ts",
         "a hear that applies a message whose model throws fails with the defect, and so does the rehearsal"
       ],
@@ -2832,6 +2862,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "      return Opt.getOrElse(\n        failed(register),\n        () =>",
     to: "      return Opt.getOrElse(\n        Opt.none<Effect.Effect<never>>(),\n        () =>",
     killedBy: [
+      ["src/testing/rehearse.test.ts", "a send and a hear whose update throws fail with the defect"],
       ["src/testing/rehearse.test.ts", "a defect the scenario catches fails it all the same, first, and once"]
     ]
   },
@@ -2948,7 +2979,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/testing/contract.test.ts",
-        "drive fails, as rehearse does, in render alone: the scenario that would catch it never meets it"
+        "drive fails, as rehearse does, on a first state that dies, alone: the scenario that would catch it never begins"
       ],
       ["src/testing/contract.test.ts", "in drive, through the run's dispatch, it reaches no update"]
     ]

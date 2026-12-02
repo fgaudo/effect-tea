@@ -654,8 +654,8 @@ describe("what the run dies of, and the tools fail on", () => {
   const starting: Seeded = { ...seeded, init: throwing }
   const go = () => Opt.some<"Go">("Go")
 
-  // The run dies of a command's defect, whoever waits for what the command does: in `rehearse`, a fiber of the test's
-  // that nobody joins runs it.
+  // The run dies of a command's defect, whoever waits for what the command does: in `rehearse`, a scenario that catches
+  // what its `run` fails with.
   const exploding: Program<{ state: Row; model: number; message: "Go"; command: "Explode" }> = {
     init: { state: { seen: 0 } },
     update: () => (state) => ({ state, commands: ["Explode"] }),
@@ -678,8 +678,8 @@ describe("what the run dies of, and the tools fail on", () => {
         exploding,
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.send(go)
-          // Awaited, never joined: what the call ends with does not reach the scenario.
-          yield* Fiber.await(yield* Effect.forkChild(rehearsal.run(() => true)))
+          // Caught: what the call fails with does not reach the scenario.
+          yield* Effect.exit(rehearsal.run(() => true))
         })
       ),
       simulate: simulate(exploding, ["Go"], exploding.init)
@@ -1112,21 +1112,21 @@ describe("a defect of makeModel", () => {
     expect(applied).toEqual([{ after: { count: 1 }, commands: ["Note"] }])
   })
 
-  // Whether the call that sent it returns, and whether its commands are pending, is unspecified, as the run may end
-  // before it starts them; what is asked after it fails with the defect, and so does the rehearsal.
-  test("rehearse applies the message whose model dies, as the run does, and what is asked after fails with the defect", async () => {
+  // The call that sent it fails with the defect, and so does what is asked after it, and the rehearsal. Whether its
+  // commands are pending is unspecified, as the run may end before it starts them.
+  test("rehearse applies the message whose model dies, as the run does, and its call and what is asked after fail with the defect", async () => {
     const seen: Array<unknown> = []
     const exit = await Effect.runPromiseExit(rehearse(
       noting,
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.hear((key) => key === "ticks", "Tick")
-        yield* Effect.exit(rehearsal.send(() => Opt.some("Go")))
+        const sent = yield* Effect.exit(rehearsal.send(() => Opt.some("Go")))
         const after = yield* Effect.exit(rehearsal.model)
-        seen.push(yield* rehearsal.state, reasons(after))
+        seen.push(yield* rehearsal.state, reasons(sent), reasons(after))
       })
     ))
     expect(reasons(exit)).toEqual(["render"])
-    expect(seen).toEqual([{ count: 1 }, ["render"]])
+    expect(seen).toEqual([{ count: 1 }, ["render"], ["render"]])
   })
 
   const reasons = (exit: Exit.Exit<unknown, unknown>) =>
@@ -1176,16 +1176,25 @@ describe("a defect of makeModel", () => {
     expect(reasons(exit)).toEqual(["render"])
   })
 
-  test("drive fails, as rehearse does, in render alone: the scenario that would catch it never meets it", async () => {
+  // The first state's subscriptions die, and its model does not.
+  const keyless: Program<{ state: Count; model: number; message: "Go" }> = {
+    ...modeling,
+    subscriptions: () => {
+      throw new Error("keys")
+    },
+    makeModel: ({ count }) => count
+  }
+
+  test("drive fails, as rehearse does, on a first state that dies, alone: the scenario that would catch it never begins", async () => {
     const failing = <R>(caught: Effect.Effect<unknown, never, R>) => Effect.andThen(caught, Effect.fail("oops"))
-    const rehearsed = await Effect.runPromiseExit(
-      rehearse(modeling, (rehearsal) => failing(Effect.exit(rehearsal.model)))
-    )
-    const driven = await Effect.runPromiseExit(
-      drive(modeling, (driver) => failing(Effect.exit(driver.waitFor(Opt.some))))
-    )
-    expect(reasons(rehearsed)).toEqual(["render"])
-    expect(reasons(driven)).toEqual(["render"])
+    const rehearsed = (program: typeof modeling) =>
+      Effect.runPromiseExit(rehearse(program, (rehearsal) => failing(Effect.exit(rehearsal.model))))
+    const driven = (program: typeof modeling) =>
+      Effect.runPromiseExit(drive(program, (driver) => failing(Effect.exit(driver.waitFor(Opt.some)))))
+    expect(reasons(await rehearsed(modeling))).toEqual(["render"])
+    expect(reasons(await driven(modeling))).toEqual(["render"])
+    expect(reasons(await rehearsed(keyless))).toEqual(["subscriptions"])
+    expect(reasons(await driven(keyless))).toEqual(["subscriptions"])
   })
 })
 
@@ -1397,6 +1406,57 @@ describe("a command or a subscription that a fiber of the program interrupts", (
     const exit = await Effect.runPromiseExit(run)
     expect({ where: diedIn(exit), seen: app.model() }).toEqual({ where: "command", seen: 0 })
   })
+
+  // Found by the review of the premises of the testing tools of 2 December 2026. Since step 140 a command of `rehearse`
+  // and of `simulate` runs in the fiber of the scenario, so the interruption that a fiber of the program makes of the
+  // command's fiber is received by the scenario's, and Effect keeps it there: once the command's defect is recorded,
+  // the scenario is interrupted at its next step, and the tool ends with that interruption beside the defect. The run
+  // dies of the defect alone, and a scenario of `rehearse` goes on after a defect ("Rehearsal").
+  const reasonsOf = (exit: Exit.Exit<unknown, unknown>) =>
+    Exit.isFailure(exit)
+      ? exit.cause.reasons.map((reason) =>
+        Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect ? reason.defect.where : reason._tag
+      )
+      : []
+
+  test.failing(
+    "rehearse and simulate fail with what the run dies of, no interruption beside it, on a command a fiber of the program interrupts as it releases",
+    async () => {
+      const { app, run } = start(releasing)
+      app.dispatch("Go")
+      const ran = reasonsOf(await Effect.runPromiseExit(run))
+      const rehearsed = reasonsOf(
+        await Effect.runPromiseExit(
+          rehearse(
+            releasing,
+            (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
+          )
+        )
+      )
+      const simulated = reasonsOf(await Effect.runPromiseExit(simulate(releasing, ["Go"], { state: { seen: 0 } })))
+      expect({ ran, rehearsed, simulated }).toEqual({
+        ran: ["command"],
+        rehearsed: ["command"],
+        simulated: ["command"]
+      })
+    }
+  )
+
+  test.failing(
+    "rehearse: a scenario that catches the failure of a run whose command a fiber of the program interrupts goes on, as after any defect",
+    async () => {
+      let after: Opt.Option<number> = Opt.none()
+      const exit = await Effect.runPromiseExit(rehearse(
+        releasing,
+        Effect.fnUntraced(function*(rehearsal) {
+          yield* rehearsal.send(() => Opt.some("Go"))
+          yield* Effect.exit(rehearsal.run(() => true))
+          after = Opt.some((yield* rehearsal.state).seen)
+        })
+      ))
+      expect({ where: diedIn(exit), after }).toEqual({ where: "command", after: Opt.some(0) })
+    }
+  )
 
   // The same of a subscription, whose release interrupts its fiber once it has given its last message: the
   // interruption lands once the scope has closed, before the message is sent, which only the root takes for a defect.

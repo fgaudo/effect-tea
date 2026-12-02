@@ -205,8 +205,9 @@ for itself, and how a check is built, in the engine and in the testing tools.
     listener's site and `die` take that very defect as it is, as they take the defect of an `init` that threw. Once the
     run has ended, `die` throws back a defect the register lacks, checked after it records.
   - `scopedIn` closes the scope itself, so that what the release dies of is wrapped and recorded apart from what the
-    effect died of, each defect as it is. What `scopedIn` ends with once the scope has closed (`Core.released`) is
-    read only by the register and by a tool's `run`, so that join has no mutation.
+    effect died of, each defect as it is. What `scopedIn` ends with once the scope has closed joins the two, each
+    defect and each interruption once (`Core.released`): the register reads it, and so does the call of a tool that
+    ran the command.
   - The order of the defects is the engine's to keep, and no promise: the guide leaves it unspecified, as it rests on
     a premise that Effect may change (`premises.md`, "The rule"). The guide leaves unspecified too, and no test holds,
     whether a fiber that the program interrupts as the run stops it dies of a defect, and which defects of several

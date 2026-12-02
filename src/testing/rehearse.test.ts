@@ -229,6 +229,61 @@ describe("rehearse", () => {
     expect(kept).toEqual(["milk"])
   })
 
+  test("a run runs its command in the fiber of the scenario", async () => {
+    let ran: Opt.Option<number> = Opt.none()
+    const program: Program<{ state: object; model: object; message: never; command: "A" }> = {
+      init: { state: {}, commands: ["A"] },
+      update: () => (state) => ({ state }),
+      runCommand: () =>
+        Effect.flatMap(Effect.fiber, (fiber) =>
+          Effect.sync(() => {
+            ran = Opt.some(fiber.id)
+            return Opt.none()
+          })),
+      subscriptions: () => [],
+      makeModel: (state) => state
+    }
+    const scenario = await Effect.runPromise(rehearse(
+      program,
+      Effect.fnUntraced(function*(rehearsal) {
+        const self = yield* Effect.fiber
+        yield* rehearsal.run(() => true)
+        return self.id
+      })
+    ))
+    expect(ran).toEqual(Opt.some(scenario))
+  })
+
+  // `A` answers `First` once what it acquired is released: before `update` applies the answer, and before `run`
+  // returns.
+  test("a command runs in a scope of its own, closed before its answer is applied and its run returns", async () => {
+    const log: Array<string> = []
+    const scoped: Program<
+      { state: object; model: object; message: "First"; command: "A"; commandServices: Scope.Scope }
+    > = {
+      init: { state: {}, commands: ["A"] },
+      update: (message) => (state) => {
+        log.push(`apply ${message}`)
+        return { state }
+      },
+      runCommand: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => log.push("acquire A")),
+          () => Effect.sync(() => log.push("release A"))
+        ).pipe(Effect.as(Opt.some<"First">("First"))),
+      subscriptions: () => [],
+      makeModel: (state) => state
+    }
+    await Effect.runPromise(rehearse(
+      scoped,
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.run(() => true)
+        log.push("returned")
+      })
+    ))
+    expect(log).toEqual(["acquire A", "release A", "apply First", "returned"])
+  })
+
   test("calls no output of the program, which has no parent", async () => {
     type Count = Readonly<{ count: number }>
     let outputs = 0
@@ -774,6 +829,46 @@ describe("rehearse, as a message applies, and after a defect", () => {
     })
   })
 
+  // `Go` raises `Go` and starts `Note`, which answers `Noted`; `Noted` raises `Noted` and starts `Log`.
+  test("a subscription's message and a command's answer show in state, model, events and pending as their call returns", async () => {
+    type Heard = "Go" | "Noted"
+    const answering: Program<
+      { state: Tally; model: Tally; message: Heard; command: "Note" | "Log"; event: Heard; key: "k" }
+    > = {
+      init: { state: { count: 0 } },
+      update: (message) => ({ count }) => ({
+        state: { count: count + 1 },
+        commands: [message === "Go" ? "Note" : "Log"],
+        events: [message]
+      }),
+      runCommand: (command) => Effect.succeed(command === "Note" ? Opt.some<Heard>("Noted") : Opt.none()),
+      subscriptions: () => ["k" as const],
+      listen: () => Channel.never,
+      makeModel: (state) => state
+    }
+    const seen = await Effect.runPromise(rehearse(
+      answering,
+      Effect.fnUntraced(function*(rehearsal) {
+        const shown = Effect.all({
+          state: rehearsal.state,
+          model: rehearsal.model,
+          events: rehearsal.events,
+          pending: rehearsal.pending
+        })
+        yield* rehearsal.hear((key) => key === "k", "Go")
+        const heard = yield* shown
+        yield* rehearsal.run((command) => command === "Note")
+        const answered = yield* shown
+        yield* rehearsal.runAll
+        return { heard, answered }
+      })
+    ))
+    expect(seen).toEqual({
+      heard: { state: { count: 1 }, model: { count: 1 }, events: ["Go"], pending: ["Note"] },
+      answered: { state: { count: 2 }, model: { count: 2 }, events: ["Go", "Noted"], pending: ["Log"] }
+    })
+  })
+
   // Counts each message; `Boom` makes `update` throw, and `Go` starts `Dies`, a command that dies.
   type Counted = "Tick" | "Boom" | "Go"
   const counting: Program<{ state: Gated; model: Gated; message: Counted; command: "Dies"; key: "k" }> = {
@@ -787,6 +882,23 @@ describe("rehearse, as a message applies, and after a defect", () => {
     listen: () => Channel.never,
     makeModel: (state) => state
   }
+
+  // The call whose step meets the defect fails with it, as the rehearsal does.
+  test("a send and a hear whose update throws fail with the defect", async () => {
+    const calls: Array<Exit.Exit<void>> = []
+    const rehearsed = (call: (rehearsal: Rehearsal<Gated, Gated, Counted, "Dies">) => Effect.Effect<void>) =>
+      Effect.runPromiseExit(rehearse(
+        counting,
+        Effect.fnUntraced(function*(rehearsal) {
+          calls.push(yield* Effect.exit(call(rehearsal)))
+        })
+      ))
+    const sent = await rehearsed((rehearsal) => rehearsal.send(() => Opt.some("Boom")))
+    const heard = await rehearsed((rehearsal) => rehearsal.hear((key) => key === "k", "Boom"))
+    expect(defectsOf(sent)).toHaveLength(1)
+    expect(defectsOf(heard)).toHaveLength(1)
+    expect(calls.map(defectsOf)).toEqual([defectsOf(sent), defectsOf(heard)])
+  })
 
   // Nothing happens in a run that died: what the test asks the program for after a defect fails with it, though the
   // defect reached none of those calls, and what it reads of the state stays readable. No call applies anything: a
@@ -1004,7 +1116,12 @@ describe("rehearse after the first defect", () => {
     expect(died).toBe(true)
     expect(late).toBe(0)
     expect(left).toEqual(["Start"])
-    expect(Exit.isFailure(exit)).toBe(true)
+    // The defect alone: a rehearsal that died checks nothing more of its commands, `Start` left pending.
+    expect(
+      Exit.isFailure(exit)
+        ? exit.cause.reasons.map((reason) => Cause.isDieReason(reason) && reason.defect instanceof ProgramDefect)
+        : []
+    ).toEqual([true])
   })
 
   // `Bad` makes a state whose subscriptions are a defect, and owes `Note`.
@@ -1022,14 +1139,17 @@ describe("rehearse after the first defect", () => {
       makeModel: (state) => state
     }
     let pending: ReadonlyArray<"Note"> = ["Note"]
+    let sent: Exit.Exit<void> = Exit.void
     const exit = await Effect.runPromiseExit(rehearse(
       program,
       Effect.fnUntraced(function*(rehearsal) {
-        yield* Effect.exit(rehearsal.send(() => Opt.some<"Bad">("Bad")))
+        sent = yield* Effect.exit(rehearsal.send(() => Opt.some<"Bad">("Bad")))
         pending = yield* rehearsal.pending
       })
     ))
-    expect(Exit.isFailure(exit)).toBe(true)
+    // The call that met the defect fails with it, as the rehearsal does.
+    expect(Exit.isFailure(exit) && Exit.isFailure(sent) && Cause.squash(sent.cause) === Cause.squash(exit.cause))
+      .toBe(true)
     expect(pending).toEqual([])
   })
 })

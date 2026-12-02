@@ -140,6 +140,14 @@ describe("drive", () => {
     expect(() => drive(seeded, () => Effect.void)).toBeDefined()
   })
 
+  test("takes no option of start, which would hear each step", () => {
+    const program = noteProgram(Effect.void)
+    // @ts-expect-error: drive hears no step.
+    expect(() => drive(program, () => Effect.void, { onApplied: () => undefined })).toBeDefined()
+    // @ts-expect-error: drive hears no step.
+    expect(() => drive(program, () => Effect.void, { onIgnored: () => undefined })).toBeDefined()
+  })
+
   test("a program given back with another first step starts from its state and runs its commands", async () => {
     const program = noteProgram(Effect.void)
     const saved = await Effect.runPromise(drive(
