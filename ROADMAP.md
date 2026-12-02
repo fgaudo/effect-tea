@@ -54,27 +54,104 @@ child whose program is loaded as the run goes, parked.
 
 ## Next, in order
 
-Steps 133 and 134 are what the readings for 0.12.0 found and did not close. Once they are done, 0.12.0 is released
-(`release`, from its point 2), with the leads weighed first, if any.
+Steps 135 and 136 come of a weighing that the owner asked for on 2 December 2026, of what the code could share, or
+drop for a promise given up, so that a bug is less likely: of the four things it proposed, two are these steps, and
+two were rejected once their precedents were read (`docs/rejected.md`, "The jobs that waited done by the fiber of
+effects" and "A child alone kept as children by id of one id"). Steps 133 and 134 are what the readings for 0.12.0
+found and did not close. Once the four are done, 0.12.0 is released (`release`, from its point 2), with the leads
+weighed first, if any.
 
-### 133. The tests of what a defect stops in `rehearse`
+### 135. `rehearse` runs no subscription: `hearNext` goes
 
-Opus 5.5, `high`. Depends on nothing: step 132, which changed the same waits, is done.
+Opus 5.5, `high` (`change-engine`, `change-api`, `add-example`, `release`). Depends on nothing.
 
-The reading of the promises found two parts of the comment of `Rehearsal` that no test holds:
+Decided, on a design weighed by Fable 5.2 and with the owner's yes to the break: `hearNext` leaves `Rehearsal`, and a
+rehearsal runs no subscription. The fact that reopens "`rehearse`, owning what the test starts" (`docs/rejected.md`) is
+the hangs of steps 128 and 132, the second of which 0.10.0 and 0.11.0 hold: each was a wait that is there only
+because a rehearsal runs a subscription, which holds what a job waits to be released, and sends when it chooses, in
+the tool whose test decides when each message comes. It is also the one thing of the tool that is done two ways
+(`AGENTS.md`, value 3): three errors of a call are there only for it. What it did is done otherwise: `hear` says what
+a subscription sent, `drive` runs the subscriptions with the program, and a subscription alone is Effect's `Channel`,
+which a test runs with Effect.
 
-- "A defect of the program stops the program at once, as it ends the run" (and `hearNext`: "a defect of the program"
-  interrupts the subscription). Every test would pass if, at a defect, only the fiber of effects were stopped and the
-  subscriptions and commands under way were interrupted once the scenario returned. The test: after a `send` that
-  dies, the scenario awaits a `Deferred` that only the release of a subscription started by `hearNext` completes
-  (and one for a command under way, through a forked `run`), then returns; the rehearsal fails with the defect.
-- "and so does a call that was waiting: … any of them for what its message stops to release" holds for `send` alone
-  (`rehearse.test.ts`, "a defect cuts the job of a step applied before it…"). The test: the same program with the call
-  that waits on the release being a `run` whose answer drops the key, then a `hearNext` whose message does.
+What is given up: a test that runs a subscription while it decides, call by call, when each of its messages is
+heard. No test of the guide's examples needs both at once: `stocktake`, the one example that calls `hearNext`, hears
+four messages in a row.
 
-Each test is seen to fail once, with the code changed so that its sentence is false.
+- **Checked first, before anything is removed**: that without `hearNext` no job of `rehearse` or of `simulate` waits
+  for code of the program. A job waits only for its stops (`perform` in `engine.ts`), which then stop fibers that
+  have ended: this is read from the code, and not run yet. A test shows it; where a job still can wait, the report
+  says where, and the rows of `contract.test.ts` that reach it stay.
+- **`rehearse.ts`**: `hearNext` goes, with the asks of a start, `hearHeld`, `sends`, `listening`, `released`,
+  `openFor`, and the errors of a start heard both ways or ended. The fiber of a start runs nothing, as in `simulate`,
+  so the stage may give it to both. `SubscriptionServices` leaves `Rehearsal`.
+- **`hear`** applies its message at once, as the start of the one key that `select` matches in the current state. It
+  waits for no start to begin, since none runs: the sentences of its doc comment on a key that has just appeared and
+  on the end value go, and the test answers for what it says was heard.
+- **`ledger.ts`** is of the commands alone: `hearings`, `starting`, `stopped` and `asking` go, with their transitions
+  and the type parameters that served them.
+- **The doc comments of `Rehearsal` and `rehearse`** lose what they say of a release: a rehearsal holds nothing of a
+  subscription, so a call returns once the commands of its message are pending.
+- **The tests**: those of a `hearNext`, and the rows of the table of `contract.test.ts` where a job of a rehearsal is
+  held in a release or behind one, by what the first item found. The rows of the run and of `drive` stay.
+- **The engine's `released`, and the `Listened` of `stepped`**, have no reader left. Step 136 removes them, not this
+  one.
+- **The guide and the examples**: "Testing tools" (the rule "A subscription is heard one way", the advice on
+  `TestClock`), "Testing" and the skill say how a subscription is tested: `hear` for what the program does with a
+  message, the channel that `listen(key)` gives, run with Effect, for what it sends, and `drive` for both together.
+  `examples/stocktake` hears its four messages with `hear`, and tests the channel of its scanner on its own.
+- **In the same commit**: `docs/invariants.md`; the lint's exception for `nextAsk`; the mutations; the lead on
+  `untold` above, which names a `hearNext`; the entry of `docs/rejected.md`, which says that its question is moot;
+  and one breaking entry of the changelog, with its `Upgrade:`, in the place of the unreleased one on a `hearNext`
+  left waiting.
 
-Done when: both tests are in, seen to fail as said, and the checks pass.
+Done when: `hearNext` is named only in the changelog, in `docs/rejected.md` and in the records; each test added that
+holds a check is seen to fail without it; and the checks of `change-engine` and of `change-api`, with
+`bun run comments` and `bun run mutations`, pass.
+
+### 136. What the engine tells a tool is what `send` returns
+
+Opus 5.5, `high` (`change-engine`). Depends on step 135, after which no tool reads the keys of a step.
+
+Decided with step 135. A tool then reads of a step only what its own message came to, and learns it by a callback
+of the thunk that writes a variable, read as `send` returns (`arrival` in `testing/stage.ts`), whose comment leaves a
+corner unspecified. And the engine says that it applies no more in two places: the end, read in the loop of `apply`,
+and the register, read in `Core.arrive`, which `engine.ts` alone calls since the tools run on the engine.
+
+- **`Engine.send` returns what its message came to**, or nothing where the message waits behind a step under way, or
+  a defect stopped its step. `stepped`, `Stepped` and `released` leave the config, whose `Told` is `halted`, and the
+  stage does from what `send` returned what `stepped` did. The commands of the first step are data that whoever
+  builds the engine has. Checked before it is written: that no message is applied between the thunk of a call's
+  message and the return of its `send`, which would list its events and its commands before those of the call. The
+  `finally` of `apply` owes the offer of the jobs, the wake of what waits on a death and the mark of an end, and
+  nothing applies after a death or an end. Where one can, the lists keep the order of the thunks by other means.
+- **One check of whether the engine still applies**: the loop of `apply` reads the end and the register before each
+  message. `Core.arrive` takes no `died`, and `Arrived` has no `Dead`: a call whose message came to nothing fails
+  with the defects, as it does today. The mutation of the check of a death moves with it, with killers that stay
+  deterministic.
+- **`docs/invariants.md`**: a step calls one piece less of code that is not the engine's, and the config that a tool
+  gives is smaller.
+
+Done when: the config of `Engine.build` takes no `stepped` and no `released`, `Arrived` has no `Dead`, `stage.ts`
+keeps no `arrival`, and the checks of `change-engine`, with `bun run mutations`, pass. No consumer can notice it, so
+it has no changelog entry, unless the step finds that one can.
+
+### 133. The test of what a defect stops in `rehearse`
+
+Opus 5.5, `high`. Depends on steps 135 and 136, which change the same tool.
+
+The reading of the promises found two parts of the comment of `Rehearsal` that no test holds. Step 135 takes the
+second out with its sentence, a call that waits "for what its message stops to release", and the subscription of the
+first. What is left:
+
+- "A defect of the program stops the program at once, as it ends the run." Every test would pass if, at a defect,
+  only the fiber of effects were stopped and the commands under way were interrupted once the scenario returned. The
+  test: after a `send` that dies, the scenario awaits a `Deferred` that only the release of a command under way,
+  through a forked `run`, completes, then returns; the rehearsal fails with the defect.
+
+The test is seen to fail once, with the code changed so that its sentence is false.
+
+Done when: the test is in, seen to fail as said, and the checks pass.
 
 ### 134. `school` keeps the rules of the guide
 

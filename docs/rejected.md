@@ -239,6 +239,21 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   cannot fail, and a piece that must outlive the bug of another is a program with a run of its own. _Reopen if_ a user
   reports an application that a bug in a piece it could do without took down, where a run of its own could not hold
   that piece.
+- **The jobs that waited done by the fiber of effects**, so that one fiber does every job, and `began` is a job that
+  only tells (`after`). Proposed by the weighing of 2 December 2026, of what the engine could share for an invariant
+  given up, and rejected the same day, reasoned, once the precedent was read
+  ([`store-and-effects.md`](records/store-and-effects.md), "Found on the way"): the effects of the first state were
+  kept on the stack of whoever forks `run`, after a fiber of effects forked first was seen to take them in a later
+  task. The form would take out `waited` and a clause of the table of the actors, some ten lines: the region of the
+  fork, and the premise that no test reaches yet, would stay. And it would move when the first effects start, with
+  no test run to say what rests on it. _Reopen if_ the path of the jobs that waited shows a bug that the fiber of
+  effects does not have, or the region of the fork goes.
+- **A child alone kept as children by id of one id**, so that `reconcile` in `compose.ts` has one body, as `sync`
+  already reads a child alone as the one id `undefined`. Proposed by the same weighing, and rejected the same day,
+  reasoned: `Kept` is exported, and says that a child alone is an `Option`, in a state that a program is given back
+  as `init: { state }`. The form would change that shape for a reader, or keep it and move the fork into what reads
+  and writes a slot, for two short bodies whose rules differ: an id listed twice, and the listing skipped by its
+  identity, are of the children by id alone. _Reopen if_ a bug is found in one body that the other does not have.
 
 ## The API
 
