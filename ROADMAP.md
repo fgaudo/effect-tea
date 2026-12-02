@@ -55,6 +55,14 @@ child whose program is loaded as the run goes, parked.
   it is listed in `ignored` (`site/guide/testing-tools.md`, the table of what a tool does with a rejected message):
   since step 135 every message of a subscription in a rehearsal is one the test gives. Shown by a test of a program of
   the guide whose `hear` of a rejected message hides a mistake. Found by the review of step 135 on 2 December 2026.
+- That "Splitting a program" (`site/guide/structuring-a-program.md`) might say where the files of a split program go,
+  as one piece of advice: a child that has outgrown a module is a folder of the same shape as its parent's, since a
+  child is a program, and a program that two parents use lives under neither. It would not hold for a small child,
+  which stays a module beside its parent, as `examples/pages/about.ts`, so the examples keep following the page. It
+  would name no layer and fix no name of a file or of a folder, and would move no example: those are an application's
+  choices. Shown by a program written from the documentation alone (`guide-reader`) with a child larger than a module
+  and a program that two parents use, whose files the guide does not place. Found on 2 December 2026, from the owner's
+  question on the layout of an application of theirs, fridgy, which wrote this rule for itself.
 
 ## Next, in order
 
@@ -65,9 +73,9 @@ December 2026 found the code could share or drop. What is left before the releas
 
 Opus 5.5, `medium` (`release`, from its point 2). Depends on nothing.
 
-The two leads above are weighed first ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test
-that reaches it, or goes to `docs/rejected.md`. The `CHANGELOG.md` section of 0.12.0 is then read whole against
-`release`, "The changelog entry".
+The three leads above are weighed first ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test
+that reaches it, or for the third as the advice of the guide, or goes to `docs/rejected.md`. The `CHANGELOG.md`
+section of 0.12.0 is then read whole against `release`, "The changelog entry".
 
 Done when: the leads are weighed, the checks of `release` point 2 pass, and the commit `release 0.12.0` is tagged
 `v0.12.0`, unpushed.
