@@ -540,8 +540,7 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
           message: types.message,
           command: types.command,
           event: types.event,
-          commandServices: types.commandServices,
-          subscriptionServices: types.subscriptionServices
+          commandServices: types.commandServices
         })
       ]
     case "simulate":

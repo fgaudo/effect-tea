@@ -9,7 +9,7 @@ import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import type * as HashMap from 'effect/HashMap';
 import * as Opt from 'effect/Option';
-import * as Scope from 'effect/Scope';
+import type * as Scope from 'effect/Scope';
 
 // @public
 type AnyProgram = {
@@ -167,7 +167,7 @@ type ProgramTypes = Readonly<{
 }>;
 
 // @public
-export type Rehearsal<State, Model, Message, Command = never, Event = never, CommandServices = never, SubscriptionServices = never> = {
+export type Rehearsal<State, Model, Message, Command = never, Event = never, CommandServices = never> = {
     readonly state: Effect.Effect<State>;
     readonly model: Effect.Effect<Model>;
     readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>;
@@ -175,7 +175,6 @@ export type Rehearsal<State, Model, Message, Command = never, Event = never, Com
     readonly run: (select: (command: Command) => boolean) => Effect.Effect<Command, never, Exclude<CommandServices, Scope.Scope>>;
     readonly runAll: Effect.Effect<void, never, Exclude<CommandServices, Scope.Scope>>;
     readonly hear: (select: (key: unknown) => boolean, message: Message) => Effect.Effect<void>;
-    readonly hearNext: (select: (key: unknown) => boolean) => Effect.Effect<Message, never, Exclude<SubscriptionServices, Scope.Scope>>;
     readonly events: Effect.Effect<ReadonlyArray<Event>>;
     readonly ignored: Effect.Effect<ReadonlyArray<Message>>;
 };
@@ -191,7 +190,7 @@ export const rehearse: <P extends AnyProgram, State, Model, Message, Command = n
     event: Event;
     flags: Flags;
     key: Listened<P, Key>;
-}>, scenario: (rehearsal: Rehearsal<State, Model, Message, Commanded<P, Command>, Event, Commanded<P, CommandServices>, Listened<P, SubscriptionServices>>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R>;
+}>, scenario: (rehearsal: Rehearsal<State, Model, Message, Commanded<P, Command>, Event, Commanded<P, CommandServices>>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R>;
 
 // @public
 const reject: unique symbol;

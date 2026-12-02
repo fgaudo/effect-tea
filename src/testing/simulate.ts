@@ -92,10 +92,9 @@ export const simulate = Effect.fnUntraced(function*<State, Message, Command = ne
     }
   })
   // Its subscriptions are read and reconciled on each new state by the engine, as in the run, and never run: the fiber
-  // of each start ends at once.
+  // of each start ends at once (`Stage.make`).
   const stage = staging.on(Engine.build({
     ...staging.told,
-    listening: () => Effect.void,
     deaths: register,
     init: from,
     update,

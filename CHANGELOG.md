@@ -21,11 +21,12 @@ version, and everything else, features included, the patch version.
 - **Breaking**: once its scenario returns, `rehearse` stops the program at once, as once it fails: it no longer finishes
   what a message had still to do where the scenario did not wait for the call that sent it.
   Upgrade: a scenario joins a call that it forked before it returns, where the test reads what the call's message
-  releases.
-- **Breaking**: a `hearNext` of `rehearse` still waiting for its message as the rehearsal ends, in a fiber that outlives
-  the scenario, is interrupted, as every call left waiting is, where it failed with "was stopped while hearNext waited
-  for its message". It fails so where its key went away, once the subscription has released what it held.
-  Upgrade: nothing, since that failure reached no test; a scenario that reads how the call ends joins it.
+  did.
+- **Breaking**: `rehearse` runs no subscription, and `hearNext` is gone, with the last type parameter of `Rehearsal`,
+  `SubscriptionServices`. `hear` applies its message at once to the key that `select` matches in the current state,
+  where it waited for a key that had just appeared to start, and hears a key whose subscription has ended too.
+  Upgrade: `rehearsal.hearNext(select)` becomes `rehearsal.hear(select, message)`, with the message that the test
+  expects; `Rehearsal<…, CommandServices, SubscriptionServices>` drops its last argument. The compiler finds both.
 - **Breaking**: the `listening` of `childById` lists the ids of the children that listen, among those that are there,
   and takes no id: `(state) => Iterable<Id>`. Its options compile in any order, where a `listening` that took the id
   was written after `ids` or `flags`. An id that it lists and that is not there, or that it lists twice, is no defect.
@@ -40,15 +41,10 @@ version, and everything else, features included, the patch version.
   Upgrade: a scenario reads `pending` before the defect, or not at all: the rehearsal fails with the defect.
 - A piece of `make` that the program's types do not name, as `update` with no `message`, and an option that a child
   does not take, as `there` in `child`, are refused as a property that does not exist: an editor no longer offers them.
-- `rehearse`: a defect stops the program at once, as it ends the run, and a call waiting for a release fails with it.
+- `rehearse`: a defect stops the program at once, as it ends the run.
 
 ### Fixed
 
-- `rehearse` never ended where a message took a key away while its release waited for what only the end of a run stops,
-  as the release of a command under way. It ends as the run ends, and fails with a defect there too.
-- `rehearse`: a `hear` in a fiber that the scenario did not join, on a key whose subscription had not started, never
-  ended where the rehearsal ended first. It ends as any call left waiting does: with the defect, where the program
-  died, and interrupted otherwise, as the comment of `Rehearsal` now says of a detached fiber.
 - `drawInto`: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
 
 ## 0.11.0 (2026-11-28)

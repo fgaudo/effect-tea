@@ -1,19 +1,16 @@
 // `rehearse` runs the program on the engine itself (`engine.ts`), through the handle the run makes (`partsOf` in
 // `run.ts`), built with what the fiber of a command and that of a start run: a command waits until a `run` gives it the
-// effect `runCommand` returned, and a subscription until a `hearNext` asks it for a message. `init`, the models, the
-// thunk, the jobs and their order, the fibers, their roots and records, and the end that stops them are the run's;
-// what is left here is what the test decides (`docs/records/one-engine.md`).
+// effect `runCommand` returned, and a start runs nothing, as in `simulate`, its messages being those the test hears.
+// `init`, the models, the thunk, the jobs and their order, the fibers, their roots and records, and the end that stops
+// them are the run's; what is left here is what the test decides (`docs/records/one-engine.md`).
 import * as Arr from "effect/Array"
-import type * as Context from "effect/Context"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Opt from "effect/Option"
-import * as Scope from "effect/Scope"
+import type * as Scope from "effect/Scope"
 import type { Generation } from "../core.ts"
-import { type AnyProgram, type FlagsOption, listenOf, type Program, runCommandOf } from "../program.ts"
+import { type AnyProgram, type FlagsOption, type Program, runCommandOf } from "../program.ts"
 import { partsOf, readEach } from "../run.ts"
-import { makeDeaths, startFiber, withExternalSpan } from "../shell.ts"
+import { makeDeaths } from "../shell.ts"
 import { failure, type Names } from "./failure.ts"
 import * as Ledger from "./ledger.ts"
 import * as Stage from "./stage.ts"
@@ -24,24 +21,22 @@ import * as Stage from "./stage.ts"
  * Nothing reaches `update` by itself: each message comes through one of these calls.
  *
  * A program without commands or events leaves `Command` or `Event` as `never`. `run` and `runAll` ask for
- * `CommandServices`, the services that its commands need, and `hearNext` for `SubscriptionServices`, those that its
- * subscriptions need.
+ * `CommandServices`, the services that its commands need.
  *
- * - A call applies its message at once. It returns once what the message stops has released what it held, and its
- *   commands are pending. A message sent meanwhile, from another fiber of the test's, applies at once too.
+ * - A call applies its message at once. It returns once the commands of its message are pending. A message sent
+ *   meanwhile, from another fiber of the test's, applies at once too.
  * - A message applies whole, even when the fiber that sent it is interrupted meanwhile. Its state, its model and its
- *   events show at once, and do not wait for a release under way, its own or one of a message before it.
+ *   events show at once.
  * - A call that fails the test fails the fiber that made it. Join a call forked from the scenario, or its failure is
  *   lost.
  * - A fiber detached from the scenario (`Effect.forkDetach`) is beyond the rehearsal's reach. A call of it that still
  *   waits as the rehearsal ends, or that it makes after, fails with the defect where the program died, and is
  *   interrupted otherwise. A defect it meets then is lost.
  * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. From then on
- *   `send`, `run`, `runAll`, `hear`, `hearNext` and `model` fail with the defect, and so does a call that was waiting:
- *   a `run` for its command, a `hearNext` for its message, any of them for what its message stops to release. Whether
- *   a call that had applied its message, or its command's answer, as the defect came fails with it or returns is
- *   unspecified, and so is whether the commands of that message are pending: the rehearsal fails with the defect.
- *   `state`, `pending`, `events` and `ignored` stay readable.
+ *   `send`, `run`, `runAll`, `hear` and `model` fail with the defect, and so does a `run` that was waiting for its
+ *   command. Whether a call that had applied its message, or its command's answer, as the defect came fails with it or
+ *   returns is unspecified, and so is whether the commands of that message are pending: the rehearsal fails with the
+ *   defect. `state`, `pending`, `events` and `ignored` stay readable.
  *
  * @example
  * ```ts
@@ -57,8 +52,7 @@ export type Rehearsal<
   Message,
   Command = never,
   Event = never,
-  CommandServices = never,
-  SubscriptionServices = never
+  CommandServices = never
 > = {
   /** The current state. */
   readonly state: Effect.Effect<State>
@@ -74,8 +68,8 @@ export type Rehearsal<
    */
   readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>
   /**
-   * The commands `update` started that have not run yet, oldest first. A step's commands are pending once what it
-   * stops has released what it held, but where its message was applied as a defect of the program came: those may not
+   * The commands `update` started that have not run yet, oldest first. A step's commands are pending once the call
+   * that applied its message returns, but where its message was applied as a defect of the program came: those may not
    * be.
    *
    * @see The guide, "Testing tools".
@@ -104,7 +98,7 @@ export type Rehearsal<
    */
   readonly runAll: Effect.Effect<void, never, Exclude<CommandServices, Scope.Scope>>
   /**
-   * Applies a message as the subscription under the key `select` matches would send it, without running the
+   * Applies a message as the subscription under the key `select` matches would send it. The rehearsal runs no
    * subscription.
    *
    * - `select` is given each key of the current state, as the listing that started its subscription gave it. A key of a
@@ -112,10 +106,6 @@ export type Rehearsal<
    *   `{ _tag: 'Row', id, instance, key: 'ticks' }`.
    * - It fails the test when `select` matches no key, or more than one, and with what `select` throws.
    * - The test answers for what it says was heard, and for whether the subscription had ended.
-   * - A key that has just appeared is heard once its subscription would have started: once what the message before it
-   *   stopped has released what it held. The keys are then read again, and `select` given them again.
-   * - It fails the test on a key whose subscription `hearNext` runs, until the key goes away and comes back.
-   * - After the subscription's end value, `hear` does not hear the key until the key goes away and comes back.
    * - A message that `update` rejects is listed in `ignored`.
    *
    * @param select - Whether a key is the one the test hears, as `(key) => key === 'ticks'`, or
@@ -125,33 +115,6 @@ export type Rehearsal<
    * @see The guide, "Testing tools".
    */
   readonly hear: (select: (key: unknown) => boolean, message: Message) => Effect.Effect<void>
-  /**
-   * Hears the next message of the subscription under the key `select` matches, applies it as `hear` would, and
-   * returns it.
-   *
-   * - `select` is given each key of the current state, as `hear` gives them, and the test fails when it matches no
-   *   key, or more than one, and with what it throws.
-   * - The first call on a key starts its subscription, made by the program's `listen` from the key, with the services
-   *   provided, in a scope of its own, once what the messages before it stopped has released what it held. The
-   *   subscription runs for as long as the key stays in the state, whichever fiber of the test's heard it first.
-   * - Each call waits for the subscription's next message, and the message waits for its call. The last message is
-   *   the subscription's end value. After it, the key is not heard until the key goes away and comes back. A
-   *   `hearNext` that was waiting at the same time as the one that heard the end fails the test.
-   * - It fails the test when `hear` has played the key's current start.
-   * - A key that goes away interrupts its subscription, and so does a defect of the program, or the end of the
-   *   scenario, however it ends. A defect in what the subscription releases then fails the test. What it sent that
-   *   `update` has not seen is dropped, as the run drops it. A `hearNext` still waiting for it, or for its start, fails
-   *   the test once the subscription of a key gone away has released what it held.
-   * - Under a `TestClock`, move the clock while `hearNext` waits: race the call against `TestClock.adjust` in a loop.
-   *   Time moved before the subscription starts to sleep does not count.
-   *
-   * @param select - Whether a key is the one the test hears, as `hear` takes it.
-   *
-   * @see The guide, "Testing tools".
-   */
-  readonly hearNext: (
-    select: (key: unknown) => boolean
-  ) => Effect.Effect<Message, never, Exclude<SubscriptionServices, Scope.Scope>>
   /** The events `update` raised for the program's parent, in order. */
   readonly events: Effect.Effect<ReadonlyArray<Event>>
   /**
@@ -160,52 +123,6 @@ export type Rehearsal<
    */
   readonly ignored: Effect.Effect<ReadonlyArray<Message>>
 }
-
-// What a call of `hearNext` is told: the message it heard, by the thunk that applies it, with how the call waits for
-// its job (`apply` of the stage); that its start has ended; or that its start was stopped while it waited, its key
-// gone. Data alone, told by the fiber of effects, where nothing builds a text: the call makes its error of it.
-type Told<Message> =
-  | Readonly<{ _tag: "Heard"; message: Message; applied: Effect.Effect<void> }>
-  | Readonly<{ _tag: "Ended" }>
-  | Readonly<{ _tag: "Stopped" }>
-
-const ended: Told<never> = { _tag: "Ended" }
-
-const stopped: Told<never> = { _tag: "Stopped" }
-
-// A call of `hearNext`, by its identity: the key the test gave, and what it is told, once its job is done.
-type Call<Message> = Readonly<{ key: unknown; heard: Stage.Wait<Told<Message>> }>
-
-// What the job of a call of `hearNext` decides, which the call turns into its effect: it waits on the start, or the
-// test plays the start with `hear`, or the start has ended.
-type Opened = "Waits" | "Scripted" | "Ended"
-
-// What the fiber of a start is given by the calls of `hearNext`: each ask for a message, with the services of the call,
-// and the wait of the fiber for the next one. Its subscription runs with the services of the first. Made by plain code
-// and completed by plain code, in the thunk that asks: a `Queue` is made by an effect, and resumes its taker by the
-// scheduler of whoever made it.
-type Asks<R> = { readonly asked: Array<Context.Context<R>>; wake: Deferred.Deferred<void> | undefined }
-
-const ask = <R>(asks: Asks<R>, context: Context.Context<R>) => {
-  asks.asked.push(context)
-  const { wake } = asks
-  if (wake === undefined) return
-  asks.wake = undefined
-  Deferred.doneUnsafe(wake, Exit.void)
-}
-
-const nextAsk = <R>(asks: Asks<R>): Effect.Effect<Context.Context<R>> =>
-  Effect.suspend(() => {
-    const next = asks.asked.shift()
-    if (next !== undefined) return Effect.succeed(next)
-    const wake = Deferred.makeUnsafe<void>()
-    asks.wake = wake
-    // oxlint-disable-next-line no-restricted-properties -- the wait of a start's fiber for an ask, which is no call's
-    return Effect.andThen(Deferred.await(wake), nextAsk(asks))
-  })
-
-// What is made for a start in the thunk where its key appears: its asks.
-type Start<R> = Readonly<{ asks: Asks<R> }>
 
 // The rehearsal itself: `rehearse`, below, gives it its types (`Commanded`).
 const rehearsing = Effect.fnUntraced(function*<
@@ -234,12 +151,11 @@ const rehearsing = Effect.fnUntraced(function*<
     key: Key
   }>,
   scenario: (
-    rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, SubscriptionServices>
+    rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices>
   ) => Effect.Effect<A, E, R>,
   // `rehearse` gives the options of a program with flags alone.
   { flags }: Readonly<{ flags?: Flags }> = {}
 ): Effect.fn.Return<A, E, R> {
-  const listenTo = listenOf(program)
   // The register of the run: what the engine's thunk and its fibers die of, the program's defects and what is thrown
   // outside every function of the program alike, as the run keeps them. The tool's own failures of a call (nothing to
   // send, a control that does nothing) are returned to the fiber that made the call, and never die in a fiber of the
@@ -247,21 +163,11 @@ const rehearsing = Effect.fnUntraced(function*<
   // fails with it, as nothing happens in a run that died.
   const register = makeDeaths(() => true)
   const deadOr = Stage.deadOr(register)
-  type SubscriptionNeeds = Exclude<SubscriptionServices, Scope.Scope>
-  type CallOf = Call<Message>
-  // The commands, and how each start is heard, by its generation, in the ledger of the stage: a start that appears is
-  // unheard and starting, with its asks made, and one that went away is forgotten.
-  const staging = Stage.make<State, Message, Command, Event, CommandServices, Key, Start<SubscriptionNeeds>, CallOf>({
+  const staging = Stage.make<State, Message, Command, Event, CommandServices, Key>({
     register,
-    runCommand: runCommandOf(program),
-    listened: (ledger, gone, fresh) =>
-      Ledger.listened(
-        ledger,
-        gone.map(([, generation]) => generation),
-        fresh.map(([, generation]) => [generation, { asks: { asked: [], wake: undefined } }] as const)
-      )
+    runCommand: runCommandOf(program)
   })
-  // What the call of a `send` that `update` rejected fails with.
+  // What the test sends fails with, where `update` rejected it.
   const doesNothing = (message: Message) => () =>
     Effect.die(
       failure(({ tags }) =>
@@ -271,70 +177,9 @@ const rehearsing = Effect.fnUntraced(function*<
         + "a message applied to a later state: test it with applyAll, or with update itself."
       )
     )
-  // In a thunk that has checked the end: while a call waits on the start and a message it sent is not heard, the
-  // first call hears the first message, applied as `hear` would apply it, and is told so with how it waits for the job
-  // of the message; its last one tells the calls still waiting that it has ended. A call interrupted once it is told
-  // is told all the same: what the message applies, it applies whole. The calls are told once the message is applied,
-  // so that none of those told of the end sends before the end value is applied.
-  const hearHeld = (key: Key, generation: Generation) => {
-    while (true) {
-      const found = Ledger.hear(stage.ledger, generation)
-      if (Opt.isNone(found)) return
-      const { call, sent: { message }, ended: told } = found.value
-      stage.ledger = found.value.ledger
-      const applied = stage.apply({ _tag: "Subscription", key, generation }, message)
-      call.heard.tell(Exit.succeed({ _tag: "Heard", message, applied }))
-      for (const { heard } of told) heard.tell(Exit.succeed(ended))
-    }
-  }
-  // The subscription's fiber gives what it sends, applied in its thunk at once when a call waits for it, as the run's
-  // applies it as it is sent, and waits for the next ask. Refused once the rehearsal has ended, it waits for the end to
-  // stop it, since one that interrupts itself is a defect.
-  const sends = (key: Key, generation: Generation, message: Message, last: boolean) =>
-    stage.submit(() => {
-      stage.ledger = Ledger.send(stage.ledger, generation, { message, last })
-      hearHeld(key, generation)
-      return Effect.void
-    }, () => Effect.never)
-  // What the fiber of a start runs, called by the job of its step, where the engine forks the fiber, and so after the
-  // stops of every step before: the start has begun from here on. The fiber waits for the first ask of a `hearNext`
-  // before anything of the program runs, then runs the subscription `listen` makes of the key, with the services of
-  // that call, in a scope of its own, and waits between two messages. `listen` runs inside the fiber, as in the run: a
-  // defect in it is the subscription's. The messages are applied by `hearHeld`, in the thunk that finds a call waiting,
-  // never by the engine's `send`, which would apply them as they come. Its last message follows the end of its scope,
-  // as in the run. Every start the job begins appeared in a thunk before it; one the ledger had not would be asked by
-  // nothing.
-  const listening = (key: Key, generation: Generation): Effect.Effect<void> => {
-    const [start, begun] = Ledger.begin(stage.ledger, generation)
-    stage.ledger = begun
-    if (Opt.isNone(start)) return Effect.never
-    const { asks } = start.value
-    return nextAsk(asks).pipe(
-      Effect.flatMap((context) =>
-        startFiber(
-          register,
-          key,
-          () => listenTo(key),
-          (message: Message) => sends(key, generation, message, false).pipe(Effect.andThen(nextAsk(asks))),
-          (last: Message) => sends(key, generation, last, true)
-        ).pipe(Effect.provideContext(context))
-      )
-    )
-  }
-  // Told by the job once its stops have ended: the calls that waited on those starts as their key went away, and those
-  // whose job found their key gone, fail as stopped, once what the start held is released.
-  const released = (gone: ReadonlyArray<readonly [Key, Generation]>) => {
-    const [told, next] = Ledger.release(stage.ledger, gone.map(([, generation]) => generation))
-    stage.ledger = next
-    for (const { heard } of told) heard.tell(Exit.succeed(stopped))
-  }
   // The handle the run makes, `init` called with the flags and a defect of it recorded in `'init'`, over the engine
   // with the rehearsal's fibers. An `init` that threw leaves no engine: the rehearsal fails with the register.
-  const { app, engine } = partsOf(program, { flags }, register, {
-    ...staging.told,
-    listening,
-    released
-  })
+  const { app, engine } = partsOf(program, { flags }, register, staging.told)
   if (engine === undefined) return yield* deadOr(Effect.never)
   const stage = staging.on(engine)
   // There is no renderer: the rehearsal reads the model of each state through the handle, as `drive` does, so that
@@ -361,126 +206,15 @@ const rehearsing = Effect.fnUntraced(function*<
       matched.length === 0 ? noKeyMatches(Arr.map(keys, ([key]) => key)) : keysMatch(Arr.map(matched, ([key]) => key))
     )
   }
-  // In a thunk that has checked the end and found the start under the key in the current state: the start played,
-  // unless `hearNext` runs it, and the message applied.
-  const play = (key: Key, generation: Generation, message: Message): Effect.Effect<void> => {
-    const scripted = Ledger.script(stage.ledger, generation)
-    switch (scripted._tag) {
-      case "Opened":
-        return runsUnderHearNext(key)
-      case "Ended":
-        return hasEnded(key)
-      case "Scripted":
-        stage.ledger = scripted.ledger
-        return stage.apply({ _tag: "Subscription", key, generation }, message)
-    }
-  }
-  // In one thunk: the key `select` matches in the current state; a start whose fiber has not begun waited for, as a
-  // call waits before it has applied anything, through a job that only tells, after the one that begins it, which the
-  // end cuts with the others; and `select` given the keys again after it, since it may have gone, or come back with
-  // another start, so that the start played is always the current state's.
+  // In one thunk: the key `select` matches in the current state, and the message applied as its start sends it. The
+  // start's fiber runs nothing, so nothing waits for it to begin.
   const hear = (select: (key: unknown) => boolean, message: Message): Effect.Effect<void> =>
     stage.call(() => {
       const found = startOf(select)
       if (Effect.isEffect(found)) return found
       const [key, generation] = found
-      if (stage.ledger.starting.has(generation)) {
-        return Effect.andThen(stage.afterJobs(() => undefined), hear(select, message))
-      }
-      return play(key, generation, message)
+      return stage.apply({ _tag: "Subscription", key, generation }, message)
     })
-  // The job of a call of `hearNext`, after the stops of every step before it, and so after the job that begins its
-  // start, in a thunk that has checked the end: the call waits on the start and asks it for a message, the start it
-  // opens included, so that a later step that stops the start finds the call waiting. A call that left before its job
-  // starts nothing: the test no longer asks for it. One whose job comes after a defect, the call still there, before
-  // the end has stopped the fiber of effects, opens its start all the same, as a job of the run goes on until then:
-  // the call fails with the defect, and nothing the start sends reaches `update` (`arrive` in `core.ts`).
-  const openFor = (generation: Generation, call: CallOf, context: Context.Context<SubscriptionNeeds>): Opened => {
-    const found = Ledger.opening(stage.ledger, generation, call)
-    switch (found._tag) {
-      case "Left":
-        return "Waits"
-      case "Open": {
-        stage.ledger = Ledger.open(stage.ledger, generation)
-        const [asks, asked] = Ledger.ask(stage.ledger, generation, call)
-        stage.ledger = asked
-        if (asks) ask(found.start.asks, context)
-        return "Waits"
-      }
-      case "Opened": {
-        const [asks, asked] = Ledger.ask(stage.ledger, generation, call)
-        stage.ledger = asked
-        hearHeld(call.key as Key, generation)
-        if (asks) ask(found.start.asks, context)
-        return "Waits"
-      }
-      case "Scripted":
-        return "Scripted"
-      case "Ended":
-        return "Ended"
-      // Its key went away after the call, before its job: the job that stops its start tells it, once what the start
-      // held is released, as a call waiting on the start is told (`released`).
-      case "Gone":
-        return "Waits"
-    }
-  }
-  // In the call, once its job is done: what it is told, or how it fails.
-  const toldOf = (call: CallOf, opened: Opened): Effect.Effect<Told<Message>> => {
-    switch (opened) {
-      case "Waits":
-        return call.heard.told
-      case "Scripted":
-        return Effect.die(playedWithHear(call.key))
-      case "Ended":
-        return Effect.succeed(ended)
-    }
-  }
-  // The call finds the key `select` matches in the current state, is among the calls from then on, and asks for its
-  // job, in one thunk; it leaves however it ends: what it is told meanwhile is what it hears, and what it asked for and
-  // did not hear is the next call's. A defect of the program, in whichever fiber, ends each wait until its message is
-  // applied, as it ends the run; once applied, the call waits for the job of its message, or for the end that cuts it.
-  // The end cuts what the call waits to be told, as every wait of a call. Told that its start was stopped, as its key
-  // went away, the call reads the register where it makes its error: a job goes on after a defect until the end stops
-  // the fiber of effects.
-  const hearNext = Effect.fnUntraced(function*(select: (key: unknown) => boolean) {
-    const context = withExternalSpan(yield* Effect.context<SubscriptionNeeds>())
-    let entered: CallOf | undefined
-    const [key, told] = yield* stage.call(() => {
-      const found = startOf(select)
-      if (Effect.isEffect(found)) return found
-      const [key, generation] = found
-      const call: CallOf = { key, heard: stage.wait<Told<Message>>() }
-      entered = call
-      stage.ledger = Ledger.enter(stage.ledger, call, generation)
-      let opened: Opened = "Waits"
-      // A job that comes once the end is marked, before the end has stopped the fiber of effects, opens nothing: the
-      // engine would drop a message held for the call, which would be told that it heard it. The end tells the call.
-      const opening = stage.afterJobs(() => {
-        if (engine.ended()) return
-        opened = openFor(generation, call, context)
-      })
-      return Effect.andThen(
-        opening,
-        Effect.suspend(() => Effect.map(toldOf(call, opened), (told) => [key, told] as const))
-      )
-    }).pipe(
-      // A call that leaves untold is told nothing more: its wait leaves those the end cuts.
-      Effect.ensuring(Effect.sync(() => {
-        if (entered === undefined) return
-        stage.ledger = Ledger.leave(stage.ledger, entered)
-        entered.heard.tell(Exit.interrupt())
-      }))
-    )
-    switch (told._tag) {
-      case "Heard":
-        yield* told.applied
-        return told.message
-      case "Ended":
-        return yield* hasEnded(key)
-      case "Stopped":
-        return yield* deadOr(Effect.die(stoppedWhileWaiting(key)))
-    }
-  })
   const run = (select: (command: Command) => boolean) =>
     Effect.flatMap(stage.runFirst(select), (ran) =>
       ran._tag === "Ran"
@@ -488,7 +222,7 @@ const rehearsing = Effect.fnUntraced(function*<
         : Effect.die(failure(({ tags }) => `No pending command matches (pending: ${describeAll(tags, ran.pending)})`)))
   // What the test reads of the state stays readable once the rehearsal died; what it asks of the program, its model
   // included, fails.
-  const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, SubscriptionServices> = {
+  const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices> = {
     state: Effect.sync(() => engine.current()),
     model: deadOr(Effect.sync(() => app.model())),
     send,
@@ -496,7 +230,6 @@ const rehearsing = Effect.fnUntraced(function*<
     run,
     runAll: stage.runAll,
     hear,
-    hearNext,
     events: Effect.sync(stage.events),
     ignored: Effect.sync(stage.ignored)
   }
@@ -544,32 +277,6 @@ const keysMatch = (keys: ReadonlyArray<unknown>) =>
     `More than one key of the current state matches what the test selects: ${Arr.map(keys, names.key).join(", ")}`
   )
 
-const untilItComesBack = "until its key goes away and comes back"
-
-const hasEnded = (key: unknown) =>
-  Effect.die(
-    failure((names) => `The subscription under ${names.key(key)} has ended: it sends nothing ${untilItComesBack}`)
-  )
-
-const runsUnderHearNext = (key: unknown) =>
-  Effect.die(
-    failure((names) =>
-      `The subscription under ${names.key(key)} runs under hearNext: only it sends messages under its key, `
-      + untilItComesBack
-    )
-  )
-
-const playedWithHear = (key: unknown) =>
-  failure((names) =>
-    `The test plays the subscription under ${names.key(key)} with hear: hearNext would start it again, which the run `
-    + `does not do ${untilItComesBack}`
-  )
-
-const stoppedWhileWaiting = (key: unknown) =>
-  failure((names) =>
-    `The subscription under ${names.key(key)} was stopped while hearNext waited for its message: its key went away`
-  )
-
 const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
   values.length === 0 ? "none" : values.map(tags).join(", ")
 
@@ -577,19 +284,17 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  * Rehearses a program without running it, step by step: the test decides when each message arrives.
  *
  * - It starts from the program's `init`. To start elsewhere, give it the program with another `init`.
- * - It acts through what the current model shows. Commands wait until the test runs them, and a subscription's
- *   message is one the test hears.
+ * - It acts through what the current model shows. Commands wait until the test runs them. It runs no subscription: a
+ *   subscription's message is one the test hears.
  * - The test fails when a command is left at the end: under way as the scenario ends, or not run, the commands of
  *   every message sent before the end included. A command's answer would still arrive, since a command cannot be
  *   cancelled.
- * - Each message applies at once, whole, one at a time, whichever fiber of the test's sends it. What it stops releases
- *   what it held before its commands are pending, and before any subscription of a later state starts.
+ * - Each message applies at once, whole, one at a time, whichever fiber of the test's sends it.
  * - Once the scenario ends, however it ends, the rehearsal stops the program at once, as whoever runs a program stops
- *   its run: everything still held is released then. So what a message had still to stop is released at the end where
- *   the scenario did not wait for the call that sent it.
+ *   its run: everything still held is released then.
  * - It reads the subscriptions and makes the model of each new state, as the run and a renderer told of each state
  *   do, and makes the first model even when the first subscriptions die. So a defect there fails it, as the run dies
- *   of one, and so does a command or a subscription that the program interrupts, itself or by another fiber.
+ *   of one, and so does a command that the program interrupts, itself or by another fiber.
  * - A defect of the program stops the program at once, as it ends the run, and fails the rehearsal with the
  *   `ProgramDefect` the run dies with, whichever fiber of the test's it reached, even when the scenario catches it,
  *   once the scenario has ended and what the program held is released. The defect comes first in the cause, and the
@@ -653,8 +358,7 @@ export const rehearse = <
       Message,
       Commanded<P, Command>,
       Event,
-      Commanded<P, CommandServices>,
-      Listened<P, SubscriptionServices>
+      Commanded<P, CommandServices>
     >
   ) => Effect.Effect<A, E, R>,
   ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]

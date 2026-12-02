@@ -69,7 +69,7 @@ export type DriveRead<D> = D extends Effect.Effect<Driver<infer M, infer Message
   ? { model: M; message: Message; services: R }
   : never
 export type RehearseRead<X> = X extends Effect.Effect<
-  Rehearsal<infer S, infer M, infer Message, infer C, infer E, infer CommandServices, infer SubscriptionServices>,
+  Rehearsal<infer S, infer M, infer Message, infer C, infer E, infer CommandServices>,
   infer _E,
   infer _R
 > ? {
@@ -79,7 +79,6 @@ export type RehearseRead<X> = X extends Effect.Effect<
     command: C
     event: E
     commandServices: CommandServices
-    subscriptionServices: SubscriptionServices
   }
   : never
 export type SimulateRead<F> = F extends

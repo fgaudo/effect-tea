@@ -325,7 +325,7 @@ does not hold.
 - simulate
 - rehearse
   - A command left at the end fails the test
-  - A subscription is heard one way
+  - A subscription is heard, never run
 - drive
   - Time is real
   - The state is ahead of its effects
@@ -333,7 +333,6 @@ does not hold.
 ### [Testing tools](../../site/guide/testing-tools.md), "Advice"
 
 - Hold a command of `drive` with a service of the test's
-- Under Effect's `TestClock`, move the clock while `hearNext` waits
 
 ### [Writing a bridge](../../site/guide/writing-a-bridge.md), "Rules"
 

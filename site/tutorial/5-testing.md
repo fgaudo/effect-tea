@@ -93,9 +93,6 @@ moment.
 - at the end, when a command is still pending or under way, or its `run` was interrupted before it answered, since
   its answer would still arrive.
 
-A call of `hearNext`, which runs a subscription, that still waits for its message at the end fails, and the rehearsal
-returns all the same: join a call forked from the scenario, or its failure is lost.
-
 ## A parent
 
 A parent is a program like any other: `timers.update`, `timers.makeModel` and `timers.init` are tested with the

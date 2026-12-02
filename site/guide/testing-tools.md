@@ -78,9 +78,9 @@ const { state, commands, ignored } = yield * simulate(form, typedAndSaved, form.
 
 `rehearse` plays a user's scenario without running the program, and nothing reaches `update` by itself. It starts from
 the program's `init`, and the scenario acts through a rehearsal: `send` sends what the current model shows, `run` and
-`runAll` run the pending commands, and `hear` and `hearNext` apply a subscription's message. A message is applied at
-once, in the call that sends it, as in the run. So a test says what the user does while a save is under way, and when
-the save's answer arrives:
+`runAll` run the pending commands, and `hear` applies a subscription's message. A message is applied at once, in the
+call that sends it, as in the run. So a test says what the user does while a save is under way, and when the save's
+answer arrives:
 
 ```ts
 rehearse(
@@ -98,11 +98,12 @@ rehearse(
 
 - **A command left at the end fails the test.** A command cannot be cancelled, and its answer would still arrive: run
   it, or `runAll`.
-- **A subscription is heard one way.** `hear` runs nothing: the test says what was heard, and answers for it.
-  `hearNext` runs the subscription, for as long as its key stays in the state, and hears its next message. A start of a
-  key is heard by one or the other, not both. Each takes a `select` of the keys of the current state, and fails the
-  test where it matches no key, or more than one. A key of a child names its
-  instance, as its parent lists it (see [the number of an instance](./testing.md#the-number-of-an-instance)).
+- **A subscription is heard, never run.** `hear` applies the message that the test says it sent, and the test answers
+  for it. It takes a `select` of the keys of the current state, and fails the test where it matches no key, or more
+  than one. A key of a child names its instance, as its parent lists it (see
+  [the number of an instance](./testing.md#the-number-of-an-instance)). What a subscription sends is tested apart:
+  `program.listen(key)` gives its channel of Effect, which the test runs, with its end value, as
+  [`stocktake`](../../examples/stocktake/stocktake.test.ts) does. `drive` runs both together.
 
 ### drive
 
@@ -122,14 +123,3 @@ neither that a command has started nor that a subscription has. A service writte
 `Deferred` holds a command until the scenario completes it, and one that completes a `Deferred` when it is called tells
 the scenario that it started. Where the order of the answers is what the test is about, `rehearse` says it with no
 service.
-
-**Under Effect's `TestClock`, move the clock while `hearNext` waits.** A subscription that sleeps waits for the test to
-move the clock, and time moved before it starts to sleep does not count: the test would wait until it times out. So
-race the call against a clock that keeps moving, as [`list`](../../examples/list/list.test.ts) races a run under
-`TestClock`. A subscription that does not sleep needs none of it.
-
-```ts
-const message = yield * rehearsal.hearNext((key) => key === "ticks").pipe(
-  Effect.raceFirst(Effect.forever(TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow))))
-)
-```

@@ -140,7 +140,11 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   end of a scenario that returned, and had a call wait for its job whole, where the release of a key taken away waited
   for what only the end gives (the hunt of 28 November 2026; `contract.test.ts`, "an end that comes while the job that
   stops a key waits for a release that only the end gives"). What the test starts is owned as it was: how a rehearsal
-  ends is the engine's now, and the forms weighed for it are the next entry.
+  ends is the engine's now, and the forms weighed for it are the next entry. Reopened again on 2 December 2026, by the
+  hangs of steps 128 and 132, each a wait there only because a rehearsal ran a subscription: step 135 took `hearNext`
+  out, and a rehearsal runs no subscription, so the question of this entry is moot. What it gave up, a test that runs a
+  subscription while it decides when each of its messages is heard, no example needs: `hear` gives the messages, the
+  channel of `listen(key)` is run with Effect, and `drive` runs both.
 - **How a testing tool ends, in other forms.** Weighed in step 128, 2 December 2026, with a spike. Taken: `rehearse` and
   `simulate` run their engine, and end it, by the function that the run does both by (`run` in `engine.ts`): at a
   defect, at once, while the scenario goes on, and as the scenario ends, however it ends.
@@ -649,14 +653,13 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   is the question that the field answers, as `on` is, and `DefectSite` names its answers. _Reopen if_ a crash report or
   a test is found to take `'subscription'` for `'subscriptions'`, or a user must tell a defect of `makeModel` from one
   of the renderer where the `cause` does not say which it is.
-- **Other names in a `Rehearsal` and a `Driver`**: `listen`, for `hearNext`; `dispatch`, for `send`; and `model` as a
-  function, as an `App` has it. Reasoned, in the same step: `send` goes through the model, as a user does, and
-  `dispatch` is a `Dispatch<Message>` wherever it appears, so a `Driver` has both. `hear` says what was heard, and
-  `hearNext` hears what the subscription sends next: `listen` would give the name of the piece to a function of
-  another shape, as `runCommand` would for `run` (above). `model` is the model of the current state in each: a
-  function for plain code, which a renderer calls, and an effect in a scenario, where it fails with the program's
-  defect, as `state` and `pending` are effects. _Reopen if_ a reader takes `hear` for `hearNext`, or one object comes
-  to give a model both ways.
+- **Other names in a `Rehearsal` and a `Driver`**: `listen`, for what was `hearNext` (gone in step 135); `dispatch`,
+  for `send`; and `model` as a function, as an `App` has it. Reasoned, in the same step: `send` goes through the model,
+  as a user does, and `dispatch` is a `Dispatch<Message>` wherever it appears, so a `Driver` has both. `hear` says what
+  was heard: `listen` would give the name of the piece to a function of another shape, as `runCommand` would for `run`
+  (above). `model` is the model of the current state in each: a function for plain code, which a renderer calls, and
+  an effect in a scenario, where it fails with the program's defect, as `state` and `pending` are effects. _Reopen if_
+  one object comes to give a model both ways.
 - **`timeout`, for the `patience` of `drive`.** Reasoned, in the same step: beside a scenario, a timeout reads as the
   limit of the whole scenario, which the test runner has, and `patience` is that of each wait: how long the driver, a
   user, waits for a model. _Reopen if_ a reader sets `patience` to bound a scenario, or looks for it under `timeout`

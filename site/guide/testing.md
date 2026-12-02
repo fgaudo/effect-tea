@@ -74,8 +74,8 @@ A child's commands, as its parent's `update` returns them, name the instance tha
 and `{ _tag: <child>, id, instance, key }` for children by id. The instances are numbered in the order the library
 starts them, from 1 (see [the order of the starts](./composition.md#how-a-parent-and-its-children-start)). `stateOf`
 numbers them from 1, even where a run would reach that state with others. A test that needs only the child reads the
-`_tag`, as [`pages`](../../examples/pages/app.test.ts) does, and `run`, `hear` and `hearNext` of a rehearsal select by
-it with no count of the starts: `(key) => Predicate.isTagged(key, 'Clock')`.
+`_tag`, as [`pages`](../../examples/pages/app.test.ts) does, and `run` and `hear` of a rehearsal select by it with no
+count of the starts: `(key) => Predicate.isTagged(key, 'Clock')`.
 
 ### The reader
 

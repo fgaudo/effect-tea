@@ -2,6 +2,7 @@ import { InvariantDefect, reject } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive, rehearse, simulate } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
+import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
@@ -357,10 +358,30 @@ describe("simulate", () => {
   })
 })
 
+// What the scanner sends for the scans C-BOLT, nope and C-BOLT, then its end, as the scanner is unplugged.
+const fed = [
+  { _tag: "Scanned", code: "C-BOLT" },
+  { _tag: "Scanned", code: "nope" },
+  { _tag: "Scanned", code: "C-BOLT" },
+  { _tag: "ScannerDisconnected" }
+] satisfies ReadonlyArray<Message>
+
+describe("the scanner", () => {
+  test("sends each scan, then its end", async () => {
+    const scanner = Scanner.of({ scans: Stream.make("C-BOLT", "nope", "C-BOLT") })
+    // The subscription is a channel of Effect: the test runs it, with its end value as the last message.
+    const sent = await Effect.runPromise(
+      Channel.runCollect(stocktake.listen("scanner").pipe(Channel.concatWith(Channel.succeed))).pipe(
+        Effect.provideService(Scanner, scanner)
+      )
+    )
+    expect(sent).toEqual(fed)
+  })
+})
+
 describe("rehearse", () => {
   test("a failed load, Retry, scans heard, an unplugged scanner, a failed submit, a closed stock-take", async () => {
     const { server, submitted } = serverOf({ loadFailures: 1, submitFailures: 1 })
-    const scanner = Scanner.of({ scans: Stream.make("C-BOLT", "nope", "C-BOLT") })
     const result = await Effect.runPromise(
       rehearse(
         stocktake,
@@ -371,14 +392,8 @@ describe("rehearse", () => {
           expect(failed).toMatchObject({ _tag: "LoadFailed", error: "the server is unreachable" })
           yield* rehearsal.send((model) => model._tag === "LoadFailed" ? Opt.some(model.retry) : Opt.none())
           yield* rehearsal.run((command) => command._tag === "Load")
-          // The feed, as the scanner sends it, then its end.
-          const heard = [
-            yield* rehearsal.hearNext((key) => key === "scanner"),
-            yield* rehearsal.hearNext((key) => key === "scanner"),
-            yield* rehearsal.hearNext((key) => key === "scanner"),
-            yield* rehearsal.hearNext((key) => key === "scanner")
-          ]
-          expect(heard.map((message) => message._tag)).toEqual(["Scanned", "Scanned", "Scanned", "ScannerDisconnected"])
+          // The feed, as the test of the scanner shows it sends it, then its end.
+          for (const message of fed) yield* rehearsal.hear((key) => key === "scanner", message)
           const unplugged = counting(yield* rehearsal.model)
           expect(textOf(unplugged, "i1")).toBe("2")
           expect(unplugged.unknown).toEqual(Opt.some(["nope"]))
@@ -388,7 +403,7 @@ describe("rehearse", () => {
               ? Opt.some(model.scanner.reconnect)
               : Opt.none()
           )
-          // Heard as the test says, without running the scanner again.
+          // Plugged in again, the scanner reads one more code.
           yield* rehearsal.hear((key) => key === "scanner", { _tag: "Scanned", code: "C-NUT" })
           yield* rehearsal.send((model) => typing(model, "i1", "10"))
           yield* rehearsal.send((model) => typing(model, "i2", "4"))
@@ -406,7 +421,7 @@ describe("rehearse", () => {
           return { model: yield* rehearsal.model, ignored: yield* rehearsal.ignored }
         }),
         { flags }
-      ).pipe(Effect.provideService(Server, server), Effect.provideService(Scanner, scanner))
+      ).pipe(Effect.provideService(Server, server))
     )
     expect(result.model).toMatchObject({ _tag: "Closed", total: 15, differing: 1 })
     expect(result.ignored).toEqual([])

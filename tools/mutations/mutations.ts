@@ -289,14 +289,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/rehearse.test.ts",
         "a command that dies before another, which its release lets die, fails it first"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a subscription that dies before another, which its release lets die, fails it first"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a subscription dying in a scope of its channel, before one its release lets die, fails it first"
       ]
     ]
   },
@@ -317,10 +309,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "what a command acquires is its own: no scope to provide, released after it stops"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "keys that go away together release the subscriptions hearNext started together"
       ],
       ["src/testing/drive.test.ts", "a program whose commands acquire needs no scope: each command has its own"]
     ]
@@ -345,10 +333,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "a subscription dying in a scope of its channel lets no message apply as the channel releases"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a subscription dying in a scope of its channel, before one its release lets die, fails it first"
       ]
     ]
   },
@@ -391,10 +375,6 @@ export const mutations: ReadonlyArray<Mutation> = [
         "rehearse fails, as the run dies, in a command, on a command interrupting itself"
       ],
       ["src/testing/contract.test.ts", "the run dies in a command, on a command interrupting itself"],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a subscription, on a subscription interrupting itself"
-      ],
       [
         "src/testing/rehearse.test.ts",
         "rehearse fails on a release that interrupts itself after its command died, with two defects"
@@ -454,10 +434,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "the run dies in a subscription, on a subscription interrupting itself as it is stopped"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a subscription, on a subscription interrupting itself as it is stopped"
       ]
     ]
   },
@@ -476,10 +452,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "in the run, a defect of what a stopped subscription releases is all the cause holds"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails with the defect alone, as the run dies, though a hearNext waited"
       ]
     ]
   },
@@ -580,11 +552,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "Fiber.interruptAs(fiber, id)",
     killedBy: [
       ["src/run.test.ts", "a run interrupted by whoever runs it is no defect"],
-      ["src/engine.test.ts", "the next message does not wait for a release, which the effects of the next state do"],
-      [
-        "src/testing/rehearse.test.ts",
-        "two messages that arrive together, one stopping a subscription, are both applied"
-      ]
+      ["src/engine.test.ts", "the next message does not wait for a release, which the effects of the next state do"]
     ]
   },
   {
@@ -1282,15 +1250,23 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/contract.test.ts",
-        "a send whose job waits behind one a release holds, detached, as the scenario returns: rehearse ends, and no fiber is left"
+        "rehearse fails, as the run dies, in render, on a makeModel that throws on a later state"
       ],
       [
         "src/testing/contract.test.ts",
-        "a hear on a start that the job a release holds begins, detached, as the scenario returns: rehearse ends, and no fiber is left"
+        "rehearse applies the message whose model dies, as the run does, and what is asked after fails with the defect"
       ],
       [
         "src/testing/contract.test.ts",
-        "a hearNext waiting for its message, detached, as the scenario returns: rehearse ends, and no fiber is left"
+        "a run whose command is under way, detached, as a defect: rehearse ends, and no fiber is left"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a rehearsal whose hear applies a message whose model throws fails with the defect"
+      ],
+      [
+        "src/testing/rehearse.test.ts",
+        "a rehearsal whose run is answered by a message whose model throws fails with the defect"
       ]
     ]
   },
@@ -1334,10 +1310,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "the run dies with a defect of a subscription a fiber of the program interrupts as it releases"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails with a defect, as the run dies, of a subscription a fiber of the program interrupts as it releases, though the scenario catches it"
       ]
     ]
   },
@@ -1352,34 +1324,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "the run dies with a defect of a subscription a fiber of the program interrupts as it releases"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails with a defect, as the run dies, of a subscription a fiber of the program interrupts as it releases, though the scenario catches it"
-      ]
-    ]
-  },
-  {
-    name: "rehearse interrupts a subscription that sends once it has ended",
-    file: "src/testing/rehearse.ts",
-    from: "      return Effect.void\n    }, () => Effect.never)\n",
-    to: "      return Effect.void\n    }, () => Effect.interrupt)\n",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a subscription that sends as the end tells a call that its job was not done is no defect"
-      ]
-    ]
-  },
-  {
-    name: "rehearse interrupts a command whose answer comes once it has ended",
-    file: "src/testing/stage.ts",
-    from: "}, () => Effect.void)",
-    to: "}, () => Effect.interrupt)",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a command that answers as the end tells a call that its job was not done is no defect"
       ]
     ]
   },
@@ -1532,79 +1476,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse's hearNext asks again for a message asked for and not heard",
-    file: "src/testing/ledger.ts",
-    from: "return hearing.asked >= waiting.length",
-    to: "return false",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "a call asks for a message, unless one asked for by a call that left is not heard yet"
-      ]
-    ]
-  },
-  {
-    name: "rehearse's hearNext tells no call waiting as its start ends",
-    file: "src/testing/ledger.ts",
-    from: "ended: sent.last ? waiting : []",
-    to: "ended: []",
-    killedBy: [
-      ["src/testing/ledger.test.ts", "the last message tells the calls still waiting, and only the last"]
-    ]
-  },
-  {
-    name: "rehearse's hearNext tells no call waiting on a start whose key went away",
-    file: "src/testing/ledger.ts",
-    from: "    if (hearing?._tag === \"Opened\") stopped.set(generation, hearing.waiting)\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "a start whose key went away is forgotten, and the calls waiting on it are told once it is released"
-      ]
-    ]
-  },
-  {
-    name: "rehearse's hearNext starts a subscription for a call that left",
-    file: "src/testing/ledger.ts",
-    from: "  if (!ledger.asking.has(call)) return { _tag: \"Left\" }\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "a call that left before its job made it wait starts nothing, and waits on nothing"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext that left before the fiber of effects took its job starts nothing, and hear plays its key"
-      ]
-    ]
-  },
-  {
-    name: "rehearse's hearNext makes a call that left wait",
-    file: "src/testing/ledger.ts",
-    from: "  if (!ledger.asking.has(call)) return [false, ledger]\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "a call that left before its job made it wait starts nothing, and waits on nothing"
-      ]
-    ]
-  },
-  {
-    name: "rehearse's hearNext keeps a call that left waiting",
-    file: "src/testing/ledger.ts",
-    from: "    if (hearing._tag === \"Opened\" && hearing.waiting.includes(call)) {",
-    to: "    if (false) {",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "a message is heard by the first call waiting, and waits for a call when none does"
-      ]
-    ]
-  },
-  {
     name: "a kept key starts again",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/core.ts",
@@ -1616,39 +1487,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/core.test.ts", "a key equal by value, made anew, keeps its start"],
       ["src/engine.test.ts", "a key equal by value keeps its subscription running, untouched"],
       ["src/engine.test.ts", "it does not start again while its key stays"],
-      ["src/compose.test.ts", "a child whose state changes, under the same key, keeps its subscription running"],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse's hearNext hears it as the run does, and nothing more until its key comes back"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "each call hears the next message, and the subscription waits between two of them"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a start the test played with hear is not run, until the key goes away and comes back"
-      ]
-    ]
-  },
-  {
-    name: "an ended start is heard again while its key stays",
-    file: "src/testing/ledger.ts",
-    from: "ended: hearing.ended || sent.last",
-    to: "ended: hearing.ended",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "an opened start whose last message is heard has ended, and says so to hear and to hearNext"
-      ],
-      [
-        "src/testing/ledger.test.ts",
-        "an ended start stays ended while its key stays, and its key comes back not ended"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse's hearNext hears it as the run does, and nothing more until its key comes back"
-      ]
+      ["src/compose.test.ts", "a child whose state changes, under the same key, keeps its subscription running"]
     ]
   },
   {
@@ -1809,10 +1648,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext waiting on its subscription fails as soon as another fiber of the test's dies"
       ],
       [
         "src/testing/rehearse.test.ts",
@@ -2178,11 +2013,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "      { concurrency: \"unbounded\", discard: true }\n",
     to: "      { discard: true }\n",
     killedBy: [
-      ["src/engine.test.ts", "keys that go away together are stopped together, not one after the other"],
-      [
-        "src/testing/rehearse.test.ts",
-        "keys that go away together release the subscriptions hearNext started together"
-      ]
+      ["src/engine.test.ts", "keys that go away together are stopped together, not one after the other"]
     ]
   },
   {
@@ -2222,14 +2053,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "the end stops the fiber of effects held by a release, which starts nothing after, nor any job it had not taken"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a message applied meanwhile shows in state, model and events at once, and owes its commands once the release has ended"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse applies it at once, as the run does, and owes its commands once the release has ended"
       ]
     ]
   },
@@ -2283,14 +2106,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "a defect of a command dies in the command, and one of a subscription in the subscription, with its key"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, on a defect of what a subscription releases when the scenario ends"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a subscription, on a subscription interrupting itself"
       ]
     ]
   },
@@ -2301,11 +2116,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "Effect.suspend(() => runSubscription(listen(), send)).pipe(",
     to: "runSubscription(listen(), send).pipe(",
     killedBy: [
-      ["src/testing/contract.test.ts", "the run dies in the subscription, with its key, of what listen throws"],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in the subscription, with its key, of what listen throws"
-      ]
+      ["src/testing/contract.test.ts", "the run dies in the subscription, with its key, of what listen throws"]
     ]
   },
   {
@@ -2319,11 +2130,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/engine.test.ts",
         "a defect of a command dies in the command, and one of a subscription in the subscription, with its key"
       ],
-      ["src/run.test.ts", "a defect in a subscription carries its key"],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in a subscription, with its key, on a subscription that throws"
-      ]
+      ["src/run.test.ts", "a defect in a subscription carries its key"]
     ]
   },
   {
@@ -2336,10 +2143,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/run.test.ts", "a run interrupted by whoever runs it is no defect"],
       [
         "src/testing/rehearse.test.ts",
-        "runs the subscription under the key to its first message, applies it, and releases it at the end"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
         "when a command is still under way at the end, since its answer would still arrive"
       ]
     ]
@@ -2350,11 +2153,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "Effect.forEach(running, stopping, { concurrency: \"unbounded\", discard: true })",
     to: "Effect.forEach(running, stopping, { discard: true })",
     killedBy: [
-      ["src/engine.test.ts", "the end of the engine interrupts its commands and its subscriptions at once"],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse ends too, as the run does, failing on the command still under way, whose release waits for the subscription's"
-      ]
+      ["src/engine.test.ts", "the end of the engine interrupts its commands and its subscriptions at once"]
     ]
   },
   {
@@ -2822,10 +2621,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "released is told once the stops of a job have ended, before its starts and its commands, and only of a job that stops"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails with the defect alone, as the run dies, though a hearNext waited"
       ]
     ]
   },
@@ -2991,22 +2786,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "run ends the engine by itself at a death, at once, and gives what its effects ended with, the defect in the register"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse ends too, as the run does, where the release of the key waits for that of a command under way, and a model dies, the send that stops the key joined"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse ends too, as the run does, where the release of the key waits for that of a subscription whose key stays, and a model dies, the send that stops the key joined"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a scenario that failed stops the fiber of effects at once, its job under way included"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
       ]
     ]
   },
@@ -3025,14 +2804,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "run starts the effects, says that they began, and ends the engine as whoever runs it interrupts it: the fiber of effects stopped, then every other fiber"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a scenario that failed stops the fiber of effects at once, its job under way included"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
       ]
     ]
   },
@@ -3090,10 +2861,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/contract.test.ts",
         "simulate fails, as the run dies, in a command, on a command interrupting itself as whoever runs it interrupts it"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "interrupted by whoever runs it, it fails on a defect of what a subscription releases"
       ]
     ]
   },
@@ -3137,14 +2904,14 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "hear and hearNext take the first of the keys select matches",
+    name: "hear takes the first of the keys select matches",
     file: "src/testing/rehearse.ts",
     from: "if (matched.length === 1) return matched[0]!",
     to: "if (matched.length >= 1) return matched[0]!",
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
-        "hear and hearNext fail the test when select matches more than one key, naming each"
+        "hear fails the test when select matches more than one key, naming each"
       ]
     ]
   },
@@ -3270,15 +3037,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
-        "a hearNext stopped as its key goes away fails the test, and the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext whose job finds its start ended fails the test, and the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext whose job finds its start played by hear fails the test, and the rehearsal ends"
+        "a hear that matches no key, of a key that throws as it is named, fails the test, and the rehearsal ends"
       ],
       [
         "src/testing/rehearse.test.ts",
@@ -3307,15 +3066,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
-        "a hearNext stopped as its key goes away fails the test, and the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext whose job finds its start ended fails the test, and the rehearsal ends"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext whose job finds its start played by hear fails the test, and the rehearsal ends"
+        "a hear that matches no key, of a key that throws as it is named, fails the test, and the rehearsal ends"
       ],
       [
         "src/testing/rehearse.test.ts",
@@ -3348,40 +3099,12 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "rehearse leaves a call waiting on a start whose key went away, once it is released",
-    file: "src/testing/rehearse.ts",
-    from: "    for (const { heard } of told) heard.tell(Exit.succeed(stopped))\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a call waiting when its key goes away fails the test, since nothing more arrives under it"
-      ]
-    ]
-  },
-  {
-    name: "rehearse's hearNext lets no call leave as it ends",
-    file: "src/testing/rehearse.ts",
-    from: "        stage.ledger = Ledger.leave(stage.ledger, entered)\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a call interrupted while the subscription waits leaves its message to the next one"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext that left before the fiber of effects took its job starts nothing, and hear plays its key"
-      ]
-    ]
-  },
-  {
     name: "rehearse calls the scenario outside the effect whose end is guarded",
     file: "src/testing/rehearse.ts",
     from: "Effect.suspend(() => scenario(rehearsal))",
     to: "scenario(rehearsal)",
     killedBy: [
-      ["src/testing/rehearse.test.ts", "what a hearNext it started holds is released, and the call ends"]
+      ["src/testing/rehearse.test.ts", "what a run it started holds is released, and its calls end"]
     ]
   },
   {
@@ -3393,10 +3116,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/testing/rehearse.test.ts",
         "when a command is still under way at the end, since its answer would still arrive"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse ends too, as the run does, failing on the command still under way, whose release waits for the subscription's"
       ]
     ]
   },
@@ -3487,103 +3206,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "hear plays a start whose fiber has not begun",
-    file: "src/testing/rehearse.ts",
-    from: "      if (stage.ledger.starting.has(generation)) {",
-    to: "      if (false) {",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "hear on a key whose start's job a release holds applies once the release has ended"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse hears a key that appears meanwhile only once the release has ended, by hear and by hearNext"
-      ]
-    ]
-  },
-  {
-    name: "rehearse tells the calls waiting on a start that it has ended before its end value is applied",
-    file: "src/testing/rehearse.ts",
-    from: "      const applied = stage.apply({ _tag: \"Subscription\", key, generation }, message)\n",
-    to: "      for (const { heard } of told) heard.tell(Exit.succeed(ended))\n"
-      + "      const applied = stage.apply({ _tag: \"Subscription\", key, generation }, message)\n",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a call told that the subscription has ended sends after its end value is applied"
-      ]
-    ]
-  },
-  {
-    name: "hear plays, after the wait for its start's fiber, the start it found before",
-    file: "src/testing/rehearse.ts",
-    from: "Effect.andThen(stage.afterJobs(() => undefined), hear(select, message))",
-    to: "Effect.andThen(stage.afterJobs(() => undefined), stage.call(() => play(key, generation, message)))",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "hear on a key that goes away while it waits for its start's job fails the test, and reaches no update"
-      ],
-      [
-        "src/testing/contract.test.ts",
-        "rehearse lets no message of such a start reach update, by hear and by hearNext: the call fails"
-      ]
-    ]
-  },
-  {
-    name: "a hearNext whose key went away before its job is never told",
-    file: "src/testing/ledger.ts",
-    from: "    told.push(call)\n    asking.delete(call)\n",
-    to: "    asking.delete(call)\n",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a hearNext whose key goes away before its job fails as stopped, and starts nothing"
-      ],
-      [
-        "src/testing/ledger.test.ts",
-        "a call whose job found its key gone is told once its start is released, and by no other release"
-      ]
-    ]
-  },
-  {
-    name: "a hearNext whose key went away before its job is told at the release of another start",
-    file: "src/testing/ledger.ts",
-    from: "    if (!ended.has(generation)) continue\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/ledger.test.ts",
-        "a call whose job found its key gone is told once its start is released, and by no other release"
-      ]
-    ]
-  },
-  {
-    name: "the job of a hearNext hears no message held for it",
-    file: "src/testing/rehearse.ts",
-    from: "        hearHeld(call.key as Key, generation)\n",
-    to: "",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a call interrupted while the subscription waits leaves its message to the next one"
-      ]
-    ]
-  },
-  {
-    name: "a subscription hearNext started runs without the services of the call",
-    file: "src/testing/rehearse.ts",
-    from: "        ).pipe(Effect.provideContext(context))\n",
-    to: "        )\n",
-    killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "runs a command with the services provided around run, and a subscription with those around the hearNext that starts it"
-      ]
-    ]
-  },
-  {
     name: "a command run runs without the services of the call",
     file: "src/testing/stage.ts",
     from: "          Effect.provideContext(context),\n          Effect.andThen(Deferred.succeed(answer, Effect.void)),",
@@ -3591,7 +3213,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
-        "runs a command with the services provided around run, and a subscription with those around the hearNext that starts it"
+        "runs a command with the services provided around run"
       ]
     ]
   },
@@ -3601,8 +3223,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "Effect.suspend(() => engine.ended() ? refused() : decide())",
     to: "Effect.suspend(() => decide())",
     killedBy: [
-      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"],
-      ["src/testing/rehearse.test.ts", "a fiber the scenario did not join is offered nothing once it returned"]
+      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"]
     ]
   },
   {
@@ -3611,8 +3232,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "Effect.Effect<A, E, R> => submit(decide, cutting)",
     to: "Effect.Effect<A, E, R> => submit(decide, () => Effect.never)",
     killedBy: [
-      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"],
-      ["src/testing/rehearse.test.ts", "a fiber the scenario did not join is offered nothing once it returned"]
+      ["src/testing/contract.test.ts", "in rehearse, it reaches no update, and its call is interrupted"]
     ]
   },
   {
@@ -3622,10 +3242,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       "    return Arr.isReadonlyArrayNonEmpty(dies) ? Exit.failCause(Cause.fromReasons<never>(dies)) : Exit.interrupt()\n",
     to: "    return Exit.interrupt()\n",
     killedBy: [
-      [
-        "src/testing/rehearse.test.ts",
-        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
-      ],
       [
         "src/testing/rehearse.test.ts",
         "after a defect of the program, what the test asks for fails with it, and the state is still read"
@@ -3640,11 +3256,11 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
-        "a subscription that sends as the end tells a call that its job was not done is no defect"
+        "after a defect of the program, what the test asks for fails with it, and the state is still read"
       ],
       [
         "src/testing/rehearse.test.ts",
-        "a command that answers as the end tells a call that its job was not done is no defect"
+        "after a defect, send, run, runAll, hear and model fail with it, and state, pending, events and ignored stay readable"
       ]
     ]
   },
@@ -3656,31 +3272,23 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/contract.test.ts",
-        "rehearse ends too, as the run does, where the release of the key waits for that of a subscription whose key stays, and a model dies, the send that stops the key joined"
-      ],
-      [
-        "src/testing/rehearse.test.ts",
-        "a scenario that failed stops the fiber of effects at once, its job under way included"
+        "rehearse fails, as the run dies, in render, on a makeModel that throws on a later state"
       ],
       [
         "src/testing/contract.test.ts",
-        "a hearNext whose message's job waits behind one a release holds, detached, as the scenario fails: rehearse ends, and no fiber is left"
+        "rehearse applies the message whose model dies, as the run does, and what is asked after fails with the defect"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "a run whose command is under way, detached, as a defect: rehearse ends, and no fiber is left"
       ],
       [
         "src/testing/rehearse.test.ts",
-        "a defect cuts the job of a step applied before it, as the end of the run does: the calls that waited for it fail with the defect, and nothing is pending after"
-      ]
-    ]
-  },
-  {
-    name: "a call of a stage waits for a job asked for once the engine has ended",
-    file: "src/testing/stage.ts",
-    from: "    if (cut) cutIt()\n    else untold.add(cutIt)\n",
-    to: "    untold.add(cutIt)\n",
-    killedBy: [
+        "a rehearsal whose hear applies a message whose model throws fails with the defect"
+      ],
       [
-        "src/testing/contract.test.ts",
-        "rehearse ends too, as the run does, where the release of the key waits for that of a command under way, and a model dies, the send that stops the key joined"
+        "src/testing/rehearse.test.ts",
+        "a rehearsal whose run is answered by a message whose model throws fails with the defect"
       ]
     ]
   },
@@ -3690,10 +3298,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "        Effect.tap(() => Fiber.interrupt(running)),\n",
     to: "",
     killedBy: [
-      [
-        "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, on a defect of what a subscription releases when the scenario ends"
-      ],
       [
         "src/testing/contract.test.ts",
         "rehearse: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"

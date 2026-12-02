@@ -333,7 +333,7 @@ export type Fibers<Message, Command, R, K> =
 type ToolFibers<Message, Command, R, K> = Readonly<{
   /**
    * What the fiber of a start runs, inside its root and in the run's context, given what sends a message as that
-   * start: called by the job of its step, where the fiber is forked. A testing tool runs `startFiber` in it.
+   * start: called by the job of its step, where the fiber is forked. A testing tool runs nothing in it.
    */
   listening: (
     key: K,

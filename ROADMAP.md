@@ -47,67 +47,23 @@ The two designs weighed with them are in `docs/rejected.md` too: a child whose d
 child whose program is loaded as the run goes, parked.
 
 - That the waits of a call that the stage holds stay as many as the calls that wait (`untold` in
-  `src/testing/stage.ts`): no test fails if `tell` no longer removes a wait, nor if a `hearNext` that leaves untold no
-  longer tells its own, and each would hold one wait for each message of a long test. Shown by a test of the heap over
-  many messages and many `hearNext` interrupted, as `run.test.ts` does with `objectHeap`, with a mutation that drops
-  the removal. Found by the review of step 132 on 2 December 2026; the code removes each wait today.
+  `src/testing/stage.ts`): no test fails if `tell` no longer removes a wait, which would hold one wait for each message
+  of a long test. Shown by a test of the heap over many messages, as `run.test.ts` does with `objectHeap`, with a
+  mutation that drops the removal. Found by the review of step 132 on 2 December 2026; the code removes each wait
+  today.
+- That a message that `hear` gives and `update` rejects might fail the test, as one that `simulate` takes does, where
+  it is listed in `ignored` (`site/guide/testing-tools.md`, the table of what a tool does with a rejected message):
+  since step 135 every message of a subscription in a rehearsal is one the test gives. Shown by a test of a program of
+  the guide whose `hear` of a rejected message hides a mistake. Found by the review of step 135 on 2 December 2026.
 
 ## Next, in order
 
-Steps 135 and 136 come of a weighing that the owner asked for on 2 December 2026, of what the code could share, or
+Steps 136 and 137 come of a weighing that the owner asked for on 2 December 2026, of what the code could share, or
 drop for a promise given up, so that a bug is less likely. Of the four things it proposed, three are steps 135 to
 137, the last of them first rejected on a precedent and then taken on a spike, and one was rejected
-(`docs/rejected.md`, "A child alone kept as children by id of one id"). Steps 133 and 134 are what the readings for
-0.12.0 found and did not close. Once the five are done, 0.12.0 is released (`release`, from its point 2), with the
-leads weighed first, if any.
-
-### 135. `rehearse` runs no subscription: `hearNext` goes
-
-Opus 5.5, `high` (`change-engine`, `change-api`, `add-example`, `release`). Depends on nothing.
-
-Decided, on a design weighed by Fable 5.2 and with the owner's yes to the break: `hearNext` leaves `Rehearsal`, and a
-rehearsal runs no subscription. The fact that reopens "`rehearse`, owning what the test starts" (`docs/rejected.md`) is
-the hangs of steps 128 and 132, the second of which 0.10.0 and 0.11.0 hold: each was a wait that is there only
-because a rehearsal runs a subscription, which holds what a job waits to be released, and sends when it chooses, in
-the tool whose test decides when each message comes. It is also the one thing of the tool that is done two ways
-(`AGENTS.md`, value 3): three errors of a call are there only for it. What it did is done otherwise: `hear` says what
-a subscription sent, `drive` runs the subscriptions with the program, and a subscription alone is Effect's `Channel`,
-which a test runs with Effect.
-
-What is given up: a test that runs a subscription while it decides, call by call, when each of its messages is
-heard. No test of the guide's examples needs both at once: `stocktake`, the one example that calls `hearNext`, hears
-four messages in a row.
-
-- **Checked first, before anything is removed**: that without `hearNext` no job of `rehearse` or of `simulate` waits
-  for code of the program. A job waits only for its stops (`perform` in `engine.ts`), which then stop fibers that
-  have ended: this is read from the code, and not run yet. A test shows it; where a job still can wait, the report
-  says where, and the rows of `contract.test.ts` that reach it stay.
-- **`rehearse.ts`**: `hearNext` goes, with the asks of a start, `hearHeld`, `sends`, `listening`, `released`,
-  `openFor`, and the errors of a start heard both ways or ended. The fiber of a start runs nothing, as in `simulate`,
-  so the stage may give it to both. `SubscriptionServices` leaves `Rehearsal`.
-- **`hear`** applies its message at once, as the start of the one key that `select` matches in the current state. It
-  waits for no start to begin, since none runs: the sentences of its doc comment on a key that has just appeared and
-  on the end value go, and the test answers for what it says was heard.
-- **`ledger.ts`** is of the commands alone: `hearings`, `starting`, `stopped` and `asking` go, with their transitions
-  and the type parameters that served them.
-- **The doc comments of `Rehearsal` and `rehearse`** lose what they say of a release: a rehearsal holds nothing of a
-  subscription, so a call returns once the commands of its message are pending.
-- **The tests**: those of a `hearNext`, and the rows of the table of `contract.test.ts` where a job of a rehearsal is
-  held in a release or behind one, by what the first item found. The rows of the run and of `drive` stay.
-- **The engine's `released`, and the `Listened` of `stepped`**, have no reader left. Step 136 removes them, not this
-  one.
-- **The guide and the examples**: "Testing tools" (the rule "A subscription is heard one way", the advice on
-  `TestClock`), "Testing" and the skill say how a subscription is tested: `hear` for what the program does with a
-  message, the channel that `listen(key)` gives, run with Effect, for what it sends, and `drive` for both together.
-  `examples/stocktake` hears its four messages with `hear`, and tests the channel of its scanner on its own.
-- **In the same commit**: `docs/invariants.md`; the lint's exception for `nextAsk`; the mutations; the lead on
-  `untold` above, which names a `hearNext`; the entry of `docs/rejected.md`, which says that its question is moot;
-  and one breaking entry of the changelog, with its `Upgrade:`, in the place of the unreleased one on a `hearNext`
-  left waiting.
-
-Done when: `hearNext` is named only in the changelog, in `docs/rejected.md` and in the records; each test added that
-holds a check is seen to fail without it; and the checks of `change-engine` and of `change-api`, with
-`bun run comments` and `bun run mutations`, pass.
+(`docs/rejected.md`, "A child alone kept as children by id of one id"). Step 135, done, took a call out: a
+rehearsal runs no subscription. Steps 133 and 134 are what the readings for 0.12.0 found and did not close. Once the
+four are done, 0.12.0 is released (`release`, from its point 2), with the leads weighed first, if any.
 
 ### 136. What the engine tells a tool is what `send` returns
 
@@ -180,9 +136,9 @@ Done when: `waited` is gone, the four tests pass with no sleep, and the checks o
 
 ### 133. The test of what a defect stops in `rehearse`
 
-Opus 5.5, `high`. Depends on steps 135 and 136, which change the same tool.
+Opus 5.5, `high`. Depends on step 136, which changes the same tool.
 
-The reading of the promises found two parts of the comment of `Rehearsal` that no test holds. Step 135 takes the
+The reading of the promises found two parts of the comment of `Rehearsal` that no test holds. Step 135 took the
 second out with its sentence, a call that waits "for what its message stops to release", and the subscription of the
 first. What is left:
 

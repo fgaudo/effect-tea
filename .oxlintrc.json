@@ -36,7 +36,6 @@
           "regex": "(^|/)shell\\.ts$",
           "allowImportNames": [
             "makeDeaths",
-            "startFiber",
             "commandFiber",
             "stopping",
             "Deaths",
@@ -55,7 +54,7 @@
       "no-restricted-properties": ["error", {
         "object": "Deferred",
         "property": "await",
-        "message": "A call of a testing tool waits only on a `Wait` of the stage (testing/stage.ts), which the end cuts where nothing else has told it: before it has applied anything, raced with a death (what a `Wait` tells, `afterJobs`), and once it has applied its message, for its job or for the end (what `apply` and `dispatch` return)."
+        "message": "A call of a testing tool waits only on a `Wait` of the stage (testing/stage.ts), which the end cuts where nothing else has told it: once it has applied its message, for its job or for the end (what `apply` and `dispatch` return), and a `run` for its command, raced with a death."
       }]
     }
   }]
