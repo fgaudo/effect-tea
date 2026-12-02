@@ -40,16 +40,13 @@ on 28 November 2026. The one the reading found was weighed and rejected that day
 hunt of 28 November 2026 and of step 130 were weighed on 2 December 2026: two taken, each as the test that reaches it,
 and one rejected.
 
-Those below were found on 2 December 2026, by argument, weighing how a large program is composed and how a piece of it
-is kept from another's defect. The two designs weighed with them are in `docs/rejected.md`: a child whose defect its
-parent hears, rejected, and a child whose program is loaded as the run goes, parked. The first lead, what composition
-costs a large program, was weighed the same day on a program of twenty pages and rejected (`docs/rejected.md`, "A
-declaration of the composition of a large program").
+Two were found on 2 December 2026, by argument, weighing how a large program is composed and how a piece of it is kept
+from another's defect, and both were weighed and rejected the same day, each on a reader's program (`docs/rejected.md`,
+"A declaration of the composition of a large program" and "A page on a piece that outlives the defect of another").
+The two designs weighed with them are in `docs/rejected.md` too: a child whose defect its parent hears, rejected, and a
+child whose program is loaded as the run goes, parked.
 
-- **No page says how a piece outlives the defect of another.** Such a piece is a program of its own, with a run of its
-  own, as a second `Host`: the form exists, and no page shows it, nor how two runs talk. Would show it: a reader's
-  check (`guide-reader`) of a program in which a piece that the application could do without must not take the rest
-  down. If it holds, an "Advice" of "Running", or an example.
+None open.
 
 ## Next, in order
 

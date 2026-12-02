@@ -100,6 +100,11 @@ version.
      shown, under snabbdom, compiled and not run in a DOM (2026-12-02, package, children in fixed places and by id;
      no acceptance tests, as it was written for what composition costs a large program; 12 of 12 of its own tests
      passed at the first run; not kept).
+   - a garage's terminal: lines of text and no DOM, started from flags, an entry sensor whose feed ends and is listened
+     to anew by a key, and an advertising panel given as another team's program with a bug in its `update`, which must
+     fail alone, be reported once and start again by a key, in a program split into modules (2026-12-02, package; no
+     acceptance tests, as it was written for how a piece outlives the defect of another; 17 of 17 of its own tests
+     passed; the panel ran in a run of its own, started in a subscription; not kept).
 4. Make the project, from the repository's root, with the versions the repository is developed with:
 
    ```bash

@@ -869,6 +869,17 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   error are TypeScript's, and change with its version and with how the call is written, as a literal or a variable.
   The one error that did not say its fix is for the types to say (step 111), and an entry says where the old spelling
   still compiles (step 113). _Reopen if_ an upgrade is found to miss its entry where the error names what is wrong.
+- **A page on a piece that outlives the defect of another**, an "Advice" of "Running" or an example of a program run
+  beside another, which the lead "No page says how a piece outlives the defect of another" asked. Weighed on 2 December
+  2026: an agent wrote, from the package alone (`guide-reader`, package mode), a garage's terminal whose advertising
+  panel, a program of another team with a bug in its `update`, must fail alone. It took a run of its own for the panel,
+  from "Running" ("A defect anywhere in the program ends the run", "run the program again"), started it in a
+  subscription whose end is the panel's death, and passed its 17 tests at the first full run; the panel died and the
+  rest went on. It guessed two things no page says, that a dispatch does not throw what its `update` throws and that a
+  run may be started inside another's subscription, and guessed both right. No reader's program went wrong, so no
+  sentence is owed it (`AGENTS.md`, "What the library owes, and to whom"), and an example would teach a form for a need
+  that no user has shown. _Reopen if_ a user, or a reader's program, gets such a piece wrong: a child where a run of its
+  own was needed, or a run whose death goes unseen.
 
 ## Parked, not rejected
 
