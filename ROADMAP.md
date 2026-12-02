@@ -39,21 +39,9 @@ None.
 
 ## Next, in order
 
-### 138. Release 0.12.0
-
-Opus 5.5, `medium` (`release`, from its point 2). Depends on nothing.
-
-The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
-140 to 142": the next readings start from it, step 143 included, and are due before the release that follows 0.12.0
-where it breaks a promise. What they left was step 143, done since: a command of `rehearse` and of `simulate` runs in a
-fiber of its own, and the scenario in the fiber of whoever runs the tool.
-
-The leads are weighed then ("How a decision is taken and kept" in `AGENTS.md`): each is taken, as the test that
-reaches it, or goes to `docs/rejected.md`. The `CHANGELOG.md` section of 0.12.0 is then read whole against `release`,
-"The changelog entry".
-
-Done when: the leads are weighed; the checks of `release` point 2 pass; and the commit `release 0.12.0` is tagged
-`v0.12.0`, unpushed.
+None. The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over
+steps 140 to 142": the next readings start from it, step 143 included, and are due before the release that follows
+0.12.0 where it breaks a promise. 0.12.0 is prepared and tagged ("For the owner").
 
 ## For the owner
 
@@ -61,6 +49,10 @@ What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.
 owner does it.
 
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
+- **0.12.0** is tagged `v0.12.0`, on the commit `release 0.12.0` of 2 December 2026, and waits for the owner to push
+  the commit and the tag, and to publish the package. Its section has breaking entries, and no check of an upgrade
+  was run for it: the projects of the earlier readers' checks are on the owner's Windows machine, and no application
+  was given. One may be run before publishing (`guide-reader`, "A check of an upgrade").
 - **Issue fgaudo/effect-tea#1**, the job `unreleased` failing at Effect's `main`: answered by step 129, whose
   scheduler of the tests reads no loop of Effect's. It may be closed.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
