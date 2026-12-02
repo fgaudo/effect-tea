@@ -46,19 +46,13 @@ from another's defect, and both were weighed and rejected the same day, each on 
 The two designs weighed with them are in `docs/rejected.md` too: a child whose defect its parent hears, rejected, and a
 child whose program is loaded as the run goes, parked.
 
-- That a message that `hear` gives and `update` rejects might fail the test, as one that `simulate` takes does, where
-  it is listed in `ignored` (`site/guide/testing-tools.md`, the table of what a tool does with a rejected message):
-  since step 135 every message of a subscription in a rehearsal is one the test gives. Shown by a test of a program of
-  the guide whose `hear` of a rejected message hides a mistake. Found by the review of step 135 on 2 December 2026.
-- That "step" names two things in the guide: the glossary's step is what `update` returns for a message it accepts,
-  while "Guarantees" says "The step of a message is its `update`, then `onApplied` or `onIgnored`, then the listeners",
-  and `running.md` "in the step of each message" and "stops its step", the whole of applying a message, a rejected one
-  too. Shown by a reader of the guide who reads one sense where the other is meant (`guide-reader`). Found by the
-  reading of the promises of 2 December 2026.
-- That a cost grows with the messages sent in one step, or with the keys: `apply` takes its pending messages by
-  `pending.shift()` (`engine.ts`), and `Core.reconcile` builds its set of starts anew at each state that changes a key.
-  Shown by a test of the time or the heap of a step whose listener sends many messages, or of a state with many keys,
-  as `run.test.ts` does with `objectHeap`. Noticed, not checked, by the review of the premises of 2 December 2026.
+Three more were found on 2 December 2026, by the review of step 135, the reading of the promises and the review of the
+premises, and weighed the same day: the one on "step" taken in part, as a sentence of the glossary's row **Step**, and
+the rest rejected (`docs/rejected.md`, "A message that `hear` gives and `update` rejects failing the test", "A word of
+its own for all that the run does with one message" and "A queue of the messages of one call that costs no more to
+drain on V8").
+
+None open.
 
 ## Next, in order
 

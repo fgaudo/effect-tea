@@ -15,6 +15,20 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   state with a message that makes another. Reasoned, 21 November 2026, decided against in step 57: an export and a
   number that nothing gives, for the few who subscribe to the `App` themselves. "What is left to you" names the case.
   _Reopen if_ a user's bridge or application meets the loop and cannot tell why, or a check needs no number.
+- **A queue of the messages of one call that costs no more to drain on V8**, since `apply` takes its pending messages
+  by `pending.shift()` (`engine.ts`), and with it `Core.reconcile` building its set of starts at each state that
+  changes a key: a lead of the review of the premises of 2 December 2026. Measured the same day, on the engine, by a
+  script outside the repository. One listener of the `App` that sends N messages in one call costs, on Node 26, 7 ms
+  for 10,000, 975 ms for 50,000 and 4.4 s for 100,000, as V8 moves the array at each `shift`; on Bun it is linear (22
+  ms for 100,000), and a chain, each message sending one more, is linear on both. Only a listener of the `App`, on the
+  stack of the step, puts many messages in the queue at once: the bridges' listeners send none there (snabbdom queues
+  a microtask, React reads through `useSyncExternalStore`), and tens of thousands of sends in one call are a form no
+  page shows (`AGENTS.md`, "What the library owes, and to whom"). `Core.reconcile` costs as the listing of the keys
+  does (1,000 keys: 65 µs for a state that keeps them, 186 µs with one changed), which step 57 found needed
+  ([`left-points.md`](records/left-points.md), the last item). The test the lead proposed, of times, is the one
+  rejected under "The checks". _Reopen if_ a user's bridge or application meets it. The fix is then a head index that
+  resets as the queue drains: a bare index would keep every message of a long chain, against "What is done does not
+  pile up".
 - **Asking every `listen` to make its channel anew**, so that the library rests on no channel run twice. Reasoned, 24
   November 2026, in step 57: a rule nothing could check, where a value run again is how Effect's descriptions are
   written. The premise is listed instead ([`premises.md`](premises.md), "One channel runs afresh each time it is run").
@@ -766,6 +780,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   sections and 100 rows in each, a message to a row costs 2.6 µs of `update`, runs two `makeModel`s and 73 µs of
   `subscriptions`, where a list of 10,000 rows costs 440 µs (`bun run bench`). _Reopen if_ a user's program pays more
   than a line for each child at each level, or a tree of children costs more than its keys.
+- **A message that `hear` gives and `update` rejects failing the test**, as one that `send` gives does, and as a
+  subscription's message does in `simulate`, where the test sends it: a lead of the review of step 135. Reasoned, 2
+  December 2026. `hear` stands for a subscription, and a subscription's message that arrives while its key is still
+  listed, and no longer applies, is an order owed to a program of the guide: `rehearse` is the one tool that puts it
+  between commands. A wrong message given to `hear` exposes a test to its own bug only, and is listed in `ignored`
+  (value 2). The lead read step 135 as a change of `hear`, and there was none: `hear(select, message)` listed a
+  rejection in `ignored` in 0.11.0, with the same row of the table of "Testing tools", so no new fact asked for it,
+  and taking it would break a tested promise. _Reopen if_ a user's test passes on a `hear` that `update` rejected by
+  mistake.
 
 ## The bridges
 
@@ -935,6 +958,16 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   sentence is owed it (`AGENTS.md`, "What the library owes, and to whom"), and an example would teach a form for a need
   that no user has shown. _Reopen if_ a user, or a reader's program, gets such a piece wrong: a child where a run of its
   own was needed, or a run whose death goes unseen.
+- **A word of its own for all that the run does with one message**, since "step" names both what `update` returns for
+  a message it accepts (the glossary) and the whole of applying a message, a rejected one too ("Guarantees": "The step
+  of a message is its `update`, then `onApplied` or `onIgnored`, then the listeners"; "Running"): a lead of the
+  reading of the promises of 2 December 2026. Reasoned, the same day. Value 3 pulls both ways: one concept for each
+  word asks for a new word, one word for each concept refuses a second one for what a user sees as one step. Of the
+  ten or so sentences of the second sense, on five pages, the senses part only for a rejected message, and each such
+  sentence names `onIgnored` or the rejection, so no reader writes a program otherwise; a new word would cost those
+  sentences and a row of the glossary (value 7). The glossary's row **Step** says the second sense instead, as the row
+  **Rehearsal** says which `run` it is. _Reopen if_ a reader's program (`guide-reader`) goes wrong on which step is
+  meant.
 
 ## Parked, not rejected
 
