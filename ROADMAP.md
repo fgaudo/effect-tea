@@ -94,8 +94,22 @@ What the step answers, in this order. A "no" to the first or to the second ends 
    this piece feeds nothing that outlives it" is the candidate. A concept with no such rule is the wrong one. The
    rule is tried on a reader: an agent with the draft of the page alone chooses among the three answers for the
    branches of two or three programs (`guide-reader`), and its choices are read against the rule.
+   - A counterexample of the owner's, of 5 December 2026, which the candidate rule does not pass. A step left untaken
+     in a piece that its page waits for, or whose view covers the screen meanwhile, leaves the screen locked, where a
+     crash would not. So whether a program can go on rests on who waits for the piece and on what its view draws, and
+     the line sees neither: one file would take one answer in one application, and the other in another. `reject` and
+     `defect` are told apart by a cause, which the program knows alone. This answer would be told from `defect` by
+     what follows, which it does not.
 3. **Does the mark belong to the line, or to the piece?** A defect thrown in a child's `external` may show that its
    parent's state is wrong, not the child's.
+   - The counterexample points to whoever holds the piece, who knows what follows. There a step left untaken is not
+     enough either, since the state left as it was is what locks the screen: the piece starts again, and its parent
+     is told and stops waiting. That is the contained child of `docs/rejected.md`.
+   - A third place, not weighed yet, which the counterexample leaves standing: the step is taken, to a state that
+     its author writes and knows to be right, as the choreography ended with its event, and it carries the bug,
+     which the run gives to the option and the testing tools fail on. Its rule is the program's alone: is there a
+     state known to be right to go to? Where there is none, it is a `defect`. A program writes such a step today,
+     but for the report.
 4. **The name.** It says what follows, not what was found: a `defect` is an inconsistency too, so `inconsistency`,
    the placeholder of the report, tells the two apart by nothing. The option's name comes with it (`change-api`).
 5. **The rest of the form**: what the answer is where no step is under way (`init`, `makeModel`), which has no state
