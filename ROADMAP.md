@@ -39,9 +39,77 @@ None.
 
 ## Next, in order
 
-None. The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over
-steps 140 to 142": the next readings start from it, step 143 included, and are due before the release that follows
-0.12.0 where it breaks a promise. 0.12.0 is prepared and tagged ("For the owner").
+Step 144 comes of a report of the owner's, as the user of an application, of 4 and 5 December 2026. The readings over
+steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps 140 to 142": the
+next readings start from it, step 143 included, and are due before the release that follows 0.12.0 where it breaks a
+promise. 0.12.0 is prepared and tagged ("For the owner").
+
+### 144. Weigh a bug that a program can go on from
+
+Fable 5.2, `high`. Depends on nothing. It decides, and writes no code of `src/`: a form taken becomes step 145.
+
+**The owner asked that this be weighed with care.** The API has reached a stable base, and a concept added to it is a
+risk: a wrong one costs every user at every branch of an `update`, and a break to take it back. So "not taken" is a
+full result of this step, and the form is taken only where the step can say why no cheaper end holds.
+
+The report. An application has a child that is a short choreography: three phases that timers end, told by its page
+when to start, and whose event the page waits for. Its `update` throws `defect` on a timer's message outside its
+phase, and its `external` on a start while it is there. Both say a bug, and must: a `reject` would pass the tests, and
+tell a reader that the message may arrive. But a bug in an animation then ends the run of the whole application. A run
+of its own cannot hold the piece, since its page tells it, draws its model and waits for its event. That is the
+"Reopen if" of `docs/rejected.md`, "A child whose defect its parent hears".
+
+What the engine gives. A step is all or nothing: `applyOne` in `engine.ts` writes the state and its keys last, and a
+parent's children are in the composed state. So a step that a defect stops can be left untaken while the run goes on,
+with the state as it was and none of its commands started. Today the run dies by choice, not by need.
+
+The form that the weighing reached, to be judged and not yet decided: a third answer of the functions of a step,
+beside `reject` and `defect`, which throws as `defect` does and says "a bug, and the program can go on from this
+state".
+
+- The step is not taken, and the run goes on.
+- The run gives the bug to an option of `run`, which reports it. With no such option the run dies, as of a `defect`,
+  so that nothing fails in silence.
+- The testing tools fail on it as on a `defect`: they take no option of `run`.
+
+What was weighed on the way, and why it was left:
+
+- **`reject`, with an `onIgnored` that reports by `origin`.** It hides the bug from the tests and from the reader.
+- **An option of `run` alone, which decides for each defect that stopped a step, with the program unchanged.** The
+  application cannot tell the defects apart but by reading `on`, or the text of a reason. And one rule for all is
+  unsafe, since going on is worse than dying in three cases: the message lost was a fact, as the answer of a command,
+  so the state waits for ever, or the user repeats what was done; the bug shows that the state was wrong already, and
+  later steps write from it; and the message lost was to stop something. Whoever writes the assertion knows which.
+- **A child whose defects its parent's declaration contains.** The one form that holds a throw nobody foresaw, since
+  it drops the whole instance. It costs a declaration, a handler, and the fall of an instance with its fibers inside
+  a step. It stays rejected, unless question 3 finds that the mark belongs to the piece.
+- **A `try` around a user's own `update`.** Pure code cannot report: the piece would need a command for it.
+
+What the step answers, in this order. A "no" to the first or to the second ends it.
+
+1. **Is a third answer worth a concept?** Against it: the assertions of the report fire only on a bug of the page or
+   of the library, so the crash is a guess, and the concept is for ever (value 3). For it: where an assertion costs a
+   crash, a user writes `reject` and hides the bug (value 1). Adding nothing is an end of the step.
+2. **Is there a rule that a user applies at a branch, with no judgment of how much the piece matters?** "The state of
+   this piece feeds nothing that outlives it" is the candidate. A concept with no such rule is the wrong one. The
+   rule is tried on a reader: an agent with the draft of the page alone chooses among the three answers for the
+   branches of two or three programs (`guide-reader`), and its choices are read against the rule.
+3. **Does the mark belong to the line, or to the piece?** A defect thrown in a child's `external` may show that its
+   parent's state is wrong, not the child's.
+4. **The name.** It says what follows, not what was found: a `defect` is an inconsistency too, so `inconsistency`,
+   the placeholder of the report, tells the two apart by nothing. The option's name comes with it (`change-api`).
+5. **The rest of the form**: what the answer is where no step is under way (`init`, `makeModel`), which has no state
+   to go back to; what the option hears, and whether it only watches, as `onIgnored` does; a bug that comes again at
+   every message; and `onApplied`, which hears a step today before the keys of its state are read, so that it would
+   hear a step that `subscriptions` leaves untaken.
+6. **What it changes of what is promised**: "The run never recovers from a defect" ("Running"), "Nothing ends in
+   silence" ("Guarantees"), and "from a defect on, the run applies no message" (`docs/invariants.md`), each one
+   sentence at a time. And whether it is breaking: with no option given, a program of today behaves as it did.
+
+Done when: either `docs/rejected.md` has the entry of the form not taken, with the question it stopped at and what
+would reopen it, or this file has step 145, for Opus 5.5 at `high` (`change-api`, `change-engine`), with each answer
+above decided, the reader's choices in it, and a "Done when" of its own. A spike of the engine may be run, and is not
+kept.
 
 ## For the owner
 
