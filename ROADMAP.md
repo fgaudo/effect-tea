@@ -84,6 +84,12 @@ What was weighed on the way, and why it was left:
   it drops the whole instance. It costs a declaration, a handler, and the fall of an instance with its fibers inside
   a step. It stays rejected, unless question 3 finds that the mark belongs to the piece.
 - **A `try` around a user's own `update`.** Pure code cannot report: the piece would need a command for it.
+- **A defect given to `update` as a message of the root.** An application of the owner's had it before the library
+  was a package, and dropped it on 15 October 2026: its engine caught the defect of a command or of a subscription,
+  and the root's `update` logged it and kept the state. One handler for every defect knows neither the piece nor a
+  state to go to, so it can only stay where it is, as the option of `run` above. A throw that nobody foresaw went on
+  too, and no test failed. The third place of question 3 is of the same family, and differs by each of these: the
+  branch that finds the bug writes the state, a throw still ends the run, and the testing tools fail.
 
 What the step answers, in this order. A "no" to the first or to the second ends it.
 
