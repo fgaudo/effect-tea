@@ -52,6 +52,20 @@ Fable 5.2, `high`. Depends on nothing. It decides, and writes no code of `src/`:
 risk: a wrong one costs every user at every branch of an `update`, and a break to take it back. So "not taken" is a
 full result of this step, and the form is taken only where the step can say why no cheaper end holds.
 
+**The criterion of the weighing**, reached with the owner on 5 December 2026: the library owns a concept only where
+something of the library reads it. What it does not read is the application's, and the library gives it a mechanism
+at most.
+
+- `reject` passes. The composition makes a rejection itself, for a child or an instance that is gone, and passes a
+  child's on (`compose.ts`); `dispatchViolations`, and the tools that fail on a rejection, read it; and `onIgnored`
+  hears it apart from `onApplied`. For the run alone it is a step that keeps the state.
+- A throw that ends the run passes: the engine calls `update`, so it must say what a throw does. The function `defect`
+  is an expression for that throw, and nothing of the library reads an `InvariantDefect`.
+- Whether a message may arrive is a judgment of the program's logic, and how grave a bug is a policy of the
+  application. Neither is read by the library. The form below asks it for the second, and the counterexample of
+  question 2 is what that comes to. The third place of question 3 asks it for one mechanism, a report that a step
+  carries, and leaves the state to its author.
+
 The report. An application has a child that is a short choreography: three phases that timers end, told by its page
 when to start, and whose event the page waits for. Its `update` throws `defect` on a timer's message outside its
 phase, and its `external` on a start while it is there. Both say a bug, and must: a `reject` would pass the tests, and
