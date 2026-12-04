@@ -305,9 +305,61 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   a defect happens"): a parent that hears it and goes on hides it wherever its handler shows something else. Nor is
   the child the bound of the bug: what a child's `external` rules out rests on what its parent tells it, so the defect
   may be the parent's, whose state the run would keep. A failure that is no bug is a message already, since a command
-  cannot fail, and a piece that must outlive the bug of another is a program with a run of its own. _Reopen if_ a user
-  reports an application that a bug in a piece it could do without took down, where a run of its own could not hold
-  that piece.
+  cannot fail, and a piece that must outlive the bug of another is a program with a run of its own. Reopened by the
+  report of the entry below, whose piece its page tells, draws and waits for, so that no run of its own holds it, and
+  left again on 5 December 2026: the assertions of that report are branches that their author writes, and such a
+  branch takes a step, with the event that the parent waits for, so nothing need fall. What this form alone would hold
+  is a throw that nobody foresaw, which says nothing of what is wrong, and there the run that dies is right. _Reopen
+  if_ a user reports an application that a throw nobody foresaw took down, in a piece it could do without, where a
+  run of its own could not hold that piece.
+- **A third answer of a step, beside `reject` and `defect`, for a bug that a program can go on from.** Asked by the
+  owner, as the user of an application, on 4 and 5 December 2026: a child that is a short choreography, three phases
+  that timers end, told by its page when to start, and whose event the page waits for. Its `update` throws `defect`
+  on a timer's message outside its phase, and its `external` on a start while it plays. Both are right to say a bug,
+  since a `reject` would pass the tests and tell a reader that the message may arrive, and a bug in an animation then
+  ends the run of the whole application. Weighed in step 144 of the roadmap, by a criterion reached with the owner:
+  the library owns a concept only where something of the library reads it. A rejection is read by the composition,
+  which makes one itself, by the testing tools and by `onIgnored`, and the engine, which calls `update`, must say
+  what its throw does. How grave a bug is, is a policy of the application, which nothing of the library reads: the
+  library gives it a mechanism at most. Two forms, and neither taken:
+  - **An answer that throws, as `defect` does, and leaves its step untaken while the run goes on**, the bug given to
+    an option of `run`. Reasoned. The engine could do it, since a step is all or nothing (`applyOne` in `engine.ts`).
+    But a step left untaken in a piece that its page waits for, or whose view covers the screen, leaves the screen
+    locked, where a crash would not (the owner's counterexample). So whether the program can go on rests on who waits
+    for the piece and on what its view draws, which the branch does not see: one file would take one answer in one
+    application, and the other in another. `reject` and `defect` are told apart by a cause, which the program knows
+    alone, and this answer would be told from `defect` by what follows, which it does not.
+  - **A step that carries the bug**: taken, to a state that its author knows to be right, as the choreography ended with
+    its event, and with a report that the run gives to an option, and that the testing tools fail on. Spiked, on
+    `fd258a6`, not kept: a program writes it today, since a report is a command. The branch returns the state, the event
+    and a command that names the bug. The application gives the command's service, which the types ask for, where an
+    option left out would have to end the run. A service of the tests that dies fails `rehearse` with a `ProgramDefect`
+    in `'command'` whose `cause` is the bug, as "Testing tools" promises of `simulate` and `drive` too, and a test of
+    `update` reads the command. A throw still ends the run. A field of a step for it would be a second way to say what a
+    command says (value 3), one more list for `andThen`, the composition and each tool (value 5), and three promises
+    worded again ("Running", "Guarantees", `docs/invariants.md`). "Rejections and defects" teaches the form of today
+    instead, as an advice.
+  - **Tried on two readers**, on 5 December 2026: each, with the draft of the page and no code, wrote the branches of
+    three programs. Both wrote the command, its service and what it does in the tests from the page, and neither took
+    the step where a form keeps what its user typed, nor for a message that may arrive. For a timer's answer outside its
+    phase, in a choreography whose state is its phase alone, one took the step and one `defect`, and each called both
+    defensible. So where the step applies is a judgment, which an advice may leave to its reader, and an answer of the
+    API may not: it would have no rule that a user applies at a branch.
+  - Left on the way: an option of `run` alone that decides for each defect of a step, the program unchanged, since
+    an application cannot tell the defects apart but by `on` or the text of a reason, and going on is worse than
+    dying where the message lost was a fact, as a command's answer, where the bug shows that the state was wrong
+    already, and where the message lost was to stop something; a defect given to `update` as a message of the root,
+    which an application of the owner's had before the library was a package and dropped on 15 October 2026, since
+    one handler for every defect knows neither the piece nor a state to go to, and a throw that nobody foresaw went
+    on too, with no test failing; and `reject` with an `onIgnored` that reports by `origin`, which hides the bug from
+    the tests and from the reader.
+
+  A function that returns no step, as `makeModel`, `output` or `subscriptions`, can carry no command, and that is no
+  gap known: it is given the state alone, so its assertion says that a state cannot be. That state is the current one
+  already, made by an earlier step, so the branch knows no state that is right, and nothing it returns would change
+  it. Of the 24 `defect`s of the examples, one is of this kind (`examples/school/school.ts`). _Reopen if_ a user
+  reports a bug to go on from in such a function all the same, or an application whose report was lost because it
+  was a command: a run that ended before the command started.
 - **The jobs that waited offered before the fiber of effects is forked**, so that one fiber does every job, and the
   effects of the first state still start on the stack of whoever forks `run`. Spiked, 2 December 2026, on `e89b794`,
   not kept, beside the form that step 137 of the roadmap took, which forks first: `test` (1243) and `interleavings`

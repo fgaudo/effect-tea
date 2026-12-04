@@ -86,3 +86,22 @@ no `reject`, which would take back a step that the child has accepted.
 
 A completion promises something about the child's state, not about the parent's state. An event raised for a
 completion rules out a state of the parent only where the parent's own state promises it too.
+
+## Advice
+
+**A bug that the program can go on from is a step that reports it.** `defect` ends the run of the whole program. A
+branch that finds a bug may know a state that is right whatever the bug was, since it keeps nothing of the state in
+doubt: an animation at its end. It can then take a step to that state, with the event that its parent may be waiting
+for, and with a command that names the bug:
+
+```ts
+case "PhaseEnded":
+  return state.phase === message.phase
+    ? next(state)
+    : { state: ended, events: [{ _tag: "Ended" }], commands: [Command.Report({ bug: "A phase ended outside itself" })] }
+```
+
+`runCommand` gives the bug to a service, as any command (see [commands](./commands.md)). The application's service
+reports it. The service of the tests dies with it (`Effect.die`), so a test in which the bug happens fails, as with
+`defect`. This does not hold where the branch knows no such state, as most do: a form keeps what the user typed,
+and the bug may mean that its state was wrong before the message came. There, `defect` stays.

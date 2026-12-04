@@ -164,6 +164,10 @@ does not hold.
 - What "cannot arrive" rests on
 - An event keeps the timing of its cause
 
+### [Rejections and defects](../../site/guide/rejections-and-defects.md), "Advice"
+
+- A bug that the program can go on from is a step that reports it
+
 ### [Composition](../../site/guide/composition.md), "Rules"
 
 - When a child is there
