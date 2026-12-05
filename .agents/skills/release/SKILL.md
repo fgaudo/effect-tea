@@ -17,7 +17,8 @@ Before a commit, answer these in order:
 1. **Does a user who upgrades notice it?** What they call, what compiles, what the run, the testing tools and the
    bridges do, and what the guide now promises. Never an entry for tests, tooling, internals, the repository's documents
    (`AGENTS.md`, `docs/`, the skills, `ROADMAP.md`), the API reports, or a rewording with the same promises. Of the
-   documentation, only a new promise, a new page, or a section a user cites moving gets one.
+   documentation, only a new promise, a new page, a new section of "Advice", after which a user writes their program
+   otherwise, or a section a user cites moving gets one.
 2. **Did it exist in the last release?** Compare with its tag (`git show v<last>:src/index.ts`). A change of what the
    unreleased section added edits that entry, or needs none.
 3. **Does the section already cover it?** Read it whole first. A change to what an entry describes edits that entry,
