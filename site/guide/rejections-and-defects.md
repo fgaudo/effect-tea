@@ -73,7 +73,10 @@ older than the state.
   child told before it was handled: that handler may have told it first.
 
 Nothing else makes that promise. What the view draws never makes it, as the rules above say. An event never makes it
-either.
+either. Nor does what the outside promises, such as the order of a platform's callbacks: it holds while the
+platform's code is right, and one device may break it. So what a subscription passes on from the outside may come in
+any order while its key is listed. `update` takes it or rejects it, and a step that takes it may report it with a
+command.
 
 ### An event keeps the timing of its cause
 
