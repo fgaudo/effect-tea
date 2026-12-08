@@ -41,10 +41,10 @@ None.
 
 The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
 140 to 142": the next readings start from it, steps 143 and 144 included, and are due before the first release after
-0.12.0 that breaks a promise. Steps 146, 147 and 145 break none, and run in the order they are written in.
+0.12.0 that breaks a promise. Steps 147 and 145 break none, and run in the order they are written in.
 
-Steps 146 and 147 come from a user's report of 8 December 2026, of an application on Android written as
-"Subscriptions" teaches: "A back button listens while a page says it can go back", a key from a child's output.
+Step 147, and step 146 before it (done), come from a user's report of 8 December 2026, of an application on Android
+written as "Subscriptions" teaches: "A back button listens while a page says it can go back", a key from a child's output.
 Android asks at each press whether the app takes it, and wants the answer as the listener returns. The application's
 source answered by whether its subscription ran. The state is ahead of its effects ("Guarantees"), so on both sides of
 a change of the key the answer was of an older state:
@@ -59,46 +59,18 @@ The engine does what it promises, and stays as it is: the two changes of it that
 hook called in the step as a key comes and goes"). What answers such a source is the `App`, in the plain code that
 starts the program: `model()` reads the current state, `dispatch` applies its message before it returns, and a
 listener of `subscribe` is told of each new state in the call that made it. All three are promised already
-("Running", "Rules", and the doc comment of `App`). What the package ships teaches the other form in two places, which
-the two steps change: the example `react-native`, and "Subscriptions".
-
-### 146. The example `react-native` answers the back button from the `App`
-
-Opus 5.5, `medium`. Depends on nothing. [`add-example`](.agents/skills/add-example/SKILL.md), and
-[`release`](.agents/skills/release/SKILL.md) for the entry.
-
-Today `examples/react-native/notes.ts` lists the key `"back"` while a note is open, and `App.tsx` provides a
-`BackButton` whose listener of `hardwareBackPress` is there, and answers `true`, while that subscription runs. So the
-example has both sides of the report. `Host` starts `notes`, and `Host` gives no `App`.
-
-- **`notes` is started by the application**, with `start`, drawn with `Draw`, and its `run` is forked, as the doc
-  comment of `Draw` shows. `counter` and `form` stay under `Host`. No export and no prop is added: `Draw` is there
-  for a program that the application starts itself, and a way to the `App` through `Host` would be a second one.
-- **The model of `notes` says whether a press is taken**, as the message to send, there only while a note is open
-  ("Model": a view sends the messages that its model holds). The name is the step's, by the glossary.
-- **One listener of `hardwareBackPress` is there for as long as the application is**, in plain code over the `App`.
-  At each press it reads `app.model()`: with a message, it dispatches it and answers `true`; with none, it sends
-  nothing and answers `false`, and the platform leaves the app.
-- **`notes` has no key, no `listen` and no `BackButton`.** `BackPressed` stays a message of the parent's own, which
-  now comes by a dispatch. Whether a press while no note is open stays a `defect`, or becomes `reject`, is the step's
-  to decide by "Rejections and defects": the listener reads the model and dispatches in one call, so it never sends
-  from an older model.
-- **The tests hold the two sides**, in `views.test_jest.tsx`, with a back button of the test's that calls the
-  listener and reads its answer. In the same call as the dispatch that opens a note, with nothing awaited between, a
-  press is taken and applied. In the same call as the message that closes the note, a press is refused, and no
-  message is sent. They take the place of "Host listens to the back button while a note is open", and the test of the
-  program that reads `listening` reads the model instead.
-- The comments at the head of `notes.ts`, `note.ts` and `App.tsx`, and the row of the README, say what the example
-  now shows.
-- `CHANGELOG.md` opens `## 0.12.1 (unreleased)`. Whether this change of an example gets an entry, and under which
-  heading, is decided by `release`, "The changelog entry".
-
-Done when: `bun run typecheck`, `bun run lint`, `bun run test` and `bun run test:react-native` pass, and no file
-under `examples/` answers a listener of the platform's by whether a subscription runs.
+("Running", "Rules", and the doc comment of `App`). What the package ships taught the other form in two places: the
+example `react-native`, which step 146 changed, and "Subscriptions", which step 147 changes.
 
 ### 147. The guide: a source that asks for an answer is bound to the `App`
 
-Opus 5.5, `medium`. Depends on 146, whose code it shows. [`release`](.agents/skills/release/SKILL.md) for the entry.
+Opus 5.5, `medium`. Depends on 146 (done), whose code it shows. [`release`](.agents/skills/release/SKILL.md) for the entry.
+
+Step 146 left the code to show in `examples/react-native/App.tsx`, region `back`: `pressBack(app)`, the listener that
+reads `app.model()` and dispatches the message `back` that the model of `notes` holds while a note is open, and
+answers whether the press is taken; then `start(notes)`, the listener added to `BackHandler` once, and the run forked.
+`notes` rejects a press with no note open, as a message of the model may arrive in any state. The example tells no
+platform before an event, so the `app.subscribe` part of the advice has no code there to include.
 
 - **"Subscriptions", "Rules"**: the example under "A parent lists its own keys from its own state and its children's
   outputs" is no back button. It becomes a source that only sends, and wants no answer, with the same shape: a key
@@ -130,7 +102,7 @@ or of the skill shows a source that asks for an answer as a key of a subscriptio
 
 ### 145. Prepare 0.12.1, for the advice of "Rejections and defects" and of the back button
 
-Opus 5.5, `medium`. Depends on 146 and 147. [`release`](.agents/skills/release/SKILL.md).
+Opus 5.5, `medium`. Depends on 147. [`release`](.agents/skills/release/SKILL.md).
 
 0.12.0 is published, and the package ships the guide at its version. So the advice that step 144 added, "A bug that
 the program can go on from is a step that reports it" (commit `136061b`), and what steps 146 and 147 changed, reach a
@@ -138,7 +110,8 @@ user, and an agent that reads the documentation from the package, only with a re
 notices has changed since `v0.12.0`: the step checks that with `git log v0.12.0..`, and gives an entry to what it
 finds.
 
-- `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146. The step adds one entry under `Added` for
+- `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146, with no entry for the example
+  (`release`, "The changelog entry": an example is documentation, and adds no promise). The step adds one entry under `Added` for
   the advice of step 144, which names the page and the section. `release`, "The changelog entry", gives one to a new
   section of "Advice".
 - `package.json` says `0.12.1`.

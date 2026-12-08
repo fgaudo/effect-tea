@@ -1,5 +1,5 @@
-// The views of `views.tsx` under React Native's jest preset, drawn by the bridge to React, and alone, and the program
-// of `notes.ts`, which only this folder has: run by `bun run test:react-native` alone, which installs React Native in
+// The views of `views.tsx` under React Native's jest preset, drawn by the bridge to React, and alone, the program of
+// `notes.ts`, which only this folder has, and the listener of the back button of `App.tsx`: run by `bun run test:react-native` alone, which installs React Native in
 // a project of its own. Under jest, `TextInput` is a mock that draws a host element with the props the view wrote:
 // these tests check what React draws, and nothing of what a native view holds.
 import { InvariantDefect, reject, start } from "@fgaudo/effect-tea"
@@ -9,22 +9,14 @@ import { act, fireEvent, render, screen, userEvent } from "@testing-library/reac
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
-import * as Queue from "effect/Queue"
-import * as Stream from "effect/Stream"
 import { Component, type ReactNode, StrictMode } from "react"
 import { Text } from "react-native"
 import { counter, type Message as CounterMessage, type Model as CounterModel } from "../counter/counter.ts"
 import { Draft, form, type Message as FormMessage, type Model as FormModel } from "../form/form.ts"
 import { Storage, type StorageError } from "../form/storage.ts"
+import { pressBack } from "./App.tsx"
 import * as Note from "./note.ts"
-import {
-  BackButton,
-  type Message as NotesMessage,
-  type Model as NotesModel,
-  notes,
-  saved,
-  type State
-} from "./notes.ts"
+import { type Message as NotesMessage, type Model as NotesModel, notes, saved, type State } from "./notes.ts"
 import { counterView, formView, notesView } from "./views.tsx"
 
 const count = () => screen.getByTestId("count").props.children
@@ -127,19 +119,22 @@ test("Host throws a run that dies to the nearest error boundary", async () => {
 })
 
 // What no render can throw any more is reported as React reports an error itself. React Native has no `reportError` and
-// no `ErrorEvent`, and there the report reaches the console. Under jest the process is Node's, whose
-// `uncaughtException` the report would take first, and which no listener of jest's hears: the test takes its `emit`
-// away.
+// no `ErrorEvent`, and there the report reaches the console. Under jest the process is Node's, and its global is the
+// preset's `window`: Node's `ErrorEvent` and the `uncaughtException` of its process, which the report would take first
+// and no listener of jest's hears. The test takes both away.
 test("Host reports to the console what its run dies of once it has unmounted, where nothing else hears it", async () => {
   const released = new Error("A release that cannot complete")
-  const process = (globalThis as Record<string, unknown>)["process"] as { emit?: unknown }
+  const global = globalThis as Record<string, unknown>
+  const process = global["process"] as { emit?: unknown }
   const emit = process.emit
+  const errorEvent = Object.getOwnPropertyDescriptor(global, "ErrorEvent")
   let logged = () => {}
   const reported = new Promise<void>((resolve) => {
     logged = resolve
   })
   const errors = jest.spyOn(console, "error").mockImplementation(() => logged())
   Object.assign(process, { emit: undefined })
+  delete global["ErrorEvent"]
   try {
     const fork: Fork<never> = (run) => Effect.runFork(run.pipe(Effect.ensuring(Effect.die(released))))
     const { unmount } = await render(<Host program={counter} view={counterView} fork={fork} />)
@@ -149,6 +144,7 @@ test("Host reports to the console what its run dies of once it has unmounted, wh
     expect(errors.mock.calls).toEqual([[released]])
   } finally {
     Object.assign(process, { emit })
+    if (errorEvent !== undefined) Object.defineProperty(global, "ErrorEvent", errorEvent)
     errors.mockRestore()
   }
 })
@@ -252,18 +248,16 @@ describe("notes", () => {
     )
   })
 
-  test("the device's back button is listened to only while a note is open", () => {
-    expect([notes.subscriptions(list), notes.subscriptions(reading), notes.subscriptions(editing)]).toEqual([
-      [],
-      ["back"],
-      ["back"]
-    ])
+  test("the model holds a press of back only while a note is open", () => {
+    expect([list, reading, editing].map((state) => "back" in notes.makeModel(state))).toEqual([false, true, true])
   })
 
-  // The key of the button is listed only while a note is open, and the run drops what the button sent once it is not.
+  test("rejects a press of back while no note is open", () => {
+    expect(notes.update(backPressed)(list)).toBe(reject)
+  })
+
   // A page is there only while a note is open, and only a page saves.
-  test("dies on a press of back, and on a save, while no note is open", () => {
-    expect(() => notes.update(backPressed)(list)).toThrow(InvariantDefect)
+  test("dies on a save while no note is open", () => {
     expect(() => saved({ _tag: "Saved", text: "Oat milk" })(list.own)).toThrow(InvariantDefect)
   })
 
@@ -309,7 +303,7 @@ describe("notes", () => {
     })
   })
 
-  // What the model holds, in the order the test acts: the header's Close, then the page's controls, what is typed
+  // What the view sends, in the order the test acts: the header's Close, then the page's controls, what is typed
   // filled with the text given, each naming the page's instance; or the list's notes.
   const notesMessagesOf = (model: NotesModel, text: string): ReadonlyArray<NotesMessage> => {
     if (model._tag === "List") return model.notes.map(({ open }) => open)
@@ -339,8 +333,7 @@ describe("notes", () => {
       {
         NoteOpened: [opened(0), opened(1), opened(2), opened(3)],
         CloseClicked: [{ _tag: "CloseClicked" }],
-        // Only the device's button sends it, through the subscription.
-        BackPressed: [],
+        BackPressed: [backPressed],
         Note: model._tag === "Note"
           ? noteClicks.map((message) => ({ _tag: "Note", instance: model.instance, message }))
           : []
@@ -356,8 +349,11 @@ describe("notes", () => {
     const model = notes.makeModel(state)
     expect(dispatchViolations(notes.update, {
       state,
-      held: notesMessagesOf(model, "Oat milk"),
-      candidates: userMessages(model)
+      // What the view sends, and the press of back, which `pressBack` sends from the model.
+      held: [...notesMessagesOf(model, "Oat milk"), ...(model._tag === "Note" ? [model.back] : [])],
+      candidates: userMessages(model),
+      // Each press is sent from the model of the state current at the press: a second one steps back again.
+      repeatable: (message) => message._tag === "BackPressed"
     })).toEqual([])
   })
 
@@ -371,40 +367,51 @@ describe("notes", () => {
     expect(await sentBy(notesView, model, actOnEach("Oat milk"))).toEqual(notesMessagesOf(model, "Oat milk"))
   })
 
-  // A back button of the test's: a press reaches what listens to it, as `BackHandler` would.
+  // A back button of the test's, over a run that the test starts: a press calls the listener, as `BackHandler` would,
+  // and gives its answer, whether the press is taken. What the run applies and ignores is recorded.
   const backButton = () => {
-    const listeners = new Set<() => void>()
-    const service = BackButton.of({
-      presses: Stream.callback<void>((queue) => {
-        const listener = () => {
-          Queue.offerUnsafe(queue, undefined)
-        }
-        return Effect.acquireRelease(
-          Effect.sync(() => listeners.add(listener)),
-          () => Effect.sync(() => listeners.delete(listener))
-        )
-      })
+    const applied: Array<NotesMessage> = []
+    const ignored: Array<NotesMessage> = []
+    const { app, run } = start(notes, {
+      onApplied: ({ message }) => void applied.push(message),
+      onIgnored: ({ message }) => void ignored.push(message)
     })
-    const fork: Fork<BackButton> = (run) => Effect.runFork(Effect.provideService(run, BackButton, service))
-    const press = () => act(async () => listeners.forEach((listener) => listener()))
-    return { fork, listening: () => listeners.size, press }
+    const fiber = Effect.runFork(run)
+    return { app, applied, ignored, press: pressBack(app), stop: () => Effect.runPromise(Fiber.interrupt(fiber)) }
   }
 
-  test("Host listens to the back button while a note is open, and a press cancels its edit, then closes it", async () => {
+  test("a press of back cancels an edit, then closes the page, and is refused on the list", async () => {
     const button = backButton()
-    await render(<Host program={notes} view={notesView} fork={button.fork} />)
-    await act(async () => {})
-    expect(button.listening()).toBe(0)
+    await render(<Draw app={button.app} view={notesView} />)
+    expect(await act(async () => button.press())).toBe(false)
     await fireEvent.press(screen.getByText("Milk"))
-    await act(async () => {})
-    expect(button.listening()).toBe(1)
     await fireEvent.press(screen.getByText("Edit"))
     await fireEvent.changeText(screen.getByTestId("draft"), "Oat milk")
-    await button.press()
+    expect(await act(async () => button.press())).toBe(true)
     expect(screen.getByTestId("note").props.children).toBe("Milk")
-    await button.press()
+    expect(await act(async () => button.press())).toBe(true)
     expect(screen.getByText("Call the plumber")).toBeTruthy()
-    expect(button.listening()).toBe(0)
+    expect(await act(async () => button.press())).toBe(false)
+    await button.stop()
+  })
+
+  // The two sides of a press as the state changes: the answer is of the state current at the press, in the call that
+  // changed it, with nothing awaited between.
+  test("a press in the call that opens a note is taken and applied", async () => {
+    const button = backButton()
+    button.app.dispatch(opened(0))
+    expect(button.press()).toBe(true)
+    expect([button.applied, button.ignored]).toEqual([[opened(0), backPressed], []])
+    await button.stop()
+  })
+
+  test("a press in the call that closes the note is refused, and sends nothing", async () => {
+    const button = backButton()
+    button.app.dispatch(opened(0))
+    button.app.dispatch({ _tag: "CloseClicked" })
+    expect(button.press()).toBe(false)
+    expect([button.applied, button.ignored]).toEqual([[opened(0), { _tag: "CloseClicked" }], []])
+    await button.stop()
   })
 
   test("Host rejects what the page drawn for an earlier visit sends", async () => {
@@ -413,7 +420,6 @@ describe("notes", () => {
       <Host
         program={notes}
         view={notesView}
-        fork={backButton().fork}
         options={{ onIgnored: ({ message }) => void ignored.push(message) }}
       />
     )

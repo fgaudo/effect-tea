@@ -1,12 +1,14 @@
-import { type Fork, Host } from "@fgaudo/effect-tea/react"
+// The application: `counter` and `form` are started by their `Host`, and `notes` by the application itself, which
+// answers the device's back button from its `App`.
+import { type App as Handle, start } from "@fgaudo/effect-tea"
+import { Draw, type Fork, Host } from "@fgaudo/effect-tea/react"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Queue from "effect/Queue"
-import * as Stream from "effect/Stream"
 import { BackHandler } from "react-native"
 import { counter } from "../counter/counter.ts"
 import { form } from "../form/form.ts"
 import { Storage, StorageError } from "../form/storage.ts"
-import { BackButton, notes } from "./notes.ts"
+import { type Message as NotesMessage, type Model as NotesModel, notes } from "./notes.ts"
 import { counterView, formView, notesView } from "./views.tsx"
 
 // A slow storage that refuses "error", to show a failure.
@@ -19,29 +21,36 @@ const storage = Storage.of({
 
 const fork: Fork<Storage> = (run) => Effect.runFork(Effect.provideService(run, Storage, storage))
 
-// The device's back button: a press is taken while the program listens, and goes to the system otherwise.
-const backButton = BackButton.of({
-  presses: Stream.callback<void>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() =>
-        BackHandler.addEventListener("hardwareBackPress", () => {
-          Queue.offerUnsafe(queue, undefined)
-          return true
-        })
-      ),
-      (listener) => Effect.sync(() => listener.remove())
-    )
+// #region back
+/**
+ * What a press of the device's back button does, as the platform asks at the press whether the app takes it: the
+ * message of the model of the current state is applied, and the press is taken; with none, it goes to the platform,
+ * which leaves the app.
+ */
+export const pressBack = (app: Handle<NotesModel, NotesMessage>) => (): boolean => {
+  const model = app.model()
+  if (model._tag === "List") return false
+  app.dispatch(model.back)
+  return true
+}
+
+const { app: notesApp, run: notesRun } = start(notes)
+// One listener for as long as the application is.
+BackHandler.addEventListener("hardwareBackPress", pressBack(notesApp))
+Effect.runFork(
+  notesRun.pipe(
+    // The failure of a program that dies is reported; an interruption is no crash.
+    Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
   )
-})
+)
+// #endregion back
 
-const forkNotes: Fork<BackButton> = (run) => Effect.runFork(Effect.provideService(run, BackButton, backButton))
-
-// The application: each program is started by its `Host`, and runs while it is mounted. A run that dies is thrown to
-// the nearest error boundary, and with none React Native's handler of an error that nothing caught.
+// Each `Host` runs its program while it is mounted. A run that dies is thrown to the nearest error boundary, and with
+// none React Native's handler of an error that nothing caught.
 export const App = () => (
   <>
     <Host program={counter} view={counterView} />
     <Host program={form} view={formView} fork={fork} />
-    <Host program={notes} view={notesView} fork={forkNotes} />
+    <Draw app={notesApp} view={notesView} />
   </>
 )

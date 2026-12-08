@@ -47,8 +47,9 @@ bridges' tests in a DOM register one (happy-dom), and they run in Chromium, Fire
 (`bun run test:browsers`).
 
 [`examples/react-native`](../../../examples/react-native) draws `counter` and `form` on React Native, and `notes.ts`,
-a parent of its own whose page comes and goes, with the device's back button: `views.tsx`, an `App.tsx` that draws the
-three with `Host`, and `views.test_jest.tsx`, their tests under React Native's jest preset.
+a parent of its own whose page comes and goes, with the device's back button: `views.tsx`, an `App.tsx` that draws
+`counter` and `form` with `Host`, and starts `notes` itself, answering the back button from its `App`, and
+`views.test_jest.tsx`, their tests under React Native's jest preset.
 `bun run test:react-native` (`tools/react-native/check.ts`) copies the folder, and those of `counter` and `form`, from
 the packed package into a project of its own with React Native, where it typechecks them, bundles the application with
 Metro and Hermes, and runs the tests. `tsc -p examples` and oxlint leave the folder out, each by one glob, and

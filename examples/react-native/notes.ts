@@ -1,33 +1,13 @@
 // A list of notes, and a page over it that shows one. The page is a child declared with `childWhen`, started again at
 // each visit. A press of the device's back button cancels the page's edit, or closes the page: the parent reads which
-// from the page's output, and listens to the button only while the page is there to take the press. The header closes
-// the page only where it shows no edit.
-import {
-  childWhen,
-  defect,
-  type MessageOf,
-  type ModelOf,
-  program,
-  reject,
-  type StateOf,
-  type Subscription
-} from "@fgaudo/effect-tea"
+// from the page's output. The model holds the message of a press while the page is there to take it, and `App.tsx`
+// reads it there at each press, so that the press is taken by the state current as the platform asks. The header
+// closes the page only where it shows no edit.
+import { childWhen, defect, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
-import * as Channel from "effect/Channel"
-import * as Context from "effect/Context"
 import * as Data from "effect/Data"
-import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
-import * as Stream from "effect/Stream"
 import * as Note from "./note.ts"
-
-/**
- * The device's back button, as the program knows it: each press, while the stream is pulled, is taken, and goes no
- * further. `App.tsx` provides it with React Native's `BackHandler`, and the tests with presses of their own.
- */
-export class BackButton extends Context.Service<BackButton, { readonly presses: Stream.Stream<void> }>()(
-  "examples/react-native/BackButton"
-) {}
 
 /** The parent's own state: the notes, and the one open, by its place in the list. */
 export type Own = Readonly<{ notes: ReadonlyArray<string>; open: Opt.Option<number> }>
@@ -40,15 +20,6 @@ type OwnMessage = Data.TaggedEnum<{
 
 // Not exported, so that no view calls its constructors, as the guide's "Model" says.
 const OwnMessage = Data.taggedEnum<OwnMessage>()
-
-const backPressed: Subscription<OwnMessage, BackButton> = Channel.unwrap(
-  Effect.map(Effect.service(BackButton), (button) =>
-    Stream.toChannel(button.presses).pipe(
-      Channel.flattenArray,
-      Channel.map(() => OwnMessage.BackPressed()),
-      Channel.concatWith(() => Channel.die(new Error("The back button stopped")))
-    ))
-)
 
 // Whether the page closes, at a tap on the header or at a press of back: where it shows no edit. Where it shows one,
 // back cancels the edit, and the header shows no Close.
@@ -64,7 +35,7 @@ export const saved = (event: Note.Event) => (state: Own) =>
     onSome: (notes) => ({ state: { notes, open: Opt.none<number>() } })
   })
 
-export const notes = program<{ state: Own; message: OwnMessage; key: "back" }>().withChildren({
+export const notes = program<{ state: Own; message: OwnMessage }>().withChildren({
   // There while a note is open, and started from its text: a note opened again starts again.
   Note: childWhen(Note.note, {
     there: (state) => Opt.flatMap(state.open, (index) => Opt.map(Arr.get(state.notes, index), (text) => ({ text })))
@@ -83,11 +54,11 @@ export const notes = program<{ state: Own; message: OwnMessage; key: "back" }>()
       // A tap on the header drawn before an edit began, or before the page closed, changes nothing.
       case "CloseClicked":
         return Opt.exists(children.Note.output(), closes) ? { state: { ...state, open: Opt.none() } } : reject
-      // A press arrives only while the page is there: the key is listed only then, and the run drops what the
-      // button sent once it is not.
+      // A press is sent from the model, which holds it only while the page is there. A message of the model may
+      // arrive in any state, as "Rejections and defects" says, and one with no page is rejected.
       case "BackPressed":
         return Opt.match(children.Note.output(), {
-          onNone: () => defect("A press of back while no note was open"),
+          onNone: () => reject,
           onSome: (page) =>
             closes(page)
               ? { state: { ...state, open: Opt.none() } }
@@ -96,8 +67,6 @@ export const notes = program<{ state: Own; message: OwnMessage; key: "back" }>()
     }
   },
   onEvent: { Note: saved },
-  subscriptions: (_, children) => Opt.isSome(children.Note.output()) ? ["back"] : [],
-  listen: () => backPressed,
   // The page is read once, with the number of its instance, which its view's dispatch and key are given.
   makeModel: (state, children) =>
     Opt.match(Opt.all({ instance: children.Note.instance(), model: children.Note(), output: children.Note.output() }), {
@@ -109,7 +78,8 @@ export const notes = program<{ state: Own; message: OwnMessage; key: "back" }>()
         _tag: "Note" as const,
         instance,
         model,
-        close: closes(output) ? Opt.some(OwnMessage.CloseClicked()) : Opt.none()
+        close: closes(output) ? Opt.some(OwnMessage.CloseClicked()) : Opt.none(),
+        back: OwnMessage.BackPressed()
       })
     })
 })
