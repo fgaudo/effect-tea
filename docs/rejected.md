@@ -380,6 +380,21 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   and `Kept`, which is exported, would say `HashMap<undefined, Instance>` where an `Option` says that the child is
   there or not (`AGENTS.md`, value 2: a type holds only what can be given). _Reopen if_ a bug is found in one body
   that the other does not have.
+- **A subscription's source told whether its key is current**, as an `isActive()` given to `listen`. Reasoned,
+  8 December 2026, from a user's report of an application on Android. The platform asks at each press of the back
+  button whether the app takes it, and wants the answer as its listener returns. The application listed a key while
+  something took a press, as "Subscriptions" showed, and its source answered by whether its subscription ran. The
+  state is ahead of its effects, so the answer was of an older state on both sides of a change of the key: a press
+  taken and dropped once the key was gone, and a press refused, which left the app, once the key was there. The
+  reading closes the first side only. On the second nothing listens yet, so the press would need a way in that is no
+  subscription's, or a buffer. The `App` answers both, for the plain code that starts the program: `model()` reads
+  the current state, and `dispatch` applies its message before it returns. _Reopen if_ a source must answer by the
+  state where no code can hold the `App`.
+- **A hook called in the step as a key comes and goes**, so that a source of the platform's is held and released in
+  the call that changed the state. Reasoned, 8 December 2026, from the same report: a second kind of subscription,
+  whose code acts inside a step, for what a listener of the `App` does already, told of each new state in the call
+  that made it (`AGENTS.md`, value 3: a thing is done one way). _Reopen if_ a listener of the `App` cannot do what
+  the hook would.
 
 ## The API
 
