@@ -155,6 +155,7 @@ does not hold.
 ### [Subscriptions](../../site/guide/subscriptions.md), "Advice"
 
 - Split in three a connection that stays open while a value it uses changes
+- Bind to the `App` a source that asks for an answer as it calls
 
 ### [Rejections and defects](../../site/guide/rejections-and-defects.md), "Rules"
 

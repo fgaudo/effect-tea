@@ -5,6 +5,11 @@ version, and everything else, features included, the patch version.
 
 ## 0.12.1 (unreleased)
 
+### Added
+
+- The guide's "Subscriptions", "Advice": bind to the `App` a source that asks for an answer as it calls, such as
+  Android's back button.
+
 ### Fixed
 
 - `Host`, of `./react`, reports what its run dies of once it has unmounted where `window` is a global with an

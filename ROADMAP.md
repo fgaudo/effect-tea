@@ -41,76 +41,20 @@ None.
 
 The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
 140 to 142": the next readings start from it, steps 143 and 144 included, and are due before the first release after
-0.12.0 that breaks a promise. Steps 147 and 145 break none, and run in the order they are written in.
+0.12.0 that breaks a promise. Step 145 breaks none.
 
-Step 147, and step 146 before it (done), come from a user's report of 8 December 2026, of an application on Android
-written as "Subscriptions" teaches: "A back button listens while a page says it can go back", a key from a child's
-output. Android asks at each press whether the app takes it, and wants the answer as the listener returns. The
-application's source answered by whether its subscription ran. The state is ahead of its effects ("Guarantees"), so on
-both sides of a change of the key the answer was of an older state:
-
-- **The key is gone, and its subscription is not stopped yet.** The source takes the press, and the run drops its
-  message, as promised. The press does nothing, where the user meant to leave the app.
-- **The key is there, and its subscription has not started yet.** The source refuses the press, and the platform
-  leaves the app, where the user meant to close a page.
-
-The engine does what it promises, and stays as it is: the two changes of it that the report proposed are in
-`docs/rejected.md`, "The engine and its guarantees" ("A subscription's source told whether its key is current", "A
-hook called in the step as a key comes and goes"). What answers such a source is the `App`, in the plain code that
-starts the program: `model()` reads the current state, `dispatch` applies its message before it returns, and a
-listener of `subscribe` is told of each new state in the call that made it. All three are promised already
-("Running", "Rules", and the doc comment of `App`). What the package ships taught the other form in two places: the
-example `react-native`, which step 146 changed, and "Subscriptions", which step 147 changes.
-
-### 147. The guide: a source that asks for an answer is bound to the `App`
-
-Opus 5.5, `medium`. Depends on 146 (done), whose code it shows. [`release`](.agents/skills/release/SKILL.md) for the
-entry.
-
-Step 146 left the code to show in `examples/react-native/App.tsx`, region `back`: `pressBack(app)`, the listener that
-reads `app.model()` and dispatches the message `back` that the model of `notes` holds while a note is open, and answers
-whether the press is taken; then `start(notes)`, the listener added to `BackHandler` once and removed as the run ends,
-so that a program that died takes no press, and the run forked. The component is `Root`, so that `App` names only the
-library's type. `notes` rejects a press with no note open, as a message of the model may arrive in any state. The
-example tells no platform before an event, so the `app.subscribe` part of the advice has no code there to include.
-
-- **"Subscriptions", "Rules"**: the example under "A parent lists its own keys from its own state and its children's
-  outputs" is no back button. It becomes a source that only sends, and wants no answer, with the same shape: a key
-  listed while a child's output says so.
-- **A new piece of "Advice"**, by the test of a sentence in `AGENTS.md`: a user who has read it writes their program
-  otherwise. It stands in "Subscriptions", "Advice", where a user decides whether a source is a subscription, unless
-  the step finds that "Running", "Advice" serves that user better, and says why in its commit. It says:
-  - a source that asks for an answer by the state as it calls, such as Android's back button, is bound to the `App`
-    by the code that starts the program, and is no subscription;
-  - why: a subscription starts and stops after the state that lists or drops its key, so its answer would be of an
-    older state, and here a moment late is a press lost, or the app left;
-  - how: the answer is read from `app.model()`, the message is sent with `app.dispatch`, and where the platform must
-    be told before the event, a listener of `app.subscribe` tells it at each new state. The code is that of step 146,
-    included from `examples/react-native/App.tsx` with a region, as "Running" includes `examples/list/main.ts`;
-  - where it does not hold: a source that only sends is a subscription, since nothing reads the moment its
-    subscription starts; and a program under `Host` is given no `App`, so such a program is started with `start`.
-  - It adds no promise: each of the three is promised by "Running", "Rules", and the advice links there.
-- **"Events and external messages", "An example"**, and "Structuring a program" ("Keep in the parent what spans the
-  children, such as a menu or the back button"), are read again beside the advice. They say what a press does and
-  where it is handled, not what listens to it, and stay unless a sentence now reads false.
-- `skills/effect-tea/SKILL.md` indexes the new advice under its page.
-- `CHANGELOG.md` has an entry under `Added` for the advice, which names the page and the section (`release`, "The
-  changelog entry": a new section of "Advice").
-- The ceiling of words of the page (`tools/comments.ts`, "Subscriptions" is at 928 of 950): the step cuts a sentence,
-  or raises the ceiling and says why in its commit.
-
-Done when: `bun run comments`, `bun run typecheck` and `bun run lint` pass, and no page of the guide, of the tutorial
-or of the skill shows a source that asks for an answer as a key of a subscription.
+Steps 146 and 147 (done) answered a user's report of 8 December 2026: a source that asks for an answer, as Android's
+back button, is bound to the `App`, and is no subscription. Step 145 releases what they changed.
 
 ### 145. Prepare 0.12.1, for the advice of "Rejections and defects" and of the back button
 
-Opus 5.5, `medium`. Depends on 147. [`release`](.agents/skills/release/SKILL.md).
+Opus 5.5, `medium`. Depends on 147 (done). [`release`](.agents/skills/release/SKILL.md).
 
 0.12.0 is published, and the package ships the guide at its version. So the advice that step 144 added, "A bug that the
 program can go on from is a step that reports it" (commit `136061b`), and what steps 146 and 147 changed, reach a user,
 and an agent that reads the documentation from the package, only with a release. Nothing else that a user notices has
-changed since `v0.12.0` but the fix of step 146: the step checks that with `git log v0.12.0..`, and gives an entry to
-what it finds.
+changed since `v0.12.0` but the fix of step 146 and the advice of step 147, which has its entry under `Added`: the step
+checks that with `git log v0.12.0..`, and gives an entry to what it finds.
 
 - `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146: an entry under `Fixed` for a report of
   `Host` that was lost on Node 26, and none for the example, which adds no promise. The step adds one entry under

@@ -56,10 +56,10 @@ listen: ({ dt }) => steps(dt),
 A new value of the key starts the subscription anew.
 
 **A parent lists its own keys from its own state and its children's outputs**, those of the children of that state
-(see [outputs](./events-and-external-messages.md#outputs)). A back button listens while a page says it can go back:
+(see [outputs](./events-and-external-messages.md#outputs)). A clock ticks while a page says it shows the time:
 
 ```ts
-subscriptions: (state, children) => (children.Page.output().canGoBack ? ['back'] : []),
+subscriptions: (state, children) => (children.Page.output().showsTime ? ['clock'] : []),
 ```
 
 **A subscription never ends in silence.** Either it never ends, as a clock, or it ends with **one last message**, its
@@ -73,33 +73,47 @@ whose answer must arrive even if the state has moved on (see [commands](./comman
 
 ## Advice
 
-- **Split in three a connection that stays open while a value it uses changes**, such as a feed whose filter the user
-  picks. A filter in the key would start the subscription anew at each change, and open the connection again.
-  - The connection is a **service**: a layer provided to `run` opens it when the run starts, and closes it when the
-    run ends.
-  - A **subscription**, under a key that stays the same, listens to what the service receives.
-  - A **command** sends the service the new value, when `update` decides that the value changed.
+**Split in three a connection that stays open while a value it uses changes**, such as a feed whose filter the user
+picks. A filter in the key would start the subscription anew at each change, and open the connection again.
 
-  ```ts
-  // The service: one connection for the whole run.
-  class Feed extends Context.Service<Feed, {
-    readonly items: Channel.Channel<Item, never, never>
-    readonly filter: (filter: string) => Effect.Effect<void>
-  }>()('Feed') {}
+- The connection is a **service**: a layer provided to `run` opens it when the run starts, and closes it when the
+  run ends.
+- A **subscription**, under a key that stays the same, listens to what the service receives.
+- A **command** sends the service the new value, when `update` decides that the value changed.
 
-  // While the feed is open, one subscription listens, whatever the filter.
-  subscriptions: (state) => state.feed._tag === 'Open' ? ['feed'] : [],
-  listen: () =>
-    Channel.unwrap(Effect.map(Effect.service(Feed), (feed) =>
-      Channel.map(feed.items, (item) => Message.Received({ item }))
-    )),
+```ts
+// The service: one connection for the whole run.
+class Feed extends Context.Service<Feed, {
+  readonly items: Channel.Channel<Item, never, never>
+  readonly filter: (filter: string) => Effect.Effect<void>
+}>()('Feed') {}
 
-  // A new filter is a command: the connection stays open.
-  runCommand: (command) =>
-    Effect.flatMap(Effect.service(Feed), (feed) => feed.filter(command.filter)).pipe(
-      Effect.as(Opt.none()),
-    ),
-  ```
+// While the feed is open, one subscription listens, whatever the filter.
+subscriptions: (state) => state.feed._tag === 'Open' ? ['feed'] : [],
+listen: () =>
+  Channel.unwrap(Effect.map(Effect.service(Feed), (feed) =>
+    Channel.map(feed.items, (item) => Message.Received({ item }))
+  )),
+
+// A new filter is a command: the connection stays open.
+runCommand: (command) =>
+  Effect.flatMap(Effect.service(Feed), (feed) => feed.filter(command.filter)).pipe(
+    Effect.as(Opt.none()),
+  ),
+```
+
+**Bind to the `App` a source that asks for an answer as it calls**, such as Android's back button, which asks at each
+press whether the app takes it. It is no subscription: a subscription starts and stops after the state that lists or
+drops its key, so its answer would be of an older state, and a moment late is a press lost, or the app left. The code
+that starts the program reads the answer from `app.model()`, and sends the message with `app.dispatch`, which applies it
+in the call that sends it (see [guarantees](./guarantees.md#what-you-can-rely-on)). Where the platform must be told
+before the event, a listener of `app.subscribe` tells it at each new state. The notes of
+[`react-native`](../../examples/react-native/App.tsx) take the press while a note is open:
+
+{@includeCode ../../examples/react-native/App.tsx#back}
+
+This does not hold for a source that only sends: it is a subscription, since no one waits for its answer. And a program
+under `Host` is given no `App`, so a program bound to such a source is started with `start`.
 
 ## More examples
 
