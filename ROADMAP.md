@@ -44,10 +44,10 @@ The readings over steps 140 to 142 are done, in the commit "The readings of the 
 0.12.0 that breaks a promise. Steps 147 and 145 break none, and run in the order they are written in.
 
 Step 147, and step 146 before it (done), come from a user's report of 8 December 2026, of an application on Android
-written as "Subscriptions" teaches: "A back button listens while a page says it can go back", a key from a child's output.
-Android asks at each press whether the app takes it, and wants the answer as the listener returns. The application's
-source answered by whether its subscription ran. The state is ahead of its effects ("Guarantees"), so on both sides of
-a change of the key the answer was of an older state:
+written as "Subscriptions" teaches: "A back button listens while a page says it can go back", a key from a child's
+output. Android asks at each press whether the app takes it, and wants the answer as the listener returns. The
+application's source answered by whether its subscription ran. The state is ahead of its effects ("Guarantees"), so on
+both sides of a change of the key the answer was of an older state:
 
 - **The key is gone, and its subscription is not stopped yet.** The source takes the press, and the run drops its
   message, as promised. The press does nothing, where the user meant to leave the app.
@@ -64,13 +64,15 @@ example `react-native`, which step 146 changed, and "Subscriptions", which step 
 
 ### 147. The guide: a source that asks for an answer is bound to the `App`
 
-Opus 5.5, `medium`. Depends on 146 (done), whose code it shows. [`release`](.agents/skills/release/SKILL.md) for the entry.
+Opus 5.5, `medium`. Depends on 146 (done), whose code it shows. [`release`](.agents/skills/release/SKILL.md) for the
+entry.
 
 Step 146 left the code to show in `examples/react-native/App.tsx`, region `back`: `pressBack(app)`, the listener that
-reads `app.model()` and dispatches the message `back` that the model of `notes` holds while a note is open, and
-answers whether the press is taken; then `start(notes)`, the listener added to `BackHandler` once, and the run forked.
-`notes` rejects a press with no note open, as a message of the model may arrive in any state. The example tells no
-platform before an event, so the `app.subscribe` part of the advice has no code there to include.
+reads `app.model()` and dispatches the message `back` that the model of `notes` holds while a note is open, and answers
+whether the press is taken; then `start(notes)`, the listener added to `BackHandler` once and removed as the run ends,
+so that a program that died takes no press, and the run forked. The component is `Root`, so that `App` names only the
+library's type. `notes` rejects a press with no note open, as a message of the model may arrive in any state. The
+example tells no platform before an event, so the `app.subscribe` part of the advice has no code there to include.
 
 - **"Subscriptions", "Rules"**: the example under "A parent lists its own keys from its own state and its children's
   outputs" is no back button. It becomes a source that only sends, and wants no answer, with the same shape: a key
@@ -104,16 +106,16 @@ or of the skill shows a source that asks for an answer as a key of a subscriptio
 
 Opus 5.5, `medium`. Depends on 147. [`release`](.agents/skills/release/SKILL.md).
 
-0.12.0 is published, and the package ships the guide at its version. So the advice that step 144 added, "A bug that
-the program can go on from is a step that reports it" (commit `136061b`), and what steps 146 and 147 changed, reach a
-user, and an agent that reads the documentation from the package, only with a release. Nothing else that a user
-notices has changed since `v0.12.0`: the step checks that with `git log v0.12.0..`, and gives an entry to what it
-finds.
+0.12.0 is published, and the package ships the guide at its version. So the advice that step 144 added, "A bug that the
+program can go on from is a step that reports it" (commit `136061b`), and what steps 146 and 147 changed, reach a user,
+and an agent that reads the documentation from the package, only with a release. Nothing else that a user notices has
+changed since `v0.12.0` but the fix of step 146: the step checks that with `git log v0.12.0..`, and gives an entry to
+what it finds.
 
-- `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146, with no entry for the example
-  (`release`, "The changelog entry": an example is documentation, and adds no promise). The step adds one entry under `Added` for
-  the advice of step 144, which names the page and the section. `release`, "The changelog entry", gives one to a new
-  section of "Advice".
+- `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146: an entry under `Fixed` for a report of
+  `Host` that was lost on Node 26, and none for the example, which adds no promise. The step adds one entry under
+  `Added` for the advice of step 144, which names the page and the section. `release`, "The changelog entry", gives one
+  to a new section of "Advice".
 - `package.json` says `0.12.1`.
 - The release follows "Releasing" of `release`. No reading is due, since no promise is broken, and no check of an
   upgrade, since no entry is breaking.

@@ -122,7 +122,7 @@ declare const reportError: ((error: unknown) => void) | undefined
 declare const window:
   | {
     readonly ErrorEvent?: new(type: string, init: ErrorEventInit) => unknown
-    readonly dispatchEvent: (event: unknown) => boolean
+    readonly dispatchEvent?: (event: unknown) => boolean
   }
   | undefined
 declare const process: { readonly emit?: (event: string, error: unknown) => unknown } | undefined
@@ -140,7 +140,10 @@ type ErrorEventInit = {
 // read as it is called, so that a test can take the global away.
 const report = (error: unknown): void => {
   if (typeof reportError === "function") return reportError(error)
-  if (typeof window === "object" && typeof window.ErrorEvent === "function") {
+  // Node has an `ErrorEvent` and no `dispatchEvent`, and React Native's jest preset makes its global the `window`.
+  if (
+    typeof window === "object" && typeof window.ErrorEvent === "function" && typeof window.dispatchEvent === "function"
+  ) {
     const message = typeof error === "object" && error !== null && "message" in error &&
         typeof error.message === "string"
       ? error.message

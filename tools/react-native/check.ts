@@ -50,8 +50,8 @@ module.exports = getDefaultConfig(__dirname)
 }
 `,
   "index.js": `import { AppRegistry } from "react-native"
-import { App } from "./examples/react-native/App.tsx"
-AppRegistry.registerComponent("app", () => App)
+import { Root } from "./examples/react-native/App.tsx"
+AppRegistry.registerComponent("app", () => Root)
 `,
   // Metro's command has no flag for the profile of the transform: its API takes one.
   "bundle.js": `const Metro = require("metro")

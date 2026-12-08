@@ -5,6 +5,11 @@ version, and everything else, features included, the patch version.
 
 ## 0.12.1 (unreleased)
 
+### Fixed
+
+- `Host`, of `./react`, reports what its run dies of once it has unmounted where `window` is a global with an
+  `ErrorEvent` and no `dispatchEvent`, as under React Native's jest preset on Node 26, instead of losing it.
+
 ## 0.12.0 (2026-12-02)
 
 ### Added
