@@ -53,8 +53,9 @@ Opus 5.5, `medium`. Depends on 147 (done). [`release`](.agents/skills/release/SK
 0.12.0 is published, and the package ships the guide at its version. So the advice that step 144 added, "A bug that the
 program can go on from is a step that reports it" (commit `136061b`), and what steps 146 and 147 changed, reach a user,
 and an agent that reads the documentation from the package, only with a release. Nothing else that a user notices has
-changed since `v0.12.0` but the fix of step 146 and the advice of step 147, which has its entry under `Added`: the step
-checks that with `git log v0.12.0..`, and gives an entry to what it finds.
+changed since `v0.12.0` but the fix of step 146, the advice of step 147, which has its entry under `Added`, and the
+advice of "What an element gives" on a copy of what an element keeps (a user's report of 8 December 2026), which has
+its entry under `Changed`: the step checks that with `git log v0.12.0..`, and gives an entry to what it finds.
 
 - `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146: an entry under `Fixed` for a report of
   `Host` that was lost on Node 26, and none for the example, which adds no promise. The step adds one entry under

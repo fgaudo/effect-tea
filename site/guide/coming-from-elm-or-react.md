@@ -64,8 +64,8 @@ program, outside the components.
 | A controlled `<input>`, `value` and `onChange` | A controlled `<input>` too: `value` is the model's, and `onChange` sends the message that the model holds for it, filled with what the element holds | [what an element gives](./what-an-element-gives.md)                                                |
 | A test that renders a component                | A test of `update` and of the model, without a DOM                                                                                                   | [testing](./testing.md)                                                                            |
 
-Some things stay with the platform. A hover, an animation or the focus that the platform keeps by itself is not a state
-of the program (see [structuring a program](./structuring-a-program.md#model-and-view)). An animation that the program
+Some things stay with the platform. A hover, a scroll, an animation or the focus that the platform keeps by itself is
+not a state of the program (see [structuring a program](./structuring-a-program.md#model-and-view)). An animation that the program
 decides by is state, and moves by equal steps (see the same section).
 
 With the package's bridge to React, React hosts the program: `<Host program={counter} view={view} />` runs it while

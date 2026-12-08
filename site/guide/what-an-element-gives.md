@@ -99,8 +99,12 @@ that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
   scroll when the scroll ends. Each message runs a step in the handler (see
   [what is left to you](./guarantees.md#what-is-left-to-you)). It does not hold where the program follows each value,
   as a slider's.
-- **Hold a value that an element reports in the model only where the view draws by it.** A model that holds the
-  offset of a scroll is a new model at each event of the scroll.
+- **Do not copy into the state what an element keeps by itself**, as whether a list is scrolled, or whether it moves.
+  The copy is right only while each change reaches the state. A list made anew starts at its top with no event, and a
+  platform may tell the end of a motion late, or never. What only draws by such a value, as a bar that takes a color
+  over a scrolled list, is kept beside the program, by the platform or by the renderer (see
+  [view](./view.md#rules)). It does not hold for a value read at one event to decide then, as the offset at the end
+  of a scroll.
 - **Keep what the user types in the case of the state where it can be typed.** The lock is then the shape of the
   state, and no condition beside it: `update` and `makeModel` read the same case. `stocktake` locks its counts while
   the sheet is submitted. `update` stores what is typed in the case `Open` alone, and the model holds

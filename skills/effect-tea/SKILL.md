@@ -250,7 +250,7 @@ does not hold.
 ### [What an element gives](../../site/guide/what-an-element-gives.md), "Advice"
 
 - Where an element reports a value at each of its events, send it once, as the events end
-- Hold a value that an element reports in the model only where the view draws by it
+- Do not copy into the state what an element keeps by itself
 - Keep what the user types in the case of the state where it can be typed
 - Store the text as it is typed, and say what it means where the program reads it
 

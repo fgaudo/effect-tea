@@ -10,6 +10,12 @@ version, and everything else, features included, the patch version.
 - The guide's "Subscriptions", "Advice": bind to the `App` a source that asks for an answer as it calls, such as
   Android's back button.
 
+### Changed
+
+- The guide's "What an element gives" and "Structuring a program", "Advice": do not copy into the state what an
+  element keeps by itself, as whether a list is scrolled. It was "Hold a value that an element reports in the model
+  only where the view draws by it".
+
 ### Fixed
 
 - `Host`, of `./react`, reports what its run dies of once it has unmounted where `window` is a global with an
