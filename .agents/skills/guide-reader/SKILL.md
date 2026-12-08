@@ -105,6 +105,13 @@ version.
      fail alone, be reported once and start again by a key, in a program split into modules (2026-12-02, package; no
      acceptance tests, as it was written for how a piece outlives the defect of another; 17 of 17 of its own tests
      passed; the panel ran in a run of its own, started in a subscription; not kept).
+   - a support desk's inbox: a part of an application in React whose header keeps a name and a count of its own, the
+     program started from nothing with `start` and drawn with `Draw` in a component, a filter chosen with radio
+     buttons and told to the open connection, a feed that ends and is opened again by hand, older tickets loaded at
+     the end of a scroll, a shadow while the list is scrolled, a leave that the world asks of the page and reads in the
+     call, the end of a slide told for another panel, and an audit of every message, in a program split into modules
+     (2026-12-08, closed, for the pages changed since the readings of steps 140 to 142; no acceptance tests; 37 of 37
+     of its own tests passed; not kept).
 4. Make the project, from the repository's root, with the versions the repository is developed with:
 
    ```bash

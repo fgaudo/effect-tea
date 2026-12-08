@@ -35,7 +35,15 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-None.
+- "Split in three", in "Subscriptions", says nothing of a connection that the server drops and the user opens again.
+  The reader's check of 8 December 2026 opened each connection in the subscription, listened to anew under a new key,
+  and copied the filter into the service to tell the next connection, since a command sent with the new key may run
+  before the subscription opens it. What would show it: a test of a program written so, where a filter picked as the
+  connection opens again is lost, or told twice.
+- The `@example` of `start`, `Started`, `Draw` and `drawInto`, the README and "Running", "In short", fork `run` with a
+  bare `Effect.runFork`, which in Effect 4.1.6 reports nothing of a run that dies: "Running" says so the line after,
+  and a reader of the same check followed it. What would show it: a program copied from one of them whose dead run
+  nobody saw.
 
 ## Next, in order
 
