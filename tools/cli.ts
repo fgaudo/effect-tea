@@ -44,7 +44,7 @@ export const step = Effect.fnUntraced(function*(cwd: string, command: string, ar
 // `tools/bench/writes.ts` runs: the services and the `runMain` of `@effect/platform-bun` are those of
 // `@effect/platform-node-shared`, which call no API of Bun's.
 export const main = <Name extends string, Input, ContextInput, E>(
-  command: Command.Command<Name, Input, ContextInput, E, Command.Environment>
+  command: Command.Command<Name, Input, ContextInput, E, BunServices.BunServices>
 ) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem

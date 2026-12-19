@@ -88,16 +88,18 @@ jobs:
           test "$(find node_modules -path '*node_modules/effect/package.json' | wc -l)" = 1
           bun pm ls | grep effect
       # The search runs once, a new seed each day, as its own daily job does at the lockfile. Its own timeout, short of
-      # the job's, lets a search that hangs still reach the issue, as a failure.
+      # the job's, lets a search that hangs still reach the issue, as a failure. Each check runs though one before it
+      # failed: a type that only `tools/` uses would otherwise hide whether a premise holds.
       - id: checks
         if: steps.build.outputs.sha != ''
         continue-on-error: true
         timeout-minutes: 30
         run: |
-          bun run typecheck
-          bun run test
-          bun run test:node
-          bun run interleavings
+          failed=0
+          for check in typecheck test test:node interleavings; do
+            bun run "$check" || failed=1
+          done
+          exit "$failed"
       - if: steps.build.outputs.sha != '' && steps.checks.outcome != 'success'
         run: |
           sha=${{ steps.build.outputs.sha }}

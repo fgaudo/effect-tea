@@ -1093,9 +1093,12 @@ const defects = (exit: Exit.Exit<unknown>) =>
     )
     : []
 
-/** The index of the first death the scenario decided, `events.length` when none. */
+/**
+ * The index of the first death that ends the run or may end it, `events.length` when none: one the scenario decided, or
+ * one excused, which the run may die of, or not.
+ */
 const firstDeath = (events: ReadonlyArray<Event>) => {
-  const index = events.findIndex((event) => event._tag === "Died")
+  const index = events.findIndex((event) => event._tag === "Died" || event._tag === "Excused")
   return index === -1 ? events.length : index
 }
 
@@ -1402,7 +1405,7 @@ describe("One message at a time, in the order they were sent", () => {
 
   test("once everything has happened, no row waits for the answer of its command", () => {
     property(({ events, first }) => {
-      if (deaths(events).length > 0 || stoppedEarly(events)) return
+      if (firstDeath(events) < events.length || stoppedEarly(events)) return
       expect(rowsOf(finalState(first, events)).filter((row) => row.working)).toEqual([])
     })
   }, Infinity)
@@ -1484,7 +1487,7 @@ describe("Subscriptions follow their keys", () => {
         if (searches(events, index).includes(event.text)) broken.push(`${event.text} started twice`)
       })
       expect(broken).toEqual([])
-      if (deaths(events).length > 0 || stoppedEarly(events)) return
+      if (firstDeath(events) < events.length || stoppedEarly(events)) return
       const { text } = finalState(first, events).own.field
       expect(searches(events, settled)).toEqual(text === "" ? [] : [text])
     })
@@ -1518,7 +1521,7 @@ describe("Subscriptions follow their keys", () => {
 
   test("once everything has happened, the subscriptions holding resources are those of listening rows", () => {
     property(({ events, first, settled }) => {
-      if (deaths(events).length > 0 || stoppedEarly(events)) return
+      if (firstDeath(events) < events.length || stoppedEarly(events)) return
       const ended = new Set(events.slice(0, settled).flatMap((event) => event._tag === "Ended" ? [event.listener] : []))
       expect(Array.from(holding(events, settled)).sort()).toEqual(
         listeners(finalState(first, events)).filter((key) => !ended.has(key))
@@ -1606,7 +1609,7 @@ describe("Nothing ends in silence", () => {
 
   test("a subscription that ends while its key stays is heard ending", () => {
     property(({ events, first, settled }) => {
-      if (deaths(events).length > 0 || stoppedEarly(events)) return
+      if (firstDeath(events) < events.length || stoppedEarly(events)) return
       const heard = new Set(
         applied(events).flatMap(({ message }) =>
           message._tag === "Rows" && message.message._tag === "Finished"
@@ -1651,7 +1654,7 @@ describe("A model is made only when it is read", () => {
 
   test("once everything has happened, a model read is of the last state", () => {
     property(({ events, last, stateOf }) => {
-      if (deaths(events).length > 0 || stoppedEarly(events)) return
+      if (firstDeath(events) < events.length || stoppedEarly(events)) return
       expect(last === undefined ? undefined : stateOf.get(last)).toBe(sameStateAfter(events, stateOf))
     })
   }, Infinity)
