@@ -155,7 +155,8 @@ jobs:
           node-version: 24
       # The search draws a new seed on each run, so it runs ten times: what the newest minor changes in the runtime of
       # Effect may break a premise no one has named, which only an order of the fibers shows. Its own timeout, short of
-      # the job's, lets a search that hangs still reach the issue, as a failure.
+      # the job's, lets a search that hangs still reach the issue, as a failure. Each check runs though one before it
+      # failed, as in the job `unreleased`, once the version is installed.
       - id: checks
         if: steps.newest.outputs.version != ''
         continue-on-error: true
@@ -165,11 +166,12 @@ jobs:
           version=${{ steps.newest.outputs.version }}
           bun add --dev "effect@$version" "@effect/platform-bun@$version"
           bun pm ls | grep effect
-          bun run typecheck
-          bun run lint
-          bun run test
-          bun run test:node
-          for run in $(seq 10); do bun run interleavings; done
+          failed=0
+          for check in typecheck lint test test:node; do
+            bun run "$check" || failed=1
+          done
+          for run in $(seq 10); do bun run interleavings || failed=1; done
+          exit "$failed"
       - if: steps.newest.outputs.version != '' && steps.checks.outcome != 'success'
         run: |
           version=${{ steps.newest.outputs.version }}
