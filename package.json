@@ -81,7 +81,8 @@
     "prepare": "bunx effect-tsgo patch --typescript --no-oxlint"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "semver": "^7.8.6"
   },
   "peerDependencies": {
     "effect": "^4.1.6",
