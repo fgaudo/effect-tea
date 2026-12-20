@@ -7,6 +7,8 @@ version, and everything else, features included, the patch version.
 
 ### Added
 
+- The guide's "Rejections and defects", "Advice": where a branch that finds a bug knows a state that is right whatever
+  the bug was, it takes a step to that state, with a command that reports the bug, instead of `defect`.
 - The guide's "Subscriptions", "Advice": bind to the `App` a source that asks for an answer as it calls, such as
   Android's back button.
 

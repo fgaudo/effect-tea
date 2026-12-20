@@ -39,35 +39,9 @@ None.
 
 ## Next, in order
 
-The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
-140 to 142": the next readings start from it, steps 143 and 144 included, and are due before the first release after
-0.12.0 that breaks a promise. Step 145 breaks none.
-
-Steps 146 and 147 (done) answered a user's report of 8 December 2026: a source that asks for an answer, as Android's
-back button, is bound to the `App`, and is no subscription. Step 145 releases what they changed.
-
-### 145. Prepare 0.12.1, for the advice of "Rejections and defects" and of the back button
-
-Opus 5.5, `medium`. Depends on 147 (done). [`release`](.agents/skills/release/SKILL.md).
-
-0.12.0 is published, and the package ships the guide at its version. So the advice that step 144 added, "A bug that the
-program can go on from is a step that reports it" (commit `136061b`), and what steps 146 and 147 changed, reach a user,
-and an agent that reads the documentation from the package, only with a release. Nothing else that a user notices has
-changed since `v0.12.0` but the fix of step 146, the advice of step 147, which has its entry under `Added`, and the
-advice of "What an element gives" on a copy of what an element keeps (a user's report of 8 December 2026), which has
-its entry under `Changed`: the step checks that with `git log v0.12.0..`, and gives an entry to what it finds. The
-leads were weighed on 20 December 2026, for this release, and none is left.
-
-- `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146: an entry under `Fixed` for a report of
-  `Host` that was lost on Node 26, and none for the example, which adds no promise. The step adds one entry under
-  `Added` for the advice of step 144, which names the page and the section. `release`, "The changelog entry", gives one
-  to a new section of "Advice".
-- `package.json` says `0.12.1`.
-- The release follows "Releasing" of `release`. No reading is due, since no promise is broken, and no check of an
-  upgrade, since no entry is breaking.
-
-Done when: the checks of "Releasing" pass, the commit `release 0.12.1` is tagged `v0.12.1`, both local, and "For the
-owner" has the item of 0.12.1, which waits for the owner's push and for the package to be published.
+None. The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over
+steps 140 to 142": the next readings start from it, steps 143 to 147 included, and are due before the first release
+after 0.12.1 that breaks a promise. 0.12.1 breaks none, and is prepared and tagged ("For the owner").
 
 ## For the owner
 
@@ -75,8 +49,8 @@ What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.
 owner does it.
 
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
-- **Issue fgaudo/effect-tea#1**, the job `unreleased` failing at Effect's `main`: answered by step 129, whose
-  scheduler of the tests reads no loop of Effect's. It may be closed.
+- **0.12.1** is tagged `v0.12.1`, on the commit `release 0.12.1` of 20 December 2026, and waits for the owner to push
+  the commits and the tag, and to publish the package. The tag deploys the site.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.
