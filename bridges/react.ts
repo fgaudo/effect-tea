@@ -57,7 +57,7 @@ export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) =
  * ```tsx
  * const { app, run } = start(counter)
  * createRoot(root).render(<Draw app={app} view={view} />)
- * Effect.runFork(run)
+ * Effect.runPromise(run)
  * ```
  *
  * @see The guide, "Writing a bridge".

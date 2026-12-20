@@ -35,15 +35,7 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-- "Split in three", in "Subscriptions", says nothing of a connection that the server drops and the user opens again.
-  The reader's check of 8 December 2026 opened each connection in the subscription, listened to anew under a new key,
-  and copied the filter into the service to tell the next connection, since a command sent with the new key may run
-  before the subscription opens it. What would show it: a test of a program written so, where a filter picked as the
-  connection opens again is lost, or told twice.
-- The `@example` of `start`, `Started`, `Draw` and `drawInto`, the README and "Running", "In short", fork `run` with a
-  bare `Effect.runFork`, which in Effect 4.1.6 reports nothing of a run that dies: "Running" says so the line after,
-  and a reader of the same check followed it. What would show it: a program copied from one of them whose dead run
-  nobody saw.
+None.
 
 ## Next, in order
 
@@ -63,7 +55,8 @@ program can go on from is a step that reports it" (commit `136061b`), and what s
 and an agent that reads the documentation from the package, only with a release. Nothing else that a user notices has
 changed since `v0.12.0` but the fix of step 146, the advice of step 147, which has its entry under `Added`, and the
 advice of "What an element gives" on a copy of what an element keeps (a user's report of 8 December 2026), which has
-its entry under `Changed`: the step checks that with `git log v0.12.0..`, and gives an entry to what it finds.
+its entry under `Changed`: the step checks that with `git log v0.12.0..`, and gives an entry to what it finds. The
+leads were weighed on 20 December 2026, for this release, and none is left.
 
 - `CHANGELOG.md` has `## 0.12.1 (unreleased)` already, opened by step 146: an entry under `Fixed` for a report of
   `Host` that was lost on Node 26, and none for the example, which adds no promise. The step adds one entry under

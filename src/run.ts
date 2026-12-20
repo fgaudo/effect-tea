@@ -85,7 +85,7 @@ export interface App<Model, Message> {
  * ```ts
  * const { app, run }: Started<Model, Message> = start(counter)
  * drawInto(root, { app, view })
- * Effect.runFork(run)
+ * Effect.runPromise(run)
  * ```
  *
  * @see The guide, "Running".
@@ -332,7 +332,7 @@ export const readEach = <Model, Message>(
  * ```ts
  * const { app, run } = start(counter)
  * drawInto(root, { app, view })
- * Effect.runFork(run)
+ * Effect.runPromise(run)
  * ```
  *
  * @see The guide, "Running".

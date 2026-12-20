@@ -173,7 +173,7 @@ const counter = program<{ state: State; model: Model; message: Message }>().make
 })
 
 const { app, run } = start(counter)
-Effect.runFork(run)
+Effect.runPromise(run) // rejects if the program dies of a bug
 for (let model = app.model(); model.count < 3; model = app.model()) {
   console.log(model.count)
   app.dispatch(model.increment)

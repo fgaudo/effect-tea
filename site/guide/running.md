@@ -10,13 +10,16 @@ This page shows how you start a program, what your renderer reads, and what to d
 
 `start(program, options?)` starts the program by plain code, and gives two things. `app` is the handle a renderer
 reads: the model of the current state, a notice of each new state, and the dispatch. `run` is the effect that runs the
-program's effects. Whoever starts the program forks `run`, and ends the run by interrupting it:
+program's effects. Whoever starts the program runs it:
 
 ```ts
 const { app, run } = start(counter)
 drawInto(root, { app, view })
-Effect.runFork(run)
+Effect.runPromise(run)
 ```
+
+The promise never resolves. It rejects when the run dies, and a browser, Node and Bun report a rejection that nobody
+handles. To end the run, interrupt it (see [how the run ends](#how-the-run-ends)).
 
 A message is applied in the call that sends it. Its commands and its subscriptions follow, in the run. A defect
 anywhere ends the run too. The run dies, and reporting the crash is the job of the app around the run. Until `run`
@@ -24,9 +27,10 @@ runs, no effect of the program runs, and no defect is reported.
 
 ## An example
 
-The list (`examples/list/main.ts`) starts its program in a browser, and reports the crash of its run. `Effect.runFork`
-reports nothing itself. An interruption of the fiber it returns, on `pagehide` for example, ends the run too, and is no
-crash:
+The list (`examples/list/main.ts`) starts its program in a browser, and logs the crash of its run itself, with every
+defect, where a promise rejects with one. It forks the run with `Effect.runFork`, which returns a fiber to interrupt, and
+reports nothing: a run forked so reports its own crash. An interruption of the fiber, on `pagehide` for example, ends the
+run too, and is no crash:
 
 {@includeCode ../../examples/list/main.ts#run}
 
@@ -123,7 +127,8 @@ that nothing stops still draws nothing new, since no state is made after the end
 commands and its subscriptions are stopped, and what they acquired is released.
 
 ```ts
-const fiber = Effect.runFork(run)
+// `reported` is `run` with the `tapCause` of the list, above.
+const fiber = Effect.runFork(reported)
 const stop = (): Promise<void> => {
   stopDrawing()
   return Effect.runPromise(Fiber.interrupt(fiber))

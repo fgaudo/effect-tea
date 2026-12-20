@@ -15,6 +15,8 @@ version, and everything else, features included, the patch version.
 - The guide's "What an element gives" and "Structuring a program", "Advice": do not copy into the state what an
   element keeps by itself, as whether a list is scrolled. It was "Hold a value that an element reports in the model
   only where the view draws by it".
+- The README, the guide's "Running" and the doc comments run a program with `Effect.runPromise(run)`, whose rejection
+  reports a run that dies. They showed `Effect.runFork(run)`, which reports nothing.
 
 ### Fixed
 

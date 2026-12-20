@@ -1044,6 +1044,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   sentence is owed it (`AGENTS.md`, "What the library owes, and to whom"), and an example would teach a form for a need
   that no user has shown. _Reopen if_ a user, or a reader's program, gets such a piece wrong: a child where a run of its
   own was needed, or a run whose death goes unseen.
+- **A sentence on a connection that drops and is opened again**, in "Split in three", of "Subscriptions": the service
+  keeps the last value it was told, for the next connection. A lead of the reader's check of 8 December 2026. Spiked on
+  20 December 2026, not kept: in a feed whose connection opens late, a service that forgets the filter loses it at each
+  new connection, picked before the drop or while the new one opens, and one that keeps it tells each connection once.
+  So the fault and its cure are both inside the service, which is the application's, and the library's part, a key that
+  goes and comes back, does what "Subscriptions" says. The reader wrote the service that keeps it, with no page to say
+  so: no program went wrong, so no sentence is owed it (as the entry above). _Reopen if_ a user, or a reader's program,
+  loses the value so.
 - **A word of its own for all that the run does with one message**, since "step" names both what `update` returns for
   a message it accepts (the glossary) and the whole of applying a message, a rejected one too ("Guarantees": "The step
   of a message is its `update`, then `onApplied` or `onIgnored`, then the listeners"; "Running"): a lead of the

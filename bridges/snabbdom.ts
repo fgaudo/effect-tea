@@ -122,7 +122,7 @@ const listenerKept: Module = {
  * ```ts
  * const { app, run } = start(counter)
  * drawInto(document.getElementById("app")!, { app, view })
- * Effect.runFork(run)
+ * Effect.runPromise(run)
  * ```
  *
  * @see The guide, "Writing a bridge".
