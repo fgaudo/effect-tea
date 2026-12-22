@@ -25,8 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None but those of steps 148 to 153, each with its `test.failing` (`test.fails` in `bridges/browser.test.ts`, which
-Vitest runs).
+None but those of steps 149 to 153, each with its `test.failing`.
 
 ## Leads
 
@@ -60,47 +59,25 @@ All are of the hunt of 22 December 2026. Its measures were taken once, on a mach
 - **`timer` opens an `AudioContext` at each ring**, which a browser may keep silent before a gesture, and limits in
   number. The page left ringing in a real browser would show it.
 
+The two below are of the review of step 148, by tests that it did not keep.
+
+- **A checkbox that the state locks, drawn with no handler and not disabled, stays as the user clicked it** where
+  nothing else hears the click: no message is sent, so no draw comes. A click on such a checkbox, in happy-dom, would
+  show it.
+- **A list box, `<select size="3">`, in a row that hears `mouseup` or `pointerup`, loses what the user chose**, in
+  Chromium and in Firefox, with snabbdom and with React alike. A case of the matrix of `bridges/browser.test.ts`
+  ("each control in a row that hears an event of the act that changes it") would show it.
+
 ## Next, in order
 
 The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
 140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
-Steps 148 to 156 come from the hunt of 22 December 2026, over all of the code. Every bug of steps 148 to 153 is in
+Steps 149 to 156 come from the hunt of 22 December 2026, over all of the code. Every bug of steps 149 to 153 is in
 0.12.1 too, so each fix has an entry under "Fixed" of 0.12.2 ([`release`](.agents/skills/release/SKILL.md)). A fix
 removes the mark of its tests, and follows the rule of fixes of [`docs/premises.md`](docs/premises.md). Steps 155 and
 156 come from the reading of why the hunt's bugs had escaped.
-
-### 148. The bridge to snabbdom draws in the middle of an event
-
-Fable 5.2, `high`: what the bridge promises of a draw pulls against what a browser still owes for the event. Depends on
-nothing. [`premise-review`](.agents/skills/premise-review/SKILL.md), "What to do with the report".
-
-`notice` (`bridges/snabbdom.ts`) draws in a microtask, and a browser runs the microtasks after each listener that it
-calls, so also between two listeners of one event. Two bugs come of it, in Chromium, Firefox and WebKit. React has
-neither, with the same views. The tests are in `bridges/browser.test.ts`:
-
-- **A checkbox in a row that hears the click can never be checked** ("a checkbox in a row that a click chooses"). The
-  browser toggles the box and calls the row's listener; the draw gives the box the model's `checked` back (`giveBack`);
-  the browser then sends `change`, whose handler reads the model's own value. It is so where the row's message is
-  rejected too. A radio, a label and the space key in such a row do the same; a `<select>` with `change` in a form
-  that hears `input` does so in Chromium and WebKit. These have no test yet.
-- **One click opens a panel and closes it** ("a click that opens a panel, which a click on the page closes"). The draw
-  gives an ancestor a listener, and the same click then reaches it.
-
-The fix keeps what the doc comment of `drawInto` promises: a new state is drawn before the browser handles the next
-event, and what an element shows and `update` rejected is taken back. A promise that must change is changed by
-"Deciding". happy-dom shows neither bug, since a click made by a script runs no microtask between two listeners: so
-`setChecked` and `choose` of `bridges/bridge.test_suite.ts` hold less than they seem to.
-
-- The table of `docs/invariants.md`, "Who may act, and when", gets the moment that it lacks for the renderer, in the
-  middle of an event. That page, the comment of the bridge and "Writing a bridge" say "before the next event" only as
-  far as it is true.
-- `messagesSentBy` (`bridges/snabbdom-testing.ts`) is read against the fix, since it says what snabbdom would send.
-
-Done when: both tests pass unmarked in the three browsers, with one for a radio, a label, the space key and the
-`<select>`, and `bun run typecheck`, `bun run lint`, `bun run test`, `bun run test:browsers` and `bun run comments`
-pass.
 
 ### 149. `Host` loses a death, and reports one twice
 
@@ -297,6 +274,10 @@ What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.
 owner does it.
 
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
+- **A report to React of a select that loses what the user chose.** A controlled `<select>` with `onChange`, in a form
+  whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React
+  19.3.0 alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its
+  input"). The test passes again, with `keeps` true, once React keeps the select.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.

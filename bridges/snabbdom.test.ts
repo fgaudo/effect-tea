@@ -21,7 +21,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Stream from "effect/Stream"
-import { eventListenersModule, h, init, propsModule, thunk, type VNode } from "snabbdom"
+import { h, init, propsModule, thunk, type VNode } from "snabbdom"
 import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
 import { view as counterView } from "../examples/counter/view-snabbdom.ts"
 import { form } from "../examples/form/form.ts"
@@ -51,6 +51,9 @@ import {
   type lock,
   mount,
   type note,
+  panel,
+  row,
+  sealed,
   settle,
   type steps,
   stop,
@@ -386,6 +389,291 @@ describe("when the bridge to snabbdom draws", () => {
       expect(ended).toEqual([{ drawn: 0, current: 1, shown: ["0", "0", "0", "0"] }])
       expect(shown()).toEqual(["1", "1", "1", "1"])
     })
+  })
+})
+
+// A browser runs the microtasks after each listener that it calls, and so a draw between two listeners of one event,
+// and between two events of one act of the user (`browser.test.ts`). A DOM that a script drives runs none until the
+// script returns: happy-dom, and a browser too for an event that a script dispatches. So these tests hold the
+// microtasks that the bridge queues, and run them as a browser would: `after(element, type)` adds a listener of the
+// test's own, which the element calls after the bridge's, and the microtasks run once more as the act ends.
+const asBrowser = (act: (after: (element: Element, type: string) => void) => void) => {
+  const queue = globalThis.queueMicrotask
+  const held: Array<() => void> = []
+  const checkpoint = () => {
+    for (let task = held.shift(); task !== undefined; task = held.shift()) task()
+  }
+  globalThis.queueMicrotask = (task) => void held.push(task)
+  try {
+    act((element, type) => element.addEventListener(type, checkpoint))
+    checkpoint()
+  } finally {
+    globalThis.queueMicrotask = queue
+  }
+}
+
+// A user's click on a checkbox or a radio, as a browser makes it: the element is toggled, the click is sent, and then
+// the events that report it. Chromium and WebKit report nothing of a radio that a listener of the click unchecked.
+const clickedByUser = (input: HTMLInputElement) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set?.call(input, !input.checked)
+  input.dispatchEvent(new Event("click", { bubbles: true }))
+  if (input.type === "radio" && !input.checked) return
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+  input.dispatchEvent(new Event("change", { bubbles: true }))
+}
+
+describe("a draw in the middle of an event, between two of its listeners", () => {
+  // What the program applied, and what it rejected, in the order it was sent.
+  const options = (heard: Array<unknown>) => ({
+    onApplied: ({ message }: { readonly message: unknown }) => void heard.push(message),
+    onIgnored: ({ message }: { readonly message: unknown }) => void heard.push({ rejected: message })
+  })
+  const boxOf = (model: ModelOf<typeof row>, dispatch: Dispatch<MessageOf<typeof row>>) =>
+    checkbox(model.done, (value) => dispatch({ ...model.doneChecked, value }))
+  const rowView = (
+    inside: (model: ModelOf<typeof row>, dispatch: Dispatch<MessageOf<typeof row>>) => ReadonlyArray<VNode>
+  ): View<ModelOf<typeof row>, MessageOf<typeof row>> =>
+  (model, dispatch) =>
+    h("ul", [
+      h("li", { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } }, [
+        ...inside(model, dispatch)
+      ])
+    ])
+
+  test("gives the page no handler for the event under way: a click that opens a panel does not close it", () => {
+    const heard: Array<unknown> = []
+    mount(
+      drawInto,
+      (model, dispatch) =>
+        model._tag === "Open"
+          ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [h("p", "The panel")])
+          : h("main", [h("button", { on: { click: () => dispatch(model.open) } }, "Open")]),
+      start(panel, options(heard))
+    )
+    settle()
+    asBrowser((after) => {
+      after(button("Open"), "click")
+      button("Open").click()
+    })
+    expect([heard, element("p").textContent]).toEqual([["OpenClicked"], "The panel"])
+  })
+
+  test("takes from the page no handler for the event under way: a click that closes a panel is heard by the page too", () => {
+    const heard: Array<unknown> = []
+    mount(
+      drawInto,
+      (model, dispatch) =>
+        model._tag === "Open"
+          ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [
+            h("button", { on: { click: () => dispatch(model.dismiss) } }, "Close")
+          ])
+          : h("main", [h("p", "Closed")]),
+      start({ ...panel, init: { state: "Open" } }, options(heard))
+    )
+    settle()
+    asBrowser((after) => {
+      after(button("Close"), "click")
+      button("Close").click()
+    })
+    expect([heard, element("p").textContent]).toEqual([["Dismissed", { rejected: "Dismissed" }], "Closed"])
+  })
+
+  // The second draw changes the page's handler again: the click still runs the one of before the first.
+  test("a second draw during the event changes no handler of it either", () => {
+    type Layers = Readonly<{ open: boolean; touched: number }>
+    const layers = program<{ state: Layers; message: "OpenClicked" | "Touched" | "Dismissed" }>().make({
+      init: { state: { open: false, touched: 0 } },
+      update: (message) => (held) =>
+        message === "Touched"
+          ? { state: { ...held, touched: held.touched + 1 } }
+          : { state: { ...held, open: message === "OpenClicked" } },
+      makeModel: (held) => held
+    })
+    const heard: Array<unknown> = []
+    mount(
+      drawInto,
+      (model, dispatch) =>
+        h("main", { on: model.open ? { click: () => dispatch("Dismissed") } : {} }, [
+          h("section", { on: { click: () => dispatch("Touched") } }, [
+            h("button", { on: { click: () => dispatch("OpenClicked") } }, "Open")
+          ])
+        ]),
+      start(layers, options(heard))
+    )
+    settle()
+    asBrowser((after) => {
+      after(button("Open"), "click")
+      after(element("section"), "click")
+      button("Open").click()
+    })
+    expect(heard).toEqual(["OpenClicked", "Touched"])
+  })
+
+  test("leaves a checkbox as its click toggled it, in a row that hears the click before the checkbox reports it", () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(row, options(heard)))
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("li"), "click")
+      clickedByUser(box)
+    })
+    expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+      heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
+      shown: [true, true]
+    })
+  })
+
+  test("leaves the radios as a click on one left them, in a row that hears the click before the radio reports it", () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) => [
+        radio("small", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
+        radio("large", model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+      ]),
+      start(row, options(heard))
+    )
+    settle()
+    const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
+    asBrowser((after) => {
+      after(element("li"), "click")
+      clickedByUser(large!)
+    })
+    expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+      heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
+      shown: ["large", false, true]
+    })
+  })
+
+  // The browser sends no event that reports the click: the checkbox is held while the click is under way, and no longer.
+  test("gives the target of an event its prop back in the first draw after the event has ended", async () => {
+    const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(row))
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("li"), "click")
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set?.call(box, true)
+      box.dispatchEvent(new Event("click", { bubbles: true }))
+    })
+    const left = box.checked
+    app.dispatch({ _tag: "SizeChosen", value: "large" })
+    await drawn()
+    expect([left, box.checked]).toEqual([true, false])
+  })
+
+  // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports, and
+  // nothing will report the click.
+  test("gives a checkbox drawn with no handler that reports its prop back at once, in a row that hears its click", () => {
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) => [
+        h("input", { props: { type: "checkbox", checked: model.done }, on: { focus: () => dispatch(model.choose) } })
+      ]),
+      start(row)
+    )
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("li"), "click")
+      clickedByUser(box)
+    })
+    expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
+  })
+
+  // Firefox sends the `input` of a range inside the `mousedown` that moves it, where Chromium and WebKit send it once
+  // that event has ended (`browser.test.ts`): the range has reported, though no handler of its own hears `mousedown`.
+  test("gives a range its prop back once its handler has heard an event sent inside the one under way, and the program rejected it", () => {
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("ul", [
+          h("li", { on: { mousedown: () => dispatch(model.choose) } }, [
+            h("input", {
+              props: { type: "range", value: model.level },
+              on: {
+                input: (event: Event) =>
+                  dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
+              }
+            })
+          ])
+        ]),
+      start(sealed)
+    )
+    settle()
+    const range = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("li"), "mousedown")
+      element("ul").addEventListener("mousedown", () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(range, "50")
+        range.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      after(range, "input")
+      range.dispatchEvent(new Event("mousedown", { bubbles: true }))
+    })
+    expect([app.model().level, range.value]).toEqual(["0", "0"])
+  })
+
+  test("gives a checkbox its prop back once its change has reported what was clicked, and the program rejected it", () => {
+    const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(sealed))
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("li"), "click")
+      after(box, "change")
+      clickedByUser(box)
+    })
+    expect([app.model().done, box.checked]).toEqual([false, false])
+  })
+
+  test("leaves a checkbox as its click toggled it, though a handler of its own has heard the click, until its change", () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("input", {
+          props: { type: "checkbox", checked: model.done },
+          on: {
+            click: () => dispatch(model.choose),
+            change: (event: Event) =>
+              dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+          }
+        }),
+      start(row, options(heard))
+    )
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(box, "click")
+      clickedByUser(box)
+    })
+    expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+      heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
+      shown: [true, true]
+    })
+  })
+
+  // A checkbox that reports with its click has no handler of `input` or of `change`: nothing is held for it.
+  test("gives a checkbox that reports with its click its prop back at once, where the program rejected it", () => {
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("input", {
+          props: { type: "checkbox", checked: model.done },
+          on: {
+            click: (event: Event) =>
+              dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+          }
+        }),
+      start(sealed)
+    )
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(box, "click")
+      clickedByUser(box)
+    })
+    expect([app.model().done, box.checked]).toEqual([false, false])
   })
 })
 
@@ -767,20 +1055,5 @@ describe("snabbdom, as the bridge rests on it", () => {
     const drawn = element<HTMLInputElement>("input")
     patch(first, h("main", [h("input")]))
     expect(updated).toContain(drawn)
-  })
-
-  test("snabbdom keeps an element's listener in the field listener of its vnode, and a patch that changes the element's on reuses the listener it finds in that field of the vnode drawn before", () => {
-    document.body.innerHTML = "<div id=\"app\"></div>"
-    const clicked: Array<string> = []
-    const patch = init([eventListenersModule])
-    const first: VNode & { listener?: unknown } = h("button", { on: { click: () => void clicked.push("first") } })
-    patch(element("#app"), first)
-    const next: VNode & { listener?: unknown } = h("button", { on: { click: () => void clicked.push("next") } })
-    patch(first, next)
-    element<HTMLButtonElement>("button").click()
-    expect({ kept: first.listener !== undefined && next.listener === first.listener, clicked }).toEqual({
-      kept: true,
-      clicked: ["next"]
-    })
   })
 })

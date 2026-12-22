@@ -30,9 +30,6 @@ view returns, and gives each controlled element its value back (see [a controlle
 
 {@includeCode ../../bridges/snabbdom.ts#draw}
 
-snabbdom's `thunk` does not carry an element's listener over a view it skips, so the bridge adds a module that does,
-`listenerKept`.
-
 **The first place of the renderer** is the line that draws: `patch(tree, view(model, dispatch))`. There, snabbdom
 patches the tree drawn before into the one the view returned. The bridge to React reads the model there instead, with
 `useSyncExternalStore(app.subscribe, app.model)` in `Draw`, and React calls the view as it renders.
@@ -50,6 +47,10 @@ The bridge listens for the notices, draws as it is called, and returns what stop
 The HTML Standard runs the microtasks after each task, and after each listener that the browser calls. So what one of
 them sends until it returns is drawn once, and before the browser handles the next event. A handler that awaits returns
 at its first `await`: what it sends after that is drawn apart.
+
+So a draw may come between two listeners of one event. The bridge calls the handlers itself, by a module of its own
+in the place of snabbdom's (`hearing`), so that such a draw changes nothing of the event (see
+[what a bridge does](#what-a-bridge-does)).
 
 ### Handlers
 
@@ -110,6 +111,9 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   the state: it rejects such a key, as it rejects any message that does not apply (see
   [what an element gives](./what-an-element-gives.md#rules)). For a child that has started again since, see
   [composition](./composition.md#advice).
+- **A draw in the middle of an event changes nothing of that event.** A handler that the draw adds does not hear the
+  event. The element that the event began at is not given its value back before its handler of `input` or of
+  `change` has run: a checkbox reports with `change`, after its row has heard the click.
 - **The renderer keeps an element drawn in the same place from one draw to the next**, as snabbdom and React do.
   Otherwise the element is made anew, and loses its focus, its caret and its selection.
 
@@ -170,6 +174,9 @@ The package's bridges promise nothing of what follows:
   of the first model, and sends no `onChange`.
 - **With React, a value that a script writes into a text field with `element.value = …`**, and announces with an
   input event. React's setter on the element takes it for a value React gave, and sends no `onChange`, so it is lost.
+- **With React, a select in an element that hears its `input`**, as a form with `onInput`. In Chromium and in WebKit,
+  React gives the select the value it was drawn with before its `change`, and `onChange` sends that value. React does
+  so with no program of the library.
 - **An event that the program's own code dispatches before a new state is drawn**: a call of `element.click()`,
   `dispatchEvent` or `focus()` in the task that made the new state. Its handler runs on the view of before that state.
   With snabbdom, the message it sends carries what the element held, and `update` stores it over what the program put

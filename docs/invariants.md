@@ -95,10 +95,33 @@ for itself, and how a check is built, in the engine and in the testing tools.
     microtask after each notice, and after each message its view's `dispatch` sends, whether it made a state or not
     (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser calls. The notices
     of one task are drawn once; a message a listener sends during a patch is drawn after it, in a microtask of its own;
-    a draw asked for before the bridge stops is not made after it. A `thunk` that skipped its view keeps the listener
-    of its element (`listenerKept`), so that the element runs the handlers of the view drawn last. The check that asks
-    one microtask for a task's notices (`if (queued) return`) has no mutation: a second one draws the model drawn last,
-    which patches nothing.
+    a draw asked for before the bridge stops is not made after it. The check that asks one microtask for a task's
+    notices (`if (queued) return`) has no mutation: a second one draws the model drawn last, which patches nothing.
+  - So the bridge to snabbdom may draw between two listeners of one event, and between two events of one act of the
+    user: a click on a checkbox toggles it, is sent, and only then is reported, with `input` and `change`. A draw
+    there changes nothing of an event under way. The bridge calls the handlers itself, by one listener of its own
+    (`hear`, of `hearing`) in the place of snabbdom's module, and knows the events under way: those that an element of
+    the view has heard, and whose `eventPhase` the browser has not set back to `NONE`. One may begin inside another,
+    as the click of a checkbox that Firefox sends inside the click of its label.
+    - An element that a draw changes during an event runs, for that event, the handlers of the vnode it had before the
+      first such draw (`before`), and none where it had none: so the click that opens a panel does not reach the
+      handler that the panel's draw gives the page. A handler that such a draw takes away listens until no event is
+      under way (`left`). That it then stops listening has no mutation: a listener left on an element finds no handler
+      to call.
+    - The target of an event under way is not given its prop back until its handler of `input` or of `change` has run
+      (`held`), for that event or for one that began inside it: an element reports the value that it holds with these
+      two events, and Firefox sends the `input` of a range inside the `mousedown` that moves it. A handler of another
+      event reports nothing: a checkbox may hear its own click before its `change`. Nor is any radio given its prop
+      back where the target is one: the browser has unchecked another radio for it, and Chromium and WebKit send no
+      `change` for a radio that a listener of its click unchecked. A target that has neither handler is not held,
+      since nothing would report it: so is a checkbox that the state locks, and one that reports with its click, which
+      it has heard before any draw. Once the event has ended, the next draw gives the target its prop back as any
+      element, and none is asked for: a target that neither event reached shows what the user left until then.
+    - With that listener an element runs the handlers of the vnode drawn last, through a `thunk` that skipped its view
+      too: snabbdom's own module leaves such an element with the listener of an older draw.
+    - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
+      renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps no select so, between
+      its `input` and its `change` ("Writing a bridge", "What is left out").
   - No check holds an event that the program's own code dispatches before a draw (`element.click()`, `focus()`), whose
     handler runs on the view of before the notice: `bridges/browser.test.ts` shows it in real browsers.
 - **A dispatch is a function, and needs no services**: it applies its message on its caller's stack, and records what
@@ -297,9 +320,14 @@ call that a wait makes acts there, as one made right after the call.
 
 ### Who may act, and when
 
-Four actors enter the engine, each at seven moments:
+Four actors enter the engine, each at eight moments:
 
 - **Between two tasks**: nothing of the engine is on the stack, and no step is under way.
+- **Between two listeners of an event**: in a microtask that a browser runs as a listener it called returns, while
+  it still dispatches the event, or has yet to send another for the same act of the user. Nothing of the engine is on
+  the stack, and no step is under way: the engine cannot tell it from the moment between two tasks, and neither can
+  the program's effects nor whoever runs the program, whose cells are those. A renderer can, since it hears the
+  events. A testing tool hears no event of a browser.
 - **At a yield of the scheduler**: between two operations of a fiber of the run or of a tool, where Effect's scheduler
   may run another fiber, or a task.
 - **In a job**: on the stack of the fiber of effects as it does a job (`perform`), where it starts a subscription or a
@@ -322,12 +350,12 @@ list below names. "None yet" is a cell that a page shows and no test reaches: it
 a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page shows ("Deciding" in
 [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the actor cannot call the engine.
 
-|                                | Between two tasks              | At a yield                                      | In a job           | Inside a call of a tool                          | In a callback of a step       | In a wake of the `finally`                         | During the end                                |
-| ------------------------------ | ------------------------------ | ----------------------------------------------- | ------------------ | ------------------------------------------------ | ----------------------------- | -------------------------------------------------- | --------------------------------------------- |
-| The program's effects          | the search                     | the search                                      | `contract.test.ts` | `contract.test.ts`                               | unspecified: no page shows it | `start.test.ts`, `contract.test.ts`                | the search, `run.test.ts`, `contract.test.ts` |
-| The renderer                   | the search, the bridges' suite | the search                                      | no entry           | no entry                                         | the search, `engine.test.ts`  | no entry                                           | the search, `engine.test.ts`, `run.test.ts`   |
-| Whoever runs the program       | the search, `start.test.ts`    | the sweep as the run begins, the search past it | `engine.test.ts`   | no entry                                         | the search, `start.test.ts`   | `engine.test.ts`, `start.test.ts`, `drive.test.ts` | `contract.test.ts`                            |
-| The scenario of a testing tool | each tool's tests              | the sweep                                       | `drive.test.ts`    | the sweep, each tool's tests, `contract.test.ts` | no entry                      | `drive.test.ts`                                    | `contract.test.ts`                            |
+|                                | Between two tasks              | Between two listeners of an event     | At a yield                                      | In a job           | Inside a call of a tool                          | In a callback of a step       | In a wake of the `finally`                         | During the end                                |
+| ------------------------------ | ------------------------------ | ------------------------------------- | ----------------------------------------------- | ------------------ | ------------------------------------------------ | ----------------------------- | -------------------------------------------------- | --------------------------------------------- |
+| The program's effects          | the search                     | as between two tasks                  | the search                                      | `contract.test.ts` | `contract.test.ts`                               | unspecified: no page shows it | `start.test.ts`, `contract.test.ts`                | the search, `run.test.ts`, `contract.test.ts` |
+| The renderer                   | the search, the bridges' suite | `snabbdom.test.ts`, `browser.test.ts` | the search                                      | no entry           | no entry                                         | the search, `engine.test.ts`  | no entry                                           | the search, `engine.test.ts`, `run.test.ts`   |
+| Whoever runs the program       | the search, `start.test.ts`    | as between two tasks                  | the sweep as the run begins, the search past it | `engine.test.ts`   | no entry                                         | the search, `start.test.ts`   | `engine.test.ts`, `start.test.ts`, `drive.test.ts` | `contract.test.ts`                            |
+| The scenario of a testing tool | each tool's tests              | no entry                              | the sweep                                       | `drive.test.ts`    | the sweep, each tool's tests, `contract.test.ts` | no entry                      | `drive.test.ts`                                    | `contract.test.ts`                            |
 
 - **The program's effects** are a command, a subscription and what they release: they send an answer, a message or an
   end value, die, interrupt themselves, and end.
@@ -354,6 +382,15 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - Between two tasks and at a yield, the user of the search acts on a model read before, from before the run begins
     until after it has ended, each act at the turn that the scheduler gives it; the bridges' suite
     (`bridges/bridge.test_suite.ts`) does so in a DOM.
+  - Between two listeners of an event, a handler of the view has sent, and the bridge draws: a draw there would add,
+    change and take away handlers of the event under way, and give back a prop that its target has yet to report
+    (`bridges/snabbdom.test.ts`, "a draw in the middle of an event, between two of its listeners", where a listener of
+    the test's runs the microtasks as a browser does). A browser alone orders the events of an act of the user: a click
+    on a checkbox, on its label and by the space key, on a radio, a key in a select, and a click that opens or closes a
+    panel are in `bridges/browser.test.ts`, with snabbdom and with React. For snabbdom the same file draws each control
+    (a checkbox, one that hears its own click too, a radio, a range, a select, a text field) in a row that hears each
+    event of the act that changes it, stored and rejected: the generator that this cell lacked, which shows what one
+    browser alone does.
   - In a job it has no entry: a notice of a message sent there is a callback of its step.
   - Inside a call of a tool it has no entry: no tool gives a renderer its handle, and the one listener of `rehearse`
     reads a model.

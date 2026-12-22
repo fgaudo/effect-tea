@@ -348,6 +348,7 @@ does not hold.
   - A controlled element is drawn with the value its model holds
   - After each draw, the element shows the value of its model
   - Each new state is drawn before the browser handles the next event
+  - A draw in the middle of an event changes nothing of that event
   - The renderer keeps an element drawn in the same place from one draw to the next
 - The package's bridges
   - snabbdom never removes a prop

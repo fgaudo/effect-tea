@@ -6,10 +6,10 @@
 // with keys that Playwright sends as a user's. Run by
 // `bun run test:browsers` (`tools/browser/vitest.config.ts`), never by `bun run test`, which leaves it out. The rest of
 // the bridges' tests run there too, those of `snabbdom.test.ts` and `react.test.ts`, unchanged.
-import { type App, type MessageOf, type ModelOf, program, reject, start } from "@fgaudo/effect-tea"
+import { type App, type MessageOf, type ModelOf, start, type Started } from "@fgaudo/effect-tea"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { createElement, type ReactNode } from "react"
+import { createElement, type ReactNode, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { h, type VNode } from "snabbdom"
@@ -27,6 +27,9 @@ import {
   lock,
   mount,
   note,
+  panel,
+  row,
+  sealed,
   settle,
   stop,
   type,
@@ -286,138 +289,513 @@ describe("an input event that the program's own code dispatches in the task of a
   })
 })
 
-// A task in a list: a click anywhere on its row chooses it, and its checkbox says whether it is done. A user's click on
-// the checkbox is heard by the row too, before the browser sends the `change` of the checkbox.
-type Task = Readonly<{ chosen: boolean; done: boolean }>
-const chosenTask = program<
-  { state: Task; message: Readonly<{ _tag: "Chosen" }> | Readonly<{ _tag: "DoneChecked"; value: boolean }> }
->().make({
-  init: { state: { chosen: false, done: false } },
-  update: (message) => (state) => {
-    if (message._tag === "DoneChecked") return { state: { ...state, done: message.value } }
-    return state.chosen ? reject : { state: { ...state, chosen: true } }
+// What a browser alone does between two listeners of one event, and between two events of one act of the user: it runs
+// the microtasks, and so a draw of either bridge. A click on a checkbox toggles it, is heard by its row, and only then
+// is reported by the `change` of the checkbox; a click on a label is one click more, on its checkbox; the space key
+// clicks the checkbox that has the focus; and a select sends `input`, which its form hears, before its `change`.
+type RowViews<Node> = Readonly<{
+  drawInto: DrawInto<Node>
+  /** A row that a click chooses, and in it a checkbox, in a label where `labelled`. */
+  box: (labelled: boolean) => View<Node, ModelOf<typeof row>, MessageOf<typeof row>>
+  /** A row that a click chooses, and in it the radios of the sizes. */
+  radios: View<Node, ModelOf<typeof row>, MessageOf<typeof row>>
+  /** A form whose `input` chooses the row, and in it a select of the drinks; and whether the renderer keeps what the
+   * user chooses until the select reports it. */
+  select: Readonly<{ view: View<Node, ModelOf<typeof row>, MessageOf<typeof row>>; keeps: () => boolean }>
+  /** A panel that a click on its button opens, and a click anywhere on the page then closes. */
+  panel: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
+  /** A panel drawn open, that a click on its button closes, as a click anywhere on the page does. */
+  closing: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
+}>
+
+const sizes = ["small", "large"]
+const drinks = ["tea", "coffee", "water"]
+
+const snabbdomRows: RowViews<VNode> = {
+  drawInto: drawWithSnabbdom,
+  box: (labelled) => (model, dispatch) => {
+    const box = h("input", {
+      props: { type: "checkbox", checked: model.done },
+      on: { change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked }) }
+    })
+    return h("ul", [
+      h("li", { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } }, [
+        labelled ? h("label", [box, "Done"]) : box
+      ])
+    ])
   },
-  makeModel: (state) => ({
-    ...state,
-    choose: { _tag: "Chosen" } as const,
-    doneChecked: { _tag: "DoneChecked" } as const
+  radios: (model, dispatch) =>
+    h("ul", [
+      h(
+        "li",
+        { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } },
+        sizes.map((size) =>
+          h("input", {
+            props: { type: "radio", name: "size", value: size, checked: model.size === size },
+            on: {
+              change: (event) => dispatch({ ...model.sizeChosen, value: (event.target as HTMLInputElement).value })
+            }
+          })
+        )
+      )
+    ]),
+  select: {
+    view: (model, dispatch) =>
+      h("form", { on: { input: () => dispatch(model.choose) } }, [
+        h("select", {
+          props: { value: model.drink },
+          on: {
+            change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value })
+          }
+        }, drinks.map((drink) => h("option", { props: { value: drink } }, drink)))
+      ]),
+    keeps: () => true
+  },
+  panel: (model, dispatch) =>
+    model._tag === "Open"
+      ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [h("p", "The panel")])
+      : h("main", [h("button", { on: { click: () => dispatch(model.open) } }, "Open")]),
+  closing: (model, dispatch) =>
+    model._tag === "Open"
+      ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [
+        h("button", { on: { click: () => dispatch(model.dismiss) } }, "Close")
+      ])
+      : h("main", [h("p", "Closed")])
+}
+
+const reactRows: RowViews<ReactNode> = {
+  drawInto: drawWithReact,
+  box: (labelled) => (model, dispatch) => {
+    const box = createElement("input", {
+      type: "checkbox",
+      checked: model.done,
+      onChange: (event: { target: { checked: boolean } }) =>
+        dispatch({ ...model.doneChecked, value: event.target.checked })
+    })
+    return createElement(
+      "ul",
+      null,
+      createElement(
+        "li",
+        { className: model.chosen ? "chosen" : "", onClick: () => dispatch(model.choose) },
+        labelled ? createElement("label", null, box, "Done") : box
+      )
+    )
+  },
+  radios: (model, dispatch) =>
+    createElement(
+      "ul",
+      null,
+      createElement(
+        "li",
+        { className: model.chosen ? "chosen" : "", onClick: () => dispatch(model.choose) },
+        sizes.map((size) =>
+          createElement("input", {
+            key: size,
+            type: "radio",
+            name: "size",
+            value: size,
+            checked: model.size === size,
+            onChange: (event: { target: { value: string } }) =>
+              dispatch({ ...model.sizeChosen, value: event.target.value })
+          })
+        )
+      )
+    ),
+  select: {
+    view: (model, dispatch) =>
+      createElement(
+        "form",
+        { onInput: () => dispatch(model.choose) },
+        createElement(
+          "select",
+          {
+            value: model.drink,
+            onChange: (event: { target: { value: string } }) =>
+              dispatch({ ...model.drinkChosen, value: event.target.value })
+          },
+          drinks.map((drink) => createElement("option", { key: drink, value: drink }, drink))
+        )
+      ),
+    keeps: () => server.browser === "firefox"
+  },
+  panel: (model, dispatch) =>
+    model._tag === "Open"
+      ? createElement("main", { onClick: () => dispatch(model.dismiss) }, createElement("p", null, "The panel"))
+      : createElement(
+        "main",
+        null,
+        createElement("button", { type: "button", onClick: () => dispatch(model.open) }, "Open")
+      ),
+  closing: (model, dispatch) =>
+    model._tag === "Open"
+      ? createElement(
+        "main",
+        { onClick: () => dispatch(model.dismiss) },
+        createElement("button", { type: "button", onClick: () => dispatch(model.dismiss) }, "Close")
+      )
+      : createElement("main", null, createElement("p", null, "Closed"))
+}
+
+const rowTests = <Node>(name: string, views: RowViews<Node>) =>
+  describe(`${name}, in the middle of an act of the user`, () => {
+    // What the program applied, and what it rejected, in the order it was sent.
+    const drawnRow = <Model, Message>(
+      view: View<Node, Model, Message>,
+      started: (heard: Array<unknown>) => Started<Model, Message>
+    ) => {
+      const heard: Array<unknown> = []
+      const { app } = mount(views.drawInto, view, started(heard))
+      settle()
+      return { app, heard }
+    }
+    const startedRow = (heard: Array<unknown>) =>
+      start(row, {
+        onApplied: ({ message }) => void heard.push(message),
+        onIgnored: ({ message }) => void heard.push({ rejected: message })
+      })
+    const startedPanel = (from: typeof panel) => (heard: Array<unknown>) =>
+      start(from, {
+        onApplied: ({ message }) => void heard.push(message),
+        onIgnored: ({ message }) => void heard.push({ rejected: message })
+      })
+
+    test("a checkbox in a row that a click chooses stores what the user checks, and then unchecks", async () => {
+      const { app, heard } = drawnRow(views.box(false), startedRow)
+      await task()
+      const box = element<HTMLInputElement>("input")
+      await userEvent.click(box)
+      await task()
+      const first = [app.model().done, box.checked]
+      await userEvent.click(box)
+      await task()
+      expect({ heard, first, second: [app.model().done, box.checked] }).toEqual({
+        heard: [
+          { _tag: "Chosen" },
+          { _tag: "DoneChecked", value: true },
+          { rejected: { _tag: "Chosen" } },
+          { _tag: "DoneChecked", value: false }
+        ],
+        first: [true, true],
+        second: [false, false]
+      })
+    })
+
+    test("a checkbox in such a row is checked by a click on its label, which the row hears twice", async () => {
+      const { app, heard } = drawnRow(views.box(true), startedRow)
+      await task()
+      await userEvent.click(element("label"), { position: { x: 40, y: 5 } })
+      await task()
+      expect({ heard, shown: [app.model().done, element<HTMLInputElement>("input").checked] }).toEqual({
+        heard: [{ _tag: "Chosen" }, { rejected: { _tag: "Chosen" } }, { _tag: "DoneChecked", value: true }],
+        shown: [true, true]
+      })
+    })
+
+    test("a checkbox in such a row is checked by the space key", async () => {
+      const { app, heard } = drawnRow(views.box(false), startedRow)
+      await task()
+      const box = element<HTMLInputElement>("input")
+      box.focus()
+      await userEvent.keyboard(" ")
+      await task()
+      expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+        heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
+        shown: [true, true]
+      })
+    })
+
+    test("a radio in such a row is checked by a click, and the one checked before is not", async () => {
+      const { app, heard } = drawnRow(views.radios, startedRow)
+      await task()
+      const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
+      await userEvent.click(large!)
+      await task()
+      expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+        heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
+        shown: ["large", false, true]
+      })
+    })
+
+    test.each([false, true])(
+      "a checkbox that the program rejects, in such a row, shows the model again (in a label: %s)",
+      async (labelled) => {
+        const { app, heard } = drawnRow(
+          views.box(labelled),
+          (rejected) => start(sealed, { onIgnored: ({ message }) => void rejected.push(message) })
+        )
+        await task()
+        const box = element<HTMLInputElement>("input")
+        await userEvent.click(labelled ? element("label") : box, labelled ? { position: { x: 40, y: 5 } } : {})
+        await task()
+        expect({ heard: heard.at(-1), shown: [app.model().done, box.checked] }).toEqual({
+          heard: { _tag: "DoneChecked", value: true },
+          shown: [false, false]
+        })
+      }
+    )
+
+    // React gives a select the value it was drawn with as it draws the state that the form's handler made, between the
+    // `input` of the select and its `change`, in Chromium and in WebKit: `onChange` then sends that value. React does
+    // so alone, with no program of the library ("Writing a bridge", "What is left out"): it is the killer of no
+    // mutation.
+    test(`a select in a form that hears its input ${views.select.keeps() ? "stores" : "loses"} what the user chooses with a key`, async () => {
+      const { app, heard } = drawnRow(views.select.view, startedRow)
+      await task()
+      const select = element<HTMLSelectElement>("select")
+      select.focus()
+      await userEvent.keyboard("{ArrowDown}")
+      await task()
+      const chosen = views.select.keeps() ? "coffee" : "tea"
+      expect({ heard, shown: [app.model().drink, select.value] }).toEqual({
+        heard: [{ _tag: "Chosen" }, { _tag: "DrinkChosen", value: chosen }],
+        shown: [chosen, chosen]
+      })
+    })
+
+    // The draw after the button's listener gives the page its listener: the DOM reads the listeners of an element as
+    // the event reaches it.
+    test("a click that opens a panel, which a click on the page closes, does not close it again", async () => {
+      const { heard } = drawnRow(views.panel, startedPanel(panel))
+      await task()
+      await userEvent.click(button("Open"))
+      await task()
+      expect(heard).toEqual(["OpenClicked"])
+    })
+
+    test("a click that closes a panel is heard by the page too, whose handler that draw takes away", async () => {
+      const { heard } = drawnRow(views.closing, startedPanel({ ...panel, init: { state: "Open" } }))
+      await task()
+      await userEvent.click(button("Close"))
+      await task()
+      expect([heard, element("p").textContent]).toEqual([["Dismissed", { rejected: "Dismissed" }], "Closed"])
+    })
   })
+
+rowTests("snabbdom", snabbdomRows)
+
+rowTests("React", reactRows)
+
+// React alone, with no program of the library: what "Writing a bridge" leaves out of a select ("What is left out"),
+// and the roadmap keeps for a report to React. It is the killer of no mutation.
+test(`React by itself ${server.browser === "firefox" ? "keeps" : "loses"} what the user chooses in a select whose form hears its input`, async () => {
+  document.body.innerHTML = "<div id=\"app\"></div>"
+  const sent: Array<string> = []
+  const Form = () => {
+    const [touched, setTouched] = useState(0)
+    const [drink, setDrink] = useState("tea")
+    return createElement(
+      "form",
+      { onInput: () => setTouched(touched + 1) },
+      createElement("select", {
+        value: drink,
+        onChange: (event: { target: { value: string } }) => {
+          sent.push(event.target.value)
+          setDrink(event.target.value)
+        }
+      }, drinks.map((each) => createElement("option", { key: each, value: each }, each)))
+    )
+  }
+  const reactRoot = createRoot(element("#app"))
+  flushSync(() => reactRoot.render(createElement(Form)))
+  const select = element<HTMLSelectElement>("select")
+  select.focus()
+  await userEvent.keyboard("{ArrowDown}")
+  await task()
+  const seen = [sent, select.value]
+  reactRoot.unmount()
+  const chosen = server.browser === "firefox" ? "coffee" : "tea"
+  expect(seen).toEqual([[chosen], chosen])
 })
 
-describe("a checkbox in a row that a click chooses", () => {
-  const clicked = async <Node>(
-    drawInto: DrawInto<Node>,
-    view: View<Node, ModelOf<typeof chosenTask>, MessageOf<typeof chosenTask>>
-  ) => {
-    const heard: Array<MessageOf<typeof chosenTask>> = []
+// Each control in a row that hears one of the events of the act that changes it, with what the control reports
+// stored or rejected: what the rule of fixes asks for the moment between two listeners of an event
+// (`docs/invariants.md`, "Who may act, and when"). A browser orders the events of an act, sends one inside another or
+// after it, and none for a control that a listener set back: each differs from one browser to another.
+type RowModel = ModelOf<typeof row>
+type Control = Readonly<{
+  name: string
+  /** The tag of the message that reports it. */
+  reports: MessageOf<typeof row>["_tag"]
+  draw: (model: RowModel, dispatch: (message: MessageOf<typeof row>) => void) => ReadonlyArray<VNode>
+  /** The user's act, and the events of it that the row may hear. */
+  act: () => Promise<void>
+  heardBy: ReadonlyArray<string>
+  /** What the control shows, and what the model holds for it. */
+  shown: () => unknown
+  held: (model: Readonly<Record<string, unknown>>) => unknown
+}>
+
+const inputs = () => [...document.querySelectorAll<HTMLInputElement>("input")]
+const keyed = (key: string) => async () => {
+  element<HTMLElement>("input, select").focus()
+  await userEvent.keyboard(key)
+}
+const pressed = ["mousedown", "mouseup", "click"]
+
+const controlsInARow: ReadonlyArray<Control> = [
+  {
+    name: "a checkbox that a click checks",
+    reports: "DoneChecked",
+    draw: (model, dispatch) => [
+      h("input", {
+        props: { type: "checkbox", checked: model.done },
+        on: { change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked }) }
+      })
+    ],
+    act: () => userEvent.click(element("input")),
+    heardBy: pressed,
+    shown: () => element<HTMLInputElement>("input").checked,
+    held: (model) => model["done"]
+  },
+  {
+    name: "a checkbox whose own click sends too, that a click checks",
+    reports: "DoneChecked",
+    draw: (model, dispatch) => [
+      h("input", {
+        props: { type: "checkbox", checked: model.done },
+        on: {
+          click: () => dispatch(model.choose),
+          change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+        }
+      })
+    ],
+    act: () => userEvent.click(element("input")),
+    heardBy: pressed,
+    shown: () => element<HTMLInputElement>("input").checked,
+    held: (model) => model["done"]
+  },
+  {
+    name: "a checkbox that the space key checks",
+    reports: "DoneChecked",
+    draw: (model, dispatch) => [
+      h("input", {
+        props: { type: "checkbox", checked: model.done },
+        on: { change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked }) }
+      })
+    ],
+    act: keyed(" "),
+    heardBy: ["keydown", "keyup", "click"],
+    shown: () => element<HTMLInputElement>("input").checked,
+    held: (model) => model["done"]
+  },
+  {
+    name: "a radio that a click checks",
+    reports: "SizeChosen",
+    draw: (model, dispatch) =>
+      sizes.map((size) =>
+        h("input", {
+          props: { type: "radio", name: "size", value: size, checked: model.size === size },
+          on: { change: (event) => dispatch({ ...model.sizeChosen, value: (event.target as HTMLInputElement).value }) }
+        })
+      ),
+    act: () => userEvent.click(inputs()[1]!),
+    heardBy: pressed,
+    shown: () => inputs().find((input) => input.checked)?.value,
+    held: (model) => model["size"]
+  },
+  {
+    name: "a range that a click moves",
+    reports: "LevelMoved",
+    draw: (model, dispatch) => [
+      h("input", {
+        props: { type: "range", value: model.level },
+        on: { input: (event) => dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value }) }
+      })
+    ],
+    act: () => userEvent.click(element("input")),
+    heardBy: pressed,
+    shown: () => element<HTMLInputElement>("input").value,
+    held: (model) => model["level"]
+  },
+  {
+    name: "a select that a key changes",
+    reports: "DrinkChosen",
+    draw: (model, dispatch) => [
+      h("select", {
+        props: { value: model.drink },
+        on: { change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
+      }, drinks.map((drink) => h("option", { props: { value: drink } }, drink)))
+    ],
+    act: keyed("{ArrowDown}"),
+    heardBy: ["keydown", "keyup", "input"],
+    shown: () => element<HTMLSelectElement>("select").value,
+    held: (model) => model["drink"]
+  },
+  {
+    name: "a text field that a key types into",
+    reports: "NoteTyped",
+    draw: (model, dispatch) => [
+      h("input", {
+        props: { value: model.note },
+        on: { input: (event) => dispatch({ ...model.noteTyped, value: (event.target as HTMLInputElement).value }) }
+      })
+    ],
+    act: keyed("a"),
+    heardBy: ["keydown", "keyup", "input"],
+    shown: () => element<HTMLInputElement>("input").value,
+    held: (model) => model["note"]
+  }
+]
+
+describe("snabbdom, each control in a row that hears an event of the act that changes it", () => {
+  for (const control of controlsInARow) {
+    for (const type of control.heardBy) {
+      const acted = async (program: typeof row) => {
+        const rejected: Array<MessageOf<typeof row>> = []
+        const { app } = mount(
+          drawWithSnabbdom,
+          (model: RowModel, dispatch) =>
+            h("ul", [h("li", { on: { [type]: () => dispatch(model.choose) } }, [...control.draw(model, dispatch)])]),
+          start(program, { onIgnored: ({ message }) => void rejected.push(message) })
+        )
+        settle()
+        await task()
+        const first = control.shown()
+        await control.act()
+        await task()
+        return { first, shown: control.shown(), held: control.held(app.model()), rejected }
+      }
+
+      test(`${control.name}, in a row that hears ${type}, shows what the program stored`, async () => {
+        const { first, shown, held } = await acted(row)
+        expect([shown, shown === first]).toEqual([held, false])
+      })
+
+      test(`${control.name}, in a row that hears ${type}, shows the model again once the program rejected it`, async () => {
+        const { first, shown, held, rejected } = await acted(sealed)
+        expect([shown, held, rejected.some((message) => message._tag === control.reports)]).toEqual([
+          first,
+          first,
+          true
+        ])
+      })
+    }
+  }
+})
+
+// The lock of "What an element gives": the model holds no message, so the view draws no handler that reports.
+test.each([false, true])(
+  "with snabbdom, a checkbox drawn with no handler that reports, in a row that a click chooses, shows the model again (with a handler of focus: %s)",
+  async (focused) => {
     const { app } = mount(
-      drawInto,
-      view,
-      start(chosenTask, { onApplied: ({ message }) => void heard.push(message) })
+      drawWithSnabbdom,
+      (model: RowModel, dispatch) =>
+        h("ul", [
+          h("li", { on: { click: () => dispatch(model.choose) } }, [
+            h("input", {
+              props: { type: "checkbox", checked: model.done },
+              on: focused ? { focus: () => dispatch(model.choose) } : {}
+            })
+          ])
+        ]),
+      start(row)
     )
     settle()
     await task()
     const box = element<HTMLInputElement>("input")
     await userEvent.click(box)
     await task()
-    const first = [app.model().done, box.checked]
-    await userEvent.click(box)
-    await task()
-    return { heard, first, second: [app.model().done, box.checked] }
+    expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
   }
-  const expected = {
-    heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }, { _tag: "DoneChecked", value: false }],
-    first: [true, true],
-    second: [false, false]
-  }
-
-  // The draw after the row's listener gives the checkbox the model's `checked` back, before the browser sends its
-  // `change`: the handler of the checkbox then sends the model's own value, and it can never be checked.
-  test.fails("with snabbdom, stores what the user checks", async () => {
-    expect(
-      await clicked(snabbdom.drawInto, (model, dispatch) =>
-        h("ul", [
-          h("li", { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } }, [
-            h("input", {
-              props: { type: "checkbox", checked: model.done },
-              on: {
-                change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
-              }
-            })
-          ])
-        ]))
-    ).toEqual(expected)
-  })
-
-  test("with React, stores what the user checks", async () => {
-    const seen = await clicked(react.drawInto, (model, dispatch) =>
-      createElement(
-        "ul",
-        null,
-        createElement(
-          "li",
-          { className: model.chosen ? "chosen" : "", onClick: () => dispatch(model.choose) },
-          createElement("input", {
-            type: "checkbox",
-            checked: model.done,
-            onChange: (event: { target: { checked: boolean } }) =>
-              dispatch({ ...model.doneChecked, value: event.target.checked })
-          })
-        )
-      ))
-    expect([seen.first, seen.second]).toEqual([expected.first, expected.second])
-  })
-})
-
-// A panel that a click on its button opens, and a click anywhere on the page then closes: the model holds each message
-// in the case where it applies, and the view draws each listener there.
-const panel = program<{ state: "Closed" | "Open"; message: "OpenClicked" | "Dismissed" }>().make({
-  init: { state: "Closed" },
-  update: (message) => (state) => {
-    if (message === "OpenClicked") return state === "Closed" ? { state: "Open" } : reject
-    return state === "Open" ? { state: "Closed" } : reject
-  },
-  makeModel: (state) =>
-    state === "Open"
-      ? { _tag: "Open" as const, dismiss: "Dismissed" as const }
-      : { _tag: "Closed" as const, open: "OpenClicked" as const }
-})
-
-describe("a click that opens a panel, which a click on the page closes", () => {
-  const clicked = async <Node>(
-    drawInto: DrawInto<Node>,
-    view: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
-  ) => {
-    const heard: Array<MessageOf<typeof panel>> = []
-    mount(drawInto, view, start(panel, { onApplied: ({ message }) => void heard.push(message) }))
-    settle()
-    await task()
-    await userEvent.click(button("Open"))
-    await task()
-    return heard
-  }
-
-  // The draw after the button's listener adds the page's listener, which the browser then calls for the same click: the
-  // DOM reads the listeners of an element as the event reaches it.
-  test.fails("with snabbdom, one click opens it, and does not close it again", async () => {
-    expect(
-      await clicked(snabbdom.drawInto, (model, dispatch) =>
-        model._tag === "Open"
-          ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [h("p", "The panel")])
-          : h("main", [h("button", { on: { click: () => dispatch(model.open) } }, "Open")]))
-    ).toEqual(["OpenClicked"])
-  })
-
-  test("with React, one click opens it, and does not close it again", async () => {
-    expect(
-      await clicked(react.drawInto, (model, dispatch) =>
-        model._tag === "Open"
-          ? createElement("main", { onClick: () => dispatch(model.dismiss) }, createElement("p", null, "The panel"))
-          : createElement(
-            "main",
-            null,
-            createElement("button", { type: "button", onClick: () => dispatch(model.open) }, "Open")
-          ))
-    ).toEqual(["OpenClicked"])
-  })
-})
+)

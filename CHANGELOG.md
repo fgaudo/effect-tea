@@ -10,6 +10,12 @@ version, and everything else, features included, the patch version.
 - A child could get its messages in the wrong order. This happened when a handler of `onEvent` listed a `tell` for a
   child whose declaration has a `tell` too. The child could get the handler's message first. Now it always gets the
   message of its declaration first.
+- `drawInto`, of `./snabbdom`, drew in the middle of an event, between two of its listeners. A checkbox or a radio in
+  an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
+  Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
+  only once the target's handler of `input` or of `change` has run, or in the first draw after the event.
+- The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
+  what the user chose, in Chromium and in WebKit.
 
 ## 0.12.1 (2026-12-20)
 

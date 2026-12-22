@@ -108,22 +108,17 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   included**: so the bridge's module of the controlled elements (`controlledModule`) forgets an element drawn without a
   `value` or a `checked`. snabbdom skips the hooks of a vnode whose `data` is `undefined`, and `h` gives every vnode
   data: both are read in its source. Its test, in `bridges/snabbdom.test.ts`, fails with a vnode made with no data.
-- **snabbdom calls a listener with its node as `this` and as its second argument, a list of them in order, and the
-  listeners of a `thunk` with the thunk, which `copyToThunk` gives the data, the children and the text of the node its
-  function draws**: so `messagesSentBy` (`bridges/snabbdom-testing.ts`) finds without a DOM what a view sends, calling
-  each listener as snabbdom would. snabbdom's README says only that a listener gets its event: the rest is read in its
-  source (`eventlisteners.js`, `thunk.js`). Its test, in `bridges/snabbdom-testing.test.ts`, draws trees of thunks,
-  lists, comments and text with snabbdom, calls each listener by an event, and fails with a thunk drawn as its
-  function's node. The thunk keeps its own selector, so snabbdom draws it for a root of another one, which
-  `messagesSentBy` refuses: a test beside it draws such a thunk with snabbdom.
-- **snabbdom keeps an element's listener in the field `listener` of its vnode, and a patch that changes the element's
-  `on` reuses the listener it finds in that field of the vnode drawn before**: so the bridge to snabbdom gives a
-  `thunk` that skipped its view the listener of the vnode it took (`listenerKept`), and the element's one listener
-  runs the handlers of the vnode drawn last. snabbdom's types do not declare the field: it is read in its source
-  (`eventlisteners.js`). Its test, in `bridges/snabbdom.test.ts`, fails with a listener kept elsewhere. A property of
-  `bridges/snabbdom-testing.test.ts` draws rows by thunks over several models, each row's tree kept or changed, and
-  fires every event after each draw: it finds a thunk that skipped its view, then drew it again, with the listener of
-  an older draw.
+- **snabbdom draws a `thunk` as the node that its function gives, which lends the thunk its data, its children and
+  its text (`copyToThunk`), and gives that thunk to the hooks of a module, and to a listener as `this` and as its
+  second argument, a list of them in order**: so the bridge's own listener (`hear`), which calls the handlers of the
+  vnode that a hook was given last as snabbdom's module calls them, runs those of the view drawn last, and
+  `messagesSentBy` (`bridges/snabbdom-testing.ts`) finds without a DOM what a view sends. snabbdom's README says only
+  that a listener gets its event: the rest is read in its source (`eventlisteners.js`, `thunk.js`). Its test, in
+  `bridges/snabbdom-testing.test.ts`, draws trees of thunks, lists, comments and text with snabbdom, calls each
+  listener by an event, and fails with a thunk drawn as its function's node. The thunk keeps its own selector, so
+  snabbdom draws it for a root of another one, which `messagesSentBy` refuses: a test beside it draws such a thunk
+  with snabbdom. That the bridge calls them alike is no premise: a property of the same file draws rows by thunks
+  over several models with `drawInto`, each row's tree kept or changed, and fires every event after each draw.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
   controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state

@@ -326,6 +326,81 @@ export const gated = gatedOf.make({
   })
 })
 
+/**
+ * A row of a list: a click anywhere on it chooses it, once, and it holds a checkbox, the radios of a size and a select
+ * of a drink. A user's act on one of them is heard by the row too, before the browser sends the event that reports it.
+ */
+type Row = Readonly<{ chosen: boolean; done: boolean; size: string; drink: string; level: string; note: string }>
+const rowOf = program<{
+  state: Row
+  message:
+    | Readonly<{ _tag: "Chosen" }>
+    | Typed<"DoneChecked", boolean>
+    | Typed<"SizeChosen">
+    | Typed<"DrinkChosen">
+    | Typed<"LevelMoved">
+    | Typed<"NoteTyped">
+}>()
+
+/** The row as it starts: what each of its controls shows until the user acts on it. */
+const rowAtFirst: Row = { chosen: false, done: false, size: "small", drink: "tea", level: "0", note: "" }
+
+const rowModel = (held: Row) => ({
+  ...held,
+  choose: { _tag: "Chosen" } as const,
+  doneChecked: { _tag: "DoneChecked" } as const,
+  sizeChosen: { _tag: "SizeChosen" } as const,
+  drinkChosen: { _tag: "DrinkChosen" } as const,
+  levelMoved: { _tag: "LevelMoved" } as const,
+  noteTyped: { _tag: "NoteTyped" } as const
+})
+
+export const row = rowOf.make({
+  init: { state: rowAtFirst },
+  update: (message) => (held) => {
+    switch (message._tag) {
+      case "Chosen":
+        return held.chosen ? reject : { state: { ...held, chosen: true } }
+      case "DoneChecked":
+        return { state: { ...held, done: message.value } }
+      case "SizeChosen":
+        return { state: { ...held, size: message.value } }
+      case "DrinkChosen":
+        return { state: { ...held, drink: message.value } }
+      case "LevelMoved":
+        return { state: { ...held, level: message.value } }
+      case "NoteTyped":
+        return { state: { ...held, note: message.value } }
+    }
+  },
+  makeModel: rowModel
+})
+
+/** The same row, sealed: `update` rejects whatever it is sent, and the model shows each control as it starts. */
+export const sealed = rowOf.make({
+  init: { state: rowAtFirst },
+  update: () => () => reject,
+  makeModel: rowModel
+})
+
+/**
+ * A panel that one message opens and another closes: the model holds each message in the case where it applies, and
+ * a view draws each handler there.
+ */
+const panelOf = program<{ state: "Closed" | "Open"; message: "OpenClicked" | "Dismissed" }>()
+
+export const panel = panelOf.make({
+  init: { state: "Closed" },
+  update: (message) => (held) => {
+    if (message === "OpenClicked") return held === "Closed" ? { state: "Open" } : reject
+    return held === "Open" ? { state: "Closed" } : reject
+  },
+  makeModel: (held) =>
+    held === "Open"
+      ? { _tag: "Open" as const, dismiss: "Dismissed" as const }
+      : { _tag: "Closed" as const, open: "OpenClicked" as const }
+})
+
 /** A source that belongs to the control, as a dictation that streams partial results: the control listens to it. */
 export type Dictation = Readonly<{ listen: (listener: (text: string) => void) => () => void }>
 
@@ -345,6 +420,9 @@ const dictation = () => {
   }
 }
 
+// A script's events, here and in `choose`: no microtask runs between two of them, nor between two of their listeners,
+// so no bridge draws there. What a browser does between them for a user's act is in `browser.test.ts`, and in
+// `snabbdom.test.ts`, "a draw in the middle of an event, between two of its listeners".
 export const setChecked = (input: HTMLInputElement, checked: boolean) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set?.call(input, checked)
   input.dispatchEvent(new Event("click", { bubbles: true }))

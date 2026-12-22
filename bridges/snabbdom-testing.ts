@@ -66,8 +66,9 @@ export const messagesSentBy = <Model, Message>(
     }
     return { ...event, target, currentTarget: target } as unknown as Event
   }
-  // Called as snabbdom calls a listener, with the node as `this` and as its second argument, and a list of them in
-  // order: a listener or a list of them, as snabbdom's types say, and nothing they do not.
+  // Called as the bridge calls a listener (`hear` in `snabbdom.ts`), which is as snabbdom does: with the node as
+  // `this` and as its second argument, and a list of them in order: a listener or a list of them, as snabbdom's types
+  // say, and nothing they do not.
   const listen = (node: VNode, type: string, listeners: Listener | ReadonlyArray<Listener>): void => {
     for (const listener of Array.isArray(listeners) ? listeners : [listeners]) {
       listener.call(node, eventOf(node, type), node)

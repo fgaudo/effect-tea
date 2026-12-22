@@ -933,6 +933,19 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   ([`react-native.md`](records/react-native.md), 2): no test without a device reaches the native view, and a premise
   has a test that fails without it. What it shows until the native view takes the model's value is left out. _Reopen
   if_ a test can run React Native's own renderer with no device.
+- **A draw of the bridge to snabbdom after the event, in a task of its own**, so that none comes between two listeners
+  of an event. Rejected in step 148, 22 December 2026. A browser may handle the next event before that task: a key is
+  then typed over a value that the program has replaced, which the draw in a microtask rules out ("Writing a bridge",
+  "What a bridge does"). And nothing tells the last listener of an act of the user from inside it: the microtasks run
+  after each. So the draw stays where it is, and changes nothing of an event under way (`hearing`). _Reopen if_ a
+  browser gives a callback as a task ends, before the next event.
+- **Two narrower ways to that**, weighed in the same step. A prop given back only once a controlled element has
+  reported, and not after each draw: snabbdom sets the `value` of a select before it draws its options (read in its
+  source, `createElm`), so a select gets its first value by being given it back, with no event. And a handler that a draw takes away stopping at once,
+  where one that it adds or changes waits for the event to end: the event would then run that handler or not by when
+  the draw comes, so a click that a script dispatches, as in a user's test, would run what a user's click does not,
+  and React would send a message that snabbdom does not. _Reopen if_ a test shows a handler that must not hear the
+  rest of an event that its own view heard.
 - **A `messagesSentBy` for a view of React**, in an entry `./react/testing`, as snabbdom has one. Removed on 14
   November 2026 ([`boundary.md`](records/boundary.md), item 1), and decided against again in step 84, 25 November 2026,
   after a spike ([`react-view-tests.md`](records/react-view-tests.md)). A walk that calls no component misses in

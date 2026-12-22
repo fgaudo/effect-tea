@@ -12,8 +12,13 @@
 //   listener the browser calls, are drawn once. A listener called while a patch runs (a browser calls `blur` as a patch
 //   removes the focused element, and the DOM calls `blur` and `focus` as an `insert` hook focuses one) is drawn after
 //   that patch, since no microtask runs while the patch is on the stack.
-// - An element keeps one listener, which runs the handlers of the vnode drawn last, through a `thunk` that skipped its
-//   view too (`listenerKept`).
+// - A draw may so come in the middle of an event, between two of its listeners, and before another event of the same
+//   act of the user: a click on a checkbox toggles it, is heard, and only then is reported with `change`. The bridge
+//   calls the handlers itself, with a module of its own in the place of snabbdom's (`hearing`), so that such a draw
+//   changes nothing of the event under way: its listeners run the handlers of the view drawn as it began, and its
+//   target is not given its prop back until its handler of `input` or of `change` has run. With that module an element runs
+//   the handlers of the vnode drawn last, through a `thunk` that skipped its view too, which snabbdom's own module
+//   leaves with the listener of an older draw.
 // Checked with snabbdom 3.6.4, the start of its peer range; the daily job runs its tests with the newest snabbdom 3.
 /**
  * The bridge to snabbdom: draws a program with snabbdom 3.6.4 or a newer 3.x, which you install beside the package.
@@ -28,9 +33,9 @@ import {
   attributesModule,
   classModule,
   datasetModule,
-  eventListenersModule,
   init,
   type Module,
+  type On,
   propsModule,
   styleModule,
   type VNode
@@ -69,25 +74,105 @@ const controlledModule = (controlled: Map<Element, Controlled>): Module => {
 }
 
 // Gives each controlled element its prop back where the element differs from it. Setting either sends no event.
-const giveBack = (controlled: Map<Element, Controlled>): void => {
+// Each of `held` is left as it is: the target of an event under way, whose handler of `input` or of `change` has yet
+// to run. Where one is a radio, so is every radio: the browser has unchecked another for it, and checking that one
+// again would uncheck it.
+const giveBack = (controlled: Map<Element, Controlled>, held: ReadonlyArray<Element>): void => {
+  const radio = held.some((element) => (element as HTMLInputElement).type === "radio")
   for (const [element, props] of controlled) {
     const field = element as HTMLInputElement
+    if (held.includes(element) || (radio && field.type === "radio")) continue
     if ("value" in props && field.value !== props.value) field.value = props.value as string
     if ("checked" in props && field.checked !== props.checked) field.checked = props.checked as boolean
   }
 }
 // #endregion controlled
 
-// A `thunk` that skips its view takes the vnode drawn last but not its listener, and snabbdom's module of listeners,
-// seeing the same `on`, gives it none: the thunk's next draw would leave on the element the listener of an older draw.
-// So the listener goes on with the vnode, in the field that snabbdom keeps it in and does not declare
-// (`docs/premises.md`).
-type Listened = VNode & { listener?: unknown }
-const listenerKept: Module = {
-  update: (old: Listened, vnode: Listened) => {
-    if (vnode.listener === undefined && vnode.data?.on !== undefined && old.data?.on === vnode.data.on) {
-      vnode.listener = old.listener
+type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
+
+// The events by which an element reports the value that it holds (HTML, "the input element", "the select element").
+const reports = (type: string): boolean => type === "input" || type === "change"
+
+// An event that an element of the view has heard, and that the browser still dispatches: a browser runs the
+// microtasks, and so a draw, between two of its listeners. One may begin inside another: a browser may send the
+// click of a checkbox inside the click of its label.
+type Under = {
+  readonly event: Event
+  // Whether a handler of `input` or of `change` of the event's own target has run since, for this event or for one
+  // that began inside it: an element reports what it holds with these two events, to its own handler.
+  reported: boolean
+  // The vnode that each element changed by a draw since had as that draw began, none for one that had no handler.
+  readonly before: Map<Element, VNode | undefined>
+}
+
+// The handlers of the view, called by one listener of the bridge's own, in the place of snabbdom's module: `module`
+// keeps each element listening for the events of the vnode drawn last, and `held` gives the elements that a draw
+// leaves as they are (`giveBack`).
+const hearing = (): Readonly<{ module: Module; held: () => ReadonlyArray<Element> }> => {
+  // The vnode drawn last of each element that has handlers: a `thunk` that skips its view gives its own, with the
+  // handlers of the view it drew last.
+  const drawn = new WeakMap<Element, VNode>()
+  let under: ReadonlyArray<Under> = []
+  // The handlers that a draw took away while an event was under way: each listens until none is.
+  const left: Array<readonly [element: Element, type: string]> = []
+  const underWay = (): ReadonlyArray<Under> => {
+    if (under.some(({ event }) => event.eventPhase === Event.NONE)) {
+      under = under.filter(({ event }) => event.eventPhase !== Event.NONE)
     }
+    if (under.length === 0) {
+      for (const [element, type] of left.splice(0)) {
+        if (drawn.get(element)?.data?.on?.[type] === undefined) element.removeEventListener(type, hear)
+      }
+    }
+    return under
+  }
+  // Called as snabbdom's module calls a handler, with the vnode as `this` and as its second argument, and a list of
+  // them in order.
+  const hear = (event: Event): void => {
+    const element = event.currentTarget as Element
+    let heard = underWay().find((each) => each.event === event)
+    if (heard === undefined) {
+      heard = { event, reported: false, before: new Map() }
+      under = [...under, heard]
+    }
+    const vnode = heard.before.has(element) ? heard.before.get(element) : drawn.get(element)
+    const listeners: Listener | ReadonlyArray<Listener> | undefined = vnode?.data?.on?.[event.type]
+    if (vnode === undefined || listeners === undefined) return
+    for (const each of under) if (reports(event.type) && each.event.target === element) each.reported = true
+    for (const listener of Array.isArray(listeners) ? listeners : [listeners]) listener.call(vnode, event, vnode)
+  }
+  // An element drawn anew is on the path of no event under way, and one removed stays on it, with its listeners.
+  const drawnAs = (element: Node | undefined, vnode: VNode | undefined): void => {
+    if (!(element instanceof Element)) return
+    const was = drawn.get(element)
+    const had = was?.data?.on
+    const has = vnode?.data?.on
+    if (vnode === undefined || has === undefined) drawn.delete(element)
+    else drawn.set(element, vnode)
+    if (had === has) return
+    const events = underWay()
+    for (const { before } of events) if (!before.has(element)) before.set(element, was)
+    if (vnode === undefined) return
+    for (const type of Object.keys(has ?? {})) if (had?.[type] === undefined) element.addEventListener(type, hear)
+    for (const type of Object.keys(had ?? {})) {
+      if (has?.[type] !== undefined) continue
+      if (events.length > 0) left.push([element, type])
+      else element.removeEventListener(type, hear)
+    }
+  }
+  return {
+    module: {
+      create: (_, vnode) => drawnAs(vnode.elm, vnode),
+      update: (_, vnode) => drawnAs(vnode.elm, vnode),
+      destroy: (vnode) => drawnAs(vnode.elm, undefined)
+    },
+    // A target that the view gave no such handler has nothing to report with.
+    held: () =>
+      underWay().flatMap(({ event: { target }, reported }) =>
+        !reported && target instanceof Element && Object.keys(drawn.get(target)?.data?.on ?? {}).some(reports)
+          ? [target]
+          : []
+      )
   }
 }
 
@@ -106,6 +191,13 @@ const listenerKept: Module = {
  * - After each draw, an element drawn with a `value` or a `checked` in `props` is given it back where the element
  *   differs from it: what the user typed and the program rejected is taken back. The element is not replaced, and
  *   keeps its focus. Where it keeps its value, it keeps its caret and its selection too.
+ * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an
+ *   event that an element of the view has heard. Such a draw changes no handler of that event: each element that
+ *   still hears it runs the handlers that it had as the event began. And it gives the target of the event nothing
+ *   back, where the target has a handler of `input` or of `change`, until one of them has run: a checkbox that a
+ *   click toggled, in a row that hears the click, still holds what was clicked when its `change` reports it. Where
+ *   the target is a radio, it leaves every radio. A target that neither event then reaches is given its prop back by
+ *   the first draw after the event.
  * - snabbdom never removes a prop. So a view gives a prop it changes in every state: `disabled: false` too.
  * - It draws a node's `class`, `props`, `attrs`, `dataset`, `style` and `on`, with snabbdom's modules of each. Unlike
  *   a prop, a class, an attribute or a data entry that a later vnode leaves out is removed.
@@ -136,14 +228,14 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
 }): () => void => {
   // #region draw
   const controlled = new Map<Element, Controlled>()
+  const heard = hearing()
   const patch = init([
     classModule,
     propsModule,
     attributesModule,
     datasetModule,
     styleModule,
-    eventListenersModule,
-    listenerKept,
+    heard.module,
     controlledModule(controlled)
   ])
   // A child of the bridge's own, which the first patch replaces with the view's top element: so `root` keeps its
@@ -159,7 +251,7 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
       tree = patch(tree, view(model, dispatch))
       last = Opt.some(model)
     }
-    giveBack(controlled)
+    giveBack(controlled, heard.held())
   }
   // #endregion draw
   // #region notice
