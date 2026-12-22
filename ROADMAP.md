@@ -94,6 +94,10 @@ The readings over steps 143 to 156 are done, in the commit "The readings of the 
 to 156": the next readings start from it, and are due before the first release after 0.12.2 that breaks a promise.
 0.12.2 breaks none.
 
+Steps 159 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
+of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
+a mechanism out, or change a promise, and each names the bug that a test showed. None holds 0.12.2 up.
+
 ### Step 157: `Host` loses the death of its run while a transition of the application waits
 
 Fable 5.2, `high`: the constraints pull apart. It depends on nothing, and comes before 0.12.2.
@@ -114,10 +118,19 @@ What is known of a fix:
   the two marked tests, and whether the boundary's end can be told from `Host`'s alone.
 - Reported by the cleanup in any case, a death that a boundary got is told twice, which the doc comment of `Host` rules
   out.
+- Not tried, and the road to try first: a death told without asking what React did with a render. The fiber that awaits
+  the run gives it to `reportError` as the run ends, once, mounted or not, and `Host` throws it in each render while its
+  state has it, for a boundary to put its page in the place of the program's: no `told`, no `due`, no layout effect, and
+  no write in a render. The two losses fixed in 0.12.2 and this one were each of a mark of what React had done. It
+  changes a promise: a death that a boundary gets is reported too. That is breaking (`release`), where 0.12.2 breaks
+  nothing: the step says whether 0.12.2 then breaks, or goes out with the loss named while the change waits for the next
+  release that breaks.
 
-Done when the two tests pass without their mark, with every test of "a run that dies", or when the loss is weighed as
-one that no design avoids: it is then named in the doc comment of `Host`, in `docs/invariants.md` and in
-`docs/rejected.md`, with a changelog entry, and the two tests go.
+Done when the two tests pass without their mark, with every test of "a run that dies", but those that hold a promise
+changed, which change with it; and `bridges/review-host.test.ts` of the local branch `premise-143-156-bridges`, run with
+its transitions from the seed that found the bug (1000, 7 histories of 2500), finds none, and is weighed as a property
+of `main` (`premise-review`). Or when the loss is weighed as one that no design avoids: it is then named in the doc
+comment of `Host`, in `docs/invariants.md` and in `docs/rejected.md`, with a changelog entry, and the two tests go.
 
 ### Step 158: the notes of `react-native` are tested on any state
 
@@ -129,6 +142,126 @@ pure, and needs no React Native to be tested.
 
 Done when a property over drawn states checks both, seen to fail on a model that holds a function and on one that holds
 what `update` rejects, and `bun run test:react-native` passes.
+
+### Step 159: the rule of fixes asks for a design first
+
+Opus 5.5, `medium`. It depends on nothing.
+
+The rule of fixes (`docs/premises.md`, "Reviews and fixes", and `change-engine`) says that a bug that escaped is a bug
+of the search first. So each bug has added a check: a cell, a generator, a mutation, a sentence. The one kind of bug
+that stopped coming stopped by a design: the testing tools had more than fifteen fixes from 0.8.0 to 0.11.0, and the
+review over steps 143 to 156 found none, since they play on the engine's store.
+
+The rule asks first which mechanism the bug needed, and whether it can go: taken out, made one with another, or its
+promise narrowed. The generator of the search comes second, for what stays. It is written in the place of the sentence
+that opens the rule, and adds none.
+
+Done when the rule says so in its one place, and `change-engine` and `premise-review` say it by a link.
+
+### Step 160: a defect recorded wakes nobody on the stack of what records it
+
+Opus 5.5, `high`: it keeps invariants. It depends on nothing.
+
+A defect recorded completes the register's `died` (`makeDeaths` in `src/shell.ts`), and a fiber that waits on it runs
+on that stack. Inside a step the engine owes that wake to the `finally` of the outermost call (`owe` in
+`src/engine.ts`). Outside one, `owe` acts at once: the end of the run, and what whoever runs the program does with its
+cause, run in the middle of the function that recorded. So "a thunk writes first and offers or completes last" is kept
+by hand at each site that records outside a step: the `model` and the `die` of `src/run.ts`, and each fiber that dies.
+
+The fact: a model that throws was made twice (a187bd1). It is the third bug of code that enters the engine in the
+middle of what it does, after the two of 0.11.0: a run stopped from a listener, and a scenario of `drive` woken inside
+a step. `owe` closed those two, for a step alone.
+
+What is known:
+
+- `model()` and `die` could enter the engine as a dispatch does, under the same mark and the same `finally`, so that a
+  record made there owes its wake.
+- A fiber that dies records on its own stack, before its scope releases (`scopedIn`). What it writes after the record
+  has not been read.
+- The fix of a187bd1 left the test of its sequence alone, where the rule of fixes asks for a generator. In the search,
+  whoever runs the program only stops the run (`Stop` in `src/interleaving.test.ts`). `src/reads.test.ts` of the local
+  branch `premise-143-156-engine` draws its reads.
+
+Done when the search draws a read of the model and a send by whoever runs the program as the run ends, seen to fail on
+the `src/run.ts` of before a187bd1; then the test "a model that throws is made once, and is one defect, though whoever
+runs the program reads it as that defect ends the run" passes with the record first in `model`, as it was, and the
+mutation of that order goes, since no test kills it; each site that records owes its wake, or has a sentence of
+`docs/invariants.md` that says what it writes after; the moment "a defect recorded outside a step wakes at once" leaves
+the table of "Who may act, and when", or stays with its reason; and the checks of `change-engine` pass.
+
+### Step 161: the effects of a step start before the browser handles its next event
+
+Fable 5.2, `high`: the constraints pull apart. It depends on step 160, which changes what the `finally` of a call owes.
+It is a spike first, on a branch of its own.
+
+A subscription that a message asks for starts a task later. The fiber of effects takes its jobs from a queue, and
+Effect resumes it through its scheduler, which in a browser is `setTimeout(f, 0)` (`MixedScheduler`, in
+`node_modules/effect/src/Scheduler.ts`, Effect 4.1.6). A browser may send events before that timer.
+
+The facts: `volume` lost the moves made right after the press, in 20 quick drags of 40 in Chromium (a187bd1), with its
+drag written as "Subscriptions" showed one; the back button of an application on Android, on 8 December 2026; and the
+address bar of `school`. Each brought the guide another way to listen: a subscription, a source bound to the `App`, and
+a source that keeps what came before it listens (`examples/volume/pointer.ts`). A user must tell which of them a source
+needs, and a wrong choice is an event lost in silence.
+
+It reopens "A bound on how far the effects lag behind the state" and "A hook called in the step as a key comes and
+goes" of `docs/rejected.md`, by the first fact. What is asked is less than a bound: that a job whose stops wait for
+nothing is done before the browser handles its next event, as the bridge to snabbdom draws before it.
+
+What is known:
+
+- `FiberSet.run` and `FiberMap.run` run a fiber at once on their caller's stack, as documented. So a job done in what
+  the outermost call owes, or in a microtask, starts each subscription as far as its first wait.
+- The gone keys of a job are awaited before its starts. A release that waits holds the starts of that job and of the
+  later ones, by need: no design promises more than a job whose stops wait for nothing.
+- A fiber resumed on the stack of whoever completes what it waits for is an open premise, which holds no promise
+  (`docs/premises.md`). A design that rests on it has today's delay where the premise falls, and the guide promises
+  nothing of it.
+- Code of the program would run in the call of the dispatch: `listen` and `runCommand`, each as far as its first wait.
+- A source that asks for an answer as it calls, as Android's back button, stays bound to the `App` in any design.
+
+Done when a design is taken or rejected, by a measure. Taken: the drag of `volume` written as a plain subscription to
+the events of the page, as its `main.ts` was before a187bd1, loses no move in 40 quick drags in Chromium and in
+Firefox, measured as the review did (`examples/review/browser.ts` of the local branch `premise-143-156-examples`);
+"Subscriptions" teaches one way for a source that only sends; and the checks of `change-engine` pass. Rejected: the two
+entries of `docs/rejected.md` say what the spike measured; "Subscriptions" gives one rule by which a user tells a
+subscription from a source bound to the `App`; and a drag is no longer its example of a subscription.
+
+### Step 162: the report of a crash is written once
+
+Opus 5.5, `high`: the types of an export (`change-api`). It depends on step 157, which changes how `Host` tells a death.
+
+Every program that `start` starts is run with the same line: it reports the crash of the run, and takes an interruption
+for no crash. The line stands in the `main.ts`, `main.tsx` or `App.tsx` of ten examples, in "Running" and in the
+tutorial. The fact: from 12 November 2026 to a187bd1 it was written with `Effect.tapCause`, which reports nothing once
+the run is interrupted. `Host` applies the same rule itself, to the exit of the fiber (`bridges/react.ts`), so a program
+under `Host` writes none of it. The rule is the library's: every defect is in the cause of the run, and a cause of
+interruptions alone is a stop.
+
+To weigh, by "A function earns its place" of `AGENTS.md`: an export that is the one place where that rule is applied,
+which `Host` and each example go through, against a name over `Effect.onError`. It writes no log of its own: whoever
+runs the program gives what is done with the cause.
+
+Done when the rule is written once, `Host`, the examples, "Running" and the tutorial go through it, and the tests of
+`test/guide.test.ts` hold it, and not a copy of the block. Or when the export is rejected, with an entry of
+`docs/rejected.md`: the copies of the examples are then one module of theirs, with those tests on it.
+
+### Step 163: the list of mutations is judged for what it misses
+
+Opus 5.5, `high`: a review. It depends on steps 160 and 161, which change the engine first.
+
+Each check has a mutation, written by hand (`tools/mutations/mutations.ts`), so the list holds what its authors thought
+of. The facts, of the readings over steps 143 to 156: an engine that kept every rejected message passed the 726 tests of
+`src/`, and a parent that handled its events in the reverse order passed all 1129. It reopens "A framework of mutation
+testing (StrykerJS)" of `docs/rejected.md`, whose entry says: reopen if the list is to be judged for what it misses.
+
+One run, by a script that is not kept on `main`, as a reviewer's program is not: over `src/core.ts`, `shell.ts`,
+`engine.ts`, `run.ts`, `compose.ts` and `dispatch.ts`, each statement taken out, each pair of statements that follow
+one another swapped, and each condition negated, with `bun run test` on each mutant.
+
+Done when each survivor is read as one of three: a promise that no test holds, which gets a test seen to fail under the
+mutant; a behaviour that is unspecified, which gets nothing; or a mutant that changes nothing. The commit gives the
+count of each, and the entry of `docs/rejected.md` says what the run found, and whether one is due before a release.
 
 ## For the owner
 
