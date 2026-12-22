@@ -361,10 +361,11 @@ owner does it.
   input"). The test passes again, with `keeps` true, once React keeps the select.
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
-  and then taken back, and made again is lost (step 164 has the facts, and `docs/rejected.md` the report that was not
-  sent). A prototype of the bridge sends the `change` itself as a key is released, where the select shows neither the
-  value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch
-  `worktree-agent-ac1dc767d0ef6613a`). It passes the reviewer's five cases in the three browsers, run again on 22
+  and then taken back, and made again is lost (step 164 has the facts). It is reported, as
+  [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316) of WebKit: a fix there would leave the workaround with
+  nothing to do. A prototype of the bridge sends the `change` itself as a key is released, where the select shows
+  neither the value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local
+  branch `worktree-agent-ac1dc767d0ef6613a`). It passes the reviewer's five cases in the three browsers, run again on 22
   December 2026, and the reviewer says it passes every test of `bun run test:browsers` but the one that holds the limit.
   It costs a mechanism for the bug of one browser, events whose `isTrusted` is false, and a wrong value shown while a
   key is held; nothing is tried for React, whose bridge does not reach the element. It rests on what WebKit sends as a
