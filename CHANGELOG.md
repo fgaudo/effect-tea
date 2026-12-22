@@ -20,6 +20,8 @@ version, and everything else, features included, the patch version.
   answered at once as `<Activity>` showed `Host` again. Now it only throws it.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
   model too, until the next read. Now it lets go of them as it does of any other step.
+- A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
+  `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
   what the user chose, in Chromium and in WebKit.
 - The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer

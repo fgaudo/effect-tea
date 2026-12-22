@@ -81,8 +81,10 @@ for itself, and how a check is built, in the engine and in the testing tools.
     started again in one step, never gets the answer of the one before. A message of a view carries the number that
     its dispatch was given (`forwardTo`), which `makeModel` reads from the instance (`children.X.instance`), and is
     rejected by that same check; one that carries none names the place alone.
-  - Children by id whose `ids` gives the very same object for the own states before and after are not reconciled:
-    `ids` is pure. An id listed twice is a `CompositionDefect`.
+  - Children by id whose `ids`, or `flags`, gives the same listing for the own states before and after are not
+    reconciled: the very same object, or two arrays of the very same ids in one order, each with the very same flags
+    (`sameListing`). `ids` is pure, so it lists for the state before the children that are there. An id listed twice
+    is a `CompositionDefect`.
 - **What a screen shows of a controlled element is the bridges', and the library keeps no rule of an element.** The
   guide promises it in "What an element gives" and "Writing a bridge", and `bridges/bridge.test_suite.ts` checks it in
   a DOM. A message that an element fills carries the value the element holds, and names no value it replaces, so a

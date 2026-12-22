@@ -463,6 +463,29 @@ type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, E
 const mapOwn = <A, B>(record: Readonly<Record<string, A>>, f: (value: A, name: string) => B): Record<string, B> =>
   Object.fromEntries(Object.entries(record).map(([name, value]) => [name, f(value, name)]))
 
+// Whether two listings of children by id list the same children, read without `Equal`: the very same object, or two
+// arrays that hold the very same ids in one order, each with the very same flags. A list made anew at each call, as
+// `state.rows.map(…)`, is then read, and no map of the children is built. Ids or flags made anew are left to the
+// reconciliation, which compares them with those it keeps: on V8, `Equal` of two structs made anew costs more than the
+// map (`docs/rejected.md`, "The last listing of children by id kept in the state"). Arrays alone are read: another
+// iterable may be one that is read once, and the reconciliation reads it.
+const sameListing = (now: Iterable<unknown>, was: Iterable<unknown>, flagged: boolean): boolean => {
+  if (Object.is(now, was)) return true
+  if (!Array.isArray(now) || !Array.isArray(was) || now.length !== was.length) return false
+  for (let i = 0; i < now.length; i++) {
+    const one: unknown = now[i]
+    const other: unknown = was[i]
+    if (!flagged) {
+      if (!Object.is(one, other)) return false
+      continue
+    }
+    const listed = one as readonly [unknown, unknown]
+    const before = other as readonly [unknown, unknown]
+    if (!Object.is(listed[0], before[0]) || !Object.is(listed[1], before[1])) return false
+  }
+  return true
+}
+
 /** Who receives what a child at `id` sends: `undefined` for a child that is alone. */
 type Place = Readonly<{ name: string; id: unknown }>
 
@@ -659,9 +682,9 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   }
   // The children that the parent's own state lists are there, each under the key it gives, and no other: one that it
   // no longer lists is dropped, one that it lists anew is started, and one whose key is another is another child.
-  // Children by id whose `listed` gives the very same object for the own state of before are as they were: `listed`
-  // is pure, so the same object lists the same children, which the last reconciliation left there. It gives the names
-  // that started a child.
+  // Children by id whose `listed` gives the same listing for the own state of before are as they were (`sameListing`):
+  // `listed` is pure, so it lists there the children that the last reconciliation left. It gives the names that started
+  // a child.
   const reconcile = (gathered: Gathered, before: Opt.Option<unknown>): ReadonlySet<string> => {
     let started: Set<string> | undefined
     for (const name of names) {
@@ -682,7 +705,7 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       }
       const listed = child.listed as (own: unknown) => Iterable<unknown>
       const now = listed(gathered.own)
-      if (Opt.isSome(before) && Object.is(now, listed(before.value))) continue
+      if (Opt.isSome(before) && sameListing(now, listed(before.value), child.flagged === true)) continue
       const current = gathered.children[name] as HashMap.HashMap<unknown, Entry>
       let same = true
       // Not `HashMap.mutate`: this loop throws, and no callback given to Effect may (`docs/premises.md`, "Open").

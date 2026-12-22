@@ -1321,6 +1321,19 @@ describe("the children that the library keeps", () => {
     expect([instanceAt(state, 1), instanceAt(state, 2)]).toEqual([Opt.some(1), Opt.some(2)])
   })
 
+  test("a step that lists another id in the place of one, with the same flags, drops the one and starts the other", () => {
+    const before = after(added(1, "a"), added(2, "b")).state
+    const { state } = applyAll(rowList.update, [{
+      _tag: "Replaced",
+      rows: [{ id: 1, label: "a" }, { id: 3, label: "b" }]
+    }], before)
+    expect([instanceAt(state, 1), instanceAt(state, 2), instanceAt(state, 3)]).toEqual([
+      Opt.some(1),
+      Opt.none(),
+      Opt.some(3)
+    ])
+  })
+
   test("an id listed twice is a CompositionDefect, in update and in init", () => {
     const twice = compositionDefect({ message: "The children \"Row\" list the same id twice", child: "Row", id: 1 })
     expect(() => after(added(1), added(1))).toThrow(twice)
@@ -1343,18 +1356,24 @@ describe("the children that the library keeps", () => {
   })
 
   // It holds a part of the invariant "The children are those the parent's own state lists…" of docs/invariants.md:
-  // children by id whose ids give the very same object are not reconciled, a cost bounded by `ids` being pure. The
-  // state written by hand, which holds none of the children its own state lists and whose fate `Kept` leaves
-  // unspecified, is only the probe that shows what is reconciled: a reconciliation would start the row again.
-  test("children by id whose ids give the very same object are left as they are, and others are reconciled", () => {
+  // children by id whose ids give the same listing are not reconciled, a cost bounded by `ids` being pure. The state
+  // written by hand, which holds none of the children its own state lists and whose fate `Kept` leaves unspecified, is
+  // only the probe that shows what is reconciled: a reconciliation would start the row.
+  test("children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled", () => {
     type Short = Readonly<{ ids: ReadonlyArray<number>; notes: number }>
-    const Short = program<{ state: Short; message: "Noted" | "Relisted" }>()
+    const Short = program<{ state: Short; message: "Noted" | "Relisted" | "Renumbered" }>()
     const short = Short.withChildren({ Row: childById(loader, { ids: (state) => state.ids }) }).make({
       init: { state: { ids: [1], notes: 0 } },
-      update: (message) => (state) =>
-        message === "Noted"
-          ? { state: { ...state, notes: state.notes + 1 } }
-          : { state: { ...state, ids: [...state.ids] } },
+      update: (message) => (state) => {
+        switch (message) {
+          case "Noted":
+            return { state: { ...state, notes: state.notes + 1 } }
+          case "Relisted":
+            return { state: { ...state, ids: [...state.ids] } }
+          case "Renumbered":
+            return { state: { ...state, ids: state.ids.map((id) => id + 1) } }
+        }
+      },
       onEvent: { Row: () => (state) => ({ state }) },
       makeModel: () => null
     })
@@ -1363,7 +1382,33 @@ describe("the children that the library keeps", () => {
     expect(noted.own.notes).toBe(1)
     expect(noted.children).toBe(bare.children)
     const relisted = accepted(short.update("Relisted")(bare)).state
-    expect(Opt.map(HashMap.get(relisted.children.Row, 1), (kept) => kept.instance)).toEqual(Opt.some(2))
+    expect(relisted.own.ids).not.toBe(bare.own.ids)
+    expect(relisted.children).toBe(bare.children)
+    const renumbered = accepted(short.update("Renumbered")(bare)).state
+    expect(Arr.map([1, 2], (id) => Opt.map(HashMap.get(renumbered.children.Row, id), (kept) => kept.instance)))
+      .toEqual([Opt.none(), Opt.some(2)])
+  })
+
+  test("children by id whose flags give an array made anew, of the same ids and flags, are left as they are", () => {
+    const listed = after(added(1, "a")).state
+    const bare: RowsState = { ...listed, children: { Row: HashMap.empty() } }
+    const quieted = accepted(rowList.update({ _tag: "Quieted" })(bare)).state
+    expect(quieted.own.quiet).toBe(true)
+    expect(quieted.children).toBe(bare.children)
+  })
+
+  test("children by id whose ids are a set made anew, of as many ids, are reconciled", () => {
+    type Loose = Readonly<{ ids: ReadonlySet<number> }>
+    const Loose = program<{ state: Loose; message: "Renumbered" }>()
+    const loose = Loose.withChildren({ Row: childById(loader, { ids: (state) => state.ids }) }).make({
+      init: { state: { ids: new Set([1]) } },
+      update: () => (state) => ({ state: { ids: new Set(Arr.map([...state.ids], (id) => id + 1)) } }),
+      onEvent: { Row: () => (state) => ({ state }) },
+      makeModel: () => null
+    })
+    const { state } = applyAll(loose.update, ["Renumbered"], loose.init.state)
+    expect(Arr.map([1, 2], (id) => Opt.map(HashMap.get(state.children.Row, id), (kept) => kept.instance)))
+      .toEqual([Opt.none(), Opt.some(2)])
   })
 })
 

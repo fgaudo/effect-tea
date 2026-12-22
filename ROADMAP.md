@@ -82,36 +82,6 @@ Where it lists the children in another order, nothing says which of the two orde
 the events that a parent raises: the library gives its own parent those of the step first, then those of the handlers
 that the step makes run.
 
-Step 156 comes from the hunt of 22 December 2026, over all of the code.
-
-### 156. Children by id whose list is made anew at each call
-
-Fable 5.2, `high`: the cost pulls against a mechanism less (value 5) and against the form of `flags` that the guide
-teaches. Depends on nothing: its change runs against the model of `src/composition.test.ts`, whose `parent` makes its
-list anew at each call, and whose `grandparent` keeps it. [`change-engine`](.agents/skills/change-engine/SKILL.md).
-
-It reopens "The last listing of children by id kept in the state", in `docs/rejected.md`, by the fact that its "Reopen
-if" names: a common form builds a new iterable at each call. The one form of `flags` that the guide shows,
-`state.rows.map((row) => [row.id, row.flags] as const)`, which `examples/school/course.ts` has, never meets the shortcut
-of `reconcile` (`src/compose.ts`) for the very same list, so each own step builds the map of the children again.
-
-Measured by the hunt once, on Bun, on a machine that five sessions shared: one step that tells n rows, each raising an
-event that changes the own state, took 1030 ms for 1000 rows and 5760 ms for 2000 with the list made anew, and 11.5 ms
-and 30 ms with the same list kept. A prototype that compares the two lists item by item before it builds the map,
-thrown away, took 96 ms and 470 ms: it still grows as n times n, since each handler's step reads the list. A step in
-which one row answers costs one map, 154 µs for 1000 children (`docs/rejected.md`). The hunt of a662bd4 had met the same
-cost, and dropped it unmeasured.
-
-The step measures first, alone on the machine, with a script of `tools/bench/` that stays. Then it weighs at least: the
-last listing kept, as rejected then; the two lists compared before the map; and no change, where the measure shows less
-than the hunt's. No count that a test reads through behaviour tells the cost: the hunt tried an id that counts its
-hashes, and Effect keeps the hash of an object. A test of times is rejected ("The checks").
-
-Done when: the measure is taken again and its script is in `tools/bench/`; the entry of `docs/rejected.md` says the new
-measure and what was taken, or is gone with the design that it rejected; and `bun run typecheck`, `bun run lint`,
-`bun run test`, `bun run test:node` and `bun run interleavings` pass, with the changelog entry of a cost that a user
-could meet.
-
 ## For the owner
 
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
@@ -139,7 +109,8 @@ for Opus 5.5, `medium`, but where it says otherwise.
   that sends it, and a model made only when it is read, from regressing. `bun run bench`
   (`tools/bench/subscriptions.ts`) measures a parent's subscriptions only, and `tools/bench/writes.ts`, run by hand,
   what a message that an element fills costs as a program stores its value, by its own `update`, through the `update`
-  that `make` composes, and through a dispatch with its model read; neither runs in the CI. A CI machine's times
+  that `make` composes, and through a dispatch with its model read, and `tools/bench/children.ts`, run by hand too, what
+  a step of a parent's own costs its children by id, by the form of `flags`; none runs in the CI. A CI machine's times
   vary, so what fails is a count that does not: how often `makeModel` runs, how many keys one message reconciles.
   What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md), the last
   item): a start for its cases. A tree of children costs no more than a list of as many

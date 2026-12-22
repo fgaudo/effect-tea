@@ -1082,13 +1082,93 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "children by id are reconciled when their ids are the very same object",
     file: "src/compose.ts",
-    from: "      if (Opt.isSome(before) && Object.is(now, listed(before.value))) continue\n",
+    from: "      if (Opt.isSome(before) && sameListing(now, listed(before.value), child.flagged === true)) continue\n",
     to: "",
     killedBy: [
       [
         "src/compose.test.ts",
-        "children by id whose ids give the very same object are left as they are, and others are reconciled"
+        "children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled"
       ]
+    ]
+  },
+  {
+    name: "children by id are reconciled when their ids are an array of the same ids made anew",
+    file: "src/compose.ts",
+    from: "  if (!Array.isArray(now) || !Array.isArray(was) || now.length !== was.length) return false\n",
+    to: "  if (now !== was) return false\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled"
+      ]
+    ]
+  },
+  {
+    name: "children by id whose flags give an array made anew are reconciled",
+    file: "src/compose.ts",
+    from: "    if (!flagged) {\n      if (!Object.is(one, other)) return false\n",
+    to: "    if (true) {\n      if (!Object.is(one, other)) return false\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "children by id whose flags give an array made anew, of the same ids and flags, are left as they are"
+      ]
+    ]
+  },
+  {
+    name: "children by id are left as they are when their ids are another set of as many",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "  if (!Array.isArray(now) || !Array.isArray(was) || now.length !== was.length) return false\n",
+    to: "  if ((now as ReadonlyArray<unknown>).length !== (was as ReadonlyArray<unknown>).length) return false\n",
+    killedBy: [
+      ["src/compose.test.ts", "children by id whose ids are a set made anew, of as many ids, are reconciled"]
+    ]
+  },
+  {
+    name: "children by id are left as they are when their ids are fewer",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "now.length !== was.length",
+    to: "now.length > was.length",
+    killedBy: [
+      ["src/compose.test.ts", "a child that the state no longer lists is dropped, and a message for it is rejected"]
+    ]
+  },
+  {
+    name: "children by id are left as they are when another id is listed in the place of one",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "      if (!Object.is(one, other)) return false\n      continue\n",
+    to: "      continue\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled"
+      ]
+    ]
+  },
+  {
+    name: "children by id with flags are left as they are when another id is listed in the place of one",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "if (!Object.is(listed[0], before[0]) || !Object.is(listed[1], before[1])) return false",
+    to: "if (!Object.is(listed[1], before[1])) return false",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a step that lists another id in the place of one, with the same flags, drops the one and starts the other"
+      ]
+    ]
+  },
+  {
+    name: "children by id are left as they are when the flags of one are others",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "if (!Object.is(listed[0], before[0]) || !Object.is(listed[1], before[1])) return false",
+    to: "if (!Object.is(listed[0], before[0])) return false",
+    killedBy: [
+      ["src/compose.test.ts", "other flags start a child by id again, from them, in one step, under other keys"]
     ]
   },
   {

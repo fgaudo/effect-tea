@@ -597,8 +597,22 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   cannot say.
 - **The last listing of children by id kept in the state**, for the shortcut of the reconciliation. Measured, 22
   November 2026: the same object from `ids` already skips it, at 0.2 µs, where 1000 children cost 154 µs without.
-  _Reopen if_ a common form of `ids` builds a new iterable at each call. Reopened on 22 December 2026, as step 156 of
-  `ROADMAP.md`: the one form of `flags` that the guide shows builds one.
+  Reopened in step 156, 22 December 2026: the one form of `flags` that the guide shows, `state.rows.map(…)`, makes its
+  list anew at each call, and never met the shortcut. Measured again, alone on the machine, on Bun 1.4.5 and on Node 26
+  (`tools/bench/children.ts`): a step of the parent's own cost 125 µs and 138 µs for 1000 rows, and one that tells each
+  of 1000 rows, each answering with an event that changes the own state, 125 ms and 146 ms, where the same list kept in
+  the state costs 1 ms. That is less than the hunt's 1030 ms, so no change was weighed too, and not taken: five parts in
+  six of the cost were a map that held what the one before held. Taken: the two lists are read item by item before any
+  map is built (`sameListing` in `compose.ts`), and the very same ids with the very same flags, by `Object.is`, skip it,
+  for 22 µs and 18 µs a step, and 25 ms and 24 ms where each row answers. Read by `Equal` instead, flags made anew at each
+  call, as `examples/school/course.ts` has, cost more on Node than the map did, 1069 ms against 665 ms, and less on Bun,
+  285 ms against 353 ms: such flags, and ids made anew, go to the map as before, and gain nothing. The listing kept
+  would save one of the two calls of `flags` that are left to each step, for a field of the state. Two more were
+  weighed. A `Proxy` of the own state, which would tell the fields that `flags` reads: a premise more, and a function of
+  the program given what is not its state. An option that names what the list is made of: a rule that nothing checks.
+  What is left is the program's own: `flags` is called for each step, so a step for each row costs rows times rows, 86
+  ms and 71 ms for 2000 rows. _Reopen if_ a user's program meets the cost of a list made anew, at a step or at a step
+  for each row, or of flags made anew.
 - **Handlers of `update` by the case of the state.** Reasoned, 22 November 2026: `update` would no longer be one
   function a test calls with any message in any state, and the number of an instance and the state machine hold what it
   was for ([`kept-children.md`](records/kept-children.md), "What was not taken from the second opinion"). _Reopen if_
