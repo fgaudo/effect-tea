@@ -18,10 +18,12 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
 2. The reviewer wrote none of the changes, and reads a copy that nothing else writes: a worktree of its own, cut from
    the last commit. So whoever starts the reviewers may go on with `main`, no reviewer runs a program on the code that
    another reads, and its failing tests stay off `main` until they are read. A reader that changes no file, as those of
-   [`promise-reading`](../promise-reading/SKILL.md), may share one such worktree with the others. Each report names the
-   commit that it read, and its copy is checked before the report is acted on ("What to do with the report"). One
-   reviewer reads each area that the changes touch, apart from the others: the engine and the run, the composition, the
-   testing tools, the bridges, and the examples with the code written in the guide. Reviews of three areas, with the
+   [`promise-reading`](../promise-reading/SKILL.md), may share one such worktree with the others. Check the commit of
+   each copy as its reviewer starts (`git rev-parse HEAD` there): a tool that makes the worktree may cut it from another
+   commit than `main`, as from the remote's branch, and did for two reviewers of three on 22 December 2026. Each report
+   names the commit that it read, and its copy is checked before the report is acted on ("What to do with the report").
+   One reviewer reads each area that the changes touch, apart from the others: the engine and the run, the composition,
+   the testing tools, the bridges, and the examples with the code written in the guide. Reviews of three areas, with the
    composition under the engine and no reader of the examples, passed over the bugs of both that the hunt of 22 December
    2026 found. The types are no area of a review: the tests of the types and `bun run inference` hold them, for the
    forms of the guide.

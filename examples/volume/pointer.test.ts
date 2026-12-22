@@ -157,4 +157,14 @@ describe("the pointers of the page", () => {
     await until(() => level() === 70)
     expect([level(), idle(), levels.some((each) => each >= 90)]).toEqual([70, false, false])
   })
+
+  // An open problem (`ROADMAP.md`): `Pointer.moves` names a pointer, and a mouse is always the same one, so a second
+  // press takes the place of the first where it comes before the drag listens.
+  test.failing("a mouse pressed on the track, released, and pressed again beside it before the drag listens drags nothing", async () => {
+    pointer("pointerdown", 1, 40, { on: track() })
+    pointer("pointerup", 1, 40)
+    pointer("pointerdown", 1, 90)
+    await until(idle)
+    expect([level(), idle()]).toEqual([40, true])
+  })
 })

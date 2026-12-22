@@ -2936,6 +2936,83 @@ describe("steps that add up", () => {
     expect(accepted(top.update({ _tag: "Leave" })(top.init.state)).state.own).toEqual(["own", "last", "one", "two"])
   })
 
+  // An open problem (`ROADMAP.md`): the doc comment of `make` says "in the order they were raised" of every event of a
+  // parent. The events of a step are handled each to its end, so an event that a handler of its own parent makes it
+  // raise is heard before those that its step raised earlier.
+  test.failing("a parent's events are heard in the order raised, where a handler of its own parent tells it what it answers with an event", () => {
+    type Halted = Readonly<{ _tag: "Halted" }>
+    type Locked = Readonly<{ _tag: "Locked" }>
+    const row = program<{ state: null; event: Halted; external: Halted }>().make({
+      init: { state: null },
+      external: (message) => (state) => ({ state, events: [message] }),
+      makeModel: () => null
+    })
+    // The list numbers its events itself, in the order in which its steps raise them.
+    type Counted = Readonly<{ ids: ReadonlyArray<number>; raised: number }>
+    const list = program<{ state: Counted; event: number; external: Halted | Locked }>()
+      .withChildren({ Row: childById(row, { ids: (state) => state.ids }) })
+      .make({
+        init: { state: { ids: [1, 2], raised: 0 } },
+        external: (message) => (state) =>
+          message._tag === "Halted"
+            ? { state, tell: state.ids.map((id) => ({ _tag: "Row", id, message })) }
+            : { state: { ...state, raised: state.raised + 1 }, events: [state.raised + 1] },
+        onEvent: {
+          Row: () => (state) => ({ state: { ...state, raised: state.raised + 1 }, events: [state.raised + 1] })
+        },
+        makeModel: () => null
+      })
+    const top = program<{ state: ReadonlyArray<number>; message: Halted }>().withChildren({ List: child(list) }).make({
+      init: { state: [] },
+      update: (message) => (state) => ({ state, tell: [{ _tag: "List", message }] }),
+      onEvent: {
+        List: (event) => (state) => ({
+          state: [...state, event],
+          tell: event === 1 ? [{ _tag: "List", message: { _tag: "Locked" } }] : []
+        })
+      },
+      makeModel: (state) => state
+    })
+    // The list raised 1 and 2 as its rows stopped, then 3 as it heard the lock.
+    expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 2, 3])
+  })
+
+  // An open problem (`ROADMAP.md`): where a handler's step starts a child of their name, the siblings still to be told
+  // are told in that step, before the events of the child told first are handled to their end.
+  test.failing("what a declaration tells reaches the children in order, each to its end, where a handler starts another child of their name", () => {
+    type Locked = Readonly<{ _tag: "Locked"; locked: boolean }>
+    const row = program<{ state: null; event: "first" | "second"; external: Locked }>().make({
+      init: { state: null },
+      external: (message) => (state) => ({ state, events: message.locked ? ["first", "second"] : [] }),
+      makeModel: () => null
+    })
+    type Own = Readonly<{ ids: ReadonlyArray<number>; locked: boolean; heard: ReadonlyArray<string> }>
+    const list = program<{ state: Own; message: Locked }>()
+      .withChildren({
+        Row: childById(row, {
+          ids: (state) => state.ids,
+          tell: (state) => ({ _tag: "Locked", locked: state.locked })
+        })
+      })
+      .make({
+        init: { state: { ids: [1, 2], locked: false, heard: [] } },
+        update: (message) => (state) => ({ state: { ...state, locked: message.locked } }),
+        onEvent: {
+          // The first event of the first row adds a row, and leaves the value declared as it is.
+          Row: (id, event) => (state) => ({
+            state: {
+              ...state,
+              ids: id === 1 && event === "first" ? [...state.ids, 3] : state.ids,
+              heard: [...state.heard, `${id} ${event}`]
+            }
+          })
+        },
+        makeModel: (state) => state.heard
+      })
+    const { heard } = accepted(list.update({ _tag: "Locked", locked: true })(list.init.state)).state.own
+    expect(heard.filter((said) => !said.startsWith("3"))).toEqual(["1 first", "1 second", "2 first", "2 second"])
+  })
+
   test("a parent's own step, then one that tells a child, keeps the parent's state and both steps' effects", () => {
     const result = accepted(grand.update({ _tag: "Reset" })(grand.init.state))
     // The child is told once the parent's state is the step's: the event is heard after the reset.
