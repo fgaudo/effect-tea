@@ -1432,7 +1432,8 @@ describe("what a parent tells its children", () => {
 describe("what a declaration tells its children", () => {
   type Heard = Readonly<{ heard: ReadonlyArray<string> }>
   type Said = Readonly<{ _tag: "Cond"; value: string }> | Readonly<{ _tag: "Poke" }>
-  // A child that keeps what it was told, in order. Told "b", it raises an event, and told "x", it runs a command.
+  // A child that keeps what it was told, in order. Told "b", it raises an event, and told "x", or poked, it runs a
+  // command.
   const hearing = program<{
     state: Heard
     message: "Bump"
@@ -1447,7 +1448,7 @@ describe("what a declaration tells its children", () => {
       return {
         state: { heard: [...state.heard, value] },
         ...(value === "b" ? { events: ["Bounced"] } : {}),
-        ...(value === "x" ? { commands: ["Answered"] } : {})
+        ...(value === "x" || value === "poke" ? { commands: ["Answered"] } : {})
       }
     },
     runCommand: () => Effect.die("not run"),
@@ -1553,8 +1554,48 @@ describe("what a declaration tells its children", () => {
 
   test("what the declaration tells is told before what the step lists in tell", () => {
     const app = parent(start)
-    const { state } = accepted(app.update({ _tag: "SetAndPoke", condition: "c", id: 2 })(app.init.state))
-    expect(heard(state)).toEqual([["a", "c"], ["a", "c", "poke"]])
+    const { state, commands } = accepted(app.update({ _tag: "SetAndPoke", condition: "x", id: 1 })(app.init.state))
+    expect(heard(state)).toEqual([["a", "x", "poke"], ["a", "x"]])
+    // Every child is told what the declaration gives, not only the one that the step tells.
+    expect(commands).toEqual([
+      { _tag: "Kid", id: 1, instance: 1, command: "Answered" },
+      { _tag: "Kid", id: 2, instance: 2, command: "Answered" },
+      { _tag: "Kid", id: 1, instance: 1, command: "Answered" }
+    ])
+  })
+
+  test("what a handler lists in tell for a child that the step has not reached yet comes after what the declaration tells it", () => {
+    // The first child, told "b", bounces, and the parent pokes each other one, there before the step or started by it.
+    // Its handler keeps the own state, or makes another that gives an equal value.
+    const Poking = program<{ state: Own; message: "SetAndAdded" }>()
+    const poking = (onBounce: (state: Own) => Own) =>
+      Poking.withChildren({
+        Kid: childById(hearing, {
+          ids: (state) => state.ids,
+          tell: (state) => ({ _tag: "Cond", value: state.condition })
+        })
+      }).make({
+        init: { state: start },
+        update: () => (state) => ({ state: { ...state, condition: "b", ids: [...state.ids, 3] } }),
+        onEvent: {
+          Kid: (id) => (state) => ({
+            state: onBounce(state),
+            tell: id === 1
+              ? Arr.map(Arr.filter(state.ids, (other) => other !== id), (id) => ({
+                _tag: "Kid",
+                id,
+                message: { _tag: "Poke" }
+              }))
+              : []
+          })
+        },
+        makeModel: () => null
+      })
+    for (const onBounce of [(state: Own) => state, (state: Own) => ({ ...state, bounces: state.bounces + 1 })]) {
+      const app = poking(onBounce)
+      const { state } = accepted(app.update("SetAndAdded")(app.init.state))
+      expect(heard(state)).toEqual([["a", "b"], ["a", "b", "poke"], ["b", "poke"]])
+    }
   })
 
   test("a step of the parent's external that gives another value tells every child, and one that gives an equal value tells none", () => {
@@ -1810,13 +1851,25 @@ describe("what a declaration tells its children", () => {
 
 describe("what a declaration tells its children, over random histories", () => {
   // Each child, a child alone and children by id, answers what it is told with an event, and each event makes its
-  // parent take the next reaction of a script in its own state: change the value, add, drop or start again a child.
+  // parent take the next reaction of a script in its own state: change the value, add, drop or start again a child, or
+  // poke one, in the `tell` of its step.
   type Heard = Readonly<{ heard: ReadonlyArray<string> }>
   type Cond = Readonly<{ _tag: "Cond"; value: string }>
-  const hearing = program<{ state: Heard; message: "Ping"; external: Cond; event: "Heard"; flags: number }>().make({
+  type Poke = Readonly<{ _tag: "Poke" }>
+  // The parent's own state as it is, the one that its last step gave, and each poke that reached a child whose
+  // declaration had not told it the value of that state, with what the child had heard.
+  let current: Own | undefined
+  const early: Array<ReadonlyArray<string>> = []
+  const hearing = program<
+    { state: Heard; message: "Ping"; external: Cond | Poke; event: "Heard"; flags: number }
+  >().make({
     init: () => ({ state: { heard: [] } }),
     update: () => (state) => ({ state, events: ["Heard"] }),
-    external: (message) => (state) => ({ state: { heard: [...state.heard, message.value] }, events: ["Heard"] }),
+    external: (message) => (state) => {
+      if (message._tag === "Cond") return { state: { heard: [...state.heard, message.value] }, events: ["Heard"] }
+      if (current === undefined || state.heard.at(-1) !== kidValue(current)) early.push(state.heard)
+      return { state, events: ["Heard"] }
+    },
     makeModel: (state) => state.heard
   })
   type Reaction =
@@ -1826,6 +1879,7 @@ describe("what a declaration tells its children, over random histories", () => {
     | Readonly<{ _tag: "Restart"; id: number }>
     | Readonly<{ _tag: "Solo" }>
     | Readonly<{ _tag: "SoloOff" }>
+    | Readonly<{ _tag: "Poke"; id: number }>
   type Own = Readonly<{
     value: number
     // Each id with its generation, its flags: another starts it again.
@@ -1855,12 +1909,22 @@ describe("what a declaration tells its children, over random histories", () => {
         return { ...state, solo: Opt.some(Opt.getOrElse(Opt.map(state.solo, (flags) => flags + 1), () => 0)) }
       case "SoloOff":
         return { ...state, solo: Opt.none() }
+      case "Poke":
+        return state
     }
   }
-  const next = (state: Own): Step<Own> =>
+  type Telling = Readonly<{ _tag: "Kid"; id: number; message: Poke }>
+  const stepOf = (state: Own, reaction?: Reaction): Step<Own, never, never, Telling> => {
+    const after = reaction === undefined ? state : react(reaction)(state)
+    current = after
+    return reaction?._tag === "Poke" && Arr.some(after.kids, ([id]) => id === reaction.id)
+      ? { state: after, tell: [{ _tag: "Kid", id: reaction.id, message: { _tag: "Poke" } }] }
+      : { state: after }
+  }
+  const next = (state: Own) =>
     Arr.match(state.script, {
-      onEmpty: () => ({ state }),
-      onNonEmpty: ([reaction, ...script]) => ({ state: react(reaction)({ ...state, script }) })
+      onEmpty: () => stepOf(state),
+      onNonEmpty: ([reaction, ...script]) => stepOf({ ...state, script }, reaction)
     })
   const kidValue = (state: Own) => `k${state.value}`
   const soloValue = (state: Own) => state.value >= 1 ? "high" : "low"
@@ -1875,11 +1939,14 @@ describe("what a declaration tells its children, over random histories", () => {
       tell: (state) => ({ _tag: "Cond", value: soloValue(state) })
     })
   }).make({
-    init: (state) => ({ state }),
+    init: (state) => {
+      current = state
+      return { state }
+    },
     update: (message) => (state) =>
       message._tag === "Do"
-        ? { state: react(message.reaction)(state) }
-        : { state: { ...state, script: [...state.script, ...message.reactions] } },
+        ? stepOf(state, message.reaction)
+        : stepOf({ ...state, script: [...state.script, ...message.reactions] }),
     onEvent: { Kid: () => next, Solo: () => next },
     makeModel: () => null
   })
@@ -1890,7 +1957,8 @@ describe("what a declaration tells its children, over random histories", () => {
     id.map((id) => ({ _tag: "Drop", id }) as const),
     id.map((id) => ({ _tag: "Restart", id }) as const),
     fc.constant({ _tag: "Solo" } as const),
-    fc.constant({ _tag: "SoloOff" } as const)
+    fc.constant({ _tag: "SoloOff" } as const),
+    id.map((id) => ({ _tag: "Poke", id }) as const)
   )
   const script = fc.array(reaction, { maxLength: 6 })
   const first: fc.Arbitrary<Own> = fc.record({
@@ -1937,6 +2005,21 @@ describe("what a declaration tells its children, over random histories", () => {
           if (result !== reject) state = result.state
           agrees(state)
         }
+      }),
+      { numRuns: 300 }
+    )
+  })
+
+  test("what a step lists in tell reaches a child only once its declaration has told it the value of the own state", () => {
+    fc.assert(
+      fc.property(first, fc.array(message, { maxLength: 20 }), (flags, messages) => {
+        early.length = 0
+        let state = startOf(scripted.init, flags).state
+        for (const message of messages) {
+          const result = scripted.update(message)(state)
+          if (result !== reject) state = result.state
+        }
+        expect(early).toEqual([])
       }),
       { numRuns: 300 }
     )

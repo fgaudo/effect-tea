@@ -3,6 +3,14 @@
 Versions follow [semantic versioning](https://semver.org): before 1.0, a breaking change raises the minor
 version, and everything else, features included, the patch version.
 
+## 0.12.2 (unreleased)
+
+### Fixed
+
+- A child could get its messages in the wrong order. This happened when a handler of `onEvent` listed a `tell` for a
+  child whose declaration has a `tell` too. The child could get the handler's message first. Now it always gets the
+  message of its declaration first.
+
 ## 0.12.1 (2026-12-20)
 
 ### Added

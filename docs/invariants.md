@@ -57,9 +57,10 @@ for itself, and how a check is built, in the engine and in the testing tools.
     state given for it (`placer`); within a call `told` keeps it, by the instance's number, with the own state and the
     count of starts as the call began. So a name whose value is the one of the own state before the step, and that
     started no child, is skipped for two calls of `tell`: a child that an enclosing step of the call has not reached yet
-    is told at its turn, and one that it has reached was told by the step whose change it followed. A handler that
-    raises an event of the parent's own in a start, `init` or `stateOf`, where no step takes events, is a
-    `CompositionDefect`.
+    is told at its turn, or just before the first thing that a handler's step lists for it (`declaring`, in `ownStep`),
+    and one that it has reached was told by the step whose change it followed. So what a step lists reaches a child
+    only once its declaration has told it the value of the own state. A handler that raises an event of the parent's own
+    in a start, `init` or `stateOf`, where no step takes events, is a `CompositionDefect`.
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
     when a child has events, `external` exactly when it names external messages, a `tell`, of a step or of a
     declaration, only with what the child's `external` takes, own subscriptions and commands that send only the

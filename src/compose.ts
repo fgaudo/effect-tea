@@ -757,7 +757,15 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       return [place, entry.value.instance, message] as const
     })
     if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started)
+    // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration
+    // gives it comes first there too. Made once for the items of one name in a row: made for each, a step that tells a
+    // thousand children cost twice as much.
+    let declared: readonly [string, (place: Place) => void] | undefined
     for (const [place, instance, message] of bound) {
+      if (childOf(place.name).tell !== undefined) {
+        if (declared?.[0] !== place.name) declared = [place.name, declaring(gathered, place.name)]
+        declared[1](place)
+      }
       const entry = entryAt(gathered.children, place)
       if (Opt.isNone(entry) || entry.value.instance !== instance) continue
       tellAt(gathered, place, entry.value, message)
@@ -780,7 +788,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // was told. Between two calls every child was told what the own state gives, where this program made the state, and
   // `tell` is pure; within a call, `told` keeps it, and a child there as the call began was told what its first own
   // state gives. So a name whose value is equal to the one of the own state before the step, and that started no child,
-  // is skipped, for two calls of `tell`: a child that an enclosing step of the call has not reached yet is told by it.
+  // is skipped, for two calls of `tell`: a child that an enclosing step of the call has not reached yet is told by it,
+  // or just before the first thing that a step lists for it (`ownStep`).
   const tellers = Arr.filter(names, (name) => childOf(name).tell !== undefined)
   const sync = (gathered: Gathered, before: Opt.Option<unknown>, started: ReadonlySet<string>) => {
     for (const name of tellers) {
@@ -793,32 +802,38 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
           (child.listed as (own: unknown) => Iterable<unknown>)(gathered.own),
           (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
         )
-      const held = Opt.isSome(gathered.first) ? Opt.some(tell(gathered.first.value)) : Opt.none()
-      // The last pair compared: the children of one name are most often told one value after one other.
-      let compared: readonly [unknown, unknown, boolean] | undefined
-      // The value of the own state as it is: read again only once a child's answer made the parent take a step.
-      let read: readonly [unknown, unknown] | undefined
-      for (const id of ids) {
-        const place = { name, id }
-        const entry = entryAt(gathered.children, place)
-        if (Opt.isNone(entry)) continue
-        const { instance } = entry.value
-        if (read === undefined || !Object.is(read[0], gathered.own)) read = [gathered.own, tell(gathered.own)]
-        const message = read[1]
-        const last = gathered.told.has(instance)
-          ? Opt.some(gathered.told.get(instance))
-          : instance > gathered.began
-          ? Opt.none()
-          : held
-        if (Opt.isSome(last)) {
-          if (compared === undefined || compared[0] !== last.value || compared[1] !== message) {
-            compared = [last.value, message, Equal.equals(last.value, message)]
-          }
-          if (compared[2]) continue
+      const declare = declaring(gathered, name)
+      for (const id of ids) declare({ name, id })
+    }
+  }
+  // Tells a child of `name` what its declared `tell` gives, where it is another than the last it was told, or where it
+  // was told nothing yet. One is made for the children of one name that are told together.
+  const declaring = (gathered: Gathered, name: string): (place: Place) => void => {
+    const tell = childOf(name).tell as (own: unknown) => unknown
+    const held = Opt.isSome(gathered.first) ? Opt.some(tell(gathered.first.value)) : Opt.none()
+    // The last pair compared: the children of one name are most often told one value after one other.
+    let compared: readonly [unknown, unknown, boolean] | undefined
+    // The value of the own state as it is: read again only once a child's answer made the parent take a step.
+    let read: readonly [unknown, unknown] | undefined
+    return (place) => {
+      const entry = entryAt(gathered.children, place)
+      if (Opt.isNone(entry)) return
+      const { instance } = entry.value
+      if (read === undefined || !Object.is(read[0], gathered.own)) read = [gathered.own, tell(gathered.own)]
+      const message = read[1]
+      const last = gathered.told.has(instance)
+        ? Opt.some(gathered.told.get(instance))
+        : instance > gathered.began
+        ? Opt.none()
+        : held
+      if (Opt.isSome(last)) {
+        if (compared === undefined || compared[0] !== last.value || compared[1] !== message) {
+          compared = [last.value, message, Equal.equals(last.value, message)]
         }
-        gathered.told.set(instance, message)
-        tellAt(gathered, place, entry.value, message)
+        if (compared[2]) return
       }
+      gathered.told.set(instance, message)
+      tellAt(gathered, place, entry.value, message)
     }
   }
   const update = (message: unknown) => (state: unknown) => {
@@ -1512,7 +1527,8 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   dropped or started again, through what its parent did with an event, is told nothing, and it is no defect.
    * - What the `tell` of a declaration gives is told before what the step lists, in the order of the names in
    *   `withChildren`, then of the ids, each child to its end, from the parent's state as it is at the child's turn. A
-   *   child that an answer to it dropped or started again is told nothing of what the step lists.
+   *   child that a handler's step tells before its turn has its turn then. A child that an answer to it dropped or
+   *   started again is told nothing of what the step lists.
    * - `init` is a step of the parent's own: the library starts the children that its state lists.
    * - Its own pieces are there as those of a program without children are: `update` where `program` names its own
    *   `message`, and so on. What its children bring names none of them.
