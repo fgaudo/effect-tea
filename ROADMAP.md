@@ -279,9 +279,11 @@ owner does it.
   another argument, and a click runs the handler of the last draw before the skip, where its README says that handlers
   are swapped between renders. Seen in happy-dom and in the three browsers, and read by a reviewer apart, on 22
   December 2026. It was a pull request, snabbdom/snabbdom#270, closed in 2020 for want of an issue. The draft is the
-  local file `scratch/snabbdom-issue.md`, which git ignores, with its test beside it. Nothing of the library waits for
-  the fix: since 0.12.0 the bridge calls the handlers by a listener of its own, which the draws in the middle of an
-  event need too, so no test of it is kept.
+  local file `scratch/snabbdom-issue.md`, which git ignores, with its test beside it. The hunt of 28 November 2026 met
+  it in a stopwatch of `examples/list` drawn as a thunk, which sent `Started` while it showed Stop. 0.12.0 and 0.12.1
+  carry the listener on by a module placed before snabbdom's (`listenerKept`, a662bd4), which a fix of snabbdom's
+  leaves working. Since step 148 the bridge calls the handlers by a listener of its own, which the draws in the middle
+  of an event need too: nothing of the library waits for the fix, so no test of it is kept.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.
