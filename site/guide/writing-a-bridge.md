@@ -146,10 +146,10 @@ ends it, and `Host` interrupts the run, when it unmounts `Host`, and when `<Acti
 the program again from `init`. For a state that outlives a component, start the program yourself, and draw it with
 `Draw`.
 
-**With the bridge to React, a run that dies is thrown to the nearest error boundary**, as `Host` renders. One that
-`Host` can no longer throw, as it unmounts, is reported instead: with `reportError` where there is one, as in a
-browser. What is thrown is `Cause.squash` of what the run ended with, which keeps one defect. To see the whole cause,
-wrap the run in the `fork` that you give `Host`.
+**With the bridge to React, a run that dies is reported, and thrown to the nearest error boundary.** It is reported as
+it ends: with the browser's `reportError`, where there is one. `Host` throws it too as it renders, for a boundary to
+draw its page. Both get `Cause.squash` of what the run ended with, which keeps one defect. For the whole cause, wrap
+the run in the `fork` you give `Host`.
 
 **With the bridge to React, `Host` and `Draw` draw the first model on a server**, where no effect runs, and nothing of
 `init` starts. `hydrateRoot` keeps the elements the server drew, where the client draws the same model. `Host` makes

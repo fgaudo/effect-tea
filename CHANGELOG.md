@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org): before 1.0, a breaking change raises the minor
 version, and everything else, features included, the patch version.
 
-## 0.12.2 (unreleased)
+## 0.13.0 (unreleased)
 
 ### Added
 
@@ -24,10 +24,8 @@ version, and everything else, features included, the patch version.
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
   Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
   only once the target's handler of `input` or of `change` has run, or in the first draw after the event.
-- `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after. Now it is
-  given to `reportError`. A run that dies while `<Suspense>` hides `Host` is thrown once React shows `Host` again.
-- `Host` threw a defect of `makeModel` to the error boundary, and gave it to `reportError` too, where a command
-  answered at once as `<Activity>` showed `Host` again. Now it only throws it.
+- `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
+  a transition of the application waited as the run died.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
   model too, until the next read. Now it lets go of them as it does of any other step.
 - A model that throws was made again, and gave a second defect that the run's cause did not hold, where whoever
@@ -52,6 +50,10 @@ version, and everything else, features included, the patch version.
 
 ### Changed
 
+- **Breaking**: `Host`, of `./react`, gives each run that fails or dies to `reportError` as it ends, and throws it to
+  the nearest error boundary too. It reported only a death that no render had thrown.
+  Upgrade: an application that sends on what its error boundary catches, and what the `error` event brings, now sends
+  a death twice: send it from one of the two. With no error boundary, React reports what `Host` threw as well.
 - The guide's "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells
   the page how it goes.
 

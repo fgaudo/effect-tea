@@ -119,8 +119,8 @@ test("Host throws a run that dies to the nearest error boundary", async () => {
   errors.mockRestore()
 })
 
-// What no render can throw any more is reported as React reports an error itself. React Native has no `reportError` and
-// no `ErrorEvent`, and there the report reaches the console. Under jest the process is Node's, whose
+// What a run dies of is reported as React reports an error itself. React Native has no `reportError` and no
+// `ErrorEvent`, and there the report reaches the console. Under jest the process is Node's, whose
 // `uncaughtException` the report would take first, and which no listener of jest's hears: the test takes its `emit`
 // away.
 test("Host reports to the console what its run dies of once it has unmounted, where nothing else hears it", async () => {

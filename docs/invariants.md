@@ -507,17 +507,16 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   which its cleanup cancels, so that the commands of `init` start once
   ([`store-and-effects.md`](records/store-and-effects.md), "Decided", 4). The guide leaves it unspecified, since it
   rests on a premise of React.
-- **`Host` tells a death once** (`bridges/react.ts`): what the run died of is thrown to the nearest error boundary, or
-  given to `reportError`, never both. One mark on the death (`told`) says that it was, set where it is told: by the
-  render that throws it, or by the cleanup of the effect that runs the program, which reports what no render threw. A
-  layout effect asks for the render that throws, since it runs in a commit alone: React may drop the render that first
-  has the death, with what it would throw. Its cleanup takes the death back as `<Suspense>` hides `Host`, so the death
-  waits for `Host` to be shown again or unmounted. A death thrown is lost only where React then drops or holds back the
-  commit of the boundary itself, as where its error page, or a part beside the boundary, suspends in that render, and
-  the page goes before that commit: nothing tells `Host` of it. An open problem is a second loss, which this says does
-  not happen: a death thrown while a transition of the application waits ([`ROADMAP.md`](../ROADMAP.md)). A defect of
-  `makeModel` is told as the run ends, by that death alone: the model that `Draw` reads never throws past the first,
-  which is read before the run is forked.
+- **`Host` reports a death once, where the run ends** (`bridges/react.ts`): the fiber that awaits the one `fork`
+  returned gives what the run died of to `reportError`, whatever React does with a render. `Host` throws it too, in
+  each render, for an error boundary to draw its page, while the effect that ran the program lasts: the state keeps the
+  death with a flag of that effect, which its cleanup alone writes, since `<Activity>` keeps the state of a `Host` that
+  it hides, and shows again a `Host` that starts anew. A run whose effect has ended sets no death: it may end after the
+  death of the run that the next effect started, whose place it would take. Nothing marks whether a boundary got what a
+  render threw: React may drop that render, hold its commit back, or render at once again without `Host`, and tells a
+  component of none, and each mark that `Host` kept lost a death ([`rejected.md`](rejected.md), "A death of `Host`'s
+  run told once"). A defect of `makeModel` is told as the run ends, by that death alone: the model that `Draw` reads
+  never throws past the first, which is read before the run is forked, so `Draw` throws nothing of a run that has ended.
 - **No span lives as long as the run**: the `run` and the engine's `effects` are untraced, and a command or a
   subscription sees the span of whoever runs it as an external one, since Effect keeps every log as an event of the
   current span until it ends. That is a step of what its fiber runs (`underExternalSpan`, in `commandFiber` and

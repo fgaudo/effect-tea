@@ -937,19 +937,25 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   second effect and a second place where `Host` begins its program, for a behaviour that is defined and that no user
   has met. _Reopen if_ a user reports a click lost, or the last state shown again, as `<Activity>` shows `Host`, or a
   test of that frame fails.
-- **`Host` telling at once a death that comes while `<Suspense>` hides it**, in place of waiting until React shows it
-  again. Weighed on 22 December 2026, with the fix of a death that was lost. Thrown by the hidden `Host`, it reaches the
-  boundary at once, or up to 300 ms after the fallback appeared, unless `Host` is unmounted first, which nothing tells
-  from a throw that a boundary got: the death is then lost, or told twice. Reported at once, it leaves on the page,
-  once shown, a program that has ended, with no boundary told. The wait has a cost: behind a fallback that never ends,
-  a death is told only as `Host` unmounts. An application that must hear of it at once wraps the run in the `fork` it
-  gives `Host`. _Reopen if_ a user's program dies behind a fallback that never ends, or React tells a component that a
-  render of its own was dropped.
-- **`Host` throwing a death in its layout effect**, with no render after it. Written and dropped on 22 December 2026:
-  React keeps what an effect throws as an update of the boundary, which goes with a boundary that another effect of the
-  same commit removes, as a dialog that closes itself does, and the death is lost ("in the commit where the dialog
-  around Host closes itself", `bridges/react.test.ts`). It is a premise of React too, which the render does without.
-  _Reopen if_ React documents that an error of an effect outlives its boundary.
+- **A death of `Host`'s run told once**, thrown to the nearest error boundary or given to `reportError`, never both.
+  So it was until step 157, 23 December 2026, by a mark of what React had done with a render. Each mark lost a death,
+  by a test of `bridges/react.test.ts`. A `told` set by the render that threw: React held that render's commit back
+  while `<Suspense>` hid `Host` ("is unmounted before React shows Host again"). A throw in a layout effect, with no
+  render after it: React keeps it as an update of the boundary, which went with a boundary that another effect of the
+  same commit removed ("the dialog around Host closes itself"). A layout effect that asked for the render that throws:
+  React rendered at once again, with a transition that waited, and without `Host` ("while a transition of the
+  application waits"). React tells a component of none of these. So a death is reported where the run ends, and
+  thrown too, and the wait of a death behind `<Suspense>`, until React shows `Host` again, went with the marks. The
+  cost: an application hears a death twice where it has a boundary and listens to the reports, and where it has no
+  boundary React reports what `Host` threw as well. _Reopen if_ React tells a component that a render of its own was
+  dropped, or a user's crash reports count a death twice and cannot tell it for one.
+- **`Host` giving React the model as the program makes it**, with no last model kept, so that a `makeModel` that throws
+  is thrown as `Draw` renders, as for a program that the application starts. Written and dropped in step 157, 23
+  December 2026, once each death was reported: `<Activity>` keeps the program of a `Host` that it hides, and a program
+  that died of its model is drawn as `Host` is shown again, before the effect starts it anew. `Draw` threw there the
+  defect of a run that had ended, and the program never started again ("a makeModel that throws as Activity hides
+  Host", `bridges/react.test.ts`). _Reopen if_ `Host` starts its program anew before `<Activity>` shows it, which the
+  entry above weighs.
 - **A frame of the very same model taken at once.** Rejected on 20 November 2026, and superseded the same day: there are
   no frames ([`synchronous-dispatch.md`](records/synchronous-dispatch.md), R1), and the bridge to snabbdom draws in a
   microtask after each notice ([`write-without-was.md`](records/write-without-was.md)).

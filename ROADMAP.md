@@ -129,54 +129,28 @@ The four below are of the review of the decisions of a187bd1.
 - **`examples/react-native/App.tsx` under Fast Refresh may start a second `notes` with the first listener of the back
   button still there.** The module evaluated twice under Metro would show it.
 
+The one below is of the review of step 157.
+
+- **The random histories of `Host` compare the reports with the runs that died, and not the page with them**
+  (`bridges/review-host.test.ts` of the local branch `step-157-review-host`). They passed over a `Host` that threw
+  nothing for the run on the page, and over one that never started again once `<Activity>` showed it. A check, at the
+  end of a history, that a `Host` shown and not crashed has one run, and that a boundary has the death of the run
+  that was on its page, would show what they hide.
+
 ## Next, in order
 
 The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
-to 156": the next readings start from it, and are due before the first release after 0.12.2 that breaks a promise.
-0.12.2 breaks none.
+to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
+`Host` (step 157, done: `CHANGELOG.md`).
 
-Step 164 comes of a review of the decisions of a187bd1, and is due before 0.12.2 as step 157 is. Steps 159 to 163 come
-of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2 of the composition, 5
-of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take a mechanism out, or
-change a promise, and each names the bug that a test showed. None of the five holds 0.12.2 up.
+Step 164 comes of a review of the decisions of a187bd1, and is due before 0.13.0. Steps 159 to 163 come of a reading,
+on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2 of the composition, 5 of the
+bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take a mechanism out, or change
+a promise, and each names the bug that a test showed. None of the five holds 0.13.0 up.
 
-### Step 157: `Host` loses the death of its run while a transition of the application waits
+### Step 164: the sentences that 0.13.0 adds say what holds
 
-Fable 5.2, `high`: the constraints pull apart. It depends on nothing, and comes before 0.12.2.
-
-The application opens its next page in `startTransition`, a part of that page suspends, and React keeps the page there,
-with `Host`, whose run dies then. `Host` renders, sets `told` and throws. After a render that errored, React renders at
-once again with every lane that waits, the transition included. So the next page has no `Host`, or has it behind a part
-that suspends: no boundary got the throw, and the cleanup finds `told` set. The death is told to nobody. It was so
-before step 149. The tests are marked, in `bridges/react.test.ts`, "while a transition of the application waits", and
-fail in the three browsers too.
-
-What is known of a fix:
-
-- `told` is written by a render that React may drop. Nothing in the cleanup tells a removal by the boundary that got
-  the throw from one by that second render. A count of the renders would rest on how many React makes.
-- Thrown in the layout effect, the death is an update of the boundary, and no render errors. It is then lost where the
-  same commit removes the boundary, which `docs/rejected.md` holds, with its test. Not tried: whether that throw mends
-  the two marked tests, and whether the boundary's end can be told from `Host`'s alone.
-- Reported by the cleanup in any case, a death that a boundary got is told twice, which the doc comment of `Host` rules
-  out.
-- Not tried, and the road to try first: a death told without asking what React did with a render. The fiber that awaits
-  the run gives it to `reportError` as the run ends, once, mounted or not, and `Host` throws it in each render while its
-  state has it, for a boundary to put its page in the place of the program's: no `told`, no `due`, no layout effect, and
-  no write in a render. The two losses fixed in 0.12.2 and this one were each of a mark of what React had done. It
-  changes a promise: a death that a boundary gets is reported too. That is breaking (`release`), where 0.12.2 breaks
-  nothing: the step says whether 0.12.2 then breaks, or goes out with the loss named while the change waits for the next
-  release that breaks.
-
-Done when the two tests pass without their mark, with every test of "a run that dies", but those that hold a promise
-changed, which change with it; and `bridges/review-host.test.ts` of the local branch `premise-143-156-bridges`, run with
-its transitions from the seed that found the bug (1000, 7 histories of 2500), finds none, and is weighed as a property
-of `main` (`premise-review`). Or when the loss is weighed as one that no design avoids: it is then named in the doc
-comment of `Host`, in `docs/invariants.md` and in `docs/rejected.md`, with a changelog entry, and the two tests go.
-
-### Step 164: the sentences that 0.12.2 adds say what holds
-
-Opus 5.5, `high`: promises, each changed one sentence at a time. It depends on nothing, and comes before 0.12.2, which
+Opus 5.5, `high`: promises, each changed one sentence at a time. It depends on nothing, and comes before 0.13.0, which
 would publish them.
 
 The review of the decisions of a187bd1 found three sentences of that commit false, each by a test run again on `main` on
@@ -310,14 +284,15 @@ for, with the sentences that they were raised for.
 
 ### Step 162: the report of a crash is written once
 
-Opus 5.5, `high`: the types of an export (`change-api`). It depends on step 157, which changes how `Host` tells a death.
+Opus 5.5, `high`: the types of an export (`change-api`). It depends on nothing.
 
 Every program that `start` starts is run with the same line: it reports the crash of the run, and takes an interruption
 for no crash. The line stands in the `main.ts`, `main.tsx` or `App.tsx` of ten examples, in "Running" and in the
 tutorial. The fact: from 12 November 2026 to a187bd1 it was written with `Effect.tapCause`, which reports nothing once
 the run is interrupted. `Host` applies the same rule itself, to the exit of the fiber (`bridges/react.ts`), so a program
-under `Host` writes none of it. The rule is the library's: every defect is in the cause of the run, and a cause of
-interruptions alone is a stop.
+under `Host` writes none of it: since step 157 it gives each death to its `report` where the run ends, which falls
+back as React does where there is no `reportError`, and throws it too for an error boundary. The rule is the
+library's: every defect is in the cause of the run, and a cause of interruptions alone is a stop.
 
 To weigh, by "A function earns its place" of `AGENTS.md`: an export that is the one place where that rule is applied,
 which `Host` and each example go through, against a name over `Effect.onError`. It writes no log of its own: whoever

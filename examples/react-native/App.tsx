@@ -46,8 +46,8 @@ Effect.runFork(
 )
 // #endregion back
 
-// Each `Host` runs its program while it is mounted. A run that dies is thrown to the nearest error boundary, and with
-// none React Native's handler of an error that nothing caught.
+// Each `Host` runs its program while it is mounted. A run that dies is reported, and thrown to the nearest error
+// boundary, or with none to React Native's handler of an error that nothing caught.
 export const Root = () => (
   <>
     <Host program={counter} view={counterView} />

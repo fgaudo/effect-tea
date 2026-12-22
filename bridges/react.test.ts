@@ -141,9 +141,6 @@ afterEach(async () => {
   expect(unexpected.splice(0)).toEqual([])
 })
 
-// A test of an open problem, seen to fail: `test.failing` of `bun test`, and `test.fails` of Vitest in a browser.
-const failing: typeof test.failing = test.failing ?? (test as unknown as { fails: typeof test.failing }).fails
-
 // What a handler scheduled, or a notice from outside React: React renders it in a microtask, which `flushSync` takes
 // at once.
 const drawn = () => flushSync(() => {})
@@ -746,79 +743,104 @@ describe("Host", () => {
         view: (model, dispatch) => drawButton("Break", () => dispatch(model.broken))
       })
 
-    test("throws its ProgramDefect as Host renders, for the nearest error boundary", async () => {
+    test("gives its ProgramDefect to reportError, and throws it as Host renders, for the nearest error boundary", async () => {
       const caught = witness<unknown>()
-      const root = createRoot(page(), { onCaughtError: (error) => caught.settled(error) })
-      roots.push(root)
-      await acting(() => root.render(createElement(Boundary, null, breakIn(heldFork))))
-      await started()
-      // The defect is recorded in the dispatch, never thrown to the handler, and the run ends with it. Inside `act`:
-      // Host sets its state from a fiber, and React's own scheduler, loaded under the DOM of the first file of the
-      // tests that imported React, would never run it outside `act` once that DOM is gone.
-      await acting(() => {
-        button("Break").click()
-        settle()
-      })
-      const error = await caught.promise
-      expect(element("#app").textContent).toBe("Crashed")
-      expect(error).toBeInstanceOf(ProgramDefect)
-      expect(error).toMatchObject({ where: "update" })
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        const root = createRoot(page(), { onCaughtError: (error) => caught.settled(error) })
+        roots.push(root)
+        await acting(() => root.render(createElement(Boundary, null, breakIn(heldFork))))
+        await started()
+        // The defect is recorded in the dispatch, never thrown to the handler, and the run ends with it. Inside `act`:
+        // Host sets its state from a fiber, and React's own scheduler, loaded under the DOM of the first file of the
+        // tests that imported React, would never run it outside `act` once that DOM is gone.
+        await acting(() => {
+          button("Break").click()
+          settle()
+        })
+        const error = await caught.promise
+        expect(element("#app").textContent).toBe("Crashed")
+        expect(error).toBeInstanceOf(ProgramDefect)
+        expect(error).toMatchObject({ where: "update" })
+        await unmount(root)
+        expect([reported.length, reported[0] === error]).toEqual([1, true])
+      } finally {
+        globalThis.reportError = reportError
+      }
     })
 
     // The fork dies once more as the run ends: the cause it ends with holds two defects.
-    test("throws Cause.squash of what the run ended with, one defect of a cause that holds two", async () => {
+    test("reports and throws Cause.squash of what the run ended with, one defect of a cause that holds two", async () => {
       const caught = witness<unknown>()
       const released = new Error("A release that cannot complete")
       let fiber: Fiber.Fiber<void, unknown> | undefined
-      const root = createRoot(page(), { onCaughtError: (error) => caught.settled(error) })
-      roots.push(root)
-      await acting(() =>
-        root.render(createElement(
-          Boundary,
-          null,
-          breakIn((effect) => {
-            fiber = heldFork(effect.pipe(Effect.ensuring(Effect.die(released))))
-            return fiber
-          })
-        ))
-      )
-      await started()
-      await acting(() => {
-        button("Break").click()
-        settle()
-      })
-      const error = await caught.promise
-      const exit = fiber === undefined ? undefined : await Effect.runPromise(Fiber.await(fiber))
-      if (exit === undefined || !Exit.isFailure(exit)) throw new Error("The run did not die")
-      expect(exit.cause.reasons.map((reason) => reason._tag)).toEqual(["Die", "Die"])
-      expect(error).toBe(Cause.squash(exit.cause))
-      expect(error).toMatchObject({ where: "update" })
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        const root = createRoot(page(), { onCaughtError: (error) => caught.settled(error) })
+        roots.push(root)
+        await acting(() =>
+          root.render(createElement(
+            Boundary,
+            null,
+            breakIn((effect) => {
+              fiber = heldFork(effect.pipe(Effect.ensuring(Effect.die(released))))
+              return fiber
+            })
+          ))
+        )
+        await started()
+        await acting(() => {
+          button("Break").click()
+          settle()
+        })
+        const error = await caught.promise
+        const exit = fiber === undefined ? undefined : await Effect.runPromise(Fiber.await(fiber))
+        if (exit === undefined || !Exit.isFailure(exit)) throw new Error("The run did not die")
+        expect(exit.cause.reasons.map((reason) => reason._tag)).toEqual(["Die", "Die"])
+        expect(error).toBe(Cause.squash(exit.cause))
+        expect(error).toMatchObject({ where: "update" })
+        expect([reported.length, reported[0] === error]).toEqual([1, true])
+      } finally {
+        globalThis.reportError = reportError
+      }
     })
 
     // The fiber `fork` returns may fail where the run itself cannot: what it fails with is thrown as a defect is.
-    test("a run that fails throws what it failed with as Host renders, for the nearest error boundary", async () => {
+    test("a run that fails reports what it failed with, and throws it as Host renders, for the nearest error boundary", async () => {
       const caught = witness<unknown>()
       const failed = new Error("A fork that fails")
-      const root = createRoot(page(), { onCaughtError: (error) => caught.settled(error) })
-      roots.push(root)
-      await acting(() =>
-        root.render(createElement(
-          Boundary,
-          null,
-          host({
-            program: counter,
-            fork: (effect) => Effect.runFork(Effect.raceFirst(effect, Effect.fail(failed)), { scheduler }),
-            view: counterView
-          })
-        ))
-      )
-      await started()
-      expect(await caught.promise).toBe(failed)
-      expect(element("#app").textContent).toBe("Crashed")
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        const root = createRoot(page(), { onCaughtError: (error) => caught.settled(error) })
+        roots.push(root)
+        await acting(() =>
+          root.render(createElement(
+            Boundary,
+            null,
+            host({
+              program: counter,
+              fork: (effect) => Effect.runFork(Effect.raceFirst(effect, Effect.fail(failed)), { scheduler }),
+              view: counterView
+            })
+          ))
+        )
+        await started()
+        expect(await caught.promise).toBe(failed)
+        expect(element("#app").textContent).toBe("Crashed")
+        expect([reported.length, reported[0]]).toEqual([1, failed])
+      } finally {
+        globalThis.reportError = reportError
+      }
     })
 
     // The application handles the defect in the fiber it forks: `Host` sees a run that ended well.
-    test("what the application handles around the run is not thrown again", async () => {
+    test("what the application handles around the run is not thrown or reported again", async () => {
       const handled = witness<void>()
       let fiber: Fiber.Fiber<void, unknown> | undefined
       const caught: Array<unknown> = []
@@ -965,9 +987,9 @@ describe("Host", () => {
 
     // React reads the model in the notice and as it renders. Found by the review of the bridges before 0.8.0: the
     // defect `model()` threw reached the boundary from React's render, which unmounted `Host`, and the run, whose end
-    // waits for a release, died of that very defect once `Host` had unmounted, which gave it to `reportError` too. Now
-    // `Host` draws the last model that did not throw until the run has ended, and throws the defect then, once.
-    test("a makeModel that throws reaches the nearest error boundary, and is not reported again", async () => {
+    // waits for a release, died of that very defect once `Host` had unmounted. Now `Host` draws the last model that did
+    // not throw until the run has ended, and tells the defect then, as any death.
+    test("a makeModel that throws reaches the nearest error boundary once the run has ended, and is reported once", async () => {
       const thrown = new Error("A model that cannot be made")
       const gate = Deferred.makeUnsafe<void>()
       const shaky = {
@@ -1007,17 +1029,17 @@ describe("Host", () => {
         await started()
         const before = element("#app").textContent
         await acting(() => button("+").click())
-        expect([element("#app").textContent, caught.length]).toEqual([before, 0])
+        expect([element("#app").textContent, caught, reported]).toEqual([before, [], []])
         Deferred.doneUnsafe(gate, Exit.void)
         settle()
         if (fiber !== undefined) await Effect.runPromise(Fiber.await(fiber))
-        // A window of absence: nothing a correct run does tells that `Host` did not report what the run ended with, so
-        // the test waits a turn once the run has ended, then lets React do what that turn asked of it.
+        // A window of absence: nothing a correct run does tells that `Host` did not tell twice what the run ended with,
+        // so the test waits a turn once the run has ended, then lets React do what that turn asked of it.
         await new Promise((resolve) => setTimeout(resolve, 0))
         await acting(async () => {})
         expect(element("#app").textContent).toBe("Crashed")
-        expect((caught[0] as ProgramDefect).where).toBe("render")
-        expect([caught.length, reported]).toEqual([1, []])
+        expect(caught[0]).toMatchObject({ where: "render", cause: thrown })
+        expect([caught.length, reported.length, reported[0] === caught[0]]).toEqual([1, 1, true])
       } finally {
         globalThis.reportError = reportError
       }
@@ -1051,36 +1073,44 @@ describe("Host", () => {
         }
       }
       const caught: Array<unknown> = []
+      const reported: Array<unknown> = []
       const drawn: Array<number> = []
       const drawnAsItThrew: Array<number> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
       const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
       roots.push(root)
       let fiber: Fiber.Fiber<void, unknown> | undefined
-      await acting(() =>
-        root.render(createElement(
-          Boundary,
-          null,
-          host({
-            program: twice,
-            fork: (effect) => {
-              fiber = heldFork(effect)
-              return fiber
-            },
-            view: (model, dispatch) => {
-              drawn.push(model.count)
-              return counterView(model, dispatch)
-            }
-          })
-        ))
-      )
-      await started()
-      expect([element("output").textContent, caught.length]).toEqual(["1", 0])
-      expect([new Set(drawnAsItThrew), drawn.at(-1)]).toEqual([new Set([0]), 1])
-      Deferred.doneUnsafe(gate, Exit.void)
-      await acting(() => settle())
-      if (fiber !== undefined) await Effect.runPromise(Fiber.await(fiber))
-      await acting(async () => {})
-      expect((caught[0] as ProgramDefect).where).toBe("render")
+      try {
+        await acting(() =>
+          root.render(createElement(
+            Boundary,
+            null,
+            host({
+              program: twice,
+              fork: (effect) => {
+                fiber = heldFork(effect)
+                return fiber
+              },
+              view: (model, dispatch) => {
+                drawn.push(model.count)
+                return counterView(model, dispatch)
+              }
+            })
+          ))
+        )
+        await started()
+        expect([element("output").textContent, caught.length]).toEqual(["1", 0])
+        expect([new Set(drawnAsItThrew), drawn.at(-1)]).toEqual([new Set([0]), 1])
+        Deferred.doneUnsafe(gate, Exit.void)
+        await acting(() => settle())
+        if (fiber !== undefined) await Effect.runPromise(Fiber.await(fiber))
+        await acting(async () => {})
+        expect(caught).toMatchObject([{ where: "render", cause: thrown }])
+        expect(reported).toEqual(caught)
+      } finally {
+        globalThis.reportError = reportError
+      }
     })
 
     test("gives what it dies of once Host has unmounted to reportError", async () => {
@@ -1250,10 +1280,9 @@ describe("Host", () => {
       }
     })
 
-    // The run dies while `Host` is shown, and its parent hides `Host` with `<Activity>` in the same batch: the cleanup
-    // gives the defect to `reportError`, and `<Activity>` keeps the state that holds it, which `Host` throws to the
-    // boundary as it is shown again, in place of a new run. Found by the review of the whole library of 21 November
-    // 2026.
+    // The run dies while `Host` is shown, and its parent hides `Host` with `<Activity>` in the same batch: `<Activity>`
+    // keeps the state that holds the death, which `Host` threw to the boundary as it was shown again, in place of a
+    // new run. Found by the review of the whole library of 21 November 2026.
     test("that dies as Activity hides Host, in one batch, is reported once, and shown again starts anew", async () => {
       const caught: Array<unknown> = []
       const reported: Array<unknown> = []
@@ -1338,6 +1367,123 @@ describe("Host", () => {
       }
     })
 
+    // `<Activity>` hid `Host`, whose first run still releases what it holds, and showed it again, with a second run. One
+    // loss, as of the network, ends the second run, then the release of the first. Found by the review of step 157: the
+    // death of the first run took the place of the second's in the state of `Host`, which threw nothing.
+    test("the death of a run that Activity ended, which comes after the death of the run on the page, leaves that one thrown", async () => {
+      const caught: Array<unknown> = []
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        const lost = Deferred.makeUnsafe<void>()
+        const closed = Deferred.makeUnsafe<void>()
+        const first = new Error("The release of the first run")
+        const second = new Error("The second run")
+        let runs = 0
+        const lines = (): Subscription<CounterMessage> =>
+          Channel.unwrap(Effect.suspend(() => {
+            const one = ++runs === 1
+            return Effect.acquireRelease(
+              Effect.void,
+              () => one ? Effect.andThen(Deferred.await(closed), Effect.die(first)) : Effect.void
+            ).pipe(
+              Effect.as(one ? Channel.never : Channel.unwrap(Effect.andThen(Deferred.await(lost), Effect.die(second))))
+            )
+          }))
+        const node = (mode: "visible" | "hidden") =>
+          createElement(
+            Boundary,
+            null,
+            createElement(Activity, {
+              mode,
+              children: host({
+                program: { ...counter, subscriptions: () => ["line" as const], listen: lines },
+                fork: heldFork,
+                view: counterView
+              })
+            })
+          )
+        const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+        roots.push(root)
+        await acting(() => root.render(node("visible")))
+        await started()
+        await acting(() => root.render(node("hidden")))
+        settle()
+        await acting(() => root.render(node("visible")))
+        await started()
+        expect(runs).toBe(2)
+        await acting(() => {
+          Deferred.doneUnsafe(lost, Exit.void)
+          settle()
+          Deferred.doneUnsafe(closed, Exit.void)
+          settle()
+        })
+        // A window of absence: nothing a correct run does tells that no death was thrown, so the test waits a turn, then
+        // lets React do what that turn asked of it.
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        await acting(async () => {})
+        expect(element("#app").textContent).toBe("Crashed")
+        expect(caught).toMatchObject([{ where: "subscription", cause: second }])
+        expect(reported.map((error) => (error as ProgramDefect).cause)).toEqual([second, first])
+      } finally {
+        globalThis.reportError = reportError
+      }
+    })
+
+    // One handler sends a message whose model cannot be made, and hides `Host`: the run dies of the defect, and
+    // `<Activity>` keeps the program that died, which `Host` draws as it is shown again, before its effect starts the
+    // program anew. Found by the review of step 157, where `Host` gave React the model as the program makes it: `Draw`
+    // threw the defect of the run that had ended.
+    test("a makeModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew", async () => {
+      const caught: Array<unknown> = []
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        const thrown = new Error("A model that cannot be made")
+        let show: ((mode: "visible" | "hidden") => void) | undefined
+        let forks = 0
+        const shaky = {
+          ...counter,
+          makeModel: (state: Parameters<typeof counter.makeModel>[0]) => {
+            if (state.count > 0) throw thrown
+            return counter.makeModel(state)
+          }
+        }
+        const Parent = () => {
+          const [mode, setMode] = useState<"visible" | "hidden">("visible")
+          show = setMode
+          return createElement(Activity, {
+            mode,
+            children: host({
+              program: shaky,
+              fork: (effect) => {
+                forks++
+                return heldFork(effect)
+              },
+              view: counterView
+            })
+          })
+        }
+        const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+        roots.push(root)
+        await acting(() => root.render(createElement(Boundary, null, createElement(Parent))))
+        await started()
+        await acting(() => {
+          button("+").click()
+          show?.("hidden")
+        })
+        await started()
+        await acting(() => show?.("visible"))
+        await started()
+        expect([element("output").textContent, caught, forks]).toEqual(["0", [], 2])
+        expect(reported).toMatchObject([{ where: "render", cause: thrown }])
+      } finally {
+        globalThis.reportError = reportError
+      }
+    })
+
     describe("as Suspense hides Host", () => {
       // The application suspends a part beside `Host`, as a panel that loads: React hides both and keeps `Host` mounted,
       // its run going on, and the run dies then.
@@ -1409,7 +1555,7 @@ describe("Host", () => {
       }
 
       // React may render `Host` with its death and hold that render's commit back, until the fallback has been on the
-      // page for 300 ms. A `Host` that threw in that render took the death for thrown, though no boundary got it. Found
+      // page for 300 ms. A `Host` that threw in that render took the death for told, though no boundary got it. Found
       // by the hunt of 22 December 2026. `act` commits at once what React's own scheduler may hold back, so React's own
       // renders here.
       test("a run that dies, and is unmounted before React shows Host again, is reported once", async () => {
@@ -1424,85 +1570,39 @@ describe("Host", () => {
           await unmount(root)
           // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
           await new Promise((resolve) => setTimeout(resolve, 0))
-          expect([caught, reported.length]).toEqual([[], 1])
-          expect(reported[0]).toMatchObject({ where: "subscription" })
+          expect(reported).toMatchObject([{ where: "subscription" }])
+          expect(caught.filter((error) => error !== reported[0])).toEqual([])
         })
       })
 
-      test("a run that dies is thrown once to the nearest error boundary, only as React shows Host again", async () => {
+      // When React renders a hidden `Host`, and when it commits what that render threw, is React's: at once here, in
+      // `act`.
+      test("a run that dies is reported as it ends, and thrown once to the nearest error boundary", async () => {
         await beside(async ({ caught, die, hide, loaded, reported, root }) => {
           await acting(() => {
             hide()
             die()
           })
-          expect(element("#app").textContent).toContain("Loading")
-          expect([caught, reported]).toEqual([[], []])
+          expect(reported).toMatchObject([{ where: "subscription" }])
           await loaded()
           expect(element("#app").textContent).toBe("Crashed")
           await unmount(root)
-          // A window of absence: nothing a correct run does tells that `Host` did not report what it threw.
+          // A window of absence: nothing a correct run does tells that `Host` did not tell again what it threw.
           await new Promise((resolve) => setTimeout(resolve, 0))
-          expect([caught.length, reported]).toEqual([1, []])
-          expect(caught[0]).toMatchObject({ where: "subscription" })
+          expect([caught.length, reported.length, caught[0] === reported[0]]).toEqual([1, 1, true])
         })
-      })
-
-      // One loss ends the run and makes the panel before `Host` load again, in an effect of the commit that has the
-      // death: React leaves `Host` out of the render that would throw, and renders it once hidden. Found by the review
-      // of step 149. React's own scheduler renders here, as above.
-      test("a run that dies as a part before Host suspends in an effect of the same commit is reported once, as Host unmounts", async () => {
-        const caught: Array<unknown> = []
-        const reported: Array<unknown> = []
-        const reportError = globalThis.reportError
-        globalThis.reportError = (error) => void reported.push(error)
-        try {
-          const loading = new Promise<void>(() => {})
-          let lose = () => {}
-          const Panel = ({ off }: Readonly<{ off: boolean }>): ReactNode => {
-            if (off) use(loading)
-            return createElement("p", null, "Panel")
-          }
-          const node = breakIn(heldFork)
-          const Page = (): ReactNode => {
-            const [lost, setLost] = useState(false)
-            const [off, setOff] = useState(false)
-            lose = () => setLost(true)
-            useLayoutEffect(() => {
-              if (lost) setOff(true)
-            }, [lost])
-            return createElement(Suspense, { fallback: "Loading" }, createElement(Panel, { off }), node)
-          }
-          const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
-          roots.push(root)
-          await acting(() => root.render(createElement(Boundary, null, createElement(Page))))
-          await started()
-          lose()
-          button("Break").click()
-          settle()
-          while (!element("#app").textContent.includes("Loading")) {
-            await new Promise((resolve) => setTimeout(resolve, 0))
-          }
-          // React renders `Host` here, and nothing tells that it did: a machine too slow for it lets a loss go unseen.
-          await new Promise((resolve) => setTimeout(resolve, 60))
-          expect([caught, reported]).toEqual([[], []])
-          await unmount(root)
-          // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
-          await new Promise((resolve) => setTimeout(resolve, 0))
-          expect([caught, reported]).toMatchObject([[], [{ where: "update" }]])
-        } finally {
-          globalThis.reportError = reportError
-        }
       })
     })
 
     // The application loads the next page in a transition, which React holds back while a part of that page loads: the
     // page before stays, with `Host`, and its run dies then. React renders `Host`, which throws, then renders at once
     // again, with every update that waits, the transition too: the next page has no `Host`, or has it behind a part
-    // that suspends. No boundary got what `Host` threw. Found by the review of the premises of 22 December 2026.
+    // that suspends. No boundary got what `Host` threw, which took the death for told. Found by the review of the
+    // premises of 22 December 2026.
     describe("while a transition of the application waits", () => {
       for (const kept of [false, true]) {
-        failing(
-          `a run that dies is told once, though the next page ${
+        test(
+          `a run that dies is reported once, though the next page ${
             kept ? "has a panel that loads before Host, and Host unmounts meanwhile" : "is without Host"
           }`,
           async () => {
@@ -1542,7 +1642,8 @@ describe("Host", () => {
               if (kept) await unmount(root)
               // A window of absence: nothing tells that the defect was lost, so the test waits a turn.
               await new Promise((resolve) => setTimeout(resolve, 0))
-              expect([...caught, ...reported]).toMatchObject([{ where: "update" }])
+              expect(reported).toMatchObject([{ where: "update" }])
+              expect(caught.filter((error) => error !== reported[0])).toEqual([])
             } finally {
               globalThis.reportError = reportError
             }
@@ -1553,7 +1654,7 @@ describe("Host", () => {
 
     // One loss, as of the network, ends the run and closes the dialog that holds `Host` and its boundary: the dialog
     // closes itself in an effect of the very commit that has the death. Found by the review of step 149: a `Host` that
-    // threw in its layout effect lost the death with the boundary.
+    // threw in its layout effect lost the death with the boundary. The boundary gets it here, and goes with it.
     test("that dies in the commit where the dialog around Host closes itself, with its boundary, is reported once", async () => {
       const caught: Array<unknown> = []
       const reported: Array<unknown> = []
@@ -1587,66 +1688,20 @@ describe("Host", () => {
           expect(element("#app").textContent).toBe("Closed")
           // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
           await new Promise((resolve) => setTimeout(resolve, 0))
-          expect([caught.splice(0), reported.splice(0)]).toMatchObject([[], [{ where: "update" }]])
+          expect(reported).toMatchObject([{ where: "update" }])
+          expect(caught.filter((error) => error !== reported[0])).toEqual([])
+          caught.splice(0)
+          reported.splice(0)
         }
       } finally {
         globalThis.reportError = reportError
       }
     })
-
-    // The same loss hides the panel that holds `Host`, with `<Activity>`, which keeps the state of `Host`: the death that
-    // the cleanup reported is there as React renders `Host` hidden, and as it shows it again.
-    test("that dies in the commit where the panel around Host hides itself is reported once, and shown again starts anew", async () => {
-      const caught: Array<unknown> = []
-      const reported: Array<unknown> = []
-      const reportError = globalThis.reportError
-      globalThis.reportError = (error) => void reported.push(error)
-      try {
-        let lose = () => {}
-        let show = () => {}
-        let forks = 0
-        const Panel = (): ReactNode => {
-          const [off, setOff] = useState(false)
-          const [mode, setMode] = useState<"visible" | "hidden">("visible")
-          lose = () => setOff(true)
-          show = () => setMode("visible")
-          useLayoutEffect(() => {
-            if (off) setMode("hidden")
-          }, [off])
-          return createElement(Activity, {
-            mode,
-            children: breakIn((effect) => {
-              forks++
-              return heldFork(effect)
-            })
-          })
-        }
-        const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
-        roots.push(root)
-        await acting(() => root.render(createElement(Boundary, null, createElement(Panel))))
-        await started()
-        await acting(() => {
-          lose()
-          button("Break").click()
-          settle()
-        })
-        await acting(() => show())
-        await started()
-        // A window of absence: nothing a correct run does tells that the defect was not told twice.
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        expect([caught, reported]).toMatchObject([[], [{ where: "update" }]])
-        expect(forks).toBe(2)
-      } finally {
-        globalThis.reportError = reportError
-      }
-    })
-
     // Shown again, `Host` starts the program anew, and its first command answers before React has rendered the new
     // `App`, with a state whose model cannot be made. Found by the hunt of 22 December 2026: no model of this start had
-    // been read, so `Draw` threw the defect, and the run, whose end waits for a release, died of it once the boundary
-    // had unmounted `Host`, which reported it too.
+    // been read, so `Draw` threw the defect, before the run, whose end waits for a release, had died of it.
     test(
-      "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once and not reported again",
+      "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once the run has ended",
       async () => {
         const caught: Array<unknown> = []
         const reported: Array<unknown> = []
@@ -1702,16 +1757,16 @@ describe("Host", () => {
           settle()
           await acting(() => root.render(node("visible")))
           settle()
-          expect(fibers).toHaveLength(2)
+          expect([fibers.length, caught, reported]).toEqual([2, [], []])
           Deferred.doneUnsafe(gate, Exit.void)
           await acting(() => settle())
           await Effect.runPromise(Fiber.await(fibers[1]!))
-          // A window of absence: nothing a correct run does tells that `Host` did not report what the run ended with.
+          // A window of absence: nothing a correct run does tells that `Host` did not tell twice what the run ended with.
           await new Promise((resolve) => setTimeout(resolve, 0))
           await acting(async () => {})
           expect(element("#app").textContent).toBe("Crashed")
-          expect((caught[0] as ProgramDefect).where).toBe("render")
-          expect([caught.length, reported]).toEqual([1, []])
+          expect(caught).toMatchObject([{ where: "render" }])
+          expect([reported.length, reported[0] === caught[0]]).toEqual([1, true])
         } finally {
           globalThis.reportError = reportError
         }
