@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None but those of steps 150 to 153, each with its `test.failing`.
+None but those of steps 151 to 153, each with its `test.failing`.
 
 ## Leads
 
@@ -74,38 +74,10 @@ The readings over steps 140 to 142 are done, in the commit "The readings of the 
 140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
-Steps 150 to 156 come from the hunt of 22 December 2026, over all of the code. Every bug of steps 150 to 153 is in
+Steps 151 to 156 come from the hunt of 22 December 2026, over all of the code. Every bug of steps 151 to 153 is in
 0.12.1 too, so each fix has an entry under "Fixed" of 0.12.2 ([`release`](.agents/skills/release/SKILL.md)). A fix
 removes the mark of its tests, and follows the rule of fixes of [`docs/premises.md`](docs/premises.md). Steps 155 and
 156 come from the reading of why the hunt's bugs had escaped.
-
-### 150. A run keeps its first step, and the state read last
-
-Opus 5.6, `high`. Depends on nothing. [`change-engine`](.agents/skills/change-engine/SKILL.md).
-
-"What is done does not pile up" ("Running") says that a run lets go of the state it replaced, of that state's model and
-of a command that ended. It keeps two, of a size that does not grow. The tests are in `src/run.test.ts`, "what a run
-that goes on keeps", and fail on Bun and on Node:
-
-- **The first state and the commands it started**, for the whole life of the run. `started` and `firstKeys` of
-  `assemble` (`src/engine.ts`) are read by `performing`, which is called once, and share its environment with closures
-  that live as long as the engine. The first job, built once in a variable that `performing` takes and clears, made the
-  test pass in a trial.
-- **The state read last and its model**, until the next read, which may never come where a renderer has stopped. `last`
-  of `partsOf` (`src/run.ts`) is assigned by `model()` alone. A listener that clears it at a new state made the test
-  pass in a trial. `docs/invariants.md`, "A run that goes on keeps nothing of the steps it has done", says that it is
-  replaced, which is true only once a model is read again.
-
-The test beside them, "of what a thousand rounds used, a collection leaves a few at most", allows ten to stay, so it saw
-neither. It holds what grows, and stays as it is: the two tests above hold the ends of a run, the first state and the
-state read last, each by its own object, with none allowed to stay. `docs/invariants.md` says that the tests of memory
-were seen to fail under a retention of each holder that it lists, and neither of these was in the list: one is a
-constant that closures share, the other a variable that only a read assigns. So the fix reads `assemble`, `partsOf` and
-what the bridges keep of an `App` for any other value that only the first step gives, or only a read, and the page
-lists what lets go of each.
-
-Done when: both tests pass unmarked on Bun and on Node, `docs/invariants.md` says what lets go of each, and
-`bun run typecheck`, `bun run lint`, `bun run test`, `bun run test:node` and `bun run interleavings` pass.
 
 ### 151. The example `school`: saves that outlive their page, and a back followed by a link
 
@@ -176,7 +148,8 @@ mutation named here.
 - `README.md`, "Composition is declared, not wired": it says that a parent says where each child lives in its state. The
   library keeps the children ("Composition").
 - `src/dispatch.test.ts`, "keeps nothing for the instances nobody holds" and "keeps nothing for the ids nobody holds":
-  each allows ten entries to stay, as the test of step 150 did, so an entry kept for good is not seen. Here the code is
+  each allows ten entries to stay, as the test of a thousand rounds in `src/run.test.ts` does, which saw neither the
+  first state nor the model that a run kept, so an entry kept for good is not seen. Here the code is
   not known to be right. Each gets a test of the first entry made and of the last, by its own object, with none allowed
   to stay: one that fails is a finding, an open problem with its `test.failing`, and no part of this step.
 

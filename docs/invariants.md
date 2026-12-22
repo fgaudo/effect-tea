@@ -166,10 +166,11 @@ for itself, and how a check is built, in the engine and in the testing tools.
 - **Each command and each subscription has a scope of its own** (`scopedIn`; a command's closes before its answer is
   applied), in the run and in the tools that run them. Never let them acquire into the run's scope: what they hold
   would outlive them, and be released before their fibers are interrupted.
-- **A model is made only when it is read**: `app.model()` makes the model of the current state, kept by the state's
-  identity in one slot (`model` in `run.ts`), a model that failed included, so a second read of the same state gives
-  the very same model, or throws the very same defect, recorded once. Never make a model in the thunk: a model nobody
-  reads would cost every message.
+- **A model is made only when it is read**: `app.model()` makes the model of the current state, kept in one slot
+  (`last` in `run.ts`), a model that failed included, so a second read of the same state gives the very same model, or
+  throws the very same defect, recorded once. The first listener of the engine, added before the handle is given,
+  empties the slot at each new state, so no read finds the model of the state before, and the slot needs no check of
+  the state it was made of. Never make a model in the thunk: a model nobody reads would cost every message.
   - A parent keeps its own state when a child's step leaves the child's as it is, so the very same state has the very
     same model. The bridge to snabbdom draws no model that is the very one it drew last.
   - The bridge to React reads the model in each notice, where `useSyncExternalStore` compares it, so a model is made for
@@ -468,15 +469,30 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   dispatch, its name, its id (by `Equal`) and the instance it names, and removed by a `FinalizationRegistry` once
   collected. Never hold them strongly: ids that are never reused, and the instances of a child that starts again,
   would pile up for as long as the run lasts.
-- **A run that goes on keeps nothing of the steps it has done**, but what waits: the state and the model read last are
-  replaced (`current` in `engine.ts`, `last` in `run.ts`); a message leaves `pending`, and a job `waiting` and then the
-  queue; a command's or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing
-  of it nor of what its scope released (`premises.md`); a listener stopped leaves `listeners`; a child's model and
-  dispatch are kept weakly. What lets go is an assignment that replaces, not a check, so only the removal of a listener
-  has a mutation: the two tests of memory of `run.test.ts`, by collection and by the growth of the heap, were seen to
-  fail under a retention written by hand of each of the others, on 21 and 23 November 2026. A store, which a testing
-  tool makes with no fiber of effects, keeps no job at all (`performed` in `engine.ts`), by a check with a mutation
-  and a test of the heap (`engine.test.ts`): a job kept for each step would grow with the messages of a test.
+- **A run that goes on keeps nothing of the steps it has done**, but what waits. What lets go of each:
+  - A state is replaced by the next (`current` in `engine.ts`), and the model read last goes at the next state, read
+    again or not (`last` in `run.ts`). A message leaves `pending`, and a job `waiting` and then the queue. A command's
+    or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it nor of
+    what its scope released (`premises.md`). A listener stopped leaves `listeners`. A child's model and dispatch are
+    kept weakly.
+  - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
+    closure that lives as long as the run reads that step, nor its keys, since it would keep them as a constant that
+    nothing replaces: only the bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program,
+    whose `init` may hold a first step that nothing else holds (`{ ...program, init }`).
+  - A bridge reads the model again at each new state while it draws: the bridge to snabbdom in the draw that each notice
+    asks for, which replaces the model and the tree of the draw before, and `Host` in each notice, for as long as its
+    run goes on (`hosted` in `bridges/react.ts`). Where a draw came in the middle of an event, the bridge to snabbdom
+    keeps the handlers of before that draw, and what they read, until the next draw or event (`under` in
+    `bridges/snabbdom.ts`). A bridge that is stopped is no listener, and the run keeps nothing of it.
+  - The two tests of memory of a thousand rounds and more (`run.test.ts`), by collection and by the growth of the heap,
+    hold what grows with the messages, and allow a few objects to stay. The ends of a run, what only the first step
+    gives and what only a read replaces, have a test each, by their own objects, with none allowed to stay. What lets
+    go is an assignment that replaces, or a closure that does not read, not a check, so only the removal of a listener
+    and the emptying of `last` have a mutation: the tests were seen to fail under a retention of each of the others,
+    written by hand on 21 and 23 November 2026, and met in the code on 22 December 2026 for the first step.
+  - A store, which a testing tool makes with no fiber of effects, keeps no job at all (`performed` in `engine.ts`), by a
+    check with a mutation and a test of the heap (`engine.test.ts`): a job kept for each step would grow with the
+    messages of a test.
 - **`Host` starts one run under StrictMode** (`bridges/react.ts`): it starts its run in a microtask after its effect,
   which its cleanup cancels, so that the commands of `init` start once
   ([`store-and-effects.md`](records/store-and-effects.md), "Decided", 4). The guide leaves it unspecified, since it

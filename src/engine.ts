@@ -302,9 +302,13 @@ export type Fibers<Message, Command, R, K> = Readonly<{
 }>
 
 // What a store and an engine are made of, with no fiber and no effect: what the thunk reads and writes, the keys of the
-// first state, and, for whoever gives the fibers (`performing`), the first job, which waits with every later one until
-// `effects` runs. `performing` is called at most once, by the plain code that makes the engine, before anything is sent.
-const assemble = <State, Message, Command, K, Event>(config: Config<State, Message, Command, K, Event>) => {
+// first state, and, where the effects are `performed`, the first job, which waits with every later one until `effects`
+// runs. `performed` says whether a fiber of effects will do the jobs: an engine's (`performing`), never a store's,
+// whose steps leave nothing to keep.
+const assemble = <State, Message, Command, K, Event>(
+  config: Config<State, Message, Command, K, Event>,
+  performed: boolean
+) => {
   const {
     deaths,
     rendered = () => false,
@@ -315,8 +319,10 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
     onIgnored = () => undefined
   } = config
   const { recorded, died, dead } = deaths
-  // What the thunk reads and writes, on the caller's stack: no fiber runs between its operations.
+  // The first step, read by the body of this function alone, as `firstKeys` is: the closures below live as long as the
+  // engine, and one that read either would keep the first state and its commands for the whole run.
   const started = Core.init(first)
+  // What the thunk reads and writes, on the caller's stack: no fiber runs between its operations.
   let current = started.state
   // The keys of the current state, made true of it in the thunk that makes it: a subscription's message is dropped as
   // soon as its key is gone, though the fiber of effects has not stopped it yet, or not started it.
@@ -379,8 +385,6 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
     waiting = []
     Queue.offerAllUnsafe(jobs, taken)
   }
-  // Whether a fiber of effects will do the jobs: an engine's, never a store's, whose steps leave nothing to keep.
-  let performed = false
   // Decided from the step alone: a step that stops, starts and commands nothing leaves the fiber of effects nothing to
   // do, and costs no job.
   const queue = (job: Job<Command, K>) => {
@@ -481,7 +485,11 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
   // The keys of the first state. A defect of `subscriptions` here is recorded as one in a step: the engine applies
   // nothing, and the run dies of it.
   const firstKeys = attempt("subscriptions", () => Core.reconcile(Core.noneActive, subscriptions(current)))
-  if (Opt.isSome(firstKeys)) active = firstKeys.value.active
+  if (Opt.isSome(firstKeys)) {
+    active = firstKeys.value.active
+    // The job of the first state, the first one done.
+    queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
+  }
   const store: Store<State, Message, K, Command, Event> = {
     current: () => current,
     subscribe: (listener) => {
@@ -498,12 +506,7 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
   }
   const performing = <R>(
     { runCommand, listen }: Fibers<Message, Command, R, K>
-  ): Engine<State, Message, R, K, Command, Event> => {
-    performed = true
-    // The job of the first state, the first one done.
-    if (Opt.isSome(firstKeys)) queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
-    return { ...store, ...effectsOf(runCommand, listen) }
-  }
+  ): Engine<State, Message, R, K, Command, Event> => ({ ...store, ...effectsOf(runCommand, listen) })
   // The effects of an engine, over the store: the fiber of effects, the fibers of its jobs, and the end.
   const effectsOf = <R>(runCommand: RunCommand<Command, Message, R>, listen: Listen<K, Message, R>) => {
     // Untraced: a span of its own would be the one its fibers log into (see `underExternalSpan` in `shell.ts`).
@@ -605,7 +608,7 @@ const assemble = <State, Message, Command, K, Event>(config: Config<State, Messa
  */
 export const store = <State, Message, Command, K, Event = unknown>(
   config: Config<State, Message, Command, K, Event>
-): Store<State, Message, K, Command, Event> => assemble(config).store
+): Store<State, Message, K, Command, Event> => assemble(config, false).store
 
 /**
  * Makes the engine, with no fiber and no effect: its store, and the first job, which waits with every later one until
@@ -613,7 +616,7 @@ export const store = <State, Message, Command, K, Event = unknown>(
  */
 export const build = <State, Message, Command, R, K, Event = unknown>(
   config: Config<State, Message, Command, K, Event> & Fibers<Message, Command, R, K>
-): Engine<State, Message, R, K, Command, Event> => assemble(config).performing(config)
+): Engine<State, Message, R, K, Command, Event> => assemble(config, true).performing(config)
 
 /**
  * The engine as the tests of the engine make it, in a scope: built, and its effects started at once. Only the tests

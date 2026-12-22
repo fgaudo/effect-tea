@@ -188,43 +188,6 @@ describe("the handle a renderer gets", () => {
     expect({ made, same }).toEqual({ made: [2], same: true })
   })
 
-  // A state that is `undefined` is not the one `model()` last made a model of, before it has made any.
-  test("a model is made of a state that is undefined", async () => {
-    const blank: Program<{ state: undefined; model: Model; message: Message }> = {
-      init: { state: undefined },
-      update: () => () => reject,
-      subscriptions: () => [],
-      makeModel: (state) => ({ count: state === undefined ? -1 : 0 })
-    }
-    const { app, run } = start(blank)
-    const fiber = Effect.runFork(run)
-    let model: unknown
-    try {
-      model = app.model()
-    } catch (thrown) {
-      model = thrown
-    }
-    expect(wheres(await interrupted(fiber))).toEqual([])
-    expect(model).toEqual({ count: -1 })
-  })
-
-  test("a model is made once for a state that is NaN", async () => {
-    const made: Array<number> = []
-    const nan: Program<{ state: number; model: number; message: "Same" }> = {
-      init: { state: Number.NaN },
-      update: () => (state) => ({ state }),
-      subscriptions: () => [],
-      makeModel: (state) => (made.push(state), state)
-    }
-    const { app, run } = start(nan)
-    const fiber = Effect.runFork(run)
-    const first = app.model()
-    app.dispatch("Same")
-    const second = app.model()
-    expect(wheres(await interrupted(fiber))).toEqual([])
-    expect({ made, first, second }).toEqual({ made: [Number.NaN], first: Number.NaN, second: Number.NaN })
-  })
-
   test("a listener is told of each new state, and a model read in it is of the latest state", async () => {
     const told: Array<number> = []
     const answered = Deferred.makeUnsafe<void>()
@@ -3260,18 +3223,28 @@ describe("what a run that goes on keeps", () => {
     20_000
   )
 
-  // An editor of one document, given by its flags: nothing but the run holds the state that its `init` makes, nor the
-  // command it starts with. Each message replaces the state.
+  // An editor of one document, given by its flags, or by another first step: nothing but the run holds the state that
+  // it starts from, the command it starts with, nor the key that it alone lists. Each message replaces the state.
   type Doc = Readonly<{ text: string }>
 
   type Backup = Readonly<{ _tag: "Backup"; doc: Doc }>
 
+  type Untouched = Readonly<{ _tag: "Untouched"; doc: Doc }>
+
   /** Types three hundred times, reading the model after those `reads` accepts; what of each kind is left, by its number. */
-  const leftOfTyping = async (reads: (typed: number) => boolean) => {
-    const held: Readonly<Record<"state" | "command" | "model", Array<WeakRef<object>>>> = {
+  const leftOfTyping = async (reads: (typed: number) => boolean, from: "flags" | "another first step" = "flags") => {
+    const held: Readonly<Record<"state" | "command" | "key" | "model", Array<WeakRef<object>>>> = {
       state: [],
       command: [],
+      key: [],
       model: []
+    }
+    const opened = (text: string) => {
+      const state: Doc = { text }
+      const backup: Backup = { _tag: "Backup", doc: { text } }
+      held.state.push(new WeakRef(state))
+      held.command.push(new WeakRef(backup))
+      return { state, commands: [backup] }
     }
     const editor: Program<{
       state: Doc
@@ -3279,28 +3252,31 @@ describe("what a run that goes on keeps", () => {
       message: "Typed"
       command: Backup
       flags: string
+      key: Untouched
     }> = {
-      init: (text) => {
-        const state: Doc = { text }
-        const backup: Backup = { _tag: "Backup", doc: { text } }
-        held.state.push(new WeakRef(state))
-        held.command.push(new WeakRef(backup))
-        return { state, commands: [backup] }
-      },
+      init: opened,
       update: () => ({ text }) => {
         const state: Doc = { text: `${text}.` }
         held.state.push(new WeakRef(state))
         return { state }
       },
       runCommand: () => Effect.succeedNone,
-      subscriptions: () => [],
+      subscriptions: ({ text }) => {
+        if (text !== "a document") return []
+        const key: Untouched = { _tag: "Untouched", doc: { text } }
+        held.key.push(new WeakRef(key))
+        return [key]
+      },
+      listen: () => Channel.never,
       makeModel: ({ text }) => {
         const model = { shown: text }
         held.model.push(new WeakRef(model))
         return model
       }
     }
-    const { app, run } = start(editor, { flags: "a document" })
+    const { app, run } = from === "flags"
+      ? start(editor, { flags: "a document" })
+      : start({ ...editor, init: opened("a document") })
     const fiber = Effect.runFork(run)
     // In a function of its own, whose frame is gone when collecting.
     const type = (typed: number) => {
@@ -3317,19 +3293,24 @@ describe("what a run that goes on keeps", () => {
     }
     const left = (part: keyof typeof held) =>
       held[part].flatMap((ref, index) => ref.deref() === undefined ? [] : [index])
-    const found = { state: left("state"), command: left("command"), model: left("model") }
+    const found = { state: left("state"), command: left("command"), key: left("key"), model: left("model") }
     expect(fiber.pollUnsafe()).toBeUndefined()
     expect(wheres(await interrupted(fiber))).toEqual([])
     return found
   }
 
-  test.failing("the first state and the commands it started are let go of, once a message has replaced it and they have ended", async () => {
-    const { command, state } = await leftOfTyping(() => false)
-    expect({ first: state.includes(0), command }).toEqual({ first: false, command: [] })
+  test("the first state, its keys and its commands are let go of, once a message has replaced it and they have ended", async () => {
+    const { command, key, state } = await leftOfTyping(() => false)
+    expect({ first: state.includes(0), command, key }).toEqual({ first: false, command: [], key: [] })
+  })
+
+  test("the first step that a program starts elsewhere from is let go of as well", async () => {
+    const { command, key, state } = await leftOfTyping(() => false, "another first step")
+    expect({ first: state.includes(0), command, key }).toEqual({ first: false, command: [], key: [] })
   })
 
   // As where a renderer stops, and the run goes on: `Draw` unmounted, under a program that outlives the component.
-  test.failing("a state replaced and its model are let go of, though no model is read after it", async () => {
+  test("a state replaced and its model are let go of, though no model is read after it", async () => {
     const { model, state } = await leftOfTyping((typed) => typed === 100)
     expect({ read: state.includes(100), model }).toEqual({ read: false, model: [] })
   })

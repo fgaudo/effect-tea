@@ -2143,28 +2143,23 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a model is made again for the state it was made for",
     guarantees: ["A model is made only when it is read"],
     file: "src/run.ts",
-    from: "Opt.isSome(last) && Object.is(last.value.state, state) ? last.value : modelOf(state)",
-    to: "modelOf(state)",
+    from: "last ??= modelOf(engine.current())",
+    to: "last = modelOf(engine.current())",
     killedBy: [
       ["src/run.test.ts", "a model is made only when read, once for each state"],
       ["src/run.test.ts", "a second read of the same state throws the same defect, recorded once"]
     ]
   },
   {
-    name: "a model is taken as made of a state that is undefined before any is made",
+    name: "a new state keeps the model of the state before",
     guarantees: ["A model is made only when it is read"],
     file: "src/run.ts",
-    from: "Opt.isSome(last) && Object.is(last.value.state, state)",
-    to: "Object.is(Opt.getOrUndefined(last)?.state, state)",
-    killedBy: [["src/run.test.ts", "a model is made of a state that is undefined"]]
-  },
-  {
-    name: "the state a model was made of is told by ===, which takes NaN for a new state",
-    guarantees: ["A model is made only when it is read"],
-    file: "src/run.ts",
-    from: "Object.is(last.value.state, state) ? last.value",
-    to: "last.value.state === state ? last.value",
-    killedBy: [["src/run.test.ts", "a model is made once for a state that is NaN"]]
+    from: "    last = undefined\n",
+    to: "",
+    killedBy: [
+      ["src/run.test.ts", "a listener is told of each new state, and a model read in it is of the latest state"],
+      ["src/run.test.ts", "a state replaced and its model are let go of, though no model is read after it"]
+    ]
   },
   {
     name: "a model's defect is not recorded where the model is read",
@@ -2618,8 +2613,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "an engine keeps no job for its fiber of effects",
     file: "src/engine.ts",
-    from: "    performed = true\n",
-    to: "",
+    from: "assemble(config, true)",
+    to: "assemble(config, false)",
     killedBy: [
       [
         "src/engine.test.ts",

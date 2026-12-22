@@ -18,6 +18,8 @@ version, and everything else, features included, the patch version.
   given to `reportError`. A run that dies while `<Suspense>` hides `Host` is thrown once React shows `Host` again.
 - `Host` threw a defect of `makeModel` to the error boundary, and gave it to `reportError` too, where a command
   answered at once as `<Activity>` showed `Host` again. Now it only throws it.
+- A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
+  model too, until the next read. Now it lets go of them as it does of any other step.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
   what the user chose, in Chromium and in WebKit.
 

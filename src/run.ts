@@ -103,9 +103,9 @@ export type Running<Model, Message, R = never> =
   & Started<Model, Message, R>
   & Readonly<{ owe: (owed: () => void) => void }>
 
-type Made<State, Model> =
-  | Readonly<{ state: State; made: true; model: Model }>
-  | Readonly<{ state: State; made: false; defect: unknown }>
+type Made<Model> =
+  | Readonly<{ made: true; model: Model }>
+  | Readonly<{ made: false; defect: unknown }>
 
 // What a handle is made of: the engine, or the store, is missing when `init` threw, and there is no state. `first` is
 // the commands of the first step, for a testing tool, and none where `init` threw. `end` is given the defects of the
@@ -151,6 +151,8 @@ export const partsOf = <
   make: (config: Engine.Config<State, Message, Command, Key, Event>) => Built
 ): Parts<Model, Message, Command, Built> => {
   const { flags, ...runOptions } = options
+  // Apart from the program, which holds the state of its `init`: the handle lives as long as the run.
+  const { makeModel } = program
   // The defects the handle threw to a reader, recorded where they were thrown: those of `makeModel`, and that of an
   // `init` that threw. A listener's site and `die` take them as they are, so that a defect a renderer gives back is one
   // defect, wherever it read it.
@@ -192,25 +194,27 @@ export const partsOf = <
     update: program.update,
     subscriptions: program.subscriptions
   })
-  // The last state a model was made of, with its model or the defect `makeModel` threw: a model is made only when it
-  // is read, and once for each state, by its identity, a failed one too. An option, since any value may be a state.
-  const modelOf = (state: State): Made<State, Model> => {
+  const modelOf = (state: State): Made<Model> => {
     try {
-      return { state, made: true, model: program.makeModel(state) }
+      return { made: true, model: makeModel(state) }
     } catch (thrown) {
       // Recorded here, wherever the model is read: in a listener, or outside any fiber.
       const defect = Engine.recordThrown(deaths, "render", thrown)
       thrownToReaders.add(defect)
-      return { state, made: false, defect }
+      return { made: false, defect }
     }
   }
-  let last: Opt.Option<Made<State, Model>> = Opt.none()
+  // The model of the current state, or the defect `makeModel` threw, from the first read of it: a model is made only
+  // when it is read, and once for each state, a failed one too. A new state lets go of it, read again or not. The
+  // listener that does is the first of all, so no other reads the model of the state before.
+  let last: Made<Model> | undefined
+  engine.subscribe(() => {
+    last = undefined
+  })
   const model = (): Model => {
-    const state = engine.current()
-    const current = Opt.isSome(last) && Object.is(last.value.state, state) ? last.value : modelOf(state)
-    last = Opt.some(current)
-    if (current.made) return current.model
-    throw current.defect
+    last ??= modelOf(engine.current())
+    if (last.made) return last.model
+    throw last.defect
   }
   return {
     app: { model, subscribe: engine.subscribe, dispatch: engine.dispatch, die },
