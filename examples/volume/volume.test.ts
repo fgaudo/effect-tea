@@ -26,11 +26,12 @@ import {
 
 const start = volume.init.state
 
-// Where the pointer is, and where the track lies, across the page: a track of no width is one the browser has not laid
-// out, where a pointer is nowhere along it.
-type Pressed = Readonly<{ clientX: number; left: number; width: number }>
+// Which pointer pressed, where it is, and where the track lies, across the page: a track of no width is one the browser
+// has not laid out, where a pointer is nowhere along it.
+type Pressed = Readonly<{ pointerId: number; clientX: number; left: number; width: number }>
 
 const pressed: fc.Arbitrary<Pressed> = fc.record({
+  pointerId: fc.nat(),
   clientX: fc.double({ min: -500, max: 1500, noNaN: true }),
   left: fc.double({ min: -500, max: 1000, noNaN: true }),
   width: fc.oneof(fc.constant(0), fc.double({ min: 1, max: 1000, noNaN: true }))
@@ -53,6 +54,7 @@ const state: fc.Arbitrary<State> = fc.record({
       fc.constant(Drag.Idle()),
       fc.record({
         slider: sound._tag === "Muted" ? fc.constant<Slider>("Ringer") : fc.constantFrom<Slider>("Media", "Ringer"),
+        pointerId: fc.nat(),
         track: span
       }).map(Drag.Dragging)
     )
@@ -63,14 +65,15 @@ const state: fc.Arbitrary<State> = fc.record({
 const press = (slider: Slider, clientX: number): Message => ({
   _tag: "DragStarted",
   slider,
+  pointerId: 1,
   clientX,
   left: 0,
   width: 100
 })
 
-// What the model holds, with where the pointer is pressed and where the track lies filled in each press, as the view
-// fills them: the messages of its buttons and of its tracks, in the order the view draws them, for the test of the view
-// below. The moves of a drag are a subscription's.
+// What the model holds, with which pointer pressed, where it is and where the track lies filled in each press, as the
+// view fills them: the messages of its buttons and of its tracks, in the order the view draws them, for the test of the
+// view below. The moves of a drag are a subscription's.
 const messagesOf = ({ sound, limit, media, ringer }: Model, at: Pressed): ReadonlyArray<Message> => [
   ...Opt.toArray(Opt.map(media.press, (press) => ({ ...press, ...at }))),
   sound._tag === "Muted" ? sound.unmute : sound.mute,
@@ -80,7 +83,7 @@ const messagesOf = ({ sound, limit, media, ringer }: Model, at: Pressed): Readon
 
 // What a key sends, as `messagesOf` says what the model holds: a drag sends a move to wherever the pointer is, and
 // its release.
-const heardFrom = (_: Slider, clientX: number): ReadonlyArray<Message> => [
+const heardFrom = (_: number, clientX: number): ReadonlyArray<Message> => [
   { _tag: "Moved", clientX },
   { _tag: "DragEnded" }
 ]
@@ -89,32 +92,46 @@ describe("volume", () => {
   // `update` alone: the rules, without running anything.
   describe("update", () => {
     test("a press sets the level where the pointer is along the track, within its bounds, and starts a drag", () => {
-      const at = { _tag: "DragStarted", slider: "Media", clientX: 230, left: 200, width: 60 } as const
+      const at = { _tag: "DragStarted", slider: "Media", pointerId: 1, clientX: 230, left: 200, width: 60 } as const
       expect(update(at)(start)).toEqual({
-        state: { ...start, media: 50, drag: Drag.Dragging({ slider: "Media", track: { left: 200, width: 60 } }) }
+        state: {
+          ...start,
+          media: 50,
+          drag: Drag.Dragging({ slider: "Media", pointerId: 1, track: { left: 200, width: 60 } })
+        }
       })
       const quiet = { ...start, ringer: 30, limit: Limit.Quiet() }
       expect(update(press("Ringer", 95))(quiet)).toEqual({
-        state: { ...quiet, drag: Drag.Dragging({ slider: "Ringer", track: { left: 0, width: 100 } }) }
+        state: { ...quiet, drag: Drag.Dragging({ slider: "Ringer", pointerId: 1, track: { left: 0, width: 100 } }) }
       })
     })
 
     test("a move sets the level where the pointer is along the track of the drag, within its bounds", () => {
-      const dragging = { ...start, drag: Drag.Dragging({ slider: "Media", track: { left: 200, width: 60 } }) }
+      const dragging = {
+        ...start,
+        drag: Drag.Dragging({ slider: "Media", pointerId: 1, track: { left: 200, width: 60 } })
+      }
       expect(update({ _tag: "Moved", clientX: 248.24 })(dragging)).toEqual({ state: { ...dragging, media: 80 } })
       expect(update({ _tag: "Moved", clientX: 300 })(dragging)).toEqual({ state: { ...dragging, media: 100 } })
     })
 
     test("a release ends the drag, and leaves the level where the drag left it", () => {
-      const dragging = { ...start, media: 80, drag: Drag.Dragging({ slider: "Media", track: { left: 0, width: 100 } }) }
+      const dragging = {
+        ...start,
+        media: 80,
+        drag: Drag.Dragging({ slider: "Media", pointerId: 1, track: { left: 0, width: 100 } })
+      }
       expect(update({ _tag: "DragEnded" })(dragging)).toEqual({ state: { ...start, media: 80 } })
     })
 
     // A track that the browser has not laid out has no point along it: the drag starts, and leaves the level.
     test("a press on a track with no width starts a drag that moves nothing", () => {
-      const flat = { _tag: "DragStarted", slider: "Ringer", clientX: 10, left: 0, width: 0 } as const
+      const flat = { _tag: "DragStarted", slider: "Ringer", pointerId: 1, clientX: 10, left: 0, width: 0 } as const
       const { state } = applyAll(update, [flat, { _tag: "Moved", clientX: 30 }], start)
-      expect(state).toEqual({ ...start, drag: Drag.Dragging({ slider: "Ringer", track: { left: 0, width: 0 } }) })
+      expect(state).toEqual({
+        ...start,
+        drag: Drag.Dragging({ slider: "Ringer", pointerId: 1, track: { left: 0, width: 0 } })
+      })
     })
 
     test("muting leaves the media's level as it is, and unmuting gives it back", () => {
@@ -128,10 +145,14 @@ describe("volume", () => {
     test("a mute ends a drag of the media, and a press drawn before it starts none", () => {
       const track = { left: 0, width: 100 }
       const muted = { ...start, sound: Sound.Muted() }
-      expect(update({ _tag: "MuteClicked" })({ ...start, drag: Drag.Dragging({ slider: "Media", track }) }))
+      expect(
+        update({ _tag: "MuteClicked" })({ ...start, drag: Drag.Dragging({ slider: "Media", pointerId: 1, track }) })
+      )
         .toEqual({ state: muted })
-      expect(update({ _tag: "MuteClicked" })({ ...start, drag: Drag.Dragging({ slider: "Ringer", track }) }))
-        .toEqual({ state: { ...muted, drag: Drag.Dragging({ slider: "Ringer", track }) } })
+      expect(
+        update({ _tag: "MuteClicked" })({ ...start, drag: Drag.Dragging({ slider: "Ringer", pointerId: 1, track }) })
+      )
+        .toEqual({ state: { ...muted, drag: Drag.Dragging({ slider: "Ringer", pointerId: 1, track }) } })
       expect(update(press("Media", 40))(muted)).toBe(reject)
     })
 
@@ -147,7 +168,7 @@ describe("volume", () => {
       const quiet = {
         ...start,
         limit: Limit.Quiet(),
-        drag: Drag.Dragging({ slider: "Ringer", track: { left: 0, width: 100 } })
+        drag: Drag.Dragging({ slider: "Ringer", pointerId: 1, track: { left: 0, width: 100 } })
       }
       const { state } = applyAll(update, [
         press("Ringer", 50),
@@ -211,7 +232,7 @@ describe("volume", () => {
       const model = volume.makeModel(before)
       const reports = () => ({
         element: { getBoundingClientRect: () => ({ left: at.left, width: at.width }) },
-        event: { clientX: at.clientX }
+        event: { button: 0, pointerId: at.pointerId, clientX: at.clientX }
       })
       expect(messagesSentBy<Model, Message>(view, model, reports)).toEqual(messagesOf(model, at))
     }))
@@ -229,10 +250,10 @@ describe("volume", () => {
     }))
   })
 
-  test("listens to a drag exactly while a slider is dragged, by the slider", () => {
+  test("listens to a drag exactly while a slider is dragged, by the pointer that drags it", () => {
     fc.assert(fc.property(state, (before) => {
       expect(volume.subscriptions(before))
-        .toEqual(before.drag._tag === "Dragging" ? [before.drag.slider] : [])
+        .toEqual(before.drag._tag === "Dragging" ? [before.drag.pointerId] : [])
     }))
   })
 
@@ -254,19 +275,19 @@ describe("volume", () => {
   // in progress. The ringer is pressed halfway along a track that lies from 0 to 100 across the page.
   test("a drag listens while the ringer is dragged, and its release ends it", async () => {
     const ringer = (model: Model) =>
-      Opt.map(model.ringer.press, (press) => ({ ...press, clientX: 50, left: 0, width: 100 }))
+      Opt.map(model.ringer.press, (press) => ({ ...press, pointerId: 1, clientX: 50, left: 0, width: 100 }))
     const heard = await Effect.runPromise(
       rehearse(
         volume,
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.send(ringer)
           const pressedAt = (yield* rehearsal.model).ringer.level
-          yield* rehearsal.hear((key) => key === "Ringer", { _tag: "Moved", clientX: 90 })
+          yield* rehearsal.hear((key) => key === 1, { _tag: "Moved", clientX: 90 })
           const loud = (yield* rehearsal.model).ringer.level
           yield* rehearsal.send((model) => model.limit._tag === "Full" ? Opt.some(model.limit.quiet) : Opt.none())
-          yield* rehearsal.hear((key) => key === "Ringer", { _tag: "Moved", clientX: 95 })
+          yield* rehearsal.hear((key) => key === 1, { _tag: "Moved", clientX: 95 })
           const quiet = (yield* rehearsal.model).ringer.level
-          yield* rehearsal.hear((key) => key === "Ringer", { _tag: "DragEnded" })
+          yield* rehearsal.hear((key) => key === 1, { _tag: "DragEnded" })
           return { pressedAt, loud, quiet, after: yield* rehearsal.model }
         })
       )
@@ -285,7 +306,7 @@ describe("volume", () => {
         volume,
         Effect.fnUntraced(function*(driver) {
           yield* driver.send((model) =>
-            Opt.map(model.ringer.press, (press) => ({ ...press, clientX: 120, left: 100, width: 200 }))
+            Opt.map(model.ringer.press, (press) => ({ ...press, pointerId: 1, clientX: 120, left: 100, width: 200 }))
           )
           return yield* driver.waitFor((model) =>
             Opt.isSome(model.ringer.press) && model.ringer.level !== start.ringer
@@ -293,7 +314,7 @@ describe("volume", () => {
               : Opt.none()
           )
         })
-      ).pipe(Effect.provideService(Pointer, Pointer.of({ moves: Stream.make(140, 228.8) })))
+      ).pipe(Effect.provideService(Pointer, Pointer.of({ moves: () => Stream.make(140, 228.8) })))
     )
     expect(ringer).toBe(64)
   })

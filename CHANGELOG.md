@@ -24,6 +24,8 @@ version, and everything else, features included, the patch version.
   what the user chose, in Chromium and in WebKit.
 - The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
   one, and a link followed right after a back could leave the page and the address bar at two addresses.
+- The example `volume`: a second finger on the page moved the slider that the first one dragged, and ended its drag when
+  lifted. The right button of a mouse started a drag.
 - The guide's "Subscriptions", "Advice": bind to the `App` a source that must stay in step with the user's clicks,
   such as the address bar. It was a subscription, as any source that only sends.
 

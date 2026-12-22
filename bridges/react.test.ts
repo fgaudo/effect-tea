@@ -203,7 +203,7 @@ const volumeView: View<VolumeModel, VolumeMessage> = (model, dispatch) =>
           onNone: () => undefined,
           onSome: (press) => (event: ReactPointerEvent<HTMLDivElement>) => {
             const { left, width } = event.currentTarget.getBoundingClientRect()
-            dispatch({ ...press, clientX: event.clientX, left, width })
+            dispatch({ ...press, pointerId: event.pointerId, clientX: event.clientX, left, width })
           }
         })
       },

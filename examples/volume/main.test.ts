@@ -19,8 +19,8 @@ const track = () => {
 }
 
 // What the browser reports of one pointer: a finger has an id of its own, and events of its own.
-const pointer = (type: string, pointerId: number, clientX: number, on: EventTarget = document) =>
-  on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX }))
+const pointer = (type: string, pointerId: number, clientX: number, on: EventTarget = document, button = 0) =>
+  on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, button }))
 
 beforeAll(async () => {
   GlobalRegistrator.register()
@@ -46,7 +46,24 @@ describe("the pointer of the page", () => {
     expect(level()).toBe("60")
   })
 
-  test.failing("a second finger, moved elsewhere on the page, does not move the slider that the first drags", async () => {
+  test("the right button of a mouse starts no drag", async () => {
+    pointer("pointerdown", 1, 40, track())
+    pointer("pointerup", 1, 40)
+    await settled()
+    expect(level()).toBe("40")
+    pointer("pointerdown", 1, 20, track(), 2)
+    try {
+      await settled()
+      pointer("pointermove", 1, 30)
+      await settled()
+      expect(level()).toBe("40")
+    } finally {
+      pointer("pointerup", 1, 30, document, 2)
+      await settled()
+    }
+  })
+
+  test("a second finger, moved elsewhere on the page, does not move the slider that the first drags", async () => {
     pointer("pointerdown", 1, 40, track())
     await settled()
     try {
@@ -61,7 +78,7 @@ describe("the pointer of the page", () => {
     }
   })
 
-  test.failing("a second finger lifted leaves the drag of the first going on", async () => {
+  test("a second finger lifted leaves the drag of the first going on", async () => {
     pointer("pointerdown", 1, 40, track())
     await settled()
     try {

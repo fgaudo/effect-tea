@@ -5,7 +5,8 @@ import { h, type VNode } from "snabbdom"
 import type { Message, Model, Track } from "./volume.ts"
 
 // Drawn by the program: a press starts a drag, whose moves `update` puts within the bounds it holds. The press is
-// filled with where the pointer is and where the track lies, as the event and the element report them.
+// filled with which pointer pressed, where it is and where the track lies, as the event and the element report them.
+// Only the main button of a mouse drags, which is the one that a finger reports.
 const track = (name: string, slider: Track, dispatch: Dispatch<Message>): VNode =>
   h(
     `div.track.${name}`,
@@ -14,8 +15,9 @@ const track = (name: string, slider: Track, dispatch: Dispatch<Message>): VNode 
         onNone: () => ({}),
         onSome: (press) => ({
           pointerdown: (event: PointerEvent) => {
+            if (event.button !== 0) return
             const { left, width } = (event.currentTarget as Element).getBoundingClientRect()
-            dispatch({ ...press, clientX: event.clientX, left, width })
+            dispatch({ ...press, pointerId: event.pointerId, clientX: event.clientX, left, width })
           }
         })
       })

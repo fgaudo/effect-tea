@@ -128,17 +128,18 @@ This section explains, and adds no rule. A subscription is written with Effect's
 
 **A `Stream` as a subscription.** A `Stream` becomes a subscription with `Stream.toChannel`, `Channel.flattenArray` and
 `Channel.mapDone`. `Channel.mapDone` is where you say what the end of the stream means. A drag sends each move of the
-pointer, then one last message when the user lets go:
+pointer that its key names, then one last message when the user lets go:
 
 ```ts
-const dragging: Subscription<Message, Pointer> = Channel.unwrap(
-  Effect.map(Effect.service(Pointer), (pointer) =>
-    Stream.toChannel(pointer.moves).pipe(
-      Channel.flattenArray,
-      Channel.map((at) => Message.Moved({ at })),
-      Channel.mapDone(() => Message.DragEnded())
-    ))
-)
+const dragging = (pointerId: number): Subscription<Message, Pointer> =>
+  Channel.unwrap(
+    Effect.map(Effect.service(Pointer), (pointer) =>
+      Stream.toChannel(pointer.moves(pointerId)).pipe(
+        Channel.flattenArray,
+        Channel.map((clientX) => Message.Moved({ clientX })),
+        Channel.mapDone(() => Message.DragEnded())
+      ))
+  )
 ```
 
 The whole program is in [`volume`](../../examples/volume/volume.ts).

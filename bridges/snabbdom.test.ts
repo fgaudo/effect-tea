@@ -103,7 +103,7 @@ const volumeView: View<VolumeModel, VolumeMessage> = (model, dispatch) =>
         onSome: (press) => ({
           pointerdown: (event: PointerEvent) => {
             const { left, width } = (event.currentTarget as Element).getBoundingClientRect()
-            dispatch({ ...press, clientX: event.clientX, left, width })
+            dispatch({ ...press, pointerId: event.pointerId, clientX: event.clientX, left, width })
           }
         })
       })

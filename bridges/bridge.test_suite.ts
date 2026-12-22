@@ -688,7 +688,7 @@ export const bridgeTests = <Node>(bridge: Bridge<Node>) => {
         bridge.drawInto,
         bridge.views.volume,
         start(volume),
-        Effect.provideService(Pointer, Pointer.of({ moves: Stream.make(140, 164.4) }))
+        Effect.provideService(Pointer, Pointer.of({ moves: () => Stream.make(140, 164.4) }))
       )
       settle()
       await bridge.drawn()

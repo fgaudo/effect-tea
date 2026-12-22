@@ -147,5 +147,5 @@ scrollEnded: { _tag: 'ScrollEnded' } as const,
 scrollend: (event) => dispatch({ ...model.scrollEnded, offset: (event.currentTarget as HTMLElement).scrollTop }),
 ```
 
-[`volume`](../../examples/volume/view.ts) does this for a press on a track. The view fills the `clientX` of the event,
-and the `left` and the `width` of the track, and `update` computes the point.
+[`volume`](../../examples/volume/view.ts) does this for a press on a track. The view fills the `pointerId` and the
+`clientX` of the event, and the `left` and the `width` of the track, and `update` computes the point.
