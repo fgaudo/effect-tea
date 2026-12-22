@@ -25,7 +25,8 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None.
+None but those of steps 148 to 153, each with its `test.failing` (`test.fails` in `bridges/browser.test.ts`, which
+Vitest runs).
 
 ## Leads
 
@@ -35,13 +36,184 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-None.
+All are of the hunt of 22 December 2026. Its measures were taken once, on a machine that five sessions shared.
+
+- **Children by id whose list is made anew at each call** (`src/compose.ts`, `reconcile`). The one form of `flags` that
+  the guide shows, `state.rows.map((row) => [row.id, row.flags] as const)`, never meets the shortcut for the very same
+  list, so each own step builds the map again. One step that tells 1000 rows, each raising an event that changes the
+  own state, took 1030 ms on Bun, and 11.5 ms with the list kept; the two lists compared item by item before the map is
+  built, 96 ms. That is the "Reopen if" of "The last listing of children by id kept in the state", in
+  `docs/rejected.md`. A benchmark by hand would show it: a test of times is rejected there, under "The checks".
+- **One step with some 130,000 events or commands kills a tool on Node, and not the run**: `applyAll`, `simulate` and
+  `Stage` append with `push(...list)`, which throws a `RangeError`. A program whose one message returns 130,000 events,
+  given to `rehearse` on Node, would show it.
+- **The end of a run whose commands all die as they are stopped takes more than linear time**: 2607 ms for 8000, where
+  316 ms if none dies. By a reading, `record` in `src/core.ts` copies and scans the register at each death. A profile
+  would show it.
+- **The heap on Bun as keys come and go at once** grew by 2645 kB over 60,000 messages, and by less than 10 kB on Node.
+  It may be the jobs that wait. The same history, with the heap read once the queue is empty, would tell.
+- **The feed of "Subscriptions" whose filter is a command**: two commands run at once, so a `Feed.filter` that waits may
+  leave the older filter in force. The code of the page, run with a first call slower than the second, would show it.
+- **"Running" advises to interrupt the run on `pagehide`**: a page that the browser restores from its back/forward cache
+  would then be dead. A back to such a page, in a real browser, would show it.
+- **`timer` opens an `AudioContext` at each ring**, which a browser may keep silent before a gesture, and limits in
+  number. The page left ringing in a real browser would show it.
 
 ## Next, in order
 
-None. The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over
-steps 140 to 142": the next readings start from it, steps 143 to 147 included, and are due before the first release
-after 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
+The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
+140 to 142": the next readings start from it, steps 143 to 154 included, and are due before the first release after
+0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
+
+Steps 148 to 154 come from the hunt of 22 December 2026, over all of the code. Every bug of theirs is in 0.12.1 too, so
+each fix has an entry under "Fixed" of 0.12.2 ([`release`](.agents/skills/release/SKILL.md)). A fix removes the mark of
+its tests, and follows the rule of fixes of [`docs/premises.md`](docs/premises.md).
+
+### 148. The bridge to snabbdom draws in the middle of an event
+
+Fable 5.2, `high`: what the bridge promises of a draw pulls against what a browser still owes for the event. Depends on
+nothing. [`premise-review`](.agents/skills/premise-review/SKILL.md), "What to do with the report".
+
+`notice` (`bridges/snabbdom.ts`) draws in a microtask, and a browser runs the microtasks after each listener that it
+calls, so also between two listeners of one event. Two bugs come of it, in Chromium, Firefox and WebKit. React has
+neither, with the same views. The tests are in `bridges/browser.test.ts`:
+
+- **A checkbox in a row that hears the click can never be checked** ("a checkbox in a row that a click chooses"). The
+  browser toggles the box and calls the row's listener; the draw gives the box the model's `checked` back (`giveBack`);
+  the browser then sends `change`, whose handler reads the model's own value. It is so where the row's message is
+  rejected too. A radio, a label and the space key in such a row do the same; a `<select>` with `change` in a form
+  that hears `input` does so in Chromium and WebKit. These have no test yet.
+- **One click opens a panel and closes it** ("a click that opens a panel, which a click on the page closes"). The draw
+  gives an ancestor a listener, and the same click then reaches it.
+
+The fix keeps what the doc comment of `drawInto` promises: a new state is drawn before the browser handles the next
+event, and what an element shows and `update` rejected is taken back. A promise that must change is changed by
+"Deciding". happy-dom shows neither bug, since a click made by a script runs no microtask between two listeners: so
+`setChecked` and `choose` of `bridges/bridge.test_suite.ts` hold less than they seem to.
+
+- The table of `docs/invariants.md`, "Who may act, and when", gets the moment that it lacks for the renderer, in the
+  middle of an event. That page, the comment of the bridge and "Writing a bridge" say "before the next event" only as
+  far as it is true.
+- `messagesSentBy` (`bridges/snabbdom-testing.ts`) is read against the fix, since it says what snabbdom would send.
+
+Done when: both tests pass unmarked in the three browsers, with one for a radio, a label, the space key and the
+`<select>`, and `bun run typecheck`, `bun run lint`, `bun run test`, `bun run test:browsers` and `bun run comments`
+pass.
+
+### 149. `Host` loses a death, and reports one twice
+
+Opus 5.6, `high`. Depends on nothing. Both are in `bridges/react.ts`, with tests in `bridges/react.test.ts`, "a run
+that dies", which fail on happy-dom and in the three browsers.
+
+- **A death is lost in silence** ("that dies as Suspense hides Host, and is unmounted before React commits its throw").
+  `Host` sets `thrown.current` in the render that throws, and React may hold that render's commit back, for up to 300 ms
+  after a fallback has appeared. Unmounted meanwhile, `Host` takes the death for thrown, and no boundary got it. A ref
+  written in a render that React may never commit is where to begin.
+- **A defect of `makeModel` is thrown and reported too** ("a makeModel that throws before Host, shown again by
+  Activity"). The program starts anew, and its first command answers before React renders the new `App`, so `Draw`
+  throws a model that `Host` has not read yet; the run then dies of the very same defect, which goes to `reportError`.
+  The first model of the new start, read before its run is forked, is where to begin.
+
+The first test waits 60 ms for React's own scheduler, so a slow machine lets the loss go unseen: once unmarked it still
+passes there, and never fails for the machine. `failing`, the alias of that file for both runners, goes with the marks.
+
+Done when: both tests pass unmarked, and `bun run typecheck`, `bun run lint`, `bun run test`, `bun run test:browsers`
+and `bun run test:react-native` pass.
+
+### 150. A run keeps its first step, and the state read last
+
+Opus 5.6, `high`. Depends on nothing. [`change-engine`](.agents/skills/change-engine/SKILL.md).
+
+"What is done does not pile up" ("Running") says that a run lets go of the state it replaced, of that state's model and
+of a command that ended. It keeps two, of a size that does not grow. The tests are in `src/run.test.ts`, "what a run
+that goes on keeps", and fail on Bun and on Node:
+
+- **The first state and the commands it started**, for the whole life of the run. `started` and `firstKeys` of
+  `assemble` (`src/engine.ts`) are read by `performing`, which is called once, and share its environment with closures
+  that live as long as the engine. The first job, built once in a variable that `performing` takes and clears, made the
+  test pass in a trial.
+- **The state read last and its model**, until the next read, which may never come where a renderer has stopped. `last`
+  of `partsOf` (`src/run.ts`) is assigned by `model()` alone. A listener that clears it at a new state made the test
+  pass in a trial. `docs/invariants.md`, "A run that goes on keeps nothing of the steps it has done", says that it is
+  replaced, which is true only once a model is read again.
+
+The test beside them, "of what a thousand rounds used, a collection leaves a few at most", allows ten to stay, so it saw
+neither.
+
+Done when: both tests pass unmarked on Bun and on Node, `docs/invariants.md` says what lets go of each, and
+`bun run typecheck`, `bun run lint`, `bun run test`, `bun run test:node` and `bun run interleavings` pass.
+
+### 151. The example `school`: saves that outlive their page, and a back followed by a link
+
+Opus 5.6, `high`. Depends on nothing. [`add-example`](.agents/skills/add-example/SKILL.md). The tests are the three
+marked of `examples/school/school.test.ts`.
+
+- **A course opened again while a grade saves shows the old grade for good.** `Saving` is held in the child, which goes
+  with its page, and `GradeSaved` is only counted by `school.ts`.
+- **A grade that the page says is saved is undone by an older save of the page left**: one save at a time holds for one
+  opening of the page alone. The saves under way kept in the school would answer both. The records of `main.ts` take
+  400 ms for each answer, which hides both; `Records` allows any order.
+- **A link followed right after a back leaves the page and the address different.** `popstate` offers its address to a
+  stream, a click applies and pushes its own before the run takes it, and `AddressPopped` then goes to the address
+  popped. `popstate` bound to the `App`, and dispatched in its own call, is where to begin, as `react-native` binds the
+  back button. "Subscriptions" says that a source which only sends is a subscription: its advice on what to bind to the
+  `App` is read again with the fix, and changed if this source shows it wrong.
+
+Done when: the three tests pass unmarked, and `bun run typecheck`, `bun run lint`, `bun run test` and
+`bun run comments` pass.
+
+### 152. The example `volume`: one pointer drags
+
+Opus 5.6, `medium`. Depends on nothing. [`add-example`](.agents/skills/add-example/SKILL.md). The tests are the two
+marked of `examples/volume/main.test.ts`.
+
+A second finger, anywhere on the page, moves the slider that the first drags, and ends its drag when it is lifted:
+`held` and the listeners of `moves` (`examples/volume/main.ts`) read no `pointerId`. "Subscriptions" sends its reader to
+that file for a stream made from callbacks. `pointerdown` reads no `button` either, so by a reading the right button
+starts a drag: the step tests it, and fixes it with the rest.
+
+Done when: both tests pass unmarked, with one of the right button, and `bun run typecheck`, `bun run lint` and
+`bun run test` pass.
+
+### 153. A chain of events and tells in one step overflows the stack
+
+Opus 5.6, `medium`. Depends on nothing. [`change-engine`](.agents/skills/change-engine/SKILL.md).
+
+A handler that tells the next child, whose event is handled by telling the one after, and so on, nests `ownStep`,
+`tellAt` and `childStep` (`src/compose.ts`) at each link. Past some 1300 children on Node, and 5700 on Bun, `update`
+throws a `RangeError`, and the run dies of it. The test is "a turn passed from row to row reaches the last one, however
+many the rows" (`src/compose.test.ts`).
+
+The step decides whether the library owes it. The proposal is that it does not: no page shows a chain of that length, as
+`docs/rejected.md` says of tens of thousands of sends in one call ("A queue of the messages of one call"), the run dies
+in plain sight, and a stack of the call's own in place of the recursion is more code (value 5). Then the marked test
+goes, and `docs/rejected.md` gets an entry, with its "Reopen if".
+
+Done when: the test passes unmarked, or is gone with its entry, and `bun run typecheck`, `bun run lint` and
+`bun run test` pass.
+
+### 154. Tests and sentences that say more than they hold
+
+Opus 5.6, `medium`. Depends on nothing. The code is right in each case. Each test is seen to fail once under the
+mutation named here.
+
+- `src/testing/simulate.test.ts`, "runs the commands of the starting step first": it gives no message, so no order is
+  checked. With a message given, the command's answer comes first.
+- `examples/pages/app.test.ts`, "the Clock shows the format picked, and rejects the format it shows": it reads the
+  state, never the model, and passes with the two formats swapped in `formatted` (`clock.ts`).
+- `examples/stocktake/stocktake.test.ts`, "a successful submit closes the stock-take, stops the scanner, and counts the
+  items that differ": one item differs and one agrees, so it passes with those that agree counted.
+- `src/compose.test.ts`, "a tell of a step reads no declaration outside a sync, and once for each own state in one,
+  however many handlers list one": its handlers keep the own state, so it checks one own state alone.
+- `src/run.test.ts`, "a program a parent could hold starts too: its external and its output are checked, and never
+  called": it checks only that they are never called.
+- `src/run.test.ts`: a comment says that a release that interrupts itself, with no defect before it, is what the run
+  dies of, and no test beside it shows that.
+- `README.md`, "Composition is declared, not wired": it says that a parent says where each child lives in its state. The
+  library keeps the children ("Composition").
+
+Done when: each test holds its name, or has a name that says what it holds, and `bun run typecheck`, `bun run lint` and
+`bun run test` pass.
 
 ## For the owner
 

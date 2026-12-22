@@ -3259,4 +3259,78 @@ describe("what a run that goes on keeps", () => {
     // A hundred and twenty collections, which a slow machine does in more than the five seconds of a test.
     20_000
   )
+
+  // An editor of one document, given by its flags: nothing but the run holds the state that its `init` makes, nor the
+  // command it starts with. Each message replaces the state.
+  type Doc = Readonly<{ text: string }>
+
+  type Backup = Readonly<{ _tag: "Backup"; doc: Doc }>
+
+  /** Types three hundred times, reading the model after those `reads` accepts; what of each kind is left, by its number. */
+  const leftOfTyping = async (reads: (typed: number) => boolean) => {
+    const held: Readonly<Record<"state" | "command" | "model", Array<WeakRef<object>>>> = {
+      state: [],
+      command: [],
+      model: []
+    }
+    const editor: Program<{
+      state: Doc
+      model: Readonly<{ shown: string }>
+      message: "Typed"
+      command: Backup
+      flags: string
+    }> = {
+      init: (text) => {
+        const state: Doc = { text }
+        const backup: Backup = { _tag: "Backup", doc: { text } }
+        held.state.push(new WeakRef(state))
+        held.command.push(new WeakRef(backup))
+        return { state, commands: [backup] }
+      },
+      update: () => ({ text }) => {
+        const state: Doc = { text: `${text}.` }
+        held.state.push(new WeakRef(state))
+        return { state }
+      },
+      runCommand: () => Effect.succeedNone,
+      subscriptions: () => [],
+      makeModel: ({ text }) => {
+        const model = { shown: text }
+        held.model.push(new WeakRef(model))
+        return model
+      }
+    }
+    const { app, run } = start(editor, { flags: "a document" })
+    const fiber = Effect.runFork(run)
+    // In a function of its own, whose frame is gone when collecting.
+    const type = (typed: number) => {
+      app.dispatch("Typed")
+      if (reads(typed)) app.model()
+    }
+    for (let typed = 1; typed <= 300; typed++) {
+      type(typed)
+      if (typed % 50 === 0) await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    for (let collection = 0; collection < 10; collection++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      collectGarbage()
+    }
+    const left = (part: keyof typeof held) =>
+      held[part].flatMap((ref, index) => ref.deref() === undefined ? [] : [index])
+    const found = { state: left("state"), command: left("command"), model: left("model") }
+    expect(fiber.pollUnsafe()).toBeUndefined()
+    expect(wheres(await interrupted(fiber))).toEqual([])
+    return found
+  }
+
+  test.failing("the first state and the commands it started are let go of, once a message has replaced it and they have ended", async () => {
+    const { command, state } = await leftOfTyping(() => false)
+    expect({ first: state.includes(0), command }).toEqual({ first: false, command: [] })
+  })
+
+  // As where a renderer stops, and the run goes on: `Draw` unmounted, under a program that outlives the component.
+  test.failing("a state replaced and its model are let go of, though no model is read after it", async () => {
+    const { model, state } = await leftOfTyping((typed) => typed === 100)
+    expect({ read: state.includes(100), model }).toEqual({ read: false, model: [] })
+  })
 })

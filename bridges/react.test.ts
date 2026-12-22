@@ -12,7 +12,8 @@ import {
   program,
   ProgramDefect,
   start,
-  type Started
+  type Started,
+  type Subscription
 } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
@@ -89,6 +90,9 @@ let flushSync: typeof import("react-dom").flushSync
 let createPortal: typeof import("react-dom").createPortal
 let createRoot: typeof import("react-dom/client").createRoot
 let hydrateRoot: typeof import("react-dom/client").hydrateRoot
+
+// A test of an open problem, seen to fail: `test.failing` of `bun test`, and `test.fails` of Vitest in a browser.
+const failing: typeof test.failing = test.failing ?? (test as unknown as { fails: typeof test.failing }).fails
 
 beforeAll(async () => {
   GlobalRegistrator.register()
@@ -1332,6 +1336,144 @@ describe("Host", () => {
         globalThis.reportError = reportError
       }
     })
+
+    // The application suspends a part beside `Host`, as a panel that loads: React hides both and keeps `Host` mounted,
+    // its run going on. The run dies as the fallback has just been shown. React renders `Host`, which throws, and holds
+    // the commit of that render back until the fallback has been on the page for 300 ms. The page goes before it does:
+    // the boundary never got the death, and `Host` takes it for thrown. `act` commits at once, so React's own scheduler
+    // renders here.
+    failing(
+      "that dies as Suspense hides Host, and is unmounted before React commits its throw, is thrown or reported once",
+      async () => {
+        const caught: Array<unknown> = []
+        const reported: Array<unknown> = []
+        const reportError = globalThis.reportError
+        globalThis.reportError = (error) => void reported.push(error)
+        try {
+          let loading: Promise<void> | undefined
+          const Panel = (): ReactNode => {
+            if (loading !== undefined) use(loading)
+            return createElement("p", null, "Panel")
+          }
+          const lost = Deferred.makeUnsafe<void>()
+          const lines: Subscription<CounterMessage> = Channel.unwrap(
+            Effect.andThen(Deferred.await(lost), Effect.die(new Error("Lost")))
+          )
+          const node = () =>
+            createElement(
+              Boundary,
+              null,
+              createElement(
+                Suspense,
+                { fallback: "Loading" },
+                createElement(Panel),
+                host({
+                  program: { ...counter, subscriptions: () => ["line" as const], listen: () => lines },
+                  fork: heldFork,
+                  view: counterView
+                })
+              )
+            )
+          const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+          roots.push(root)
+          await acting(() => root.render(node()))
+          await started()
+          loading = new Promise(() => {})
+          root.render(node())
+          while (!element("#app").textContent.includes("Loading")) {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+          }
+          Deferred.doneUnsafe(lost, Exit.void)
+          settle()
+          // React renders `Host` here, and nothing tells that it did: a machine too slow for it lets a loss go unseen.
+          await new Promise((resolve) => setTimeout(resolve, 60))
+          await unmount(root)
+          // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          const told = [...caught, ...reported]
+          expect(told).toHaveLength(1)
+          expect(told[0]).toMatchObject({ where: "subscription" })
+        } finally {
+          globalThis.reportError = reportError
+        }
+      }
+    )
+
+    // Shown again, `Host` starts the program anew, and its first command answers before React has rendered the new
+    // `App`: no model of this start was read yet, so `Draw` throws the one that cannot be made, and the run, whose end
+    // waits for a release, dies of that very defect once the boundary has unmounted `Host`.
+    failing(
+      "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once and not reported again",
+      async () => {
+        const caught: Array<unknown> = []
+        const reported: Array<unknown> = []
+        const reportError = globalThis.reportError
+        globalThis.reportError = (error) => void reported.push(error)
+        try {
+          const gate = Deferred.makeUnsafe<void>()
+          const fibers: Array<Fiber.Fiber<void, unknown>> = []
+          const loading = program<
+            { state: "Loading" | "Loaded"; message: "Answered"; command: "Load"; key: "held"; model: string }
+          >().make({
+            init: { state: "Loading", commands: ["Load"] },
+            update: () => () => ({ state: "Loaded" }),
+            // The first load is under way as `Host` is hidden, and the second answers at once.
+            runCommand: () =>
+              Effect.suspend(() => fibers.length === 1 ? Effect.never : Effect.succeedSome("Answered" as const)),
+            subscriptions: () => ["held"],
+            listen: () =>
+              Channel.unwrap(
+                Effect.acquireRelease(Effect.void, () => fibers.length === 1 ? Effect.void : Deferred.await(gate)).pipe(
+                  Effect.as(Channel.never)
+                )
+              ),
+            makeModel: (state) => {
+              if (state === "Loaded") throw new Error("A model that cannot be made")
+              return state
+            }
+          })
+          const node = (mode: "visible" | "hidden") =>
+            createElement(
+              Boundary,
+              null,
+              createElement(Activity, {
+                mode,
+                children: host({
+                  program: loading,
+                  fork: (effect) => {
+                    const fiber = heldFork(effect)
+                    fibers.push(fiber)
+                    // The scheduler lets the second run go on before React renders.
+                    if (fibers.length === 2) settle()
+                    return fiber
+                  },
+                  view: (model) => createElement("output", null, model)
+                })
+              })
+            )
+          const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+          roots.push(root)
+          await acting(() => root.render(node("visible")))
+          await started()
+          await acting(() => root.render(node("hidden")))
+          settle()
+          await acting(() => root.render(node("visible")))
+          settle()
+          expect(fibers).toHaveLength(2)
+          Deferred.doneUnsafe(gate, Exit.void)
+          await acting(() => settle())
+          await Effect.runPromise(Fiber.await(fibers[1]!))
+          // A window of absence: nothing a correct run does tells that `Host` did not report what the run ended with.
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          await acting(async () => {})
+          expect(element("#app").textContent).toBe("Crashed")
+          expect((caught[0] as ProgramDefect).where).toBe("render")
+          expect([caught.length, reported]).toEqual([1, []])
+        } finally {
+          globalThis.reportError = reportError
+        }
+      }
+    )
   })
 
   // StrictMode mounts every component, unmounts it, and mounts it again, running its effects each time, in one task:

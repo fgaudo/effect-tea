@@ -6,7 +6,7 @@
 // with keys that Playwright sends as a user's. Run by
 // `bun run test:browsers` (`tools/browser/vitest.config.ts`), never by `bun run test`, which leaves it out. The rest of
 // the bridges' tests run there too, those of `snabbdom.test.ts` and `react.test.ts`, unchanged.
-import { type App, type MessageOf, type ModelOf, start } from "@fgaudo/effect-tea"
+import { type App, type MessageOf, type ModelOf, program, reject, start } from "@fgaudo/effect-tea"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { createElement, type ReactNode } from "react"
@@ -283,5 +283,141 @@ describe("an input event that the program's own code dispatches in the task of a
   // React tells a new value from the one it saw last, and sends no `onChange` for an event that brings none.
   test("with React, sends nothing when the element holds the value React saw last, and the program's value is drawn", async () => {
     expect(await typeThenClear(react)).toEqual(["", ""])
+  })
+})
+
+// A task in a list: a click anywhere on its row chooses it, and its checkbox says whether it is done. A user's click on
+// the checkbox is heard by the row too, before the browser sends the `change` of the checkbox.
+type Task = Readonly<{ chosen: boolean; done: boolean }>
+const chosenTask = program<
+  { state: Task; message: Readonly<{ _tag: "Chosen" }> | Readonly<{ _tag: "DoneChecked"; value: boolean }> }
+>().make({
+  init: { state: { chosen: false, done: false } },
+  update: (message) => (state) => {
+    if (message._tag === "DoneChecked") return { state: { ...state, done: message.value } }
+    return state.chosen ? reject : { state: { ...state, chosen: true } }
+  },
+  makeModel: (state) => ({
+    ...state,
+    choose: { _tag: "Chosen" } as const,
+    doneChecked: { _tag: "DoneChecked" } as const
+  })
+})
+
+describe("a checkbox in a row that a click chooses", () => {
+  const clicked = async <Node>(
+    drawInto: DrawInto<Node>,
+    view: View<Node, ModelOf<typeof chosenTask>, MessageOf<typeof chosenTask>>
+  ) => {
+    const heard: Array<MessageOf<typeof chosenTask>> = []
+    const { app } = mount(
+      drawInto,
+      view,
+      start(chosenTask, { onApplied: ({ message }) => void heard.push(message) })
+    )
+    settle()
+    await task()
+    const box = element<HTMLInputElement>("input")
+    await userEvent.click(box)
+    await task()
+    const first = [app.model().done, box.checked]
+    await userEvent.click(box)
+    await task()
+    return { heard, first, second: [app.model().done, box.checked] }
+  }
+  const expected = {
+    heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }, { _tag: "DoneChecked", value: false }],
+    first: [true, true],
+    second: [false, false]
+  }
+
+  // The draw after the row's listener gives the checkbox the model's `checked` back, before the browser sends its
+  // `change`: the handler of the checkbox then sends the model's own value, and it can never be checked.
+  test.fails("with snabbdom, stores what the user checks", async () => {
+    expect(
+      await clicked(snabbdom.drawInto, (model, dispatch) =>
+        h("ul", [
+          h("li", { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } }, [
+            h("input", {
+              props: { type: "checkbox", checked: model.done },
+              on: {
+                change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+              }
+            })
+          ])
+        ]))
+    ).toEqual(expected)
+  })
+
+  test("with React, stores what the user checks", async () => {
+    const seen = await clicked(react.drawInto, (model, dispatch) =>
+      createElement(
+        "ul",
+        null,
+        createElement(
+          "li",
+          { className: model.chosen ? "chosen" : "", onClick: () => dispatch(model.choose) },
+          createElement("input", {
+            type: "checkbox",
+            checked: model.done,
+            onChange: (event: { target: { checked: boolean } }) =>
+              dispatch({ ...model.doneChecked, value: event.target.checked })
+          })
+        )
+      ))
+    expect([seen.first, seen.second]).toEqual([expected.first, expected.second])
+  })
+})
+
+// A panel that a click on its button opens, and a click anywhere on the page then closes: the model holds each message
+// in the case where it applies, and the view draws each listener there.
+const panel = program<{ state: "Closed" | "Open"; message: "OpenClicked" | "Dismissed" }>().make({
+  init: { state: "Closed" },
+  update: (message) => (state) => {
+    if (message === "OpenClicked") return state === "Closed" ? { state: "Open" } : reject
+    return state === "Open" ? { state: "Closed" } : reject
+  },
+  makeModel: (state) =>
+    state === "Open"
+      ? { _tag: "Open" as const, dismiss: "Dismissed" as const }
+      : { _tag: "Closed" as const, open: "OpenClicked" as const }
+})
+
+describe("a click that opens a panel, which a click on the page closes", () => {
+  const clicked = async <Node>(
+    drawInto: DrawInto<Node>,
+    view: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
+  ) => {
+    const heard: Array<MessageOf<typeof panel>> = []
+    mount(drawInto, view, start(panel, { onApplied: ({ message }) => void heard.push(message) }))
+    settle()
+    await task()
+    await userEvent.click(button("Open"))
+    await task()
+    return heard
+  }
+
+  // The draw after the button's listener adds the page's listener, which the browser then calls for the same click: the
+  // DOM reads the listeners of an element as the event reaches it.
+  test.fails("with snabbdom, one click opens it, and does not close it again", async () => {
+    expect(
+      await clicked(snabbdom.drawInto, (model, dispatch) =>
+        model._tag === "Open"
+          ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [h("p", "The panel")])
+          : h("main", [h("button", { on: { click: () => dispatch(model.open) } }, "Open")]))
+    ).toEqual(["OpenClicked"])
+  })
+
+  test("with React, one click opens it, and does not close it again", async () => {
+    expect(
+      await clicked(react.drawInto, (model, dispatch) =>
+        model._tag === "Open"
+          ? createElement("main", { onClick: () => dispatch(model.dismiss) }, createElement("p", null, "The panel"))
+          : createElement(
+            "main",
+            null,
+            createElement("button", { type: "button", onClick: () => dispatch(model.open) }, "Open")
+          ))
+    ).toEqual(["OpenClicked"])
   })
 })

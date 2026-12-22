@@ -4600,3 +4600,37 @@ describe("a child's subscriptions in a run", () => {
     expect({ bumps: app.model(), starts }).toEqual({ bumps: [2, 2], starts: 2 })
   })
 })
+
+describe("a chain of events and tells in one step", () => {
+  // Each row that is already done passes the turn on, and its parent gives it to the next row, in the same step.
+  type Turns = Readonly<{ ids: ReadonlyArray<number>; passed: number }>
+  const done = program<{ state: "Done"; external: "TurnGiven"; event: "TurnPassed" }>().make({
+    init: { state: "Done" },
+    external: () => (state) => ({ state, events: ["TurnPassed"] }),
+    makeModel: (state) => state
+  })
+  const turns = program<{ state: Turns; message: "Started"; flags: number }>().withChildren({
+    Row: childById(done, { ids: (state) => state.ids })
+  }).make({
+    init: (count) => ({ state: { ids: Arr.makeBy(count, (id) => id), passed: 0 } }),
+    update: () => (state) => ({ state, tell: [{ _tag: "Row", id: 0, message: "TurnGiven" }] }),
+    onEvent: {
+      Row: (id) => (state) => ({
+        state: { ...state, passed: state.passed + 1 },
+        tell: id + 1 < state.ids.length ? [{ _tag: "Row", id: id + 1, message: "TurnGiven" }] : []
+      })
+    },
+    makeModel: (state) => state.passed
+  })
+
+  test("a turn passed from row to row reaches the last one, in one step", () => {
+    const { state } = startOf(turns.init, 100)
+    expect(accepted(turns.update("Started")(state)).state.own.passed).toBe(100)
+  })
+
+  test.failing("a turn passed from row to row reaches the last one, however many the rows", () => {
+    const { state } = startOf(turns.init, 10_000)
+    const passedOn = () => accepted(turns.update("Started")(state)).state.own.passed
+    expect(passedOn).not.toThrow()
+  })
+})

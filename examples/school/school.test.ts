@@ -2,7 +2,7 @@
 // `{ _tag: <page>, message }`, and a piece of work's `{ _tag: 'Course', message: { _tag: 'Submission', id, message } }`.
 import { InvariantDefect, ProgramDefect, reject } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
-import { applyAll, dispatchViolations, drive, stateOf } from "@fgaudo/effect-tea/testing"
+import { applyAll, dispatchViolations, drive, type Driver, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
@@ -723,5 +723,124 @@ describe("school", () => {
       ).pipe(Effect.provideService(Address, address), Effect.provideService(Records, records))
     }))
     expect(counted).toBe("Grades saved: 1")
+  })
+
+  // A teacher types a score for Alan and saves it, from the course's page.
+  const saves = Effect.fnUntraced(function*(driver: Driver<Model, Message>, value: string) {
+    yield* driver.send((model) =>
+      Opt.flatMap(workOf(model, "alan"), (alan) => Opt.map(alan.typed, (typed) => inWork("alan", { ...typed, value })))
+    )
+    yield* driver.send((model) =>
+      Opt.flatMap(workOf(model, "alan"), (alan) => Opt.map(alan.save, (save) => inWork("alan", save)))
+    )
+  })
+
+  // Leaves the course for the list of courses, and opens it again, until its work is there.
+  const reopened = Effect.fnUntraced(function*(driver: Driver<Model, Message>) {
+    yield* driver.send((model) => model.page._tag === "Course" ? Opt.some(followed(Route.Courses())) : Opt.none())
+    yield* driver.send((model) => model.page._tag === "Courses" ? Opt.some(followed(algebra)) : Opt.none())
+    yield* driver.waitFor((model) => workOf(model, "alan"))
+  })
+
+  // Records whose saves each end when the test says so, by their score. A load answers at once with what is saved.
+  const heldRecords = Effect.fnUntraced(function*(held: Readonly<Record<number, Deferred.Deferred<void>>>) {
+    const told = yield* Queue.unbounded<void>()
+    const kept = { score: Opt.none<number>() }
+    const records = Records.of({
+      submissions: () => Effect.sync(() => [{ student: "alan", score: kept.score }]),
+      grades: () => Effect.succeed([]),
+      grade: (_course, _student, score) =>
+        (held[score] === undefined ? Effect.void : Deferred.await(held[score])).pipe(
+          Effect.andThen(Effect.sync(() => {
+            kept.score = Opt.some(score)
+          })),
+          Effect.andThen(Queue.offer(told, undefined))
+        ),
+      saved: Stream.fromQueue(told)
+    })
+    return { kept, records }
+  })
+
+  const quiet = Address.of({ push: () => Effect.void, popped: Stream.never })
+
+  test.failing("a course opened again while a grade saves shows the grade once it is saved", async () => {
+    const shown = await Effect.runPromise(Effect.gen(function*() {
+      const saving = yield* Deferred.make<void>()
+      const { records } = yield* heldRecords({ 87: saving })
+      return yield* drive(
+        school,
+        Effect.fnUntraced(function*(driver) {
+          yield* saves(driver, "87")
+          yield* reopened(driver)
+          yield* Deferred.succeed(saving, undefined)
+          yield* driver.waitFor((model) => model.saved === "Grades saved: 1" ? Opt.some(model.saved) : Opt.none())
+          // The clock bounds only a wait that never ends: a page that hears of the save may load its work again.
+          yield* driver.waitFor((model) => Opt.filter(workOf(model, "alan"), (alan) => alan.text === "87")).pipe(
+            Effect.timeoutOption("300 millis")
+          )
+          return Opt.map(workOf(yield* driver.model, "alan"), (alan) => alan.text)
+        }),
+        { flags: { query: "?course=algebra" } }
+      ).pipe(Effect.provideService(Address, quiet), Effect.provideService(Records, records))
+    }))
+    expect(shown).toEqual(Opt.some("87"))
+  })
+
+  test.failing("a grade the page says is saved is not undone by an older save of the page left", async () => {
+    const { kept, shown } = await Effect.runPromise(Effect.gen(function*() {
+      const older = yield* Deferred.make<void>()
+      const { kept, records } = yield* heldRecords({ 87: older })
+      const shown = yield* drive(
+        school,
+        Effect.fnUntraced(function*(driver) {
+          yield* saves(driver, "87")
+          yield* reopened(driver)
+          yield* saves(driver, "90")
+          yield* driver.waitFor((model) => Opt.filter(workOf(model, "alan"), (alan) => alan.status === "Saved"))
+          yield* Deferred.succeed(older, undefined)
+          yield* driver.waitFor((model) => model.saved === "Grades saved: 2" ? Opt.some(model.saved) : Opt.none())
+          return Opt.map(workOf(yield* driver.model, "alan"), ({ status, text }) => ({ status, text }))
+        }),
+        { flags: { query: "?course=algebra" } }
+      ).pipe(Effect.provideService(Address, quiet), Effect.provideService(Records, records))
+      return { kept: kept.score, shown }
+    }))
+    expect(shown).toEqual(Opt.some({ status: "Saved", text: "90" }))
+    expect(kept).toEqual(Opt.some(90))
+  })
+
+  test.failing("a link followed right after a back leaves the page and the address the same", async () => {
+    const { address, title } = await Effect.runPromise(Effect.gen(function*() {
+      const popped = yield* Queue.unbounded<string>()
+      const listening = yield* Deferred.make<void>()
+      const browser = { query: "?student=alan" }
+      const address = Address.of({
+        push: (href) =>
+          Effect.sync(() => {
+            browser.query = href
+          }),
+        popped: Stream.unwrap(Effect.as(Deferred.succeed(listening, undefined), Stream.fromQueue(popped)))
+      })
+      const { records } = yield* heldRecords({})
+      const title = yield* drive(
+        school,
+        Effect.fnUntraced(function*(driver) {
+          yield* Deferred.await(listening)
+          // Two events of the browser, one after the other: a back, as `main.ts` hears it, and a click on the menu.
+          yield* Effect.sync(() => {
+            browser.query = "?course=algebra"
+            Queue.offerUnsafe(popped, browser.query)
+            driver.dispatch(followed(Route.Courses()))
+          })
+          // A window in which both are applied, and the address pushed: whichever wins, the page and the address agree.
+          yield* Effect.sleep("50 millis")
+          return (yield* driver.model).title
+        }),
+        { flags: { query: "?student=alan" } }
+      ).pipe(Effect.provideService(Address, address), Effect.provideService(Records, records))
+      return { address: browser.query, title }
+    }))
+    const route = routeOf(address)
+    expect(title).toBe(route._tag === "Course" ? courses[route.course] : "Courses")
   })
 })
