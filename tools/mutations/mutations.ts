@@ -729,10 +729,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "the children of the first state are told as they start, after the first commands of every child"
       ],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -747,10 +744,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "a step that gives another value, by Equal, tells every child, and one that gives an equal value tells none"
       ],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -761,10 +755,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "if (Opt.isSome(before) && ",
     killedBy: [
       ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -802,10 +793,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "a child whose answer makes the parent change the value again: each child ends with the last one"
       ],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -819,10 +807,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "a child whose answer makes the parent go back to the value of before: the others are told nothing"
       ],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -836,10 +821,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "a child whose answer makes the parent change the value again: each child ends with the last one"
       ],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -853,10 +835,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "a child whose answer makes the parent go back to the value of before: the others are told nothing"
       ],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -867,10 +846,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "        : held\n",
     killedBy: [
       ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -880,10 +856,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "      first: Opt.none(),\n",
     killedBy: [
       ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
-      [
-        "src/compose.test.ts",
-        "every child was last told what its parent's state gives, and never one value twice in a row"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -897,10 +870,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "what a handler lists in tell for a child that the step has not reached yet comes after what the declaration tells it"
       ],
-      [
-        "src/compose.test.ts",
-        "what a step lists in tell reaches a child only once its declaration has told it the value of the own state"
-      ]
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
     ]
   },
   {
@@ -1026,7 +996,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/compose.test.ts",
-        "so was every child of a state that stateOf makes, whatever state it was given, and of what follows"
+        "every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows"
       ]
     ]
   },
@@ -1044,7 +1014,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/compose.test.ts",
-        "so was every child of a state that stateOf makes, whatever state it was given, and of what follows"
+        "every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows"
       ]
     ]
   },

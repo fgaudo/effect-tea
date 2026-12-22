@@ -29,7 +29,9 @@ testing tools are `src/testing/`. How the engine keeps each guarantee is
 ## Tests
 
 Each kind of test (`AGENTS.md`, "Tests") lies in one place: the pure pieces in the test file of their module
-(`compose.test.ts` holds those of a `Step`); the search in `src/interleaving.test.ts`; the contracts in
+(`compose.test.ts` holds those of a `Step`); the composition against a model of it written apart, over random
+histories, in `src/composition.test.ts`, whose model says of an order what the doc comments and the guide say, and no
+more; the search in `src/interleaving.test.ts`; the contracts in
 `src/testing/contract.test.ts`; the boundary of the run in `run.test.ts`, `engine.test.ts` and `start.test.ts`, of a
 tool in its own file of `src/testing/`, of a premise in `test/premises.test.ts`, of the scheduler of the tests in
 `test/scheduled.test.ts`, and of the memory guard in `test/memory-guard.test.ts`; the types beside the tests of their

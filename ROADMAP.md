@@ -74,51 +74,21 @@ The readings over steps 140 to 142 are done, in the commit "The readings of the 
 140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
-Steps 155 and 156 come from the hunt of 22 December 2026, over all of the code, and from the reading of why its bugs had
-escaped.
+The next reading of the promises weighs three orders that no sentence gives, which `src/composition.test.ts` leaves
+open (`Reading`, `alike`). Two come up while a step tells the children what their declaration gives, and an answer makes
+the parent take another step. Where that other step gives the same value, nothing says whether it tells the siblings
+still to be told, or leaves them to their turn: the library tells them only where the step starts a child of their name.
+Where it lists the children in another order, nothing says which of the two orders the rest are told in. The third is of
+the events that a parent raises: the library gives its own parent those of the step first, then those of the handlers
+that the step makes run.
 
-### 155. The composition is checked against a model written apart
-
-Opus 5.6, `high`. Depends on nothing. Step 156, which changes `src/compose.ts`, runs against it.
-[`change-engine`](.agents/skills/change-engine/SKILL.md).
-
-The property of `src/compose.test.ts`, "what a declaration tells its children, over random histories", did not see the
-bug that ee78149 fixed, for two reasons. No reaction of its script listed a `tell`, and it compares the last value that
-each child heard, never the order. The fix added that reaction, and a check of that one order (`early`): the next order
-that nobody thought of has neither.
-
-The hunt's session of the composition wrote a model apart instead, which keeps in each child what the child was told,
-and compares the program with it after each message: what each child heard and in which order, the instances, the
-outputs, the commands and the events, at two levels and at three, with messages that name an instance right, gone or
-none. It is `src/hunt-compose-oracle.test.ts` on the branch `hunt-2026-12-22-scratch` (720f199), not typed, some 320
-lines. Run again on 22 December 2026 with `RUNS=300`, it passes on the code of b1d6a79, and fails after 5 histories
-with the `compose.ts` of 59c0e61 in its place (seed 320037159).
-
-The step brings it to `main`, as a property beside `compose.test.ts`:
-
-- Typed, with a program made of the forms of the guide, and run on Bun and on Node by `bun run test`, with as many
-  histories as the properties beside it.
-- With a test of what its histories reach, as `src/interleaving.test.ts` has ("the scenarios reach every message, every
-  way of dying, and what each property checks"): each part of a step (`state`, `commands`, `events`, `tell`) from each
-  place that makes one (`init`, `update`, `external`, a handler of `onEvent`), a handler's `tell` for a child that the
-  enclosing step has not reached yet, and a child that an answer dropped or started again.
-- The model says what the doc comment of `ParentMaker`'s `make` promises of an order, and no more. Where it compares
-  what no sentence promises, the comparison is cut, so that the property holds nothing unspecified; where a sentence
-  promises what the model cannot say, that is a note for the next reading of the promises.
-- It takes the place of what it holds (value 7): `early`, and each property of "over random histories" that fails
-  under the same mutations. The property of `stateOf` stays unless the model takes it. A mutation whose `killedBy`
-  names a test that goes names the new one.
-- `hunt-compose-run.test.ts` and `hunt-compose-costs.test.ts`, on the same branch, are read: a case of theirs comes to
-  `main` only where no test holds it yet.
-
-Done when: the property passes on `main`, and was seen to fail with the `compose.ts` of 59c0e61 in its place; the test
-of what the histories reach passes; and `bun run typecheck`, `bun run lint`, `bun run test`, `bun run test:node` and
-`bun run mutations` pass.
+Step 156 comes from the hunt of 22 December 2026, over all of the code.
 
 ### 156. Children by id whose list is made anew at each call
 
 Fable 5.2, `high`: the cost pulls against a mechanism less (value 5) and against the form of `flags` that the guide
-teaches. Depends on 155, whose model its change runs against. [`change-engine`](.agents/skills/change-engine/SKILL.md).
+teaches. Depends on nothing: its change runs against the model of `src/composition.test.ts`, whose `parent` makes its
+list anew at each call, and whose `grandparent` keeps it. [`change-engine`](.agents/skills/change-engine/SKILL.md).
 
 It reopens "The last listing of children by id kept in the state", in `docs/rejected.md`, by the fact that its "Reopen
 if" names: a common form builds a new iterable at each call. The one form of `flags` that the guide shows,

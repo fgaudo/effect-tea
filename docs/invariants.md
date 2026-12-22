@@ -584,8 +584,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   is heard, and what fails the test; it makes no step, no scope of a subscription or a command, and no site of a
   defect.
   A state it makes is one that a start makes, `stateOf` with the states given for the children in place of their first
-  states: so what holds of the states that the program makes holds of it, and a test of that over random histories
-  starts from both (`compose.test.ts`, "what a declaration tells its children, over random histories"). The lint holds
+  states: so what holds of the states that the program makes holds of it, and a test over random histories starts from
+  each: `composition.test.ts` from a start, against a model of the composition written apart, and `compose.test.ts`
+  ("what a declaration tells the children of a state that stateOf makes, over random histories"). The lint holds
   its boundary with the engine: a module of `src/testing/`, its tests aside, takes of `core.ts` and `shell.ts` only the
   names of the allow-list in `.oxlintrc.json`, by name, and a name added there is read against this rule.
   `src/testing/contract.test.ts` gives the same program and messages to each tool and to the run, and a difference found
