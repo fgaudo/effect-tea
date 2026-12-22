@@ -111,9 +111,10 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   the state: it rejects such a key, as it rejects any message that does not apply (see
   [what an element gives](./what-an-element-gives.md#rules)). For a child that has started again since, see
   [composition](./composition.md#advice).
-- **A draw in the middle of an event changes nothing of that event.** A handler that the draw adds does not hear the
-  event. The element that the event began at is not given its value back before its handler of `input` or of
-  `change` has run: a checkbox reports with `change`, after its row has heard the click.
+- **A draw in the middle of an event changes nothing of that event**, once an element of the view has heard it. A
+  handler that the draw adds does not hear the event. The element that the event began at is not given its value back
+  before its handler of `input` or of `change` has run, or the event has ended: a checkbox reports with `change`, after
+  its row has heard the click.
 - **The renderer keeps an element drawn in the same place from one draw to the next**, as snabbdom and React do.
   Otherwise the element is made anew, and loses its focus, its caret and its selection.
 
@@ -177,6 +178,8 @@ The package's bridges promise nothing of what follows:
 - **With React, a select in an element that hears its `input`**, as a form with `onInput`. In Chromium and in WebKit,
   React gives the select the value it was drawn with before its `change`, and `onChange` sends that value. React does
   so with no program of the library.
+- **In WebKit, a select whose same choice is rejected twice in a row.** The browser sends no second `change`, so the
+  choice stays on the screen, as it does with no program of the library.
 - **An event that the program's own code dispatches before a new state is drawn**: a call of `element.click()`,
   `dispatchEvent` or `focus()` in the task that made the new state. Its handler runs on the view of before that state.
   With snabbdom, the message it sends carries what the element held, and `update` stores it over what the program put
@@ -201,7 +204,8 @@ Both bridges are tested in a DOM, with [happy-dom](https://github.com/capricorn8
 and WebKit, by the tests that they share, written once in
 [`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of
 [what a bridge does](#what-a-bridge-does): a click drawn once its handler returns, a value typed and kept with its
-focus, a key that the state rejects taken back, and each controlled element.
+focus, a key that the state rejects taken back, and each controlled element. A draw in the middle of an event is checked
+in [`bridges/browser.test.ts`](../../bridges/browser.test.ts).
 
 A bridge of your own can start from them. To run them on it:
 

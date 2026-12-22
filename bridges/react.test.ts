@@ -141,6 +141,9 @@ afterEach(async () => {
   expect(unexpected.splice(0)).toEqual([])
 })
 
+// A test of an open problem, seen to fail: `test.failing` of `bun test`, and `test.fails` of Vitest in a browser.
+const failing: typeof test.failing = test.failing ?? (test as unknown as { fails: typeof test.failing }).fails
+
 // What a handler scheduled, or a notice from outside React: React renders it in a microtask, which `flushSync` takes
 // at once.
 const drawn = () => flushSync(() => {})
@@ -1490,6 +1493,62 @@ describe("Host", () => {
           globalThis.reportError = reportError
         }
       })
+    })
+
+    // The application loads the next page in a transition, which React holds back while a part of that page loads: the
+    // page before stays, with `Host`, and its run dies then. React renders `Host`, which throws, then renders at once
+    // again, with every update that waits, the transition too: the next page has no `Host`, or has it behind a part
+    // that suspends. No boundary got what `Host` threw. Found by the review of the premises of 22 December 2026.
+    describe("while a transition of the application waits", () => {
+      for (const kept of [false, true]) {
+        failing(
+          `a run that dies is told once, though the next page ${
+            kept ? "has a panel that loads before Host, and Host unmounts meanwhile" : "is without Host"
+          }`,
+          async () => {
+            const caught: Array<unknown> = []
+            const reported: Array<unknown> = []
+            const reportError = globalThis.reportError
+            globalThis.reportError = (error) => void reported.push(error)
+            try {
+              const loading = new Promise<void>(() => {})
+              let open = () => {}
+              const Panel = ({ next }: Readonly<{ next: boolean }>): ReactNode => {
+                if (next) use(loading)
+                return createElement("p", null, "Panel")
+              }
+              const node = breakIn(heldFork)
+              const Page = (): ReactNode => {
+                const [next, setNext] = useState(false)
+                open = () => startTransition(() => setNext(true))
+                return createElement(
+                  Suspense,
+                  { fallback: "Loading" },
+                  createElement(Panel, { next }),
+                  next && !kept ? null : node
+                )
+              }
+              const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+              roots.push(root)
+              await acting(() => root.render(createElement(Boundary, null, createElement(Page))))
+              await started()
+              await acting(() => open())
+              // The transition waits: the page before is on the screen, and its program goes on.
+              expect(element("#app").textContent).toBe("PanelBreak")
+              await acting(() => {
+                button("Break").click()
+                settle()
+              })
+              if (kept) await unmount(root)
+              // A window of absence: nothing tells that the defect was lost, so the test waits a turn.
+              await new Promise((resolve) => setTimeout(resolve, 0))
+              expect([...caught, ...reported]).toMatchObject([{ where: "update" }])
+            } finally {
+              globalThis.reportError = reportError
+            }
+          }
+        )
+      }
     })
 
     // One loss, as of the network, ends the run and closes the dialog that holds `Host` and its boundary: the dialog

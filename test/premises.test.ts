@@ -405,6 +405,32 @@ describe("Effect keeps nothing of a fiber that has ended, nor of what its scope 
   })
 })
 
+describe("Effect keeps nothing of a child that has ended, in the fiber that forked it and goes on", () => {
+  // As a scenario of `rehearse` runs its commands, one after another.
+  const ran = Effect.fnUntraced(function*(count: number) {
+    const refs: Array<WeakRef<object>> = []
+    for (let index = 0; index < count; index++) {
+      const fiber = yield* Effect.forkChild(Effect.andThen(Effect.yieldNow, Effect.sync(() => ({ index }))), {
+        startImmediately: true
+      })
+      refs.push(new WeakRef(fiber))
+      yield* Fiber.await(fiber)
+    }
+    return refs
+  })
+
+  test("of a thousand children ended, a few collections leave a few at most", async () => {
+    const left = await Effect.runPromise(
+      Effect.flatMap(
+        ran(1_000),
+        (refs) => Effect.promise(async () => ({ made: refs.length, left: await leftAfterCollections(refs) }))
+      )
+    )
+    expect(left.made).toBe(1_000)
+    expect(left.left).toBeLessThanOrEqual(10)
+  })
+})
+
 describe("Scope.close dies with the defect of a finalizer that dies", () => {
   const closing = new Error("closing")
 

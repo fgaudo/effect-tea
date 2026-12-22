@@ -135,9 +135,9 @@ export const entriesOf = (dispatch: object, name: string): number => {
  * The dispatch of a child, for its view: it forwards each message to `dispatch`, wrapped.
  *
  * - Given the child's name, each message reaches the instance that is there when it is sent.
- * - Given an instance, `{ _tag: name, instance }`, with `id` for children by id, each message names that instance, as
- *   the answer of a command does: once the child has started again, `update` rejects it. In `makeModel`,
- *   `children.About.instance()` gives the number.
+ * - Given an instance, `{ _tag: name, instance }`, with `id` for children by id, each message names that instance:
+ *   once the child has started again, `update` rejects it. In `makeModel`, `children.About.instance()` gives the
+ *   number.
  * - It is the same function every time it is asked for with the same dispatch, name, id and instance. So a view
  *   memoized on its model and its dispatch is drawn again only when its model changes.
  * - Ids are compared by value, with `Equal`.

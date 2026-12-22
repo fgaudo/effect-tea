@@ -10,6 +10,7 @@ import {
   type ModelOf,
   program,
   ProgramDefect,
+  reject,
   start
 } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
@@ -478,6 +479,50 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     expect([heard, element("p").textContent]).toEqual([["Dismissed", { rejected: "Dismissed" }], "Closed"])
   })
 
+  // A row by id, which its own button removes, or whose button changes what a click on the row sends.
+  const rowsOf = (heard: Array<unknown>, act: "Delete" | "Choose") => {
+    type Rows = Readonly<{ there: boolean; chosen: boolean }>
+    const rows = program<{ state: Rows; message: "Delete" | "Choose" | "Unchoose" }>().make({
+      init: { state: { there: true, chosen: false } },
+      update: (message) => (held) => {
+        if (message === "Delete") return held.there ? { state: { ...held, there: false } } : reject
+        if (message === "Choose") return held.chosen ? reject : { state: { ...held, chosen: true } }
+        return held.chosen ? { state: { ...held, chosen: false } } : reject
+      },
+      makeModel: ({ chosen, there }) => ({ there, toggle: chosen ? "Unchoose" as const : "Choose" as const })
+    })
+    mount(
+      drawInto,
+      (model, dispatch) =>
+        h(
+          "ul",
+          model.there
+            ? [h("li", { on: { click: () => dispatch(model.toggle) } }, [
+              h("button", { on: { click: () => dispatch(act) } }, act)
+            ])]
+            : []
+        ),
+      start(rows, options(heard))
+    )
+    settle()
+    asBrowser((after) => {
+      after(button(act), "click")
+      button(act).click()
+    })
+  }
+
+  test("takes no handler from an element that it removes: a click that deletes a row is heard by the row too", () => {
+    const heard: Array<unknown> = []
+    rowsOf(heard, "Delete")
+    expect([heard, document.querySelectorAll("li").length]).toEqual([["Delete", "Choose"], 0])
+  })
+
+  test("changes no handler for the event under way: a click that a button and its row choose by does not undo itself", () => {
+    const heard: Array<unknown> = []
+    rowsOf(heard, "Choose")
+    expect(heard).toEqual(["Choose", { rejected: "Choose" }])
+  })
+
   // The second draw changes the page's handler again: the click still runs the one of before the first.
   test("a second draw during the event changes no handler of it either", () => {
     type Layers = Readonly<{ open: boolean; touched: number }>
@@ -512,6 +557,34 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   test("leaves a checkbox as its click toggled it, in a row that hears the click before the checkbox reports it", () => {
     const heard: Array<unknown> = []
     const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(row, options(heard)))
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("li"), "click")
+      clickedByUser(box)
+    })
+    expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+      heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
+      shown: [true, true]
+    })
+  })
+
+  // Either event reports what the checkbox holds: a view may hear `input` alone.
+  test("leaves a checkbox that reports with input alone as its click toggled it, in a row that hears the click", () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) => [
+        h("input", {
+          props: { type: "checkbox", checked: model.done },
+          on: {
+            input: (event: Event) =>
+              dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+          }
+        })
+      ]),
+      start(row, options(heard))
+    )
     settle()
     const box = element<HTMLInputElement>("input")
     asBrowser((after) => {

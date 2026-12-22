@@ -17,15 +17,15 @@ import { reject, type Rejected, type Step, type Transition } from "./update.ts"
 // of its children, and each child what it was told, so that the states show the order in which all of it happened.
 // The model plays the same functions of the parent by the rules that the doc comment of `ParentMaker`'s `make`, and the
 // guide, say of a parent and its children, with a list searched from its start where the library has its shortcuts. An
-// order that they do not say is not compared: that of the commands and of the keys, and see `alike` and `Reading`.
+// order that they do not say is not compared: that of the commands and of the keys, and see `Reading`.
 
 type RowId = Readonly<{ row: number }>
 /** What a child is told: the value, by its declaration, or a poke, by a step, answered with that many events. */
 type External = Readonly<{ _tag: "Valued"; value: number }> | Readonly<{ _tag: "Poked"; raises: number }>
 type Raised = Readonly<{ _tag: "Raised"; at: number }>
 
-const raised = (count: number): ReadonlyArray<Raised> =>
-  Array.from({ length: count }, (_, at) => ({ _tag: "Raised", at }))
+const raised = (count: number, from = 0): ReadonlyArray<Raised> =>
+  Array.from({ length: count }, (_, at) => ({ _tag: "Raised", at: from + at }))
 
 type LeafFlags = Readonly<{ gen: number }>
 type Leaf = Readonly<{ gen: number; heard: ReadonlyArray<string> }>
@@ -62,12 +62,6 @@ const leaf = program<{
   listen: () => Channel.never,
   makeModel: (state) => state
 })
-
-/**
- * The events of a parent's own step, all alike: no sentence says where those of the handlers that the step makes run
- * come among them, and a parent of its own would show it.
- */
-const alike = (count: number): ReadonlyArray<Raised> => raised(count).map((event) => ({ ...event, at: 0 }))
 
 /** What a parent starts from: its first value, and the children of its first state, each with its own flags. */
 type ParentFlags<Flags> = Readonly<{
@@ -132,7 +126,9 @@ const telling = <Flags>(own: Own<Flags>, tells: ReadonlyArray<Telling>) =>
 
 const stepOf = <Flags extends LeafFlags>(own: Own<Flags>, reaction: Reaction<Flags>): OwnStep<Flags> => {
   const state = reacted(own, reaction)
-  return { state, commands: reaction.commands, events: alike(reaction.raises), tell: telling(state, reaction.tells) }
+  // Numbered by the step too, so that the events of two steps taken in one message are told apart.
+  const events = raised(reaction.raises, own.seen.length * 10)
+  return { state, commands: reaction.commands, events, tell: telling(state, reaction.tells) }
 }
 
 /** The next reaction of the script, with what the function that takes it read: none leaves the very same state. */
@@ -181,7 +177,8 @@ const pieces = <Flags extends LeafFlags>() => ({
     const read = outputsOf(own, children)
     if (message._tag === "Valued") return scripted({ ...own, value: message.value }, read)
     const step = scripted(own, read)
-    return { ...step, events: [...(step.events ?? []), ...alike(message.raises)] }
+    const { events = [], state } = step
+    return { ...step, events: [...events, ...raised(message.raises, state.seen.length * 10 + events.length)] }
   },
   onEvent: {
     Row: (id: RowId, event: Raised, children: Outputs) => (own: Own<Flags>) =>
@@ -698,7 +695,7 @@ test("a parent of parents does what its model does, over random histories", () =
 }, Infinity)
 
 test(
-  "the histories reach each part of a step from each place that makes one, and every order and answer compared",
+  "the histories reach each part of a step from each place that makes one, and each case that the model tells apart",
   () => {
     const reached = new Set<string>()
     // The rarest case, siblings told in another order, comes in some 17 histories of 2000. `external` is called

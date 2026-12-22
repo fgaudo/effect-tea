@@ -2899,7 +2899,7 @@ describe("steps that add up", () => {
   })
   const pageOf = (state: StateOf<typeof grand>) => stateAt(stateAt(state.children.Home).children.Page)
 
-  test("an event its parent raises reaches the grandparent in the same step, after the parent's", () => {
+  test("an event its parent raises reaches the grandparent in the same step", () => {
     const result = accepted(
       grand.update({ _tag: "Home", message: { _tag: "Page", message: { _tag: "Leave" } } })(grand.init.state)
     )
@@ -2909,6 +2909,31 @@ describe("steps that add up", () => {
       { _tag: "Home", instance: 1, command: { _tag: "Page", instance: 1, command: "Forget" } }
     ])
     expect(result.events).toEqual([])
+  })
+
+  test("a parent's events are heard in the order raised: a step's own, then those for the answers to what it tells", () => {
+    type Step = "one" | "two"
+    const page = program<{ state: null; event: Step; external: Leave }>().make({
+      init: { state: null },
+      external: () => (state) => ({ state, events: ["one", "two"] }),
+      makeModel: () => null
+    })
+    const middle = program<{ state: null; event: Step | "own" | "last"; external: Leave }>()
+      .withChildren({ Page: child(page) })
+      .make({
+        init: { state: null },
+        external: (message) => (state) => ({ state, events: ["own", "last"], tell: [{ _tag: "Page", message }] }),
+        onEvent: { Page: (event) => (state) => ({ state, events: [event] }) },
+        makeModel: () => null
+      })
+    const top = program<{ state: ReadonlyArray<string>; message: Leave }>().withChildren({ Middle: child(middle) })
+      .make({
+        init: { state: [] },
+        update: (message) => (state) => ({ state, tell: [{ _tag: "Middle", message }] }),
+        onEvent: { Middle: (event) => (state) => ({ state: [...state, event] }) },
+        makeModel: (state) => state
+      })
+    expect(accepted(top.update({ _tag: "Leave" })(top.init.state)).state.own).toEqual(["own", "last", "one", "two"])
   })
 
   test("a parent's own step, then one that tells a child, keeps the parent's state and both steps' effects", () => {

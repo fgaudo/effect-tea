@@ -82,7 +82,7 @@ named timers in the page, with a bell that beeps. The services of every command 
 
 {@includeCode ../../examples/timer/main.ts#bell}
 
-The `tapCause` at the end reports a run that dies. An interruption is not a crash.
+The `onError` at the end reports a run that dies. An interruption is not a crash.
 
 ## What you have
 

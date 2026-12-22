@@ -69,7 +69,23 @@ const gradingOf = ({ save, score }: Flags): Grading =>
 /** What is typed, held without its text: the view fills the text that the field holds. */
 type Typing = Readonly<{ _tag: "ScoreTyped" }>
 
-export type Status = "Idle" | "Saving" | Outcome
+/** What the teacher may do with the grade: type, and save what is typed where it is a score, but not while it saves. */
+export type Editor = Data.TaggedEnum<{
+  Saving: object
+  Unscored: { typed: Typing; last: Opt.Option<Outcome> }
+  Scored: { typed: Typing; save: Own; last: Opt.Option<Outcome> }
+}>
+
+const Editor = Data.taggedEnum<Editor>()
+
+const editorOf = (grading: Grading): Editor => {
+  if (grading._tag === "Saving") return Editor.Saving()
+  const { last, text } = grading
+  const typed: Typing = { _tag: "ScoreTyped" }
+  return Opt.isSome(scoreOf(text))
+    ? Editor.Scored({ typed, save: Own.SaveClicked(), last })
+    : Editor.Unscored({ typed, last })
+}
 
 export const submission = program<
   { state: State; message: Own | LinkFollowed; event: Event; flags: Flags }
@@ -100,17 +116,11 @@ export const submission = program<
       }
     }
   },
-  makeModel: (state) => {
-    const { grading } = state
-    const editing = grading._tag === "Editing"
-    return {
-      student: linkTo(studentOf(state), students[state.student]) satisfies Link,
-      text: grading.text,
-      typed: editing ? Opt.some<Typing>({ _tag: "ScoreTyped" }) : Opt.none(),
-      save: editing && Opt.isSome(scoreOf(grading.text)) ? Opt.some<Own>(Own.SaveClicked()) : Opt.none(),
-      status: grading._tag === "Saving" ? "Saving" : Opt.getOrElse(grading.last, (): Status => "Idle")
-    }
-  }
+  makeModel: (state) => ({
+    student: linkTo(studentOf(state), students[state.student]) satisfies Link,
+    text: state.grading.text,
+    editor: editorOf(state.grading)
+  })
 })
 
 export type Model = ModelOf<typeof submission>

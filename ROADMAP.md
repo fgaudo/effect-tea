@@ -35,7 +35,7 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-All are of the hunt of 22 December 2026. Its measures were taken once, on a machine that five sessions shared.
+The first are of the hunt of 22 December 2026. Its measures were taken once, on a machine that five sessions shared.
 
 - **Forms of the guide that the search may not draw** (`src/interleaving.test.ts`). The engine's session of the hunt
   names eight (`git log -1 --format=%B claude/hunt-engine-1dce01`, "Suspects ruled out"): commands in `init`, several
@@ -68,19 +68,67 @@ The two below are of the review of step 148, by tests that it did not keep.
   Chromium and in Firefox, with snabbdom and with React alike. A case of the matrix of `bridges/browser.test.ts`
   ("each control in a row that hears an event of the act that changes it") would show it.
 
+The three below are of the readings over steps 143 to 156.
+
+- **Forms of the guide that the model of the composition does not draw** (`src/composition.test.ts`): another id in the
+  place of one with the very same flags, a handler that keeps the very same own state and tells a child, `ids` without
+  flags, `child`, `key`, a name with no declared `tell`, a listing that is no array, flags made anew at each call, and
+  `listening` of a child alone. Examples of `src/compose.test.ts` hold the checks of the first two, seen by a mutant of
+  each, and the others were read and not tried. The review of 22 December 2026 drew all of them against a model of its
+  own, over 80,000 histories, and found nothing: its program, not typed, is on the local branch
+  `premise-143-156-compose`.
+- **With snabbdom, a `change` that reaches the control of another page.** A click on a checkbox, in a row whose click
+  opens another page, draws that page's checkbox in the same element, where neither has a key. The checkbox stays as
+  clicked, and its `change` runs the new page's handler: the check is stored for the new page. React stores it for the
+  old one, and with a key on the row nothing is stored. Seen in the three browsers by
+  `bridges/review-reuse.test.ts` of the local branch `premise-143-156-bridges`. What would settle it: whether a page
+  shows such a row, and whether "Composition", "Advice", is right that the package's bridges need no key there.
+- **`volume`: a mouse pressed twice before the drag of its first press listens** drags the slider to where the second
+  press is, on the track or not. `Pointer.moves` names a pointer, and not a press (`examples/volume/pointer.ts`). A test
+  that presses, releases and presses again beside the track, in one task, would show it. It needs a page held up for as
+  long as a double click.
+
 ## Next, in order
 
-The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over steps
-140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
-0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
+The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
+to 156": the next readings start from it, and are due before the first release after 0.12.2 that breaks a promise.
+0.12.2 breaks none.
 
-The next reading of the promises weighs three orders that no sentence gives, which `src/composition.test.ts` leaves
-open (`Reading`, `alike`). Two come up while a step tells the children what their declaration gives, and an answer makes
-the parent take another step. Where that other step gives the same value, nothing says whether it tells the siblings
-still to be told, or leaves them to their turn: the library tells them only where the step starts a child of their name.
-Where it lists the children in another order, nothing says which of the two orders the rest are told in. The third is of
-the events that a parent raises: the library gives its own parent those of the step first, then those of the handlers
-that the step makes run.
+### Step 157: `Host` loses the death of its run while a transition of the application waits
+
+Fable 5.2, `high`: the constraints pull apart. It depends on nothing, and comes before 0.12.2.
+
+The application opens its next page in `startTransition`, a part of that page suspends, and React keeps the page there,
+with `Host`, whose run dies then. `Host` renders, sets `told` and throws. After a render that errored, React renders at
+once again with every lane that waits, the transition included. So the next page has no `Host`, or has it behind a part
+that suspends: no boundary got the throw, and the cleanup finds `told` set. The death is told to nobody. It was so
+before step 149. The tests are marked, in `bridges/react.test.ts`, "while a transition of the application waits", and
+fail in the three browsers too.
+
+What is known of a fix:
+
+- `told` is written by a render that React may drop. Nothing in the cleanup tells a removal by the boundary that got
+  the throw from one by that second render. A count of the renders would rest on how many React makes.
+- Thrown in the layout effect, the death is an update of the boundary, and no render errors. It is then lost where the
+  same commit removes the boundary, which `docs/rejected.md` holds, with its test. Not tried: whether that throw mends
+  the two marked tests, and whether the boundary's end can be told from `Host`'s alone.
+- Reported by the cleanup in any case, a death that a boundary got is told twice, which the doc comment of `Host` rules
+  out.
+
+Done when the two tests pass without their mark, with every test of "a run that dies", or when the loss is weighed as
+one that no design avoids: it is then named in the doc comment of `Host`, in `docs/invariants.md` and in
+`docs/rejected.md`, with a changelog entry, and the two tests go.
+
+### Step 158: the notes of `react-native` are tested on any state
+
+Opus 5.5, `medium`. It depends on nothing. "Testing", "Rules", asks a program's test to draw its states, and to check
+for any of them that the model holds what `update` accepts and that it is data. The tests of `notes.ts` take three fixed
+states (`examples/react-native/views.test_jest.tsx`, "the model holds what update accepts"), and none checks that the
+model is data: the project in which they run (`tools/react-native/check.ts`) installs no fast-check. The program is
+pure, and needs no React Native to be tested.
+
+Done when a property over drawn states checks both, seen to fail on a model that holds a function and on one that holds
+what `update` rejects, and `bun run test:react-native` passes.
 
 ## For the owner
 

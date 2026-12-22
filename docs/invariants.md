@@ -198,9 +198,10 @@ for itself, and how a check is built, in the engine and in the testing tools.
     it acquires in the scope the library gives it is released after.
   - Where the engine knows where a defect happened, it wraps each defect of the cause in a `ProgramDefect` that holds it
     as its `cause` and says where (`diesIn` in `shell.ts`); what a function throws in the thunk is wrapped alike
-    (`recordThrown`, over `Core.wrapDefects`). Every site, a `diesIn`, a `scopedIn` or a `recordThrown`, in the engine
-    and in each tool, has a mutation that takes it out or gives it another site, and one that drops the key or the
-    message it names: where is what a report groups defects by.
+    (`recordThrown`, over `Core.wrapDefects`), and what `makeModel` throws as the model is read (`modelOf` in `run.ts`),
+    recorded only once the slot of the model holds it. Every site, a `diesIn`, a `scopedIn` or a `recordThrown`, in the
+    engine and in each tool, has a mutation that takes it out or gives it another site, and one that drops the key or
+    the message it names: where is what a report groups defects by.
   - The run stops each fiber of the program with a mark of its own, made anew for each stop, which names the fiber it
     stops (`stopping` in `shell.ts`, `Stopped` in `core.ts`). `diesIn` takes an interruption for the run's stop of its
     fiber only with a mark that names that fiber, read from the cause alone, with no question to Effect of what the
@@ -254,7 +255,8 @@ for itself, and how a check is built, in the engine and in the testing tools.
     a step: what waits on a death waits on the engine's `died`, which resumes it, for a defect recorded during a step,
     only as the outermost call returns, and an end that comes during a step, as whoever runs the program stops it on the
     stack of a listener that completed what it waits for, is marked as that call returns (`end`, `owe`), in the engine's
-    `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied.
+    `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied, and on that of a read of
+    the model or of `die` outside a step, whose defect is recorded there.
   - From the first defect on, the run applies no message: it calls no `update`, checked in the thunk before each
     message, with the end (the loop of `apply` in `engine.ts`), the only check. A defect in the thunk stops the step
     there: one of `update` changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys
@@ -343,7 +345,9 @@ Four actors enter the engine, each at eight moments:
   commands are the run's, started in a job.
 - **In a callback of a step**: on the stack of an option, of a notice, or of a fiber that one of them wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
-  what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own.
+  what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own. A
+  defect recorded outside a step, by a read of the model, by `die` or by a fiber that dies, wakes at once, on the stack
+  of what records it: the same moment, with no call to return.
 - **During the end**: from the mark of the end (`stopped`) until the run has ended. A rehearsal and a simulation have
   no end of their own: nothing of theirs outlives a call.
 
@@ -390,10 +394,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     (`bridges/snabbdom.test.ts`, "a draw in the middle of an event, between two of its listeners", where a listener of
     the test's runs the microtasks as a browser does). A browser alone orders the events of an act of the user: a click
     on a checkbox, on its label and by the space key, on a radio, a key in a select, and a click that opens or closes a
-    panel are in `bridges/browser.test.ts`, with snabbdom and with React. For snabbdom the same file draws each control
-    (a checkbox, one that hears its own click too, a radio, a range, a select, a text field) in a row that hears each
-    event of the act that changes it, stored and rejected: the generator that this cell lacked, which shows what one
-    browser alone does.
+    panel are in `bridges/browser.test.ts`, with snabbdom and with React. The same file draws each control (a checkbox,
+    one that hears its own click too, a radio, a range, a select, a text field), with each bridge, in a row that hears
+    the mouse, key, `click` or `input` events of the act that changes it, stored and rejected: the generator that this
+    cell lacked, which shows what one browser alone does.
   - In a job it has no entry: a notice of a message sent there is a callback of its step.
   - Inside a call of a tool it has no entry: no tool gives a renderer its handle, and the one listener of `rehearse`
     reads a model.
@@ -418,14 +422,17 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     that end", and the same of a subscription).
   - Inside a call of a tool it has no entry: a tool has no `run`, and whoever runs a tool is of its scenario.
   - In a callback of a step, the options hear and throw in the search. Whoever runs the program stops it there through
-    a fiber that awaits a `Deferred` that a notice, or `onApplied`, completes, as the tests of the examples `list` and
-    `pages` race the run (`start.test.ts`, "the end of a run"), and the search draws such a stop, with a message that
+    a fiber that awaits a `Deferred` that a notice, or `onApplied`, completes, as the test of the example `bounce` does
+    (`start.test.ts`, "the end of a run"), and the search draws such a stop, with a message that
     the listener sends after it in the step: Effect resumes the fiber that stops it inside the step, unless the
     scheduler of the tests makes it yield as it resumes. From `onIgnored`, and by plain code that interrupts the fiber
     in the callback itself, no page shows it: unspecified, and the search draws them at the price of the same generator,
     so a failure that only they meet is no finding.
   - In a wake of the `finally`, the run ends itself as `died` wakes it (`engine.test.ts`, "died wakes no fiber inside a
     step: a defect a listener throws completes it once every listener is told"; `start.test.ts`, "the end of a run"),
+    what whoever runs it does with its cause included, as an `onError` that reads the model again, on the stack of the
+    read whose defect ends the run (`run.test.ts`, "a model that throws is made once, and is one defect, though whoever
+    runs the program reads it as that defect ends the run"),
     and `drive`, which runs the run, interrupts it as its scenario returns from a wait that the return of the call woke
     (`drive.test.ts`, "drive's send, made by a wait that a step wakes").
   - During the end, a second interruption of the run, as a `stop` of "Running" called twice makes, ends with the first
@@ -441,14 +448,14 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     (`began`), and goes on as a subscription that starts completes what it waits for (`drive.test.ts`, "a wait that
     ends once a model shows a step does not wait for the step's commands, which start after it").
   - Inside a call of a tool, whoever runs it interrupts it while a command runs, and the call stops the command's fiber
-    with the run's mark and waits for what it releases: the sweep, of a simulation while its command holds what it
-    acquired, and `rehearse.test.ts` and `simulate.test.ts` ("rehearse, interrupted by whoever runs it"; "interrupted
-    while a command runs, it ends interrupted, with no defect"). An interruption that comes as `runCommand` is called
-    lets the command's effect begin, as in the run (`contract.test.ts`, "a command whose runCommand is called as
-    whoever runs the tool interrupts it"). No call of the scenario's comes there: its fiber waits for the call.
+    with the run's mark and waits for what it releases: the sweep, of a rehearsal and of a simulation while a command
+    holds what it acquired, and `rehearse.test.ts` and `simulate.test.ts` ("rehearse, interrupted by whoever runs it";
+    "interrupted while a command runs, it ends interrupted, with no defect"). An interruption that comes as `runCommand`
+    is called lets the command's effect begin, as in the run (`contract.test.ts`, "a command whose runCommand is called
+    as whoever runs the tool interrupts it"). No call of the scenario's comes there: its fiber waits for the call.
   - In a callback of a step it has no entry: `drive` takes no option, and its listener only reads a model. A test
-    that hears each step starts the program and races its run, as `examples/bounce/bounce.test.ts` does: that is
-    whoever runs the program.
+    that hears each step starts the program, forks its run, and interrupts it at its end, as
+    `examples/bounce/bounce.test.ts` does: that is whoever runs the program.
   - In a wake of the `finally`, the waits of `drive` go on as the return of the call wakes them (`drive.test.ts`,
     "drive's send, made by a wait that a step wakes").
   - During the end, a fiber of the test's calls once `drive` has ended (`contract.test.ts`, "a fiber of the test's that
@@ -487,8 +494,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     keeps the handlers of before that draw, and what they read, until the next draw or event (`under` in
     `bridges/snabbdom.ts`). A bridge that is stopped is no listener, and the run keeps nothing of it.
   - The two tests of memory of a thousand rounds and more (`run.test.ts`), by collection and by the growth of the heap,
-    hold what grows with the messages, and allow a few objects to stay. The ends of a run, what only the first step
-    gives and what only a read replaces, have a test each, by their own objects, with none allowed to stay. What lets
+    hold what grows with the messages, those rejected too, and allow a few objects to stay. The ends of a run, what only
+    the first step gives, what only a read replaces and the first and the last message, have a test each, by their own
+    objects, with none allowed to stay. What lets
     go is an assignment that replaces, or a closure that does not read, not a check, so only the removal of a listener
     and the emptying of `last` have a mutation: the tests were seen to fail under a retention of each of the others,
     written by hand on 21 and 23 November 2026, and met in the code on 22 December 2026 for the first step.
@@ -506,8 +514,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   has the death, with what it would throw. Its cleanup takes the death back as `<Suspense>` hides `Host`, so the death
   waits for `Host` to be shown again or unmounted. A death thrown is lost only where React then drops or holds back the
   commit of the boundary itself, as where its error page, or a part beside the boundary, suspends in that render, and
-  the page goes before that commit: nothing tells `Host` of it. A defect of `makeModel` is told as the run ends, by
-  that death alone: the model that `Draw` reads never throws past the first, which is read before the run is forked.
+  the page goes before that commit: nothing tells `Host` of it. An open problem is a second loss, which this says does
+  not happen: a death thrown while a transition of the application waits ([`ROADMAP.md`](../ROADMAP.md)). A defect of
+  `makeModel` is told as the run ends, by that death alone: the model that `Draw` reads never throws past the first,
+  which is read before the run is forked.
 - **No span lives as long as the run**: the `run` and the engine's `effects` are untraced, and a command or a
   subscription sees the span of whoever runs it as an external one, since Effect keeps every log as an event of the
   current span until it ends. That is a step of what its fiber runs (`underExternalSpan`, in `commandFiber` and

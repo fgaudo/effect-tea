@@ -284,10 +284,10 @@ type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Ev
     /**
      * What the parent does with each child's events, by child: one handler for each child that has events.
      *
-     * It is required exactly when a child has events. A handler takes the event, and returns the parent's step as a
-     * function of its own state. For children by id, it takes the id first. It takes the children's outputs last, as
-     * the child's step and the handlers of its earlier events left them. A handler is pure, as `update` is: it runs in
-     * the parent's `update`.
+     * It is there exactly when a child has events: required then, and refused by the compiler otherwise. A handler
+     * takes the event, and returns the parent's step as a function of its own state. For children by id, it takes the
+     * id first. It takes the children's outputs last, as the child's step and the handlers of its earlier events left
+     * them. A handler is pure, as `update` is: it runs in the parent's `update`.
      *
      * Its step has no `reject`, which would take back the child's step: a handler that does not apply answers
      * `{ state }`, and adds nothing to the child's step. Where that step kept the child's state too, the parent's
@@ -1565,6 +1565,8 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   `withChildren`, then of the ids, each child to its end, from the parent's state as it is at the child's turn. A
    *   child that an answer to it dropped or started again is told nothing of what the step lists. A child that a
    *   handler's step tells before its turn is first told what its declaration gives.
+   * - Its own parent handles its events in the order they were raised: those that a step lists, then those that its
+   *   handlers raise for the answers to what its children are told.
    * - `init` is a step of the parent's own: the library starts the children that its state lists.
    * - Its own pieces are there as those of a program without children are: `update` where `program` names its own
    *   `message`, and so on. What its children bring names none of them.

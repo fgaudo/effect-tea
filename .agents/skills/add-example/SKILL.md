@@ -65,7 +65,7 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   it with the `bun` condition and the `DOM` lib. The examples are published, for the documents that link them, but
   nothing of the package imports them; snabbdom and React are optional peers, for the bridges alone.
 - **`main.ts`** finds `#app`, starts the program with `const { app, run } = start(program)`, draws it with
-  `drawInto(root, { app, view })`, and runs it with `Effect.runFork(run)`, through an `Effect.tapCause` that logs the
+  `drawInto(root, { app, view })`, and runs it with `Effect.runFork(run)`, through an `Effect.onError` that logs the
   failure of a dying program, unless it is only an interruption (`list/main.ts`). Those of `counter` and `form` are
   `main.tsx`, and draw the handle with `drawInto` and with `<Draw app={app} view={view} />` in a React root.
 - **`index.html`** has the title `<Name> · effect-tea`, the shared `../style.css`, a header with the name, one sentence
@@ -101,10 +101,12 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   with an entry for each tag, checked with
   `satisfies { [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }` and flattened, a parent's
   from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who sends it. A new check
-  of this kind is seen to fail on a model that shows what `update` rejects, and on a reader that forgets a field. A
-  check that needs a DOM goes into the bridges' tests: `bridge.test_suite.ts` for every bridge, the bridge's own test
-  for one renderer, `browser.test.ts` for what only a real browser shows. An element is compared with `toBe`, never
-  inside `toEqual`, which walks what React puts on an element, and the program through it.
+  of this kind is seen to fail on a model that shows what `update` rejects, and
+  on a reader that forgets a field. A check that needs a DOM goes into the bridges' tests: `bridge.test_suite.ts` for
+  every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a real browser shows. A service
+  that reads the page itself, as the pointers of `volume`, is tested in a DOM beside it (`volume/pointer.test.ts`). An
+  element is compared with `toBe`, never inside `toEqual`, which walks what React puts on an element, and the program
+  through it.
 
 ## Run it
 

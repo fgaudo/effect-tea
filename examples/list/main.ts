@@ -14,7 +14,7 @@ drawInto(root, { app, view })
 Effect.runFork(
   run.pipe(
     // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
   )
 )
 // #endregion run

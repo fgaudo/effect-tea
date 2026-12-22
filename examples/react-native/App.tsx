@@ -41,7 +41,7 @@ Effect.runFork(
   notesRun.pipe(
     Effect.ensuring(Effect.sync(() => listener.remove())),
     // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
   )
 )
 // #endregion back

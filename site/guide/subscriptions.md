@@ -119,8 +119,10 @@ listener of `app.subscribe` pushes the address of each new page:
 
 {@includeCode ../../examples/school/address.ts#bind}
 
-Any other source that only sends, such as a clock or a feed, is a subscription: a moment late does no harm there. A
-program under `Host` is given no `App`, so one bound to a source is started with `start`.
+Any other source that only sends, such as a clock or a feed, is a subscription. Where the moment before it starts
+matters, as after a press, its service keeps the last value and gives it first, as in
+[`volume`](../../examples/volume/pointer.ts). A program under `Host` is given no `App`, so one bound to a source is
+started with `start`.
 
 ## More examples
 
@@ -131,7 +133,7 @@ This section explains, and adds no rule. A subscription is written with Effect's
 pointer that its key names, then one last message when the user lets go:
 
 ```ts
-const dragging = (pointerId: number): Subscription<Message, Pointer> =>
+const dragging = ({ pointerId }: Key): Subscription<Message, Pointer> =>
   Channel.unwrap(
     Effect.map(Effect.service(Pointer), (pointer) =>
       Stream.toChannel(pointer.moves(pointerId)).pipe(
@@ -166,5 +168,4 @@ const scans: Subscription<Message, Scanner> = Channel.unwrap(
 )
 ```
 
-The `main.ts` of [`volume`](../../examples/volume/main.ts) and of [`bounce`](../../examples/bounce/main.ts) make their
-streams this way.
+[`volume`](../../examples/volume/pointer.ts) and [`bounce`](../../examples/bounce/main.ts) make their streams this way.

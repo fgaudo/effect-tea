@@ -5,8 +5,18 @@ version, and everything else, features included, the patch version.
 
 ## 0.12.2 (unreleased)
 
+### Added
+
+- Promised, where nothing said it: the parent of a parent handles its events in the order they were raised, those that a
+  step lists, then those that its handlers raise for the answers to what its children are told. It was so before.
+- The guide's "Running": a run lets go of a message that was rejected, and of what `onIgnored` heard of it, too. It did
+  so before.
+
 ### Fixed
 
+- The guide's "Guarantees": each child was last told the value of its parent's state once a message is applied. It said
+  "once a step is taken", which is not so in the middle of a message, where a handler's step comes before the turn of
+  some children.
 - A child could get its messages in the wrong order. This happened when a handler of `onEvent` listed a `tell` for a
   child whose declaration has a `tell` too. The child could get the handler's message first. Now it always gets the
   message of its declaration first.
@@ -20,14 +30,23 @@ version, and everything else, features included, the patch version.
   answered at once as `<Activity>` showed `Host` again. Now it only throws it.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
   model too, until the next read. Now it lets go of them as it does of any other step.
+- A model that throws was made again, and gave a second defect that the run's cause did not hold, where whoever
+  runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect.
 - A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
-  what the user chose, in Chromium and in WebKit.
+  what the user chose, in Chromium and in WebKit; and, in WebKit, a choice that the program rejects twice in a row stays
+  on the screen.
 - The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
   one, and a link followed right after a back could leave the page and the address bar at two addresses.
 - The example `volume`: a second finger on the page moved the slider that the first one dragged, and ended its drag when
   lifted. The right button of a mouse started a drag.
+- The guide's "Running", the tutorial and the examples: a run that reports its own crash does so with `Effect.onError`.
+  They showed `Effect.tapCause`, which reports no defect that the run meets as it is stopped.
+- The example `volume`: a move that came right after the press was lost, and the slider stayed where it was pressed. The
+  main button of a mouse, lifted while another was held, did not end the drag.
+- The guide's "Rejections and defects", "Advice": a scenario of `drive` may end before the command that reports a bug
+  starts, so a test in which the bug happens does not always fail.
 - The guide's "Subscriptions", "Advice": bind to the `App` a source that must stay in step with the user's clicks,
   such as the address bar. It was a subscription, as any source that only sends.
 

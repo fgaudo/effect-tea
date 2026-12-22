@@ -11,6 +11,7 @@ import * as fc from "fast-check"
 import { view } from "./view.ts"
 import {
   Drag,
+  Key,
   Limit,
   maxOf,
   type Message,
@@ -83,7 +84,7 @@ const messagesOf = ({ sound, limit, media, ringer }: Model, at: Pressed): Readon
 
 // What a key sends, as `messagesOf` says what the model holds: a drag sends a move to wherever the pointer is, and
 // its release.
-const heardFrom = (_: number, clientX: number): ReadonlyArray<Message> => [
+const heardFrom = (_: Key, clientX: number): ReadonlyArray<Message> => [
   { _tag: "Moved", clientX },
   { _tag: "DragEnded" }
 ]
@@ -253,7 +254,7 @@ describe("volume", () => {
   test("listens to a drag exactly while a slider is dragged, by the pointer that drags it", () => {
     fc.assert(fc.property(state, (before) => {
       expect(volume.subscriptions(before))
-        .toEqual(before.drag._tag === "Dragging" ? [before.drag.pointerId] : [])
+        .toEqual(before.drag._tag === "Dragging" ? [Key.Drag({ pointerId: before.drag.pointerId })] : [])
     }))
   })
 
@@ -282,12 +283,12 @@ describe("volume", () => {
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.send(ringer)
           const pressedAt = (yield* rehearsal.model).ringer.level
-          yield* rehearsal.hear((key) => key === 1, { _tag: "Moved", clientX: 90 })
+          yield* rehearsal.hear((key) => Equal.equals(key, Key.Drag({ pointerId: 1 })), { _tag: "Moved", clientX: 90 })
           const loud = (yield* rehearsal.model).ringer.level
           yield* rehearsal.send((model) => model.limit._tag === "Full" ? Opt.some(model.limit.quiet) : Opt.none())
-          yield* rehearsal.hear((key) => key === 1, { _tag: "Moved", clientX: 95 })
+          yield* rehearsal.hear((key) => Equal.equals(key, Key.Drag({ pointerId: 1 })), { _tag: "Moved", clientX: 95 })
           const quiet = (yield* rehearsal.model).ringer.level
-          yield* rehearsal.hear((key) => key === 1, { _tag: "DragEnded" })
+          yield* rehearsal.hear((key) => Equal.equals(key, Key.Drag({ pointerId: 1 })), { _tag: "DragEnded" })
           return { pressedAt, loud, quiet, after: yield* rehearsal.model }
         })
       )

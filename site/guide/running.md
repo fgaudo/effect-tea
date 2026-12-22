@@ -28,9 +28,10 @@ runs, no effect of the program runs, and no defect is reported.
 ## An example
 
 The list (`examples/list/main.ts`) starts its program in a browser, and logs the crash of its run itself, with every
-defect, where a promise rejects with one. It forks the run with `Effect.runFork`, which returns a fiber to interrupt, and
-reports nothing: a run forked so reports its own crash. An interruption of the fiber, on `pagehide` for example, ends the
-run too, and is no crash:
+defect, where a promise rejects with one. It forks the run with `Effect.runFork`, which returns a fiber to interrupt,
+and reports nothing: a run forked so reports its own crash. An interruption of the fiber, on `pagehide` for example,
+ends the run too, and is no crash. `Effect.onError` reports a defect met as the run is stopped too, where
+`Effect.tapCause` would not run.
 
 {@includeCode ../../examples/list/main.ts#run}
 
@@ -61,10 +62,11 @@ if any. A parent's state is one that this program made, as one that `onApplied` 
 [what is left to you](./guarantees.md#what-is-left-to-you)). A test gives such a program to `drive` and `rehearse`
 the same way, and plays a session recorded with `onApplied` again with `applyAll`.
 
-**What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and
-what `onApplied` heard of it, the state it replaced and that state's model, a command or a subscription that ended or
-was stopped, what they acquired, a listener that was removed, and a child that the parent's state no longer lists. The
-JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your program holds.
+**What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and what
+`onApplied` or `onIgnored` heard of it, the state it replaced and that state's model, a command or a subscription that
+ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no longer
+lists. The JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your program
+holds.
 
 ### Options
 
@@ -127,7 +129,7 @@ that nothing stops still draws nothing new, since no state is made after the end
 commands and its subscriptions are stopped, and what they acquired is released.
 
 ```ts
-// `reported` is `run` with the `tapCause` of the list, above.
+// `reported` is `run` with the `onError` of the list, above.
 const fiber = Effect.runFork(reported)
 const stop = (): Promise<void> => {
   stopDrawing()

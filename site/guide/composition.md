@@ -151,8 +151,8 @@ const view: View<Model, Message> = (model, dispatch) =>
   child's instance, read as its model is: an `Option` for a child that may not be there, and
   `children.Row.instance(id)` for a row. Given in place of the name, as
   `forwardTo(dispatch, { _tag: 'About', instance })`, with the `id` for children by id, it makes each message name
-  that instance, as an answer does. Once the child has started again, such a message is rejected. When to give it is
-  in [advice](#advice).
+  that instance. Once the child has started again, such a message is rejected. When to give it is in
+  [advice](#advice).
 
 ### Children by id
 

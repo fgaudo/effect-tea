@@ -168,9 +168,9 @@ type Fates = Readonly<{
  * Where whoever runs the program stops the run, once it has begun: before the act `at`, at a yield of the fiber that
  * runs the scenario, or in a callback of a step, the notice `at` of the renderer's listener or the hearing `at` of
  * `onApplied` or `onIgnored`, each counted from 0 among its own. `plain` interrupts the run's fiber there, by plain
- * code; `woken` completes a `Deferred` that a fiber of whoever runs it awaits, which then interrupts it, as the tests
- * of the examples `list` and `pages` race the run. A stop whose turn comes before the run has started an effect waits
- * for the next of its kind once it has: one that comes before the run begins is the sweep's (`contract.test.ts`).
+ * code; `woken` completes a `Deferred` that a fiber of whoever runs it awaits, which then interrupts it, as the test
+ * of the example `bounce` does. A stop whose turn comes before the run has started an effect waits for the next of its
+ * kind once it has: one that comes before the run begins is the sweep's (`contract.test.ts`).
  */
 type Stop = Readonly<{ where: "act" | "notice" | "onApplied" | "onIgnored"; at: number; how: "plain" | "woken" }>
 

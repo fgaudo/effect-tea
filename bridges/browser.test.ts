@@ -608,6 +608,38 @@ test(`React by itself ${server.browser === "firefox" ? "keeps" : "loses"} what t
   expect(seen).toEqual([[chosen], chosen])
 })
 
+// The same choice, rejected twice in a row. WebKit sends no second `change`, to a page of its own as to a bridge: what
+// "Writing a bridge" leaves out. Once it sends one, the first expectation fails, and the sentence goes.
+test("a select whose same choice is rejected twice shows the choice in WebKit alone, by plain code and with snabbdom", async () => {
+  const chosenTwice = async () => {
+    const select = element<HTMLSelectElement>("select")
+    select.focus()
+    for (let time = 0; time < 2; time++) {
+      await userEvent.keyboard("{ArrowDown}")
+      await task()
+    }
+    return select.value
+  }
+  const root = element("#app")
+  const select = document.createElement("select")
+  select.append(...drinks.map((drink) => new Option(drink, drink)))
+  select.addEventListener("change", () => queueMicrotask(() => void (select.value = "tea")))
+  root.append(select)
+  const plain = await chosenTwice()
+  select.remove()
+  mount(
+    drawWithSnabbdom,
+    (model: ModelOf<typeof sealed>, dispatch) =>
+      h("select", {
+        props: { value: model.drink },
+        on: { change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
+      }, drinks.map((drink) => h("option", { props: { value: drink } }, drink))),
+    start(sealed)
+  )
+  settle()
+  expect([plain, await chosenTwice()]).toEqual(server.browser === "webkit" ? ["coffee", "coffee"] : ["tea", "tea"])
+})
+
 // Each control in a row that hears one of the events of the act that changes it, with what the control reports
 // stored or rejected: what the rule of fixes asks for the moment between two listeners of an event
 // (`docs/invariants.md`, "Who may act, and when"). A browser orders the events of an act, sends one inside another or
@@ -738,15 +770,80 @@ const controlsInARow: ReadonlyArray<Control> = [
   }
 ]
 
-describe("snabbdom, each control in a row that hears an event of the act that changes it", () => {
+type RowDrawn = Readonly<{
+  bridge: string
+  /** Draws a control in a row that hears `type`, in a run of `program`. */
+  draw: (
+    control: Control,
+    type: string,
+    started: Started<RowModel, MessageOf<typeof row>>
+  ) => { readonly app: App<RowModel, MessageOf<typeof row>> }
+  /** What the bridge leaves out (the guide's "Writing a bridge", "What is left out"). */
+  leftOut: (control: Control, type: string) => boolean
+}>
+
+const rowOfSnabbdom = (
+  control: Control,
+  type: string,
+  model: RowModel,
+  dispatch: (message: MessageOf<typeof row>) => void
+) => h("ul", [h("li", { on: { [type]: () => dispatch(model.choose) } }, [...control.draw(model, dispatch)])])
+
+// The same tree in React's elements, so that each control is written once: a control reports with `onChange`, by
+// `input` or by `change`, as React names both.
+const reactHandlers: Readonly<Record<string, string>> = {
+  click: "onClick",
+  mousedown: "onMouseDown",
+  mouseup: "onMouseUp",
+  keydown: "onKeyDown",
+  keyup: "onKeyUp",
+  input: "onInput"
+}
+const asReact = (node: VNode | string, key: number): ReactNode => {
+  if (typeof node === "string") return node
+  const handlers = Object.entries(node.data?.on ?? {}).map(([type, handler]) => {
+    const reports = node.sel !== "li" && (type === "input" || type === "change")
+    return [reports ? "onChange" : reactHandlers[type] ?? type, handler] as const
+  })
+  return createElement(
+    node.sel ?? "",
+    { key, ...node.data?.props, ...Object.fromEntries(handlers) },
+    node.children === undefined || node.children.length === 0 ? node.text : node.children.map(asReact)
+  )
+}
+
+const rowsDrawn: ReadonlyArray<RowDrawn> = [
+  {
+    bridge: "snabbdom",
+    draw: (control, type, started) =>
+      mount(
+        drawWithSnabbdom,
+        (model: RowModel, dispatch) => rowOfSnabbdom(control, type, model, dispatch),
+        started
+      ),
+    leftOut: () => false
+  },
+  {
+    bridge: "React",
+    draw: (control, type, started) =>
+      mount(
+        drawWithReact,
+        (model: RowModel, dispatch) => asReact(rowOfSnabbdom(control, type, model, dispatch), 0),
+        started
+      ),
+    leftOut: (control, type) => control.reports === "DrinkChosen" && type === "input" && server.browser !== "firefox"
+  }
+]
+
+describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of the act that changes it", (drawn) => {
   for (const control of controlsInARow) {
     for (const type of control.heardBy) {
+      const played = drawn.leftOut(control, type) ? test.skip : test
       const acted = async (program: typeof row) => {
         const rejected: Array<MessageOf<typeof row>> = []
-        const { app } = mount(
-          drawWithSnabbdom,
-          (model: RowModel, dispatch) =>
-            h("ul", [h("li", { on: { [type]: () => dispatch(model.choose) } }, [...control.draw(model, dispatch)])]),
+        const { app } = drawn.draw(
+          control,
+          type,
           start(program, { onIgnored: ({ message }) => void rejected.push(message) })
         )
         settle()
@@ -757,19 +854,22 @@ describe("snabbdom, each control in a row that hears an event of the act that ch
         return { first, shown: control.shown(), held: control.held(app.model()), rejected }
       }
 
-      test(`${control.name}, in a row that hears ${type}, shows what the program stored`, async () => {
+      played(`${control.name}, in a row that hears ${type}, shows what the program stored`, async () => {
         const { first, shown, held } = await acted(row)
         expect([shown, shown === first]).toEqual([held, false])
       })
 
-      test(`${control.name}, in a row that hears ${type}, shows the model again once the program rejected it`, async () => {
-        const { first, shown, held, rejected } = await acted(sealed)
-        expect([shown, held, rejected.some((message) => message._tag === control.reports)]).toEqual([
-          first,
-          first,
-          true
-        ])
-      })
+      played(
+        `${control.name}, in a row that hears ${type}, shows the model again once the program rejected it`,
+        async () => {
+          const { first, shown, held, rejected } = await acted(sealed)
+          expect([shown, held, rejected.some((message) => message._tag === control.reports)]).toEqual([
+            first,
+            first,
+            true
+          ])
+        }
+      )
     }
   }
 })

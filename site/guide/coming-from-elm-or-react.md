@@ -65,8 +65,8 @@ program, outside the components.
 | A test that renders a component                | A test of `update` and of the model, without a DOM                                                                                                   | [testing](./testing.md)                                                                            |
 
 Some things stay with the platform. A hover, a scroll, an animation or the focus that the platform keeps by itself is
-not a state of the program (see [structuring a program](./structuring-a-program.md#model-and-view)). An animation that the program
-decides by is state, and moves by equal steps (see the same section).
+not a state of the program (see [structuring a program](./structuring-a-program.md#model-and-view)). An animation that
+the program decides by is state, and moves by equal steps (see the same section).
 
 With the package's bridge to React, React hosts the program: `<Host program={counter} view={view} />` runs it while
 `Host` is mounted. The components of the view and of the application may keep state and effects of their own, beside

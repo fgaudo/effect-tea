@@ -133,10 +133,10 @@ const inStudent = (message: Student.Message) => ({ _tag: "Student", message }) a
 
 // What each model holds, in the order the view draws it, with what is typed filled with the text given. A child's
 // reader returns its messages as the child receives them, and its parent's wraps them as the parent receives them.
-const workMessagesOf = (model: Work.Model, text: string): ReadonlyArray<Work.Message> => [
-  model.student.follow,
-  ...Opt.toArray(model.typed).map((typed) => ({ ...typed, value: text })),
-  ...Opt.toArray(model.save)
+const workMessagesOf = ({ editor, student }: Work.Model, text: string): ReadonlyArray<Work.Message> => [
+  student.follow,
+  ...(editor._tag === "Saving" ? [] : [{ ...editor.typed, value: text }]),
+  ...(editor._tag === "Scored" ? [editor.save] : [])
 ]
 
 const courseMessagesOf = ({ work }: Course.Model, text: string): ReadonlyArray<Course.Message> => {
@@ -577,7 +577,7 @@ describe("school", () => {
     })
   })
 
-  // An answer arrives only while its page waits for it: anywhere else it cannot arrive, and the run dies.
+  // An answer arrives only while the program that asked waits for it: anywhere else it cannot arrive, and the run dies.
   describe("the defects", () => {
     test("dies on the work loaded, or failing to load, while nothing was loading", () => {
       for (const load of [Course.Load.Failed(), Course.Load.Loaded({ submissions: [] })]) {
@@ -726,10 +726,16 @@ describe("school", () => {
   // A teacher types a score for Alan and saves it, from the course's page.
   const saves = Effect.fnUntraced(function*(driver: Driver<Model, Message>, value: string) {
     yield* driver.send((model) =>
-      Opt.flatMap(workOf(model, "alan"), (alan) => Opt.map(alan.typed, (typed) => inWork("alan", { ...typed, value })))
+      Opt.flatMap(
+        workOf(model, "alan"),
+        ({ editor }) => editor._tag === "Saving" ? Opt.none() : Opt.some(inWork("alan", { ...editor.typed, value }))
+      )
     )
     yield* driver.send((model) =>
-      Opt.flatMap(workOf(model, "alan"), (alan) => Opt.map(alan.save, (save) => inWork("alan", save)))
+      Opt.flatMap(
+        workOf(model, "alan"),
+        ({ editor }) => editor._tag === "Scored" ? Opt.some(inWork("alan", editor.save)) : Opt.none()
+      )
     )
   })
 
@@ -742,7 +748,9 @@ describe("school", () => {
 
   // The work of Alan, once its save has ended well.
   const savedWork = (driver: Driver<Model, Message>) =>
-    driver.waitFor((model) => Opt.filter(workOf(model, "alan"), (alan) => alan.status === "Saved"))
+    driver.waitFor((model) =>
+      Opt.filter(workOf(model, "alan"), ({ editor }) => editor._tag !== "Saving" && Opt.contains(editor.last, "Saved"))
+    )
 
   // Records whose saves each end when the test says so, by their score. A load answers at once with what is saved.
   const heldRecords = (held: Readonly<Record<number, Deferred.Deferred<void>>>) => {
@@ -837,8 +845,8 @@ describe("school", () => {
       ).pipe(Effect.provideService(Records, records))
       return { kept: kept.score, shown, waiting }
     }))
-    expect(waiting).toMatchObject(Opt.some({ status: "Saving", text: "87", typed: Opt.none(), save: Opt.none() }))
-    expect(shown).toMatchObject({ status: "Saved", text: "90" })
+    expect(waiting).toMatchObject(Opt.some({ text: "87", editor: { _tag: "Saving" } }))
+    expect(shown).toMatchObject({ text: "90", editor: { _tag: "Scored", last: Opt.some("Saved") } })
     expect(kept).toEqual(Opt.some(90))
   })
 
@@ -896,7 +904,7 @@ describe("school", () => {
           waiting = [...waiting, ...(next.commands ?? [])]
         }
         const typeInto = (student: StudentId, text: string) => {
-          if (Opt.isNone(Opt.flatMap(workOf(school.makeModel(state), student), (work) => work.typed))) return
+          if (!Opt.exists(workOf(school.makeModel(state), student), ({ editor }) => editor._tag !== "Saving")) return
           typed.add(student)
           send(inWork(student, { _tag: "ScoreTyped", value: text }))
         }
@@ -923,9 +931,9 @@ describe("school", () => {
         const worksOf = (course: CourseId) => {
           const model = school.makeModel(state)
           return studentIds.flatMap((student) =>
-            Opt.toArray(workOf(model, student)).map(({ status, text }) => ({
+            Opt.toArray(workOf(model, student)).map(({ editor, text }) => ({
               student,
-              status,
+              last: editor._tag === "Saving" ? Opt.none<Outcome>() : editor.last,
               text,
               held: Opt.match(heldOf(course, student), { onNone: () => "", onSome: String })
             }))
@@ -956,7 +964,9 @@ describe("school", () => {
           }
           const { route } = state.own
           if (route._tag !== "Course") continue
-          for (const { held, status, text } of worksOf(route.course)) if (status === "Saved") expect(text).toBe(held)
+          for (const { held, last, text } of worksOf(route.course)) {
+            if (Opt.contains(last, "Saved")) expect(text).toBe(held)
+          }
         }
         while (waiting.length + answers.length > 0) {
           makeAct(0, true)
@@ -964,8 +974,8 @@ describe("school", () => {
         }
         const { route } = state.own
         if (route._tag === "Course") {
-          for (const { held, status, student, text } of worksOf(route.course)) {
-            if (!typed.has(student) && status !== "Failed") expect(text).toBe(held)
+          for (const { held, last, student, text } of worksOf(route.course)) {
+            if (!typed.has(student) && !Opt.contains(last, "Failed")) expect(text).toBe(held)
           }
         }
         const { page } = school.makeModel(state)

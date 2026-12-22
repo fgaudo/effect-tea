@@ -35,7 +35,7 @@ each bridge's to promise (see [view](./view.md#rules)).
 - **A child was last told what its parent's state gives.** A child declared with `tell` is told its value as it
   starts, and after a step of its parent only a value that is another, by `Equal`, than the one its declaration last
   told it: a step that gives an equal value tells it nothing. What a step lists in `tell` is told apart. So
-  once a step is taken, each such child was last told by its declaration the value of its parent's state (see
+  once a message is applied, each such child was last told by its declaration the value of its parent's state (see
   [composition](./composition.md#when-a-child-is-there)).
 - **Subscriptions follow their keys.** A new state starts the subscription of each key it brings, and interrupts that
   of each key it takes away, by the rules of [subscriptions](./subscriptions.md#rules).

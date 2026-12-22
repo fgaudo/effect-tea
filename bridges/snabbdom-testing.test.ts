@@ -62,6 +62,8 @@ describe("messagesSentBy", () => {
       "a thunk of \"section\" draws a view whose root is \"ul.rows\". snabbdom draws the thunk's element, without the "
         + "tag, the id and the classes of the root: give the thunk \"ul.rows\", or the view a root of \"section\""
     )
+    const untitled: View<null, string> = (_, dispatch) => h("main", [thunk("ul", "rows", rows, [dispatch])])
+    expect(() => messagesSentBy(untitled, null)).toThrow("a thunk of \"ul\" draws a view whose root is \"ul.rows\"")
     const right: View<null, string> = (_, dispatch) => h("main", [thunk("ul.rows", "rows", rows, [dispatch])])
     expect(messagesSentBy(right, null)).toEqual(["Tapped"])
   })

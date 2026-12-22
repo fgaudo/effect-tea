@@ -31,9 +31,9 @@ the model holds: `on: { click: () => dispatch(model.more) }`.
   before the handler returns or after it is unspecified. The program runs on the stack of the handler, so a slow
   `update` holds it up (see [what is left to you](./guarantees.md#what-is-left-to-you)).
 - **What the program draws comes from its model.** Nothing else of the program is supported. What the screen shows of
-  the program comes from the model, which the view draws, or from the platform: a hover, the focus or an animation
-  that the platform keeps by itself. For the length of its own event, a text field shows what the user typed into it
-  (see [what an element gives](./what-an-element-gives.md)).
+  the program comes from the model, which the view draws, or from the platform: a hover, the focus, a scroll or an
+  animation that the platform keeps by itself. For the length of its own event, a text field shows what the user typed
+  into it (see [what an element gives](./what-an-element-gives.md)).
   - A part of the page outside the bridge's `root`, such as the page's title, comes from the model too. Plain code over
     the handle that `start` gives draws it, beside the bridge: it reads `app.model()` once, then again each time
     `app.subscribe` tells it of a new state (see [running](./running.md)).

@@ -1,10 +1,9 @@
 import * as Opt from "effect/Option"
 
-// What `rehearse` and `simulate` keep of their commands, as pure transitions of data
-// (`docs/records/shared-core.md`, step 5): those pending. A command is pending from the thunk that applied its message
-// until the thunk of a `run` takes it, and nothing else: its `run` runs it to its answer in the fiber that called it.
-// The stage runs each transition in one synchronous thunk, so that a check of the ledger and the act it guards are one
-// transition.
+// What `rehearse` and `simulate` keep of their commands, as pure transitions of data (`docs/records/shared-core.md`,
+// step 5): those pending. A command is pending from the thunk that applied its message until the thunk of a `run` takes
+// it, and nothing else: its `run` runs it to its answer, in a fiber of its own (`stage.ts`). The stage runs each
+// transition in one synchronous thunk, so that a check of the ledger and the act it guards are one transition.
 
 type List<A> = Readonly<{ head: A; tail: List<A> }> | undefined
 

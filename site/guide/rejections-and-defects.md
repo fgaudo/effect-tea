@@ -105,6 +105,7 @@ case "PhaseEnded":
 ```
 
 `runCommand` gives the bug to a service, as any command (see [commands](./commands.md)). The application's service
-reports it. The service of the tests dies with it (`Effect.die`), so a test in which the bug happens fails, as with
-`defect`. This does not hold where the branch knows no such state, as most do: a form keeps what the user typed,
-and the bug may mean that its state was wrong before the message came. There, `defect` stays.
+reports it. The service of the tests dies with it (`Effect.die`), so a test that runs the command fails, as with
+`defect`: a scenario of `drive` may end before the command starts. This does not hold where the branch knows no such
+state, as most do: a form keeps what the user typed, and the bug may mean that its state was wrong before the message
+came. There, `defect` stays.

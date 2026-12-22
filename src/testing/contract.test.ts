@@ -105,8 +105,8 @@ const sendFrom = <Model, Message>(app: App<Model, Message>, select: (model: Mode
   Effect.flatMap(until(app, select), (message) => Effect.sync(() => app.dispatch(message)))
 
 /**
- * Starts the program and races its run with `scenario`, given the handle, as the tests of the examples `list` and
- * `pages` do, and returns what `onApplied` and `onIgnored` heard.
+ * Starts the program and races its run with `scenario`, given the handle, and returns what `onApplied` and `onIgnored`
+ * heard. A defect that the run meets once the scenario has ended is dropped: no scenario given to it rests on one.
  */
 const recorded = Effect.fnUntraced(function*<A>(
   program: ReturnType<typeof draftProgram>,
@@ -567,8 +567,8 @@ describe("what the run dies of, and the tools fail on", () => {
     return defect instanceof ProgramDefect ? defect.where : undefined
   }
 
-  // `listen` is called in the subscription's fiber, as `runCommand` is in the command's: what it throws dies there,
-  // with the key it was given.
+  // `listen` is called in the subscription's fiber, as the run calls `runCommand` in the command's: what it throws dies
+  // there, with the key it was given.
   type Feed = Readonly<{ _tag: "Feed"; room: string }>
   const unheard = new Error("boom")
   const unlistened: Program<{ state: Row; model: number; message: "Seen"; key: Feed }> = {
@@ -2227,7 +2227,8 @@ describe("the run and each tool, interrupted by whoever runs it at any yield of 
       }
     ],
     ["drive", (seen) => ({ effect: drive(held(seen, true), () => scenario(seen)) })],
-    ["rehearse", (seen) => ({ effect: rehearse(held(seen, true), () => scenario(seen)) })],
+    // The command runs inside the scenario's call, and holds what it acquired there.
+    ["rehearse", (seen) => ({ effect: rehearse(held(seen, false), (rehearsal) => rehearsal.runAll) })],
     [
       "simulate",
       (seen) => {

@@ -451,8 +451,8 @@ describe("the end of a run", () => {
     expect(log.indexOf("subscription released")).toBeGreaterThan(log.indexOf("second listener told"))
   })
 
-  // Whoever runs the program stops it with `Fiber.interrupt` once a listener has seen what it waits for, as the
-  // examples `list` and `pages` race the run with a `Deferred` that a listener completes. Effect resumes what waits on
+  // Whoever runs the program stops it with `Fiber.interrupt` once a listener has seen what it waits for, as the test of
+  // the example `bounce` does with a `Deferred` that `onApplied` completes. Effect resumes what waits on
   // a `Deferred` on the stack of whoever completes it, and runs an interruption on the stack of whoever makes it: the
   // run's end begins inside the step, and, every fiber of the run waiting, ends there, its register read before the
   // rest of the step. The message is sent by plain code, as a handler of a view sends it.

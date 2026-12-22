@@ -3,9 +3,11 @@
 // work through one by its student, so snabbdom's `thunk` draws again only what changed.
 import { type Dispatch, forwardTo } from "@fgaudo/effect-tea"
 import type { View } from "@fgaudo/effect-tea/snabbdom"
+import * as Opt from "effect/Option"
 import { h, thunk, type VNode } from "snabbdom"
 import type * as Course from "./course.ts"
 import type { Link, LinkFollowed } from "./route.ts"
+import type { Outcome } from "./save.ts"
 import type { Entry, Message, Model, Page } from "./school.ts"
 import type * as Student from "./student.ts"
 import type * as Work from "./submission.ts"
@@ -40,27 +42,25 @@ const button = <M>(label: string, message: M, dispatch: Dispatch<M>): VNode =>
 const failed = <M>(retry: M, dispatch: Dispatch<M>): VNode =>
   h("div.failed", [h("p", "Could not load"), button("Retry", retry, dispatch)])
 
-const statusText: Record<Work.Status, ReadonlyArray<string>> = {
-  Idle: [],
-  Saving: ["Saving…"],
-  Saved: ["Saved"],
-  Failed: ["Could not save"]
-}
+const outcomeText: Record<Outcome, string> = { Saved: "Saved", Failed: "Could not save" }
+
+const statusOf = (editor: Work.Editor): ReadonlyArray<string> =>
+  editor._tag === "Saving" ? ["Saving…"] : Opt.toArray(editor.last).map((last) => outcomeText[last])
 
 const workView: View<Work.Model, Work.Message> = (model, dispatch) => {
-  const { save, typed } = model
+  const { editor } = model
   return h("li", [
     linkView(model.student, dispatch),
     h("input", {
-      props: { value: model.text, readOnly: typed._tag === "None", inputMode: "numeric", ariaLabel: "Score" },
-      on: typed._tag === "Some"
-        ? { input: (event: Event) => dispatch({ ...typed.value, value: (event.target as HTMLInputElement).value }) }
-        : {}
+      props: { value: model.text, readOnly: editor._tag === "Saving", inputMode: "numeric", ariaLabel: "Score" },
+      on: editor._tag === "Saving"
+        ? {}
+        : { input: (event: Event) => dispatch({ ...editor.typed, value: (event.target as HTMLInputElement).value }) }
     }),
-    save._tag === "Some"
-      ? button("Save", save.value, dispatch)
+    editor._tag === "Scored"
+      ? button("Save", editor.save, dispatch)
       : h("button", { props: { type: "button", disabled: true } }, "Save"),
-    ...statusText[model.status].map((text) => h("span.status", text))
+    ...statusOf(editor).map((text) => h("span.status", text))
   ])
 }
 

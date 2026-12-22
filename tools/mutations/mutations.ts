@@ -1823,10 +1823,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "a defect of update in a dispatch is recorded in update, never thrown to the caller, leaves the state as it was, and no update follows"
-      ],
-      [
-        "src/run.test.ts",
-        "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
       ]
     ]
   },
@@ -2193,8 +2189,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a model is made again for the state it was made for",
     guarantees: ["A model is made only when it is read"],
     file: "src/run.ts",
-    from: "last ??= modelOf(engine.current())",
-    to: "last = modelOf(engine.current())",
+    from: "const read = last ?? modelOf(engine.current())\n    if (last === undefined) {",
+    to: "const read = modelOf(engine.current())\n    if (last !== read) {",
     killedBy: [
       ["src/run.test.ts", "a model is made only when read, once for each state"],
       ["src/run.test.ts", "a second read of the same state throws the same defect, recorded once"]
@@ -2215,8 +2211,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a model's defect is not recorded where the model is read",
     guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
     file: "src/run.ts",
-    from: "const defect = Engine.recordThrown(deaths, \"render\", thrown)",
-    to: "const defect = thrown",
+    from: "        Engine.recordThrown(deaths, \"render\", read.defect, undefined, isThrown)\n",
+    to: "",
     killedBy: [
       [
         "src/run.test.ts",
@@ -2225,11 +2221,26 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "a model's defect is recorded before the read has kept it",
+    guarantees: ["A model is made only when it is read"],
+    file: "src/run.ts",
+    from: "      last = read\n      if (!read.made) {\n        thrownToReaders.add(read.defect)\n"
+      + "        Engine.recordThrown(deaths, \"render\", read.defect, undefined, isThrown)\n      }\n",
+    to: "      if (!read.made) {\n        thrownToReaders.add(read.defect)\n"
+      + "        Engine.recordThrown(deaths, \"render\", read.defect, undefined, isThrown)\n      }\n      last = read\n",
+    killedBy: [
+      [
+        "src/run.test.ts",
+        "a model that throws is made once, and is one defect, though whoever runs the program reads it as that defect ends the run"
+      ]
+    ]
+  },
+  {
     name: "a model's defect is recorded in another site than render",
     guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
     file: "src/run.ts",
-    from: "const defect = Engine.recordThrown(deaths, \"render\", thrown)",
-    to: "const defect = Engine.recordThrown(deaths, \"update\", thrown)",
+    from: "programDefect({ where: \"render\", cause: thrown })",
+    to: "programDefect({ where: \"update\", cause: thrown })",
     killedBy: [
       [
         "src/run.test.ts",
@@ -3393,6 +3404,43 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the snabbdom bridge forgets the handlers of an element that a draw removes during an event",
+    file: "bridges/snabbdom.ts",
+    from: "if (!before.has(element)) before.set(element, was)",
+    to: "if (vnode !== undefined && !before.has(element)) before.set(element, was)",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "takes no handler from an element that it removes: a click that deletes a row is heard by the row too"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge runs, for an event under way, the handler that a draw put in the place of another",
+    file: "bridges/snabbdom.ts",
+    from: "    const events = underWay()\n",
+    to: "    const added = (type: string) => had?.[type] === undefined || has?.[type] === undefined\n"
+      + "    const events = Object.keys({ ...had, ...has }).some(added) ? underWay() : []\n",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "changes no handler for the event under way: a click that a button and its row choose by does not undo itself"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge takes change alone for an event that reports",
+    file: "bridges/snabbdom.ts",
+    from: "type === \"input\" || type === \"change\"",
+    to: "type === \"change\"",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "leaves a checkbox that reports with input alone as its click toggled it, in a row that hears the click"
+      ]
+    ]
+  },
+  {
     name: "the snabbdom bridge gives the target of an event under way its prop back, before the target has reported",
     file: "bridges/snabbdom.ts",
     from: "held.includes(element) || (radio",
@@ -3684,6 +3732,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "  const first = { current: props }\n",
     killedBy: [
       ["bridges/react.test.ts", "shown again by Activity, starts the run with the fork of its first render"]
+    ]
+  },
+  {
+    name: "messagesSentBy takes a thunk of the tag of its view's root for one of its selector",
+    file: "bridges/snabbdom-testing.ts",
+    from: "if (inner.sel !== node.sel) {",
+    to: "if (inner.sel?.split(/[.#]/)[0] !== node.sel?.split(/[.#]/)[0]) {",
+    killedBy: [
+      [
+        "bridges/snabbdom-testing.test.ts",
+        "throws for a thunk whose selector is not the one of its view's root, with what to write instead"
+      ]
     ]
   },
   {

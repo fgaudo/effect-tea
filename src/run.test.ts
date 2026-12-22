@@ -285,6 +285,28 @@ describe("a model's defect", () => {
     expect(reads.map((read) => read === defectsOf(exit)[0])).toEqual([true, true])
   })
 
+  // The read outside a step records the defect, which wakes the run: its end, and what whoever runs it does with the
+  // cause, are on the stack of that read, which has kept what it made.
+  test("a model that throws is made once, and is one defect, though whoever runs the program reads it as that defect ends the run", async () => {
+    let made = 0
+    const { app, run } = start({
+      ...throwing,
+      makeModel: (state: Count) => {
+        if (state.count === 1) made += 1
+        return throwing.makeModel(state)
+      }
+    })
+    const reads: Array<unknown> = []
+    const fiber = Effect.runFork(
+      run.pipe(Effect.onError(() => Effect.sync(() => void reads.push(thrownBy(() => app.model())))))
+    )
+    app.dispatch("Increment")
+    reads.push(thrownBy(() => app.model()))
+    const [defect, ...others] = defectsOf(await ended(fiber))
+    expect(others).toEqual([])
+    expect({ made, reads: reads.map((read) => read === defect) }).toEqual({ made: 1, reads: [true, true] })
+  })
+
   test("a listener that reads a model that throws, and throws it, is one defect, in render", async () => {
     const { app, run } = start(throwing)
     app.subscribe(() => void app.model())
@@ -3001,9 +3023,9 @@ describe("what a run that goes on keeps", () => {
 
   // Each round sends its own messages, each a new object: `Tick` replaces the state, `Save` runs a command that
   // answers `Saved`, `Show` and `Hide` bring a key and take it away, `Listen` starts a subscription that ends with
-  // `Ended`, and `Add` and `Remove` bring a row by id and take it away.
+  // `Ended`, `Add` and `Remove` bring a row by id and a page alone and take them away, and `Refuse` is rejected.
   type Own = Readonly<{
-    _tag: "Tick" | "Save" | "Saved" | "Show" | "Hide" | "Listen" | "Ended" | "Add" | "Remove"
+    _tag: "Tick" | "Save" | "Saved" | "Show" | "Hide" | "Listen" | "Ended" | "Add" | "Remove" | "Refuse"
     round: number
   }>
 
@@ -3027,6 +3049,8 @@ describe("what a run that goes on keeps", () => {
     "message",
     "state",
     "applied",
+    "refused",
+    "ignored",
     "model",
     "listener",
     "command",
@@ -3039,7 +3063,10 @@ describe("what a run that goes on keeps", () => {
     "endingAcquired",
     "childState",
     "childModel",
-    "childDispatch"
+    "childDispatch",
+    "pageState",
+    "pageModel",
+    "pageDispatch"
   ] as const
 
   type Part = typeof parts[number]
@@ -3068,7 +3095,10 @@ describe("what a run that goes on keeps", () => {
       () => Effect.sync(() => signal("released"))
     )
     const { withChildren } = program<{ state: Rounds; message: Own; command: Save; key: Listened }>()
-    const rounds = withChildren({ Rows: childById(row, { ids: (state) => state.rows }) }).make({
+    const rounds = withChildren({
+      Rows: childById(row, { ids: (state) => state.rows }),
+      Page: childWhen(row, { there: (state) => state.rows.length > 0 })
+    }).make({
       init: { state: { round: -1, payload: {}, showing: false, listening: false, rows: [] } },
       update: ({ _tag, round }) => (state) => {
         switch (_tag) {
@@ -3090,6 +3120,8 @@ describe("what a run that goes on keeps", () => {
             return { state: { ...state, rows: [round] } }
           case "Remove":
             return { state: { ...state, rows: [] } }
+          case "Refuse":
+            return reject
         }
       },
       runCommand: (command) =>
@@ -3128,7 +3160,8 @@ describe("what a run that goes on keeps", () => {
       },
       makeModel: (state, children) => ({
         round: state.round,
-        rows: state.rows.map((id) => children.Rows(id))
+        rows: state.rows.map((id) => children.Rows(id)),
+        page: children.Page()
       })
     })
     const { app, run } = start(rounds, {
@@ -3140,7 +3173,13 @@ describe("what a run that goes on keeps", () => {
         // after a message of the row's own.
         const [entry] = HashMap.values(applied.after.children.Rows)
         if (applied.message._tag === "Rows" && entry !== undefined) hold("childState", entry.state)
+        const { Page } = applied.after.children
+        if (applied.message._tag === "Page" && Opt.isSome(Page)) hold("pageState", Page.value.state)
         signal(applied.message._tag)
+      },
+      onIgnored: (ignored) => {
+        hold("ignored", ignored)
+        hold("refused", ignored.message)
       }
     })
     const fiber = Effect.runFork(run)
@@ -3163,7 +3202,13 @@ describe("what a run that goes on keeps", () => {
       dispatch({ _tag: "Bump" })
       const [model] = app.model().rows
       if (model !== undefined) hold("childModel", model)
+      const toPage = forwardTo(app.dispatch, "Page")
+      hold("pageDispatch", toPage)
+      toPage({ _tag: "Bump" })
+      const { page } = app.model()
+      if (Opt.isSome(page)) hold("pageModel", page.value)
       app.dispatch({ _tag: "Remove", round })
+      app.dispatch({ _tag: "Refuse", round })
     })
     return { fiber, playRound }
   }
@@ -3242,9 +3287,15 @@ describe("what a run that goes on keeps", () => {
 
   type Untouched = Readonly<{ _tag: "Untouched"; doc: Doc }>
 
+  type Typed = Readonly<{ _tag: "Typed" }>
+
   /** Types three hundred times, reading the model after those `reads` accepts; what of each kind is left, by its number. */
   const leftOfTyping = async (reads: (typed: number) => boolean, from: "flags" | "another first step" = "flags") => {
-    const held: Readonly<Record<"state" | "command" | "key" | "model", Array<WeakRef<object>>>> = {
+    const held: Readonly<
+      Record<"message" | "applied" | "state" | "command" | "key" | "model", Array<WeakRef<object>>>
+    > = {
+      message: [],
+      applied: [],
       state: [],
       command: [],
       key: [],
@@ -3260,7 +3311,7 @@ describe("what a run that goes on keeps", () => {
     const editor: Program<{
       state: Doc
       model: Readonly<{ shown: string }>
-      message: "Typed"
+      message: Typed
       command: Backup
       flags: string
       key: Untouched
@@ -3285,13 +3336,18 @@ describe("what a run that goes on keeps", () => {
         return model
       }
     }
+    const onApplied = (applied: Applied<Doc, Typed, Backup>): undefined => {
+      held.applied.push(new WeakRef(applied))
+    }
     const { app, run } = from === "flags"
-      ? start(editor, { flags: "a document" })
-      : start({ ...editor, init: opened("a document") })
+      ? start(editor, { flags: "a document", onApplied })
+      : start({ ...editor, init: opened("a document") }, { onApplied })
     const fiber = Effect.runFork(run)
     // In a function of its own, whose frame is gone when collecting.
     const type = (typed: number) => {
-      app.dispatch("Typed")
+      const message: Typed = { _tag: "Typed" }
+      held.message.push(new WeakRef(message))
+      app.dispatch(message)
       if (reads(typed)) app.model()
     }
     for (let typed = 1; typed <= 300; typed++) {
@@ -3304,7 +3360,14 @@ describe("what a run that goes on keeps", () => {
     }
     const left = (part: keyof typeof held) =>
       held[part].flatMap((ref, index) => ref.deref() === undefined ? [] : [index])
-    const found = { state: left("state"), command: left("command"), key: left("key"), model: left("model") }
+    const found = {
+      message: left("message"),
+      applied: left("applied"),
+      state: left("state"),
+      command: left("command"),
+      key: left("key"),
+      model: left("model")
+    }
     expect(fiber.pollUnsafe()).toBeUndefined()
     expect(wheres(await interrupted(fiber))).toEqual([])
     return found
@@ -3318,6 +3381,13 @@ describe("what a run that goes on keeps", () => {
   test("the first step that a program starts elsewhere from is let go of as well", async () => {
     const { command, key, state } = await leftOfTyping(() => false, "another first step")
     expect({ first: state.includes(0), command, key }).toEqual({ first: false, command: [], key: [] })
+  })
+
+  // The two ends alone: a collector that scans the stack conservatively may find any one of those between.
+  test("the first message sent and the last, and what onApplied heard of each, are let go of", async () => {
+    const { applied, message } = await leftOfTyping(() => false)
+    const ends = (left: ReadonlyArray<number>) => left.filter((index) => index === 0 || index === 299)
+    expect({ message: ends(message), applied: ends(applied) }).toEqual({ message: [], applied: [] })
   })
 
   // As where a renderer stops, and the run goes on: `Draw` unmounted, under a program that outlives the component.

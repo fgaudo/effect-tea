@@ -7,8 +7,8 @@
 //   vnode drawn before, and `checked` likewise, so after each draw every element drawn with either is given the vnode's
 //   where the element itself differs from it: what the user typed and the state rejected is taken back.
 // - When it draws: in a microtask after each notice, as React renders a store. The HTML Standard runs the microtasks
-//   after each task and after each listener the browser calls, so no handler of an event the browser dispatches runs on
-//   a view older than the state: a key is typed over what the program put there. The notices of one task, or of one
+//   after each task and after each listener the browser calls, so no event that a browser dispatches begins on a view
+//   older than the state: a key is typed over what the program put there. The notices of one task, or of one
 //   listener the browser calls, are drawn once. A listener called while a patch runs (a browser calls `blur` as a patch
 //   removes the focused element, and the DOM calls `blur` and `focus` as an `insert` hook focuses one) is drawn after
 //   that patch, since no microtask runs while the patch is on the stack.
@@ -191,13 +191,13 @@ const hearing = (): Readonly<{ module: Module; held: () => ReadonlyArray<Element
  * - After each draw, an element drawn with a `value` or a `checked` in `props` is given it back where the element
  *   differs from it: what the user typed and the program rejected is taken back. The element is not replaced, and
  *   keeps its focus. Where it keeps its value, it keeps its caret and its selection too.
- * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an
- *   event that an element of the view has heard. Such a draw changes no handler of that event: each element that
- *   still hears it runs the handlers that it had as the event began. And it gives the target of the event nothing
- *   back, where the target has a handler of `input` or of `change`, until one of them has run: a checkbox that a
- *   click toggled, in a row that hears the click, still holds what was clicked when its `change` reports it. Where
- *   the target is a radio, it leaves every radio. A target that neither event then reaches is given its prop back by
- *   the first draw after the event.
+ * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an event
+ *   that an element of the view has heard. Such a draw changes no handler of that event: each element that still hears
+ *   it runs the handlers that it had as the event began. And it gives the target of the event nothing back, where the
+ *   target has a handler of `input` or of `change`, until one of them has run: a checkbox that a click toggled, in a
+ *   row that hears the click, still holds what was clicked when its `change` reports it. Where the target is a radio,
+ *   it leaves the others of its group too. A target that neither event then reaches is given its prop back by the first
+ *   draw after the event.
  * - snabbdom never removes a prop. So a view gives a prop it changes in every state: `disabled: false` too.
  * - It draws a node's `class`, `props`, `attrs`, `dataset`, `style` and `on`, with snabbdom's modules of each. Unlike
  *   a prop, a class, an attribute or a data entry that a later vnode leaves out is removed.

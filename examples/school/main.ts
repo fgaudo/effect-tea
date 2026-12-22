@@ -60,6 +60,6 @@ Effect.runFork(
     // Once the program has died, the history is the browser's alone.
     Effect.ensuring(Effect.sync(unbind)),
     // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
   )
 )

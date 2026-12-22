@@ -275,7 +275,7 @@ export const Host = <
   // waits on the boundary, and is lost with a boundary that another effect of the commit removes. The cleanup, which
   // React runs as it hides `Host`, takes the death back, and the effect asks again as React shows `Host`. A death
   // thrown is not taken back: where React hides the boundary's error page, a `Host` that no longer threw would be
-  // shown, and throw again.
+  // shown, and throw again. An open problem: that render reaches no boundary while a transition waits (`ROADMAP.md`).
   useLayoutEffect(() => {
     if (died === undefined || died.told) return
     setDue(died)
