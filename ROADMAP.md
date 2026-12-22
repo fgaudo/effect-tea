@@ -359,19 +359,17 @@ owner does it.
   whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React
   19.3.0 alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its
   input"). The test passes again, with `keeps` true, once React keeps the select.
-- **A report to WebKit of a select that sends no `change`, and whether the bridge to snabbdom works around it.** With
-  plain DOM code and the keys, WebKit sends neither `input` nor `change` for a choice that it reported last, though a
-  script has changed the value since, where the HTML Standard sends them each time the user picks an option ("The select
-  element"). Seen in Playwright's WebKit 27.2 on Linux, not in Safari. No open report was found, by some twenty searches
-  of the titles: bug 12701, of 2007 and fixed, has the same symptom, and bug 23721 is near. The draft is the local file
-  `scratch/webkit-select-issue.md`, which git ignores. A prototype of the bridge sends the `change` itself as a key is
-  released, where the select shows neither the value drawn last nor the one reported last
-  (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch `worktree-agent-ac1dc767d0ef6613a`). It passes
-  the reviewer's five cases in the three browsers, run again here, and the reviewer says it passes every test of `bun
-  run test:browsers` but the one that holds the limit. It costs a mechanism for the bug of one browser, events whose
-  `isTrusted` is false, and a wrong value shown while a key is held; nothing is tried for React, whose bridge does not
-  reach the element. It rests on what WebKit sends as a key is released: a premise, so the owner's (`docs/premises.md`,
-  "Reviews and fixes").
+- **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
+  `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
+  and then taken back, and made again is lost (step 164 has the facts, and `docs/rejected.md` the report that was not
+  sent). A prototype of the bridge sends the `change` itself as a key is released, where the select shows neither the
+  value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch
+  `worktree-agent-ac1dc767d0ef6613a`). It passes the reviewer's five cases in the three browsers, run again on 22
+  December 2026, and the reviewer says it passes every test of `bun run test:browsers` but the one that holds the limit.
+  It costs a mechanism for the bug of one browser, events whose `isTrusted` is false, and a wrong value shown while a
+  key is held; nothing is tried for React, whose bridge does not reach the element. It rests on what WebKit sends as a
+  key is released: a premise, so the owner's (`docs/premises.md`, "Reviews and fixes"). Until it is decided, the guide
+  names the limit.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.

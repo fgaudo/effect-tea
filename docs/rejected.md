@@ -1001,6 +1001,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   their renderers do: a view of snabbdom returns its whole tree as data, and React alone calls a component. A test
   draws `view(model, record)` with its renderer's testing library instead. _Reopen if_ React gives a stable way to
   read the props of the components it has rendered, or keeps a renderer of tests of its own.
+- **A report to WebKit of a select that sends no `change`.** Drafted on 22 December 2026, and not sent, by the owner:
+  the tracker asks for more than the bug is worth to the library, which was seen in Playwright's build of WebKit alone
+  (27.2, on Linux) and in no Safari. With plain DOM code and the keys, WebKit sends neither `input` nor `change` for a
+  choice that it reported last, though a script has changed the value since, where the HTML Standard sends them each
+  time the user picks an option ("The select element"); Chromium and Firefox send them. No open report was found, by
+  some twenty searches of the titles: bug 12701, of 2007 and fixed, has the same symptom. The draft and its test case
+  are local files that git ignores, `scratch/webkit-select-issue.md` and `scratch/webkit-select-testcase.html`. _Reopen
+  if_ the bug is seen in Safari, or a user of the library meets it.
 
 ## The checks
 
