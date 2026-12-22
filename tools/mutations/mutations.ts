@@ -890,7 +890,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "what a handler lists in tell reaches a child before what its declaration gives",
     guarantees: ["A child was last told what its parent's state gives"],
     file: "src/compose.ts",
-    from: "        declared[1](place)\n",
+    from: "        declaring(gathered, gathered.telling, place.name)(place)\n",
     to: "",
     killedBy: [
       [
@@ -900,6 +900,57 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/compose.test.ts",
         "what a step lists in tell reaches a child only once its declaration has told it the value of the own state"
+      ]
+    ]
+  },
+  {
+    name: "a step outside a sync reads the declarations of the children it tells",
+    file: "src/compose.ts",
+    from: "      if (gathered.telling !== undefined && childOf(place.name).tell !== undefined) {\n"
+      + "        declaring(gathered, gathered.telling, place.name)(place)\n",
+    to: "      if (childOf(place.name).tell !== undefined) {\n"
+      + "        declaring(gathered, gathered.telling ?? new Map(), place.name)(place)\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a tell of a step reads no declaration outside a sync, and once for each own state in one, however many handlers list one"
+      ]
+    ]
+  },
+  {
+    name: "what a sync tells with outlives it in the call",
+    file: "src/compose.ts",
+    from: "    gathered.telling = enclosing\n",
+    to: "",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a tell of a step reads no declaration outside a sync, and once for each own state in one, however many handlers list one"
+      ]
+    ]
+  },
+  {
+    name: "each step taken in a sync makes anew what tells the children of a name",
+    file: "src/compose.ts",
+    from: "    if (made !== undefined) return made\n",
+    to: "",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a tell of a step reads no declaration outside a sync, and once for each own state in one, however many handlers list one"
+      ]
+    ]
+  },
+  {
+    name: "what a handler lists in tell comes first for a child of a name still to come",
+    guarantees: ["A child was last told what its parent's state gives"],
+    file: "src/compose.ts",
+    from: "if (gathered.telling !== undefined && childOf(place.name).tell !== undefined) {",
+    to: "if (gathered.telling?.has(place.name) && childOf(place.name).tell !== undefined) {",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "what a handler lists in tell for children of names still to come comes after what each one's declaration gives"
       ]
     ]
   },
@@ -920,28 +971,21 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "what a step lists in tell is told before what its declaration gives",
     file: "src/compose.ts",
     from: "    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started)\n"
-      + "    // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration\n"
-      + "    // gives it comes first there too. Made once for the items of one name in a row: made for each, a step that tells a\n"
-      + "    // thousand children cost twice as much.\n"
-      + "    let declared: readonly [string, (place: Place) => void] | undefined\n"
       + "    for (const [place, instance, message] of bound) {\n"
-      + "      if (childOf(place.name).tell !== undefined) {\n"
-      + "        if (declared?.[0] !== place.name) declared = [place.name, declaring(gathered, place.name)]\n"
-      + "        declared[1](place)\n"
+      + "      // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration\n"
+      + "      // gives it comes first there too.\n"
+      + "      if (gathered.telling !== undefined && childOf(place.name).tell !== undefined) {\n"
+      + "        declaring(gathered, gathered.telling, place.name)(place)\n"
       + "      }\n"
       + "      const entry = entryAt(gathered.children, place)\n"
       + "      if (Opt.isNone(entry) || entry.value.instance !== instance) continue\n"
       + "      tellAt(gathered, place, entry.value, message)\n"
       + "    }\n",
-    to:
-      "    // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration\n"
-      + "    // gives it comes first there too. Made once for the items of one name in a row: made for each, a step that tells a\n"
-      + "    // thousand children cost twice as much.\n"
-      + "    let declared: readonly [string, (place: Place) => void] | undefined\n"
-      + "    for (const [place, instance, message] of bound) {\n"
-      + "      if (childOf(place.name).tell !== undefined) {\n"
-      + "        if (declared?.[0] !== place.name) declared = [place.name, declaring(gathered, place.name)]\n"
-      + "        declared[1](place)\n"
+    to: "    for (const [place, instance, message] of bound) {\n"
+      + "      // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration\n"
+      + "      // gives it comes first there too.\n"
+      + "      if (gathered.telling !== undefined && childOf(place.name).tell !== undefined) {\n"
+      + "        declaring(gathered, gathered.telling, place.name)(place)\n"
       + "      }\n"
       + "      const entry = entryAt(gathered.children, place)\n"
       + "      if (Opt.isNone(entry) || entry.value.instance !== instance) continue\n"

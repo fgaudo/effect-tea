@@ -1732,6 +1732,78 @@ describe("what a declaration tells its children", () => {
     expect(cost("OtherAdded")).toEqual({ ...touched, others: 1 })
   })
 
+  test("a tell of a step reads no declaration outside a sync, and once for each own state in one, however many handlers list one", () => {
+    type Many = Readonly<{ condition: string; ids: ReadonlyArray<number> }>
+    const Many = program<{ state: Many; message: "Poked" | "TouchedAndPoked" | "Changed" }>()
+    // Each child, told "b", bounces, and its handler pokes the one child of a name whose turn comes last.
+    const cost = (children: number, message: "Poked" | "TouchedAndPoked" | "Changed") => {
+      let calls = 0
+      const app = Many.withChildren({
+        Kid: childById(hearing, {
+          ids: (state) => state.ids,
+          tell: (state) => ({ _tag: "Cond", value: state.condition })
+        }),
+        Last: child(hearing, {
+          tell: () => {
+            calls += 1
+            return { _tag: "Cond", value: "same" }
+          }
+        })
+      }).make({
+        init: { state: { condition: "a", ids: Arr.range(1, children) } },
+        update: (message) => (state) =>
+          message === "Changed"
+            ? { state: { ...state, condition: "b" } }
+            : {
+              state: message === "Poked" ? state : { ...state },
+              tell: [{ _tag: "Last", message: { _tag: "Poke" } }]
+            },
+        onEvent: {
+          Kid: () => (state) => ({ state, tell: [{ _tag: "Last", message: { _tag: "Poke" } }] }),
+          Last: () => (state) => ({ state })
+        },
+        makeModel: () => null
+      })
+      calls = 0
+      accepted(app.update(message)(app.init.state))
+      return calls
+    }
+    expect(cost(3, "Poked")).toBe(0)
+    // The two that compare the values of the own state before the step and after it.
+    expect(cost(3, "TouchedAndPoked")).toBe(2)
+    expect(cost(30, "Changed")).toBe(cost(3, "Changed"))
+  })
+
+  test("what a handler lists in tell for children of names still to come comes after what each one's declaration gives", () => {
+    type Three = Readonly<{ condition: string }>
+    const Three = program<{ state: Three; message: "Set" }>()
+    const told = (name: string) => ({
+      tell: (state: Three) => ({ _tag: "Cond", value: name + state.condition }) as const
+    })
+    const app = Three.withChildren({
+      First: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) }),
+      Second: child(hearing, told("second ")),
+      Third: child(hearing, told("third "))
+    }).make({
+      init: { state: { condition: "a" } },
+      update: () => () => ({ state: { condition: "b" } }),
+      onEvent: {
+        First: () => (state) => ({
+          state,
+          tell: [{ _tag: "Second", message: { _tag: "Poke" } }, { _tag: "Third", message: { _tag: "Poke" } }]
+        }),
+        Second: () => (state) => ({ state }),
+        Third: () => (state) => ({ state })
+      },
+      makeModel: (_, children) => [children.Second().heard, children.Third().heard]
+    })
+    const { state } = accepted(app.update("Set")(app.init.state))
+    expect(app.makeModel(state)).toEqual([
+      ["second a", "second b", "poke"],
+      ["third a", "third b", "poke"]
+    ])
+  })
+
   test("a handler that raises an event of the parent's own as the program starts is a CompositionDefect naming the child", () => {
     const Raising = program<{ state: Own; event: "Up"; flags: string }>()
     const raising = (state: Own) =>

@@ -59,8 +59,10 @@ for itself, and how a check is built, in the engine and in the testing tools.
     started no child, is skipped for two calls of `tell`: a child that an enclosing step of the call has not reached yet
     is told at its turn, or just before the first thing that a handler's step lists for it (`declaring`, in `ownStep`),
     and one that it has reached was told by the step whose change it followed. So what a step lists reaches a child
-    only once its declaration has told it the value of the own state. A handler that raises an event of the parent's own
-    in a start, `init` or `stateOf`, where no step takes events, is a `CompositionDefect`.
+    only once its declaration has told it the value of the own state. Only while a `sync` is under way is a child still
+    to be told: `telling` is there then alone, and a step outside one reads no declaration for what it lists. A handler
+    that raises an event of the parent's own in a start, `init` or `stateOf`, where no step takes events, is a
+    `CompositionDefect`.
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
     when a child has events, `external` exactly when it names external messages, a `tell`, of a step or of a
     declaration, only with what the child's `external` takes, own subscriptions and commands that send only the

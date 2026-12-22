@@ -489,7 +489,12 @@ type Gathered = {
   readonly first: Opt.Option<unknown>
   readonly began: number
   readonly told: Map<number, unknown>
+  // There while a `sync` is under way, the only time when a child may not have been told what the own state gives: what
+  // tells the children of each name, made once for all the steps taken in it.
+  telling: DeclaredTells | undefined
 }
+
+type DeclaredTells = Map<string, (place: Place) => void>
 
 type UntypedStep = Step<unknown, unknown, unknown, unknown>
 
@@ -606,7 +611,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       events: [],
       first: Opt.some(whole.own),
       began: whole.starts,
-      told: new Map()
+      told: new Map(),
+      telling: undefined
     }
   }
   // What a start gathers: no child is there yet, and no child was told anything.
@@ -618,7 +624,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     events: [],
     first: Opt.none(),
     began: 0,
-    told: new Map()
+    told: new Map(),
+    telling: undefined
   })
   // The very same state where nothing of it was replaced, so that it makes no new model.
   const close = (gathered: Gathered, before: unknown): Step<unknown, unknown, unknown> => {
@@ -757,14 +764,11 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       return [place, entry.value.instance, message] as const
     })
     if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started)
-    // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration
-    // gives it comes first there too. Made once for the items of one name in a row: made for each, a step that tells a
-    // thousand children cost twice as much.
-    let declared: readonly [string, (place: Place) => void] | undefined
     for (const [place, instance, message] of bound) {
-      if (childOf(place.name).tell !== undefined) {
-        if (declared?.[0] !== place.name) declared = [place.name, declaring(gathered, place.name)]
-        declared[1](place)
+      // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration
+      // gives it comes first there too.
+      if (gathered.telling !== undefined && childOf(place.name).tell !== undefined) {
+        declaring(gathered, gathered.telling, place.name)(place)
       }
       const entry = entryAt(gathered.children, place)
       if (Opt.isNone(entry) || entry.value.instance !== instance) continue
@@ -792,6 +796,9 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // or just before the first thing that a step lists for it (`ownStep`).
   const tellers = Arr.filter(names, (name) => childOf(name).tell !== undefined)
   const sync = (gathered: Gathered, before: Opt.Option<unknown>, started: ReadonlySet<string>) => {
+    const enclosing = gathered.telling
+    const telling: DeclaredTells = enclosing ?? new Map()
+    gathered.telling = telling
     for (const name of tellers) {
       const child = childOf(name)
       const tell = child.tell as (own: unknown) => unknown
@@ -802,20 +809,24 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
           (child.listed as (own: unknown) => Iterable<unknown>)(gathered.own),
           (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
         )
-      const declare = declaring(gathered, name)
+      const declare = declaring(gathered, telling, name)
       for (const id of ids) declare({ name, id })
     }
+    gathered.telling = enclosing
   }
   // Tells a child of `name` what its declared `tell` gives, where it is another than the last it was told, or where it
-  // was told nothing yet. One is made for the children of one name that are told together.
-  const declaring = (gathered: Gathered, name: string): (place: Place) => void => {
+  // was told nothing yet. One is made for each name in a `sync` and the steps taken in it: a thousand handlers that each
+  // tell one child read its `tell` once for each own state, not once each.
+  const declaring = (gathered: Gathered, telling: DeclaredTells, name: string): (place: Place) => void => {
+    const made = telling.get(name)
+    if (made !== undefined) return made
     const tell = childOf(name).tell as (own: unknown) => unknown
     const held = Opt.isSome(gathered.first) ? Opt.some(tell(gathered.first.value)) : Opt.none()
     // The last pair compared: the children of one name are most often told one value after one other.
     let compared: readonly [unknown, unknown, boolean] | undefined
     // The value of the own state as it is: read again only once a child's answer made the parent take a step.
     let read: readonly [unknown, unknown] | undefined
-    return (place) => {
+    const declare = (place: Place) => {
       const entry = entryAt(gathered.children, place)
       if (Opt.isNone(entry)) return
       const { instance } = entry.value
@@ -835,6 +846,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       gathered.told.set(instance, message)
       tellAt(gathered, place, entry.value, message)
     }
+    telling.set(name, declare)
+    return declare
   }
   const update = (message: unknown) => (state: unknown) => {
     const place = placeOf(message)
@@ -1527,8 +1540,8 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   dropped or started again, through what its parent did with an event, is told nothing, and it is no defect.
    * - What the `tell` of a declaration gives is told before what the step lists, in the order of the names in
    *   `withChildren`, then of the ids, each child to its end, from the parent's state as it is at the child's turn. A
-   *   child that a handler's step tells before its turn has its turn then. A child that an answer to it dropped or
-   *   started again is told nothing of what the step lists.
+   *   child that an answer to it dropped or started again is told nothing of what the step lists. A child that a
+   *   handler's step tells before its turn is first told what its declaration gives.
    * - `init` is a step of the parent's own: the library starts the children that its state lists.
    * - Its own pieces are there as those of a program without children are: `update` where `program` names its own
    *   `message`, and so on. What its children bring names none of them.

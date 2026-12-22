@@ -41,7 +41,7 @@ None.
 
 None. The readings over steps 140 to 142 are done, in the commit "The readings of the promises and the premises over
 steps 140 to 142": the next readings start from it, steps 143 to 147 included, and are due before the first release
-after 0.12.1 that breaks a promise. 0.12.1 breaks none, and is prepared and tagged ("For the owner").
+after 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
 ## For the owner
 
@@ -49,8 +49,6 @@ What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.
 owner does it.
 
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
-- **0.12.1** is tagged `v0.12.1`, on the commit `release 0.12.1` of 20 December 2026, and waits for the owner to push
-  the commits and the tag, and to publish the package. The tag deploys the site.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.
