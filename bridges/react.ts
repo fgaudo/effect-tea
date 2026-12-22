@@ -30,7 +30,15 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import type * as Scope from "effect/Scope"
-import { createElement, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import {
+  createElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from "react"
 
 /**
  * A view of a program, drawn by this renderer: a function of its model, which sends its messages through `dispatch`.
@@ -113,7 +121,8 @@ export type HostProps<State, Model, Message, Command, CommandServices, Subscript
   & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? { readonly fork?: Fork<never> }
     : { readonly fork: Fork<Exclude<CommandServices | SubscriptionServices, Scope.Scope>> })
 
-type Died = { readonly error: unknown }
+// What a run died of, and whether it was told, thrown to a boundary or reported: a death is told once.
+type Died = { readonly error: unknown; told: boolean }
 
 // The globals the bridge reads, each by name: it is typechecked without the browser's (`bridges/tsconfig.react.json`),
 // so that a new one does not compile until it is weighed. Each but `queueMicrotask` may be missing where it runs.
@@ -178,10 +187,11 @@ const report = (error: unknown): void => {
  * - On a server, it draws the first model, and nothing of `init` starts. `hydrateRoot` keeps the elements the server
  *   drew, where `init` and the flags give the same first model, and the run is forked once React has hydrated them.
  * - A run that fails, or dies, throws what it ended with (`Cause.squash`: a `ProgramDefect` for a defect) as `Host`
- *   renders, for the nearest error boundary. One that `Host` has not thrown when its effect ends, as it unmounts or
- *   `<Activity>` hides it, or that ends so after, is given to `reportError`, and is not thrown again. Where the
- *   platform has no `reportError`, as React Native, it is reported as React reports an error itself.
- *   Whatever `fork` handles around the run is not thrown or reported again.
+ *   renders, for the nearest error boundary. While `<Suspense>` hides `Host`, it waits until React shows `Host` again.
+ *   One that `Host` has not thrown when its effect ends, as it unmounts or `<Activity>` hides it, or that ends so
+ *   after, is given to `reportError`, and is not thrown again. Where the platform has no `reportError`, as React
+ *   Native, it is reported as React reports an error itself. Whatever `fork` handles around the run is not thrown or
+ *   reported again.
  * - A `makeModel` that throws is such a defect, thrown once: until the run has ended, `Host` draws the last model that
  *   did not throw, which it may not have drawn yet. A first model that throws reaches the boundary as `Host` first
  *   renders, and the run never starts.
@@ -211,8 +221,8 @@ export const Host = <
   // render that mounts it, and on a server. A render that React throws away leaves a program that nothing runs.
   const [{ started, drawn }, setStarted] = useState(() => hosted(begin<Model, Message>(first.current)))
   const [died, setDied] = useState<Died | undefined>(undefined)
-  // What a render of `Host` threw, for the boundary: the cleanup reports a death that no render threw.
-  const thrown = useRef<Died | undefined>(undefined)
+  // The death to throw, while React shows a `Host` that has it.
+  const [due, setDue] = useState<Died | undefined>(undefined)
   // Whether the program in `started` has been given to `fork`: a program started is run once.
   const ran = useRef(false)
   useEffect(() => {
@@ -242,25 +252,40 @@ export const Host = <
           if (!Exit.isFailure(exit) || Cause.hasInterruptsOnly(exit.cause)) return
           const error = Cause.squash(exit.cause)
           if (mounted) {
-            set = { error }
+            set = { error, told: false }
             setDied(set)
           } else report(error)
         })))
     })
-    // A parent that removes `Host` in the batch that sets the death leaves no render to throw it. One that hides it with
-    // `<Activity>` keeps its state: a death reported here is not thrown as it shows `Host` again, which starts anew.
+    // A parent that removes `Host` before React has committed the death leaves no render to throw it. One that
+    // hides it with `<Activity>` keeps its state: a death reported here is not thrown as it shows `Host` again, which
+    // starts anew.
     return () => {
       mounted = false
-      if (set !== undefined && thrown.current !== set) {
+      if (set !== undefined && !set.told) {
+        set.told = true
         report(set.error)
-        setDied(undefined)
       }
       if (fiber !== undefined) Effect.runFork(Fiber.interrupt(fiber))
     }
   }, [])
-  if (died !== undefined) {
-    thrown.current = died
-    throw died.error
+  // A layout effect runs in a commit alone, and React renders the state it sets before the browser paints: that
+  // render throws the death. The render that `setDied` asks for does not: React may hold its commit back, or drop it,
+  // as where `<Suspense>` hides `Host`, and no boundary would get what it threw. Nor does the effect: what it throws
+  // waits on the boundary, and is lost with a boundary that another effect of the commit removes. The cleanup, which
+  // React runs as it hides `Host`, takes the death back, and the effect asks again as React shows `Host`. A death
+  // thrown is not taken back: where React hides the boundary's error page, a `Host` that no longer threw would be
+  // shown, and throw again.
+  useLayoutEffect(() => {
+    if (died === undefined || died.told) return
+    setDue(died)
+    return () => {
+      if (!died.told) setDue(undefined)
+    }
+  }, [died])
+  if (due !== undefined) {
+    due.told = true
+    throw due.error
   }
   return createElement(Draw<Model, Message>, { app: drawn, view: props.view })
 }
@@ -268,20 +293,20 @@ export const Host = <
 // The program `Host` runs, and the handle `Draw` reads of it. The run reports each defect once, as it ends, and `Host`
 // throws it then: so a model read for `Draw` that throws, past the first, gives the last one read, which React may have
 // read in a notice without drawing it, the defect being recorded where it was read, and the run dying of it. The first
-// has no model before it: it throws, for the boundary, and `Host`, which never mounted, never runs the program. The
-// last model read stays the same: a program that died applies no message.
+// is read here, before the run is forked: a command may answer before React has drawn a program started anew, and the
+// model of its answer may throw. A first model that throws has none before it: it throws, for the boundary, and `Host`,
+// which never mounted, never runs the program. The last model read stays the same: a program that died applies no
+// message.
 const hosted = <Model, Message>(started: Started<Model, Message>) => {
   const { app } = started
-  let last: { readonly model: Model } | undefined
+  let last = app.model()
   const model = () => {
     try {
-      const made = app.model()
-      last = { model: made }
-      return made
-    } catch (thrown) {
-      if (last === undefined) throw thrown
-      return last.model
+      last = app.model()
+    } catch {
+      // Recorded where it was read: the run dies of it.
     }
+    return last
   }
   const drawn: App<Model, Message> = { ...app, model }
   return { started, drawn }

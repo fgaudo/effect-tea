@@ -14,6 +14,10 @@ version, and everything else, features included, the patch version.
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
   Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
   only once the target's handler of `input` or of `change` has run, or in the first draw after the event.
+- `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after. Now it is
+  given to `reportError`. A run that dies while `<Suspense>` hides `Host` is thrown once React shows `Host` again.
+- `Host` threw a defect of `makeModel` to the error boundary, and gave it to `reportError` too, where a command
+  answered at once as `<Activity>` showed `Host` again. Now it only throws it.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
   what the user chose, in Chromium and in WebKit.
 

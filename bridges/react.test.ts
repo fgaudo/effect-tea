@@ -42,6 +42,7 @@ import {
   use,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
   useTransition
@@ -90,9 +91,6 @@ let flushSync: typeof import("react-dom").flushSync
 let createPortal: typeof import("react-dom").createPortal
 let createRoot: typeof import("react-dom/client").createRoot
 let hydrateRoot: typeof import("react-dom/client").hydrateRoot
-
-// A test of an open problem, seen to fail: `test.failing` of `bun test`, and `test.fails` of Vitest in a browser.
-const failing: typeof test.failing = test.failing ?? (test as unknown as { fails: typeof test.failing }).fails
 
 beforeAll(async () => {
   GlobalRegistrator.register()
@@ -1337,14 +1335,19 @@ describe("Host", () => {
       }
     })
 
-    // The application suspends a part beside `Host`, as a panel that loads: React hides both and keeps `Host` mounted,
-    // its run going on. The run dies as the fallback has just been shown. React renders `Host`, which throws, and holds
-    // the commit of that render back until the fallback has been on the page for 300 ms. The page goes before it does:
-    // the boundary never got the death, and `Host` takes it for thrown. `act` commits at once, so React's own scheduler
-    // renders here.
-    failing(
-      "that dies as Suspense hides Host, and is unmounted before React commits its throw, is thrown or reported once",
-      async () => {
+    describe("as Suspense hides Host", () => {
+      // The application suspends a part beside `Host`, as a panel that loads: React hides both and keeps `Host` mounted,
+      // its run going on, and the run dies then.
+      const beside = async (
+        work: (page: {
+          readonly root: Root
+          readonly hide: () => void
+          readonly die: () => void
+          readonly loaded: () => Promise<void>
+          readonly caught: ReadonlyArray<unknown>
+          readonly reported: ReadonlyArray<unknown>
+        }) => Promise<void>
+      ) => {
         const caught: Array<unknown> = []
         const reported: Array<unknown> = []
         const reportError = globalThis.reportError
@@ -1378,31 +1381,212 @@ describe("Host", () => {
           roots.push(root)
           await acting(() => root.render(node()))
           await started()
-          loading = new Promise(() => {})
-          root.render(node())
+          const panel = witness<void>()
+          await work({
+            root,
+            hide: () => {
+              loading = panel.promise
+              root.render(node())
+            },
+            die: () => {
+              Deferred.doneUnsafe(lost, Exit.void)
+              settle()
+            },
+            loaded: () =>
+              acting(async () => {
+                panel.settled()
+                await panel.promise
+              }),
+            caught,
+            reported
+          })
+        } finally {
+          globalThis.reportError = reportError
+        }
+      }
+
+      // React may render `Host` with its death and hold that render's commit back, until the fallback has been on the
+      // page for 300 ms. A `Host` that threw in that render took the death for thrown, though no boundary got it. Found
+      // by the hunt of 22 December 2026. `act` commits at once what React's own scheduler may hold back, so React's own
+      // renders here.
+      test("a run that dies, and is unmounted before React shows Host again, is reported once", async () => {
+        await beside(async ({ caught, die, hide, reported, root }) => {
+          hide()
           while (!element("#app").textContent.includes("Loading")) {
             await new Promise((resolve) => setTimeout(resolve, 0))
           }
-          Deferred.doneUnsafe(lost, Exit.void)
-          settle()
+          die()
           // React renders `Host` here, and nothing tells that it did: a machine too slow for it lets a loss go unseen.
           await new Promise((resolve) => setTimeout(resolve, 60))
           await unmount(root)
           // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
           await new Promise((resolve) => setTimeout(resolve, 0))
-          const told = [...caught, ...reported]
-          expect(told).toHaveLength(1)
-          expect(told[0]).toMatchObject({ where: "subscription" })
+          expect([caught, reported.length]).toEqual([[], 1])
+          expect(reported[0]).toMatchObject({ where: "subscription" })
+        })
+      })
+
+      test("a run that dies is thrown once to the nearest error boundary, only as React shows Host again", async () => {
+        await beside(async ({ caught, die, hide, loaded, reported, root }) => {
+          await acting(() => {
+            hide()
+            die()
+          })
+          expect(element("#app").textContent).toContain("Loading")
+          expect([caught, reported]).toEqual([[], []])
+          await loaded()
+          expect(element("#app").textContent).toBe("Crashed")
+          await unmount(root)
+          // A window of absence: nothing a correct run does tells that `Host` did not report what it threw.
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          expect([caught.length, reported]).toEqual([1, []])
+          expect(caught[0]).toMatchObject({ where: "subscription" })
+        })
+      })
+
+      // One loss ends the run and makes the panel before `Host` load again, in an effect of the commit that has the
+      // death: React leaves `Host` out of the render that would throw, and renders it once hidden. Found by the review
+      // of step 149. React's own scheduler renders here, as above.
+      test("a run that dies as a part before Host suspends in an effect of the same commit is reported once, as Host unmounts", async () => {
+        const caught: Array<unknown> = []
+        const reported: Array<unknown> = []
+        const reportError = globalThis.reportError
+        globalThis.reportError = (error) => void reported.push(error)
+        try {
+          const loading = new Promise<void>(() => {})
+          let lose = () => {}
+          const Panel = ({ off }: Readonly<{ off: boolean }>): ReactNode => {
+            if (off) use(loading)
+            return createElement("p", null, "Panel")
+          }
+          const node = breakIn(heldFork)
+          const Page = (): ReactNode => {
+            const [lost, setLost] = useState(false)
+            const [off, setOff] = useState(false)
+            lose = () => setLost(true)
+            useLayoutEffect(() => {
+              if (lost) setOff(true)
+            }, [lost])
+            return createElement(Suspense, { fallback: "Loading" }, createElement(Panel, { off }), node)
+          }
+          const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+          roots.push(root)
+          await acting(() => root.render(createElement(Boundary, null, createElement(Page))))
+          await started()
+          lose()
+          button("Break").click()
+          settle()
+          while (!element("#app").textContent.includes("Loading")) {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+          }
+          // React renders `Host` here, and nothing tells that it did: a machine too slow for it lets a loss go unseen.
+          await new Promise((resolve) => setTimeout(resolve, 60))
+          expect([caught, reported]).toEqual([[], []])
+          await unmount(root)
+          // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          expect([caught, reported]).toMatchObject([[], [{ where: "update" }]])
         } finally {
           globalThis.reportError = reportError
         }
+      })
+    })
+
+    // One loss, as of the network, ends the run and closes the dialog that holds `Host` and its boundary: the dialog
+    // closes itself in an effect of the very commit that has the death. Found by the review of step 149: a `Host` that
+    // threw in its layout effect lost the death with the boundary.
+    test("that dies in the commit where the dialog around Host closes itself, with its boundary, is reported once", async () => {
+      const caught: Array<unknown> = []
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        for (const useClosing of [useEffect, useLayoutEffect]) {
+          let lose = () => {}
+          const Dialog = ({ close }: Readonly<{ close: () => void }>): ReactNode => {
+            const [off, setOff] = useState(false)
+            lose = () => setOff(true)
+            useClosing(() => {
+              if (off) close()
+            }, [off, close])
+            return createElement(Boundary, null, breakIn(heldFork))
+          }
+          const Parent = (): ReactNode => {
+            const [open, setOpen] = useState(true)
+            const [close] = useState(() => () => setOpen(false))
+            return open ? createElement(Dialog, { close }) : createElement("p", null, "Closed")
+          }
+          const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+          roots.push(root)
+          await acting(() => root.render(createElement(Parent)))
+          await started()
+          await acting(() => {
+            lose()
+            button("Break").click()
+            settle()
+          })
+          expect(element("#app").textContent).toBe("Closed")
+          // A window of absence: nothing tells that the defect was lost, so the test waits a turn once `Host` has gone.
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          expect([caught.splice(0), reported.splice(0)]).toMatchObject([[], [{ where: "update" }]])
+        }
+      } finally {
+        globalThis.reportError = reportError
       }
-    )
+    })
+
+    // The same loss hides the panel that holds `Host`, with `<Activity>`, which keeps the state of `Host`: the death that
+    // the cleanup reported is there as React renders `Host` hidden, and as it shows it again.
+    test("that dies in the commit where the panel around Host hides itself is reported once, and shown again starts anew", async () => {
+      const caught: Array<unknown> = []
+      const reported: Array<unknown> = []
+      const reportError = globalThis.reportError
+      globalThis.reportError = (error) => void reported.push(error)
+      try {
+        let lose = () => {}
+        let show = () => {}
+        let forks = 0
+        const Panel = (): ReactNode => {
+          const [off, setOff] = useState(false)
+          const [mode, setMode] = useState<"visible" | "hidden">("visible")
+          lose = () => setOff(true)
+          show = () => setMode("visible")
+          useLayoutEffect(() => {
+            if (off) setMode("hidden")
+          }, [off])
+          return createElement(Activity, {
+            mode,
+            children: breakIn((effect) => {
+              forks++
+              return heldFork(effect)
+            })
+          })
+        }
+        const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
+        roots.push(root)
+        await acting(() => root.render(createElement(Boundary, null, createElement(Panel))))
+        await started()
+        await acting(() => {
+          lose()
+          button("Break").click()
+          settle()
+        })
+        await acting(() => show())
+        await started()
+        // A window of absence: nothing a correct run does tells that the defect was not told twice.
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        expect([caught, reported]).toMatchObject([[], [{ where: "update" }]])
+        expect(forks).toBe(2)
+      } finally {
+        globalThis.reportError = reportError
+      }
+    })
 
     // Shown again, `Host` starts the program anew, and its first command answers before React has rendered the new
-    // `App`: no model of this start was read yet, so `Draw` throws the one that cannot be made, and the run, whose end
-    // waits for a release, dies of that very defect once the boundary has unmounted `Host`.
-    failing(
+    // `App`, with a state whose model cannot be made. Found by the hunt of 22 December 2026: no model of this start had
+    // been read, so `Draw` threw the defect, and the run, whose end waits for a release, died of it once the boundary
+    // had unmounted `Host`, which reported it too.
+    test(
       "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once and not reported again",
       async () => {
         const caught: Array<unknown> = []

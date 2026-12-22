@@ -904,6 +904,19 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   second effect and a second place where `Host` begins its program, for a behaviour that is defined and that no user
   has met. _Reopen if_ a user reports a click lost, or the last state shown again, as `<Activity>` shows `Host`, or a
   test of that frame fails.
+- **`Host` telling at once a death that comes while `<Suspense>` hides it**, in place of waiting until React shows it
+  again. Weighed on 22 December 2026, with the fix of a death that was lost. Thrown by the hidden `Host`, it reaches the
+  boundary at once, or up to 300 ms after the fallback appeared, unless `Host` is unmounted first, which nothing tells
+  from a throw that a boundary got: the death is then lost, or told twice. Reported at once, it leaves on the page,
+  once shown, a program that has ended, with no boundary told. The wait has a cost: behind a fallback that never ends,
+  a death is told only as `Host` unmounts. An application that must hear of it at once wraps the run in the `fork` it
+  gives `Host`. _Reopen if_ a user's program dies behind a fallback that never ends, or React tells a component that a
+  render of its own was dropped.
+- **`Host` throwing a death in its layout effect**, with no render after it. Written and dropped on 22 December 2026:
+  React keeps what an effect throws as an update of the boundary, which goes with a boundary that another effect of the
+  same commit removes, as a dialog that closes itself does, and the death is lost ("in the commit where the dialog
+  around Host closes itself", `bridges/react.test.ts`). It is a premise of React too, which the render does without.
+  _Reopen if_ React documents that an error of an effect outlives its boundary.
 - **A frame of the very same model taken at once.** Rejected on 20 November 2026, and superseded the same day: there are
   no frames ([`synchronous-dispatch.md`](records/synchronous-dispatch.md), R1), and the bridge to snabbdom draws in a
   microtask after each notice ([`write-without-was.md`](records/write-without-was.md)).

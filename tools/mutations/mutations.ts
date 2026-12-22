@@ -1343,8 +1343,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host throws to React the defect of a model after the first",
     file: "bridges/react.ts",
-    from: "      if (last === undefined) throw thrown\n",
-    to: "      throw thrown\n",
+    from: "    } catch {\n      // Recorded where it was read: the run dies of it.\n    }\n",
+    to: "    } catch (thrown) {\n      throw thrown\n    }\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -1353,7 +1353,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "Host reports nothing of a death no render threw as it unmounts",
+    name: "Host reports nothing of a death it has not thrown as it unmounts",
     file: "bridges/react.ts",
     from: "        report(set.error)\n",
     to: "",
@@ -1364,6 +1364,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "bridges/react.test.ts",
+        "a run that dies, and is unmounted before React shows Host again, is reported once"
+      ],
+      [
+        "bridges/react.test.ts",
         "that dies as Activity hides Host, in one batch, is reported once, and shown again starts anew"
       ]
     ]
@@ -1371,7 +1375,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host keeps a death it reported as Activity hides it",
     file: "bridges/react.ts",
-    from: "        setDied(undefined)\n",
+    from: "        set.told = true\n",
     to: "",
     killedBy: [
       [
@@ -1381,9 +1385,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "Host reports again as it unmounts a death a render threw",
+    name: "Host reports again as it unmounts a death it threw",
     file: "bridges/react.ts",
-    from: "    thrown.current = died\n",
+    from: "    due.told = true\n",
     to: "",
     killedBy: [
       [
@@ -1395,12 +1399,70 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host draws nothing for a first model that throws",
     file: "bridges/react.ts",
-    from: "      if (last === undefined) throw thrown\n      return last.model\n",
-    to: "      return last?.model as Model\n",
+    from: "  let last = app.model()\n",
+    to: "  let last = undefined as Model\n  try {\n    last = app.model()\n  } catch {}\n",
     killedBy: [
       [
         "bridges/react.test.ts",
         "a first model that throws reaches the nearest error boundary, and the run never starts"
+      ]
+    ]
+  },
+  {
+    name: "Host reads the first model of a program only as React draws it",
+    file: "bridges/react.ts",
+    from: "  let last = app.model()\n  const model = () => {\n    try {\n      last = app.model()\n    } catch {\n",
+    to:
+      "  let last: Model | undefined\n  const model = () => {\n    try {\n      last = app.model()\n    } catch (thrown) {\n"
+      + "      if (last === undefined) throw thrown\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once and not reported again"
+      ]
+    ]
+  },
+  {
+    name: "Host throws a death as it renders, in a render that React may not commit",
+    file: "bridges/react.ts",
+    from: "  if (due !== undefined) {\n    due.told = true\n    throw due.error\n",
+    to: "  if (died !== undefined) {\n    died.told = true\n    throw died.error\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "a run that dies is thrown once to the nearest error boundary, only as React shows Host again"
+      ],
+      [
+        "bridges/react.test.ts",
+        "a run that dies, and is unmounted before React shows Host again, is reported once"
+      ]
+    ]
+  },
+  {
+    name: "Host keeps the death to throw as React hides it",
+    file: "bridges/react.ts",
+    from: "      if (!died.told) setDue(undefined)\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "a run that dies as a part before Host suspends in an effect of the same commit is reported once, as Host unmounts"
+      ],
+      [
+        "bridges/react.test.ts",
+        "that dies in the commit where the panel around Host hides itself is reported once, and shown again starts anew"
+      ]
+    ]
+  },
+  {
+    name: "Host throws a death in its layout effect",
+    file: "bridges/react.ts",
+    from: "    setDue(died)\n",
+    to: "    died.told = true\n    throw died.error\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "that dies in the commit where the dialog around Host closes itself, with its boundary, is reported once"
       ]
     ]
   },
@@ -3448,8 +3510,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not throw what its run died of",
     file: "bridges/react.ts",
-    from: "    thrown.current = died\n    throw died.error\n",
-    to: "    thrown.current = died\n",
+    from: "    throw due.error\n",
+    to: "",
     killedBy: [
       ["bridges/react.test.ts", "throws its ProgramDefect as Host renders, for the nearest error boundary"]
     ]

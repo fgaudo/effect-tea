@@ -481,6 +481,15 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   which its cleanup cancels, so that the commands of `init` start once
   ([`store-and-effects.md`](records/store-and-effects.md), "Decided", 4). The guide leaves it unspecified, since it
   rests on a premise of React.
+- **`Host` tells a death once** (`bridges/react.ts`): what the run died of is thrown to the nearest error boundary, or
+  given to `reportError`, never both. One mark on the death (`told`) says that it was, set where it is told: by the
+  render that throws it, or by the cleanup of the effect that runs the program, which reports what no render threw. A
+  layout effect asks for the render that throws, since it runs in a commit alone: React may drop the render that first
+  has the death, with what it would throw. Its cleanup takes the death back as `<Suspense>` hides `Host`, so the death
+  waits for `Host` to be shown again or unmounted. A death thrown is lost only where React then drops or holds back the
+  commit of the boundary itself, as where its error page, or a part beside the boundary, suspends in that render, and
+  the page goes before that commit: nothing tells `Host` of it. A defect of `makeModel` is told as the run ends, by
+  that death alone: the model that `Draw` reads never throws past the first, which is read before the run is forked.
 - **No span lives as long as the run**: the `run` and the engine's `effects` are untraced, and a command or a
   subscription sees the span of whoever runs it as an external one, since Effect keeps every log as an event of the
   current span until it ends. That is a step of what its fiber runs (`underExternalSpan`, in `commandFiber` and
