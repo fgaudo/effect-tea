@@ -589,7 +589,8 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   cannot say.
 - **The last listing of children by id kept in the state**, for the shortcut of the reconciliation. Measured, 22
   November 2026: the same object from `ids` already skips it, at 0.2 µs, where 1000 children cost 154 µs without.
-  _Reopen if_ a common form of `ids` builds a new iterable at each call.
+  _Reopen if_ a common form of `ids` builds a new iterable at each call. Reopened on 22 December 2026, as step 156 of
+  `ROADMAP.md`: the one form of `flags` that the guide shows builds one.
 - **Handlers of `update` by the case of the state.** Reasoned, 22 November 2026: `update` would no longer be one
   function a test calls with any message in any state, and the number of an instance and the state machine hold what it
   was for ([`kept-children.md`](records/kept-children.md), "What was not taken from the second opinion"). _Reopen if_
@@ -990,7 +991,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
     benchmark sees no copy either. _Reopen if_ a quadratic cost is found in a form the rule sees.
   - A hunt for bugs as a procedure of its own, before each release. `premise-review` is one already: reviewers apart,
     each finding a test that fails. What it lacked was its brief and its scope, which step 121 widens. _Reopen if_ a
-    review over all of the code misses a bug that a reader with another brief then finds.
+    review over all of the code misses a bug that a reader with another brief then finds. It did, on 22 December 2026:
+    of the eleven bugs of that hunt, four were of the examples, which no reviewer read, and one of the composition,
+    read until then under the engine, as was the order that ee78149 fixed. It is still no procedure of its own:
+    `premise-review` now has a reviewer for each of five areas, a kind of bug for the composition and one for the
+    examples, and keeps the programs that its reviewers write. _Reopen if_ a review of the five areas misses a bug that
+    a reader with another brief then finds.
   - A test of the time that `applyAll`, `simulate` and `rehearse` take, given N and then 2N messages, against the lists
     copied at each message: a lead of the reading of the promises for 0.11.0. Weighing it, a benchmark by hand found one
     more site of the same cost, the pending commands of `rehearse`'s ledger, copied at each step and at each take

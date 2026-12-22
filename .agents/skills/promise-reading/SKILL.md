@@ -109,7 +109,9 @@ HOW:
    a test of its own.
 4. A sentence with no such test is a gap, of one of four kinds. NO TEST. PART: a test checks a part of it, and you
    name the part that none checks, often one case of several that the sentence names (a command and not a
-   subscription, a child and not a child by id). SEARCH ALONE: only src/interleaving.test.ts checks it, which runs
+   subscription, a child and not a child by id). A sentence that says each, every, never or nothing, under a test that
+   allows some or that tries a sample, is of this kind: the part is what the test lets pass (one object kept of a
+   thousand, where the test allows ten). SEARCH ALONE: only src/interleaving.test.ts checks it, which runs
    apart from `bun run test`. SMOKE ALONE: only tools/smoke/ does, which is no test of the library. A test that only the
    browsers run (bridges/browser.test.ts, bridges/fast-refresh.test.ts) does hold a sentence about a browser. Mark a
    gap NEGATIVE where the sentence says what the library never does, or that only one thing does it: a test holds

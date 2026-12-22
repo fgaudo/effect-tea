@@ -1,6 +1,6 @@
 ---
 name: premise-review
-description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed, by the cell of the table of the actors that it was in. Use before a release, over the changes of the engine, of the testing tools and of the bridges since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
+description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed, by the cell of the table of the actors that it was in. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridges and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
 ---
 
 # A review of the premises
@@ -16,9 +16,11 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
    (`git log <the last review's commit>..main`), by the modules they changed and the names those cite, or all of them
    before the library is made known and before 1.0. A review is due before a release, not after each change.
 2. The reviewer wrote none of the changes. Start it in a worktree of its own, cut from the last commit, so that its
-   failing tests stay off `main` until they are read. Three reviewers read apart: the engine, the testing tools and
-   the bridges. The types are no area of a review: the tests of the types and `bun run inference` hold them, for the
-   forms of the guide.
+   failing tests stay off `main` until they are read. One reviewer reads each area that the changes touch, apart from
+   the others: the engine and the run, the composition, the testing tools, the bridges, and the examples with the code
+   written in the guide. Reviews of three areas, with the composition under the engine and no reader of the examples,
+   passed over the bugs of both that the hunt of 22 December 2026 found. The types are no area of a review: the tests
+   of the types and `bun run inference` hold them, for the forms of the guide.
 3. Fill the brief's two places: what to read, and what is already known (the open problems of
    [`ROADMAP.md`](../../../ROADMAP.md), the `test.failing` cases of `src/testing/contract.test.ts`, and the premises
    that no test reaches yet, listed in `docs/premises.md`), so that the reviewer does not report them again, and
@@ -30,8 +32,9 @@ Start the reviewer with this brief, with its two places filled in:
 
 ```text
 Read AGENTS.md, docs/invariants.md and docs/premises.md first: the rules, the invariants and what they rest on bind
-you. The guide's "Guarantees" (site/guide/guarantees.md), "Testing tools" for the testing tools, and "Writing a
-bridge" for the bridges, say what the library promises a user.
+you. The guide's "Guarantees" (site/guide/guarantees.md), "Composition" for the composition, "Testing tools" for the
+testing tools, "Writing a bridge" for the bridges, and the pages that send their reader to an example, say what the
+library promises a user.
 
 THE KIND OF BUG: a change takes away a condition an invariant or a guarantee needs, written or unwritten, and no
 test fails until a run meets the case. It often does so where a value is taken to its end (none, the same state,
@@ -49,10 +52,23 @@ author had in mind (commit 73aeb05, and the end of a run stopped from a listener
 Two kinds of bug are of no cell. Look for each:
 - A cost in memory or in time that grows with the number of messages, or of keys, children or answers, with no need:
   a list copied at each message, a table that keeps what has ended. Found: applyAll, simulate and Stage copied their
-  lists at each message.
+  lists at each message. And what a sentence of the guide says is let go of, kept though it does not grow: read "What
+  is done does not pile up" ("Running") thing by thing, and name for each the reference that holds it and the
+  assignment that drops it, for the first one made and for the last one read. A test that allows a few to stay holds
+  none of this. Found: a run kept its first state, and the state read last.
 - A tool that imitates a dependency and does otherwise than it: a testing tool that runs what the engine runs, a
   bridge's tool that does what a renderer does. Found: messagesSentBy called a listener of a thunk as snabbdom does
   not.
+Two areas have no cell either, and each has a kind of bug of its own:
+- The composition is one pure call, where no second actor comes. Look for an order that the doc comment of
+  ParentMaker's make promises, and that the properties of src/compose.test.ts do not draw, or do not compare: each
+  part of a step (commands, events, tell) from each place that makes one (init, update, external, a handler of
+  onEvent), in a step taken inside another. Found: a handler's tell reached a child before its declared value
+  (ee78149).
+- An example, and a block of code of the guide, is a program that users copy, and is right under the one order that
+  its test plays. Look for the others: two commands under way that answer the other way round, an answer for a page
+  that was left and opened again, a second source of one event (a second pointer, a click right after a back). Found:
+  the saves of examples/school, and the second finger of examples/volume.
 
 WHAT COUNTS: a bug of a program written as the guide teaches (AGENTS.md, "What the library owes, and to whom"), as
 it runs: its orders, its interruptions, its costs. The program of your test is made of the forms that the guide and
@@ -91,8 +107,10 @@ HOW:
 
 RULES: fix nothing, and change no file other than the tests that reproduce a finding. Mark each such test
 `test.failing`, with a name that says what should hold, so that the suite stays green until the fix. Commit the tests
-on your branch, with your report as the commit's body, and push nothing. Other reviewers may run at the same time in
-other worktrees: do not touch main or their branches.
+on your branch, with your report as the commit's body, and push nothing. A program that you wrote to rule a suspect
+out is kept too, typed or not, in a last commit of its own, after your checks, with the seeds of its runs in your
+report: it never comes to main as it is. Other reviewers may run at the same time in other worktrees: do not touch
+main or their branches.
 
 YOUR REPORT, the deliverable, in this order:
 - The table of step 1: each row, the code and the test, and how you read it: whole, or in part (say which part).
@@ -124,4 +142,10 @@ Your last message says the branch, the commit and the findings in a few lines.
   that passes rules it out. A lead no test can reach yet goes under "Premises that no test reaches yet".
 - A place where the code does otherwise than `AGENTS.md`, `docs/invariants.md` or the guide says is a bug of one or
   the other.
+- A program that the reviewer wrote to rule a suspect out is read before its branch goes. Where it drew a form of the
+  guide that no generator of the search or of a property draws, the form is added to that generator, with its line in
+  the test of what the scenarios reach, or is a lead of `ROADMAP.md` that names the branch. A model written apart,
+  which fails on a bug put back, is weighed as a property of `main`. The hunt of 22 December 2026 kept none of the
+  programs of its engine's session, and its model of the composition saw in 5 histories a bug that the property of
+  `main` had never drawn.
 - Do not merge the reviewer's branch whole: take what the points above bring to `main`.
