@@ -4627,10 +4627,4 @@ describe("a chain of events and tells in one step", () => {
     const { state } = startOf(turns.init, 100)
     expect(accepted(turns.update("Started")(state)).state.own.passed).toBe(100)
   })
-
-  test.failing("a turn passed from row to row reaches the last one, however many the rows", () => {
-    const { state } = startOf(turns.init, 10_000)
-    const passedOn = () => accepted(turns.update("Started")(state)).state.own.passed
-    expect(passedOn).not.toThrow()
-  })
 })

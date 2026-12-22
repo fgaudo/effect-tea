@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None but that of step 153, with its `test.failing`.
+None.
 
 ## Leads
 
@@ -74,27 +74,8 @@ The readings over steps 140 to 142 are done, in the commit "The readings of the 
 140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
-Steps 153 to 156 come from the hunt of 22 December 2026, over all of the code. The bug of step 153 is in 0.12.1 too, so
-its fix has an entry under "Fixed" of 0.12.2 ([`release`](.agents/skills/release/SKILL.md)). A fix removes the mark of
-its tests, and follows the rule of fixes of [`docs/premises.md`](docs/premises.md). Steps 155 and 156 come from the
-reading of why the hunt's bugs had escaped.
-
-### 153. A chain of events and tells in one step overflows the stack
-
-Opus 5.6, `medium`. Depends on nothing. [`change-engine`](.agents/skills/change-engine/SKILL.md).
-
-A handler that tells the next child, whose event is handled by telling the one after, and so on, nests `ownStep`,
-`tellAt` and `childStep` (`src/compose.ts`) at each link. Past some 1300 children on Node, and 5700 on Bun, `update`
-throws a `RangeError`, and the run dies of it. The test is "a turn passed from row to row reaches the last one, however
-many the rows" (`src/compose.test.ts`).
-
-The step decides whether the library owes it. The proposal is that it does not: no page shows a chain of that length, as
-`docs/rejected.md` says of tens of thousands of sends in one call ("A queue of the messages of one call"), the run dies
-in plain sight, and a stack of the call's own in place of the recursion is more code (value 5). Then the marked test
-goes, and `docs/rejected.md` gets an entry, with its "Reopen if".
-
-Done when: the test passes unmarked, or is gone with its entry, and `bun run typecheck`, `bun run lint` and
-`bun run test` pass.
+Steps 154 to 156 come from the hunt of 22 December 2026, over all of the code, the last two from the reading of why its
+bugs had escaped.
 
 ### 154. Tests and sentences that say more than they hold
 
@@ -126,8 +107,8 @@ Done when: each test holds its name, or has a name that says what it holds, and 
 
 ### 155. The composition is checked against a model written apart
 
-Opus 5.6, `high`. Depends on nothing. Step 156, which changes `src/compose.ts`, runs against it, and so does step 153
-where it runs later and takes the recursion out. [`change-engine`](.agents/skills/change-engine/SKILL.md).
+Opus 5.6, `high`. Depends on nothing. Step 156, which changes `src/compose.ts`, runs against it.
+[`change-engine`](.agents/skills/change-engine/SKILL.md).
 
 The property of `src/compose.test.ts`, "what a declaration tells its children, over random histories", did not see the
 bug that ee78149 fixed, for two reasons. No reaction of its script listed a `tell`, and it compares the last value that

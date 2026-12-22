@@ -29,6 +29,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   rejected under "The checks". _Reopen if_ a user's bridge or application meets it. The fix is then a head index that
   resets as the queue drains: a bare index would keep every message of a long chain, against "What is done does not
   pile up".
+- **A chain of events and tells of any length in one step**, by a stack of the call's own in place of the recursion of
+  `ownStep`, `tellAt` and `childStep` (`compose.ts`). Found by the hunt of 22 December 2026: a handler of `onEvent` that
+  tells the next child, whose event is handled by telling the one after, and so on, throws a `RangeError` past some 1200
+  children on Node, and 6300 on Bun, measured that day on `update` alone. Reasoned, in step 153. No page shows a chain
+  whose length grows with a list: the guide tells many children in one `tell`, which nests nothing (`AGENTS.md`, "What
+  the library owes, and to whom"). The run dies of the error in plain sight. The stack would hold what is left of each
+  step, of its events, of its tells and of what the declared `tell` gives, each resumed where it stopped: more code for
+  every step (value 5). _Reopen if_ a user's program meets it, or a page comes to show such a chain.
 - **Asking every `listen` to make its channel anew**, so that the library rests on no channel run twice. Reasoned, 24
   November 2026, in step 57: a rule nothing could check, where a value run again is how Effect's descriptions are
   written. The premise is listed instead ([`premises.md`](premises.md), "One channel runs afresh each time it is run").
