@@ -122,11 +122,14 @@ describe("pages", () => {
 
     test("the Clock shows the format picked, and rejects the format it shows", () => {
       const toUnix: Message = { _tag: "Clock", message: { _tag: "FormatPicked", format: "Unix" } }
-      const { state } = applyAll(app.update, [ticked(0), toUnix], app.init.state)
-      expect(Opt.map(state.children.Clock, (clock) => clock.state)).toEqual(
-        Opt.some({ maybeNow: Opt.some(DateTime.makeUnsafe(0)), format: "Unix" })
-      )
-      expect(app.update(toUnix)(state)).toBe(reject)
+      const toIso: Message = { _tag: "Clock", message: { _tag: "FormatPicked", format: "Iso" } }
+      const shown = ({ page }: Model) => page._tag === "Clock" ? page.model.time : page._tag
+      const iso = applyAll(app.update, [ticked(90_000)], app.init.state).state
+      expect(shown(app.makeModel(iso))).toBe("1970-01-01T00:01:30.000Z")
+      expect(app.update(toIso)(iso)).toBe(reject)
+      const unix = applyAll(app.update, [toUnix], iso).state
+      expect(shown(app.makeModel(unix))).toBe("90")
+      expect(app.update(toUnix)(unix)).toBe(reject)
     })
 
     test("About takes the saying it picked", () => {

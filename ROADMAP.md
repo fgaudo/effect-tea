@@ -74,36 +74,8 @@ The readings over steps 140 to 142 are done, in the commit "The readings of the 
 140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
-Steps 154 to 156 come from the hunt of 22 December 2026, over all of the code, the last two from the reading of why its
-bugs had escaped.
-
-### 154. Tests and sentences that say more than they hold
-
-Opus 5.6, `medium`. Depends on nothing. The code is right in each case. Each test is seen to fail once under the
-mutation named here.
-
-- `src/testing/simulate.test.ts`, "runs the commands of the starting step first": it gives no message, so no order is
-  checked. With a message given, the command's answer comes first.
-- `examples/pages/app.test.ts`, "the Clock shows the format picked, and rejects the format it shows": it reads the
-  state, never the model, and passes with the two formats swapped in `formatted` (`clock.ts`).
-- `examples/stocktake/stocktake.test.ts`, "a successful submit closes the stock-take, stops the scanner, and counts the
-  items that differ": one item differs and one agrees, so it passes with those that agree counted.
-- `src/compose.test.ts`, "a tell of a step reads no declaration outside a sync, and once for each own state in one,
-  however many handlers list one": its handlers keep the own state, so it checks one own state alone.
-- `src/run.test.ts`, "a program a parent could hold starts too: its external and its output are checked, and never
-  called": it checks only that they are never called.
-- `src/run.test.ts`: a comment says that a release that interrupts itself, with no defect before it, is what the run
-  dies of, and no test beside it shows that.
-- `README.md`, "Composition is declared, not wired": it says that a parent says where each child lives in its state. The
-  library keeps the children ("Composition").
-- `src/dispatch.test.ts`, "keeps nothing for the instances nobody holds" and "keeps nothing for the ids nobody holds":
-  each allows ten entries to stay, as the test of a thousand rounds in `src/run.test.ts` does, which saw neither the
-  first state nor the model that a run kept, so an entry kept for good is not seen. Here the code is
-  not known to be right. Each gets a test of the first entry made and of the last, by its own object, with none allowed
-  to stay: one that fails is a finding, an open problem with its `test.failing`, and no part of this step.
-
-Done when: each test holds its name, or has a name that says what it holds, and `bun run typecheck`, `bun run lint` and
-`bun run test` pass.
+Steps 155 and 156 come from the hunt of 22 December 2026, over all of the code, and from the reading of why its bugs had
+escaped.
 
 ### 155. The composition is checked against a model written apart
 

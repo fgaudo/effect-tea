@@ -678,7 +678,7 @@ describe("the run", () => {
     expect(() => start(telling)).toBeDefined()
   })
 
-  test("a program a parent could hold starts too: its external and its output are checked, and never called", async () => {
+  test("a program a parent could hold starts too, and its external and its output are never called", async () => {
     const calls = { external: 0, output: 0 }
     const held = program<{ state: Count; model: number; message: Message; external: "Reset"; output: number }>().make({
       init: { state: { count: 0 } },
@@ -2868,6 +2868,17 @@ describe("a release that interrupts itself", () => {
       }).run
     )
     expect(said(exit)).toEqual(["boom", "It was interrupted by the program, which only the run may do"])
+  })
+
+  test("after the command has its answer, is the one defect of the command, and the answer is not applied", async () => {
+    const { app, run } = start({
+      ...counter,
+      init: { state: { count: 0 }, commands: ["Ping"] },
+      runCommand: () => Effect.addFinalizer(() => Effect.interrupt).pipe(Effect.as(Opt.some<Message>("Increment")))
+    })
+    const exit = await Effect.runPromiseExit(run)
+    expect(said(exit)).toEqual(["It was interrupted by the program, which only the run may do"])
+    expect(app.model().count).toBe(0)
   })
 })
 

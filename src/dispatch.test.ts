@@ -33,6 +33,20 @@ const draw = (dispatch: Dispatch<Message>, ids: ReadonlyArray<number>) => {
 // A dispatch nobody holds, but through a weak reference that tells when it is collected.
 const drawnWeakly = (dispatch: Dispatch<Message>, id: number) => new WeakRef(forwardTo(dispatch, "Row", id))
 
+/**
+ * Of the entries of `dispatch` for its rows, how many are left once collections are done with them, and which of the
+ * dispatches `drawn` are: none may stay. An entry is told by its dispatch, and not by its id: on Bun, a
+ * `FinalizationRegistry` holds what its last callback was given, the id with it, until it calls back again.
+ */
+const stillKept = async (dispatch: Dispatch<Message>, drawn: Readonly<Record<string, WeakRef<object>>>) => {
+  const left = () => ({
+    entries: entriesOf(dispatch, "Row"),
+    drawn: Object.keys(drawn).filter((name) => drawn[name]?.deref() !== undefined)
+  })
+  for (let collection = 0; collection < 10 && left().entries > 0; collection++) await collect()
+  return left()
+}
+
 const range = (from: number, count: number) => Array.from({ length: count }, (_, index) => from + index)
 
 /**
@@ -101,7 +115,7 @@ describe("forwardTo", () => {
     ])
   })
 
-  test("keeps nothing for the instances nobody holds", async () => {
+  test("keeps ten entries at most for the instances nobody holds, frame after frame", async () => {
     const { dispatch } = recording()
     const drawInstances = (from: number) => {
       for (const instance of range(from, 1_000)) forwardTo(dispatch, { _tag: "Row", id: 1, instance })
@@ -112,6 +126,16 @@ describe("forwardTo", () => {
     }
     expect(await entriesLeft(dispatch, 10)).toBeLessThanOrEqual(10)
   }, 30_000)
+
+  test("keeps neither the first instance made nor the last, nor any between, once nobody holds them", async () => {
+    const { dispatch } = recording()
+    const drawInstance = (instance: number) => new WeakRef(forwardTo(dispatch, { _tag: "Row", id: 1, instance }))
+    const first = drawInstance(0)
+    for (const instance of range(1, 1_000)) drawInstance(instance)
+    const last = drawInstance(1_001)
+    expect(entriesOf(dispatch, "Row")).toBe(1_002)
+    expect(await stillKept(dispatch, { first, last })).toEqual({ entries: 0, drawn: [] })
+  })
 
   test("gives a function someone holds every time it is asked for, through collections and new ids", async () => {
     const { dispatch } = recording()
@@ -127,7 +151,7 @@ describe("forwardTo", () => {
 
   // A list whose rows get ids that are never reused, as the guide advises.
   // Two hundred full collections take about six seconds on V8 (`bun run test:node`).
-  test("keeps nothing for the ids nobody holds", async () => {
+  test("keeps ten entries at most for the ids nobody holds, frame after frame", async () => {
     const { dispatch } = recording()
     for (let frame = 0; frame < 200; frame++) {
       draw(dispatch, range(frame * 1_000, 1_000))
@@ -135,6 +159,15 @@ describe("forwardTo", () => {
     }
     expect(await entriesLeft(dispatch, 10)).toBeLessThanOrEqual(10)
   }, 30_000)
+
+  test("keeps neither the first id made nor the last, nor any between, once nobody holds them", async () => {
+    const { dispatch } = recording()
+    const first = drawnWeakly(dispatch, 0)
+    draw(dispatch, range(1, 1_000))
+    const last = drawnWeakly(dispatch, 1_001)
+    expect(entriesOf(dispatch, "Row")).toBe(1_002)
+    expect(await stillKept(dispatch, { first, last })).toEqual({ entries: 0, drawn: [] })
+  })
 
   test("lets go of what a long list held once the list is no longer drawn", async () => {
     const { dispatch } = recording()

@@ -168,10 +168,16 @@ describe("update", () => {
   })
 
   test("a successful submit closes the stock-take, stops the scanner, and counts the items that differ", () => {
-    const ready = typed(loaded, { i1: "10", i2: "5" })
+    // Two items differ and one agrees, so that neither those that agree nor all of them make the same count.
+    const three = [...items, { id: "i3", code: "C-WASHER", name: "Washers", expected: 7 }]
+    const ready = typed(applyAll(update, [{ _tag: "Loaded", items: three }], start.state).state, {
+      i1: "10",
+      i2: "5",
+      i3: "6"
+    })
     const { state } = applyAll(update, [{ _tag: "SubmitClicked" }, { _tag: "SubmitSucceeded" }], ready)
     const model = stocktake.makeModel(state)
-    expect(model).toMatchObject({ _tag: "Closed", total: 15, differing: 1 })
+    expect(model).toMatchObject({ _tag: "Closed", total: 21, differing: 2 })
     expect(stocktake.subscriptions(state)).toEqual([])
     expect(update(typedAt(ready, "i1", "11"))(state)).toBe(reject)
   })

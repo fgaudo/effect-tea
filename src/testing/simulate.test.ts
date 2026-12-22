@@ -61,10 +61,11 @@ describe("simulate", () => {
   })
 
   test("runs the commands of the starting step first", async () => {
+    // While saving, `Save` is rejected: it is accepted only once the first command has answered.
     const simulation = await Effect.runPromise(withStorage(
-      simulate(saving, [], { state: { isSaving: true, saved: 0 }, commands: ["Store"] })
+      simulate(saving, [{ _tag: "Save" }], { state: { isSaving: true, saved: 0 }, commands: ["Store"] })
     ))
-    expect(simulation.state).toEqual({ isSaving: false, saved: 7 })
+    expect(simulation.applied).toEqual([{ _tag: "Saved", total: 7 }, { _tag: "Save" }, { _tag: "Saved", total: 7 }])
   })
 
   test("a test's own interpreter answers the commands, with no services", async () => {

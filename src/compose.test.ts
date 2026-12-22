@@ -1735,8 +1735,13 @@ describe("what a declaration tells its children", () => {
   test("a tell of a step reads no declaration outside a sync, and once for each own state in one, however many handlers list one", () => {
     type Many = Readonly<{ condition: string; ids: ReadonlyArray<number> }>
     const Many = program<{ state: Many; message: "Poked" | "TouchedAndPoked" | "Changed" }>()
-    // Each child, told "b", bounces, and its handler pokes the one child of a name whose turn comes last.
-    const cost = (children: number, message: "Poked" | "TouchedAndPoked" | "Changed") => {
+    // Each child, told "b", bounces, and its handler pokes the one child of a name whose turn comes last. The handlers
+    // of the children in `anew` make the own state anew, and the others keep it.
+    const cost = (
+      children: number,
+      message: "Poked" | "TouchedAndPoked" | "Changed",
+      anew: ReadonlyArray<number> = []
+    ) => {
       let calls = 0
       const app = Many.withChildren({
         Kid: childById(hearing, {
@@ -1759,7 +1764,10 @@ describe("what a declaration tells its children", () => {
               tell: [{ _tag: "Last", message: { _tag: "Poke" } }]
             },
         onEvent: {
-          Kid: () => (state) => ({ state, tell: [{ _tag: "Last", message: { _tag: "Poke" } }] }),
+          Kid: (id) => (state) => ({
+            state: anew.includes(id) ? { ...state } : state,
+            tell: [{ _tag: "Last", message: { _tag: "Poke" } }]
+          }),
           Last: () => (state) => ({ state })
         },
         makeModel: () => null
@@ -1772,6 +1780,10 @@ describe("what a declaration tells its children", () => {
     // The two that compare the values of the own state before the step and after it.
     expect(cost(3, "TouchedAndPoked")).toBe(2)
     expect(cost(30, "Changed")).toBe(cost(3, "Changed"))
+    // Each own state that a handler makes costs those two, and the one read that all the handlers after it share.
+    expect(cost(3, "Changed", [2])).toBe(cost(3, "Changed") + 3)
+    expect(cost(30, "Changed", [2])).toBe(cost(3, "Changed", [2]))
+    expect(cost(30, "Changed", [2, 15])).toBe(cost(3, "Changed") + 6)
   })
 
   test("what a handler lists in tell for children of names still to come comes after what each one's declaration gives", () => {

@@ -2262,8 +2262,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "const entry: Entry = { key, instance, ref: new WeakRef(wrapping) }",
     to: "const entry: Entry = { key, instance, ref: { deref: () => wrapping } as never }",
     killedBy: [
-      ["src/dispatch.test.ts", "keeps nothing for the ids nobody holds"],
-      ["src/dispatch.test.ts", "keeps nothing for the instances nobody holds"],
+      ["src/dispatch.test.ts", "keeps ten entries at most for the ids nobody holds, frame after frame"],
+      ["src/dispatch.test.ts", "keeps ten entries at most for the instances nobody holds, frame after frame"],
       ["src/dispatch.test.ts", "lets go of what a long list held once the list is no longer drawn"],
       ["src/dispatch.test.ts", "lets go of collected dispatches whose ids collide"]
     ]

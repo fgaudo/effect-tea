@@ -58,8 +58,8 @@ The Elm architecture keeps the state in one place and changes it only through me
 - **A bug is loud.** A message that cannot arrive is a bug. `update` throws `defect` on it, and the run dies instead of
   hiding the bug. The app around the run decides what the user sees next: a crash screen, or the program started
   again (see [running](https://fgaudo.github.io/effect-tea/documents/Guide.Running.html)).
-- **Composition is declared, not wired.** A parent says where each child lives in its state, and the library routes
-  the children's messages, commands, subscriptions and models.
+- **Composition is declared, not wired.** A parent says, from its own state, when each child is there and what it
+  starts from. The library keeps the children, and routes their messages, commands, subscriptions and models.
 - **Any renderer.** The library draws nothing, and a view is a function of its model. The examples draw the same
   programs with [snabbdom](https://github.com/snabbdom/snabbdom) and with React.
 
