@@ -274,16 +274,6 @@ owner does it.
   whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React
   19.3.0 alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its
   input"). The test passes again, with `keeps` true, once React keeps the select.
-- **A report to snabbdom of a listener lost by a vnode that reuses the `on` of the one before.** With snabbdom 3.6.4
-  alone and its module of the events: a `thunk` whose root has a handler is drawn, skipped, and drawn again with
-  another argument, and a click runs the handler of the last draw before the skip, where its README says that handlers
-  are swapped between renders. Seen in happy-dom and in the three browsers, and read by a reviewer apart, on 22
-  December 2026. It was a pull request, snabbdom/snabbdom#270, closed in 2020 for want of an issue. The draft is the
-  local file `scratch/snabbdom-issue.md`, which git ignores, with its test beside it. The hunt of 28 November 2026 met
-  it in a stopwatch of `examples/list` drawn as a thunk, which sent `Started` while it showed Stop. 0.12.0 and 0.12.1
-  carry the listener on by a module placed before snabbdom's (`listenerKept`, a662bd4), which a fix of snabbdom's
-  leaves working. Since step 148 the bridge calls the handlers by a listener of its own, which the draws in the middle
-  of an event need too: nothing of the library waits for the fix, so no test of it is kept.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.
