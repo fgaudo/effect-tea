@@ -154,7 +154,8 @@ review over steps 143 to 156 found none, since they play on the engine's store.
 
 The rule asks first which mechanism the bug needed, and whether it can go: taken out, made one with another, or its
 promise narrowed. The generator of the search comes second, for what stays. It is written in the place of the sentence
-that opens the rule, and adds none.
+that opens the rule of fixes, and adds none. The paragraph before it, which places a bug as the library's or a
+dependency's, stays first: whose the bug is, then which mechanism it needed, then the generator.
 
 Done when the rule says so in its one place, and `change-engine` and `premise-review` say it by a link.
 

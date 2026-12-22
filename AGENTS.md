@@ -88,6 +88,8 @@ functions. A change that leaves it makes another library.
   or anywhere else; a message to anyone; and publishing to npm. Commits and tags stay local, and the owner pushes them.
 - What the project is: its purpose and its users, its model ("What may change"), a dependency or a peer added or
   removed, a new bridge, its licence, and 1.0.
+- What is done of a bug of a dependency, but a workaround that adds no premise and changes no promise
+  ([`docs/premises.md`](docs/premises.md), "Reviews and fixes").
 - This section: the values, their order, and this list.
 
 ### How a decision is taken and kept

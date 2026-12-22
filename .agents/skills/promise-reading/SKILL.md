@@ -61,12 +61,14 @@ What has changed, on each side:
 
 1. Run the diffs, and choose: the changes, or everything. A diff that holds most of the guide is a reading of
    everything.
-2. The readers are subagents that change no file, so they need no worktree. Split the first half by the pages of the
-   guide: a reader takes a page, with the doc comments of `src/` and `bridges/` that name it
-   (`@see The guide, "<page>".`), each read whole by the reader of the page that it names first. "Guarantees" has a
-   reader of its own. A doc comment that names no page and a test that changed go to the reader of the page whose
-   words they use, and the diff of the API's reports stays with the session. The second half has one reader, or one
-   for each few examples in a reading of everything.
+2. The readers are subagents that change no file. They read a copy that nothing else writes
+   ([`premise-review`](../premise-review/SKILL.md), "Before it starts", 2): one worktree for all of them, cut from the
+   commit of the reading, which each report names. Before the reports are acted on, `git status --short` shows nothing
+   there. Split the first half by the pages of the guide: a reader takes a page, with the doc comments of `src/` and
+   `bridges/` that name it (`@see The guide, "<page>".`), each read whole by the reader of the page that it names first.
+   "Guarantees" has a reader of its own. A doc comment that names no page and a test that changed go to the reader of
+   the page whose words they use, and the diff of the API's reports stays with the session. The second half has one
+   reader, or one for each few examples in a reading of everything.
 3. Fill the briefs' places: what to read, and what is already known, so that a reader does not report it again: the
    gaps that `ROADMAP.md` lists.
 

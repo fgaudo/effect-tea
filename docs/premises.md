@@ -197,6 +197,22 @@ over the changes of the engine, the tools and the bridges since the last one, an
 library is made known and before 1.0, by a session that wrote none of them. It reports a finding only once a test
 reproduces it, or the rule rules it out: a reading of the code, or of a dependency's source, is a lead.
 
+A bug is placed before it is fixed: the library's, or a dependency's (Effect, a renderer, a browser, the JavaScript
+engine). It is a dependency's only where a test that uses the dependency alone fails against what the dependency
+documents, as a premise's test checks the dependency and nothing of the library ("The rule"). A dependency that does
+what it documents has no bug, and neither has one that does what it never promised: the bug is the library's, and in
+the second case it is a premise, listed or not. For a bug of a dependency:
+
+- The agent drafts the report, and adds an item under "For the owner" of [`ROADMAP.md`](../ROADMAP.md), with the
+  sequence of the test: whether a report is sent is the owner's ("Deciding" in [`AGENTS.md`](../AGENTS.md)).
+- A program is owed a correct library meanwhile. The agent works around the bug itself only where the workaround adds
+  no premise and changes no promise. The test is then kept with the tests of the premises, written so that it fails
+  once the dependency is fixed, and a comment at the workaround names it: so the workaround goes with the bug.
+- Any other way out is the owner's: one that adds a premise, narrows or drops a promise, or adds, removes or patches
+  a dependency. The bug is then an open problem of `ROADMAP.md`, with its test, and the steps that need no answer go on.
+- A premise on Effect that falls at a version the range accepts follows
+  [`upgrade-effect`](../.agents/skills/upgrade-effect/SKILL.md), which says what the agent prepares.
+
 The rule of fixes: a bug that escaped is a bug of the search first. Its fix names the cell it was in, an actor at a
 moment, of the table of [`invariants.md`](invariants.md), "Who may act, and when", and adds what would have found it:
 the generator that the search lacked for that cell, or the row of `src/testing/contract.test.ts`, checked by the

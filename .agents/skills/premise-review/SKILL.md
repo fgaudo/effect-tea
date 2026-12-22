@@ -15,12 +15,16 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
 1. Choose what the review reads: the invariants, premises and guarantees that the changes since the last review touch
    (`git log <the last review's commit>..main`), by the modules they changed and the names those cite, or all of them
    before the library is made known and before 1.0. A review is due before a release, not after each change.
-2. The reviewer wrote none of the changes. Start it in a worktree of its own, cut from the last commit, so that its
-   failing tests stay off `main` until they are read. One reviewer reads each area that the changes touch, apart from
-   the others: the engine and the run, the composition, the testing tools, the bridges, and the examples with the code
-   written in the guide. Reviews of three areas, with the composition under the engine and no reader of the examples,
-   passed over the bugs of both that the hunt of 22 December 2026 found. The types are no area of a review: the tests
-   of the types and `bun run inference` hold them, for the forms of the guide.
+2. The reviewer wrote none of the changes, and reads a copy that nothing else writes: a worktree of its own, cut from
+   the last commit. So whoever starts the reviewers may go on with `main`, no reviewer runs a program on the code that
+   another reads, and its failing tests stay off `main` until they are read. A reader that changes no file, as those of
+   [`promise-reading`](../promise-reading/SKILL.md), may share one such worktree with the others. Each report names the
+   commit that it read, and its copy is checked before the report is acted on ("What to do with the report"). One
+   reviewer reads each area that the changes touch, apart from the others: the engine and the run, the composition, the
+   testing tools, the bridges, and the examples with the code written in the guide. Reviews of three areas, with the
+   composition under the engine and no reader of the examples, passed over the bugs of both that the hunt of 22 December
+   2026 found. The types are no area of a review: the tests of the types and `bun run inference` hold them, for the
+   forms of the guide.
 3. Fill the brief's two places: what to read, and what is already known (the open problems of
    [`ROADMAP.md`](../../../ROADMAP.md), the `test.failing` cases of `src/testing/contract.test.ts`, and the premises
    that no test reaches yet, listed in `docs/premises.md`), so that the reviewer does not report them again, and
@@ -96,7 +100,8 @@ HOW:
    tests, through behaviour (`run`, `Engine.make`, the public functions), of a program that WHAT COUNTS takes. A
    reading of the code alone, or of Effect's
    source, gives a lead and no finding: report it as a lead, with the test that would reproduce it. Run only the
-   tests you need.
+   tests you need. Where you suspect that a dependency does otherwise than it documents, write the test with the
+   dependency alone too, and name the sentence of its documentation: the two say whose bug it is.
 4. A suspect is ruled out as docs/premises.md says: by the documentation of a stable
    API (for Effect, the JSDoc of the declarations in the version of the lockfile, where the peer range starts; for
    the JavaScript engine, the ECMAScript specification), or by a test that passes for what is not documented.
@@ -111,9 +116,11 @@ RULES: fix nothing, and change no file other than the tests that reproduce a fin
 on your branch, with your report as the commit's body, and push nothing. A program that you wrote to rule a suspect
 out is kept too, typed or not, in a last commit of its own, after your checks, with the seeds of its runs in your
 report: it never comes to main as it is. Other reviewers may run at the same time in other worktrees: do not touch
-main or their branches.
+main or their branches, and run no program in a worktree that is not yours, nor a program of theirs in yours. A
+program that changes a source to try it changes it back before it ends.
 
 YOUR REPORT, the deliverable, in this order:
+- The commit that you read, as `git rev-parse HEAD` gave it before you changed anything.
 - The table of step 1: each row, the code and the test, and how you read it: whole, or in part (say which part).
 - Each finding, with the invariant or premise that fell, the sequence that breaks, the files and lines, the test that
   reproduces it, and where a fix could begin. Each lead, with the same, and the test that would reproduce it.
@@ -127,15 +134,21 @@ Your last message says the branch, the commit and the findings in a few lines.
 
 ## What to do with the report
 
+- Check the copy first. In the reviewer's worktree, `git status --short` shows nothing, and
+  `git diff --stat <the commit that the report names> <branch>` names only tests and programs that the reviewer wrote.
+  A report of a copy where anything else changed is not acted on for the rows whose code changed: a reviewer reads
+  them again, in a clean copy.
 - Read the report from the branch (`git log -1 --format=%B <branch>`), its table first: a row read in part is a gap,
   and the reviewer reads it on the same branch before the report is acted on.
 - Run the reviewer's tests yourself, without their `test.failing` mark, and again on the commit of `main` the branch
   was cut from. A test that fails by an error of its own setup, not at its assertion, proves nothing.
-- A finding is an open problem of `ROADMAP.md`, and its test comes to `main` with its `test.failing` mark. Its fix,
-  by the rule of fixes of `docs/premises.md`, removes the mark and the item in one commit, names the cell of the table
-  that the bug was in, adds the generator of the search or the row of `contract.test.ts` that would have found it, and
-  names the places it checked: `startWith`, the engine's finalizer, `drive`, `simulate`, `rehearse`, and any added
-  since.
+- A finding is placed first, as the library's or a dependency's (`docs/premises.md`, "Reviews and fixes"): what is
+  done of one of a dependency is said there.
+- A finding of the library's is an open problem of `ROADMAP.md`, and its test comes to `main` with its `test.failing`
+  mark. Its fix, by the rule of fixes of `docs/premises.md`, removes the mark and the item in one commit, names the cell
+  of the table that the bug was in, adds the generator of the search or the row of `contract.test.ts` that would have
+  found it, and names the places it checked: `startWith`, the engine's finalizer, `drive`, `simulate`, `rehearse`, and
+  any added since.
 - A fix or a design the report proposes is read against `docs/rejected.md`; one rejected is added there.
 - A suspect ruled out by a test, resting on what Effect or the JavaScript engine does without promising it, is a
   premise, added to `docs/premises.md` with its test. One ruled out by a stable API's documentation is no premise.

@@ -23,8 +23,9 @@ accepts. The oldest TypeScript supported is Effect's (5.9), which the README sta
 
 ## A premise that falls
 
-A published version keeps its range, so what follows an alarm at a version the range accepts goes by the kind of the
-premise whose test failed (`docs/premises.md`, "The rule"):
+A bug of a dependency that a review, a user or a test meets otherwise is placed, and decided, as `docs/premises.md`
+says ("Reviews and fixes"). A published version keeps its range, so what follows an alarm at a version the range accepts
+goes by the kind of the premise whose test failed (`docs/premises.md`, "The rule"):
 
 - **Open**, and holding no promise: none fell. The engine, or a tool of development, does otherwise where the guide
   leaves it unspecified. An upgrade (below) to that version fixes it: the premise's test says what Effect does now, or
