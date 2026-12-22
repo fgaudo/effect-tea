@@ -167,7 +167,9 @@ children (see [composition](./composition.md)).
   }
   ```
 - **Keep in the parent what spans the children**, such as a menu or the back button. What concerns one child stays in
-  that child, even how the user learns that the child failed.
+  that child, even how the user learns that the child failed. It does not hold for a save that goes on after its page is
+  left: its answer would be rejected, and the page opened again would show the old value. The parent runs it, and tells
+  the child how it goes, as in [`school`](../../examples/school/school.ts).
 - **Give a child what it needs, not its parent's state.** A child starts from its flags, which may be a fact that the
   parent keeps for that child alone, as `about` in [`pages`](../../examples/pages/app.ts). It gets the rest from its
   own services and subscriptions. A fact that several children must see as one truth is the parent's, and the parent

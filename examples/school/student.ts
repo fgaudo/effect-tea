@@ -1,10 +1,22 @@
 // A student: the grades, loaded anew each time the page opens, each with a link to its course, which the page asks
-// the school to open with an event.
+// the school to open with an event. The school tells it the saves: one may end while the page is open.
 import { defect, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
+import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import { courses, type Link, type LinkFollowed, linkTo, type Opened, Route, type StudentId } from "./route.ts"
+import * as Opt from "effect/Option"
+import {
+  type CourseId,
+  courses,
+  type Link,
+  type LinkFollowed,
+  linkTo,
+  type Opened,
+  Route,
+  type StudentId
+} from "./route.ts"
+import { saveOf, type Saves, type SavesChanged } from "./save.ts"
 import { type Grade, Records } from "./services.ts"
 
 export type Flags = Readonly<{ student: StudentId }>
@@ -18,7 +30,7 @@ export type Load = Data.TaggedEnum<{
 
 export const Load = Data.taggedEnum<Load>()
 
-export type State = Readonly<{ student: StudentId; load: Load }>
+export type State = Readonly<{ student: StudentId; load: Load; saves: Saves }>
 
 export type Own = Data.TaggedEnum<{
   GradesLoaded: { grades: ReadonlyArray<Grade> }
@@ -46,19 +58,42 @@ export type Shown = Data.TaggedEnum<{
 
 const Shown = Data.taggedEnum<Shown>()
 
+const courseIds = Object.keys(courses) as ReadonlyArray<CourseId>
+
+/** The grade in a course: the one saved since the page opened, which the load may not have read, or the one loaded. */
+const scoreIn = (state: State, grades: ReadonlyArray<Grade>, course: CourseId): Opt.Option<number> =>
+  saveOf(state.saves, { course, student: state.student }).pipe(
+    Opt.filter((save) => save.status === "Saved"),
+    Opt.orElse(() => Arr.findFirst(grades, (grade) => grade.course === course)),
+    Opt.map(({ score }) => score)
+  )
+
 /** The grades shown, each linking to its course: `update` follows these links, and `makeModel` draws them. */
-const shownOf = (state: State): ReadonlyArray<GradeShown> =>
-  state.load._tag === "Loaded"
-    ? state.load.grades.map(({ course, score }) => ({
+const shownOf = (state: State): ReadonlyArray<GradeShown> => {
+  const { load } = state
+  if (load._tag !== "Loaded") return []
+  return courseIds.flatMap((course) =>
+    Opt.toArray(scoreIn(state, load.grades, course)).map((score) => ({
       course: linkTo(Route.Course({ course }), courses[course]),
       score: String(score)
     }))
-    : []
+  )
+}
 
 export const student = program<
-  { state: State; message: Own | LinkFollowed; command: Command; event: Opened; flags: Flags }
+  {
+    state: State
+    message: Own | LinkFollowed
+    external: SavesChanged
+    command: Command
+    event: Opened
+    flags: Flags
+  }
 >().make({
-  init: ({ student }) => ({ state: { student, load: Load.Loading() }, commands: [Command.LoadGrades({ student })] }),
+  init: ({ student }) => ({
+    state: { student, load: Load.Loading(), saves: [] },
+    commands: [Command.LoadGrades({ student })]
+  }),
   update: (message) => (state) => {
     switch (message._tag) {
       // The page links only to the courses it shows a grade of.
@@ -80,6 +115,7 @@ export const student = program<
           : reject
     }
   },
+  external: ({ saves }) => (state) => ({ state: { ...state, saves } }),
   runCommand: ({ student }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.grades(student)).pipe(
       Effect.retry({ times: 2 }),

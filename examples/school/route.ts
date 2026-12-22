@@ -1,6 +1,7 @@
 // The pages of the school, each at an address of its own, and the links between them. The courses and the students
 // are known as the page loads, so an address that names none is a page of its own, and a link never goes there.
 import * as Data from "effect/Data"
+import * as Opt from "effect/Option"
 
 export const courses = { algebra: "Algebra", physics: "Physics" } as const
 
@@ -54,6 +55,10 @@ export const hrefOf = (target: Target): string => {
   }
 }
 
+/** The address of the page of a route: none of one that names no page. */
+export const addressOf = (route: Route): Opt.Option<string> =>
+  route._tag === "NotFound" ? Opt.none() : Opt.some(hrefOf(route))
+
 /** A click on a link of a page, a message of that page's own. */
 export type LinkFollowed = Readonly<{ _tag: "LinkFollowed"; target: Target }>
 
@@ -70,5 +75,5 @@ export const linkTo = (target: Target, title: string): Link => ({
   follow: { _tag: "LinkFollowed", target }
 })
 
-/** What a page asks of the program, which alone knows the address bar: to open a route. */
+/** What a page asks of the program, whose state the route is: to open another. */
 export type Opened = Readonly<{ _tag: "Opened"; target: Target }>

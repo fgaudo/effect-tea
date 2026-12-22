@@ -22,6 +22,15 @@ version, and everything else, features included, the patch version.
   model too, until the next read. Now it lets go of them as it does of any other step.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
   what the user chose, in Chromium and in WebKit.
+- The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
+  one, and a link followed right after a back could leave the page and the address bar at two addresses.
+- The guide's "Subscriptions", "Advice": bind to the `App` a source that must stay in step with the user's clicks,
+  such as the address bar. It was a subscription, as any source that only sends.
+
+### Changed
+
+- The guide's "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells
+  the page how it goes.
 
 ## 0.12.1 (2026-12-20)
 

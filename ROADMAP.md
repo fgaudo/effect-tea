@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None but those of steps 151 to 153, each with its `test.failing`.
+None but those of steps 152 and 153, each with its `test.failing`.
 
 ## Leads
 
@@ -74,29 +74,10 @@ The readings over steps 140 to 142 are done, in the commit "The readings of the 
 140 to 142": the next readings start from it, steps 143 to 156 included, and are due before the first release after
 0.12.1 that breaks a promise. 0.12.1 breaks none, and is published.
 
-Steps 151 to 156 come from the hunt of 22 December 2026, over all of the code. Every bug of steps 151 to 153 is in
+Steps 152 to 156 come from the hunt of 22 December 2026, over all of the code. Every bug of steps 152 and 153 is in
 0.12.1 too, so each fix has an entry under "Fixed" of 0.12.2 ([`release`](.agents/skills/release/SKILL.md)). A fix
 removes the mark of its tests, and follows the rule of fixes of [`docs/premises.md`](docs/premises.md). Steps 155 and
 156 come from the reading of why the hunt's bugs had escaped.
-
-### 151. The example `school`: saves that outlive their page, and a back followed by a link
-
-Opus 5.6, `high`. Depends on nothing. [`add-example`](.agents/skills/add-example/SKILL.md). The tests are the three
-marked of `examples/school/school.test.ts`.
-
-- **A course opened again while a grade saves shows the old grade for good.** `Saving` is held in the child, which goes
-  with its page, and `GradeSaved` is only counted by `school.ts`.
-- **A grade that the page says is saved is undone by an older save of the page left**: one save at a time holds for one
-  opening of the page alone. The saves under way kept in the school would answer both. The records of `main.ts` take
-  400 ms for each answer, which hides both; `Records` allows any order.
-- **A link followed right after a back leaves the page and the address different.** `popstate` offers its address to a
-  stream, a click applies and pushes its own before the run takes it, and `AddressPopped` then goes to the address
-  popped. `popstate` bound to the `App`, and dispatched in its own call, is where to begin, as `react-native` binds the
-  back button. "Subscriptions" says that a source which only sends is a subscription: its advice on what to bind to the
-  `App` is read again with the fix, and changed if this source shows it wrong.
-
-Done when: the three tests pass unmarked, and `bun run typecheck`, `bun run lint`, `bun run test` and
-`bun run comments` pass.
 
 ### 152. The example `volume`: one pointer drags
 

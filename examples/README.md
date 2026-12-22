@@ -11,8 +11,8 @@ example shows, with a link to try it in the browser.
   [`timer/`](timer) is.
 - [`pages/`](pages): a parent and its children, kept by the library, one there while its flags are, and talking through events.
 - [`school/`](school): pages at addresses of their own, the first thing a new application needs: the address as
-  flags, a link as a message whose command pushes the address, and back and forward as a subscription. A page that
-  loads is a child, and an event from two levels down opens another page.
+  flags, and the address bar bound to the `App`, so that it and the page never differ. A page that loads is a child, an
+  event from two levels down opens another page, and a save goes on once its page is left.
 - [`timer/`](timer): the application of the [tutorial](../site/tutorial/index.md), one module for each step.
 
 ## What an example holds

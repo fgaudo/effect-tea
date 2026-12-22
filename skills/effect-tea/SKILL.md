@@ -156,6 +156,7 @@ does not hold.
 
 - Split in three a connection that stays open while a value it uses changes
 - Bind to the `App` a source that asks for an answer as it calls
+- Bind to the `App` a source that must stay in step with the user's clicks
 
 ### [Rejections and defects](../../site/guide/rejections-and-defects.md), "Rules"
 

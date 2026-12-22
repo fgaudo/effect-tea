@@ -1,9 +1,11 @@
 // A course: the work handed in, loaded as the page opens, each a child by its student's id. What a piece of work asks
-// beyond itself, a student's page, the course asks of the school: the event passes on, as it is.
+// beyond itself, a student's page or a grade saved, the course asks of the school: the event passes on, as it is. The
+// school tells it the saves, those of an earlier visit among them.
 import { childById, defect, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { type CourseId, courses, type StudentId } from "./route.ts"
+import { saveOf, type Saves, type SavesChanged } from "./save.ts"
 import { Records, type Submission } from "./services.ts"
 import * as Work from "./submission.ts"
 
@@ -18,7 +20,7 @@ export type Load = Data.TaggedEnum<{
 
 export const Load = Data.taggedEnum<Load>()
 
-export type Own = Readonly<{ course: CourseId; load: Load }>
+export type Own = Readonly<{ course: CourseId; load: Load; saves: Saves }>
 
 export type OwnMessage = Data.TaggedEnum<{
   SubmissionsLoaded: { submissions: ReadonlyArray<Submission> }
@@ -43,20 +45,26 @@ export type Shown = Data.TaggedEnum<{
 const Shown = Data.taggedEnum<Shown>()
 
 export const course = program<
-  { state: Own; message: OwnMessage; command: Command; event: Work.Event; flags: Flags }
+  { state: Own; message: OwnMessage; external: SavesChanged; command: Command; event: Work.Event; flags: Flags }
 >().withChildren({
-  // A piece of work is there once the course has loaded, and starts from what the load gave of it.
+  // A piece of work is there once the course has loaded, and starts from what the load gave of it, and from its save:
+  // each change of its save starts it again, and what a load read before a save ended is never shown as the grade.
   Submission: childById(Work.submission, {
     flags: (state) =>
       state.load._tag === "Loaded"
         ? state.load.submissions.map(({ score, student }) =>
-          [student, { course: state.course, student, score }] as const
+          [student, {
+            course: state.course,
+            student,
+            score,
+            save: saveOf(state.saves, { course: state.course, student })
+          }] as const
         )
         : []
   })
 }).make({
   init: ({ course }) => ({
-    state: { course, load: Load.Loading() },
+    state: { course, load: Load.Loading(), saves: [] },
     commands: [Command.LoadSubmissions({ course })]
   }),
   update: (message) => (state) => {
@@ -75,6 +83,7 @@ export const course = program<
           : reject
     }
   },
+  external: ({ saves }) => (state) => ({ state: { ...state, saves } }),
   onEvent: { Submission: (_, event) => (state) => ({ state, events: [event] }) },
   runCommand: ({ course }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.submissions(course)).pipe(

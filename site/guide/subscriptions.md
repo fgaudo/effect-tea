@@ -112,8 +112,15 @@ before the event, a listener of `app.subscribe` tells it at each new state. The 
 
 {@includeCode ../../examples/react-native/App.tsx#back}
 
-This does not hold for a source that only sends: it is a subscription, since no one waits for its answer. And a program
-under `Host` is given no `App`, so a program bound to such a source is started with `start`.
+**Bind to the `App` a source that must stay in step with the user's clicks**, such as the address bar. A subscription
+would hear a back a moment late, and a command would push the address of a link a moment late: a click or a back in
+that moment would leave the page and the bar at two addresses. In [`school`](../../examples/school/address.ts), a
+listener of `app.subscribe` pushes the address of each new page:
+
+{@includeCode ../../examples/school/address.ts#bind}
+
+Any other source that only sends, such as a clock or a feed, is a subscription: a moment late does no harm there. A
+program under `Host` is given no `App`, so one bound to a source is started with `start`.
 
 ## More examples
 

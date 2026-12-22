@@ -1,9 +1,9 @@
-// A student's work in a course, as its teacher grades it. It saves its grade with a command of its own, so it is a
-// child, by the student's id. What it does beyond itself it asks of its course with an event: the student's page
-// opened, which only the school can open.
-import { defect, type Execution, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
+// A student's work in a course, as its teacher grades it. What is typed is its own, with the rules of a score, so it is
+// a child, by the student's id. What goes beyond it, it asks of its course with an event: the student's page opened,
+// and its grade saved, since the save goes on once this page is left. It starts from its save, and starts again as
+// that changes.
+import { type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
-import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import {
@@ -16,15 +16,17 @@ import {
   type StudentId,
   students
 } from "./route.ts"
-import { Records } from "./services.ts"
+import type { Outcome, Save } from "./save.ts"
 
-/** The work of a student in a course, with its grade where it has one. */
-export type Flags = Readonly<{ course: CourseId; student: StudentId; score: Opt.Option<number> }>
+/** The work of a student in a course, with the grade that the load gave, and its save where the school keeps one. */
+export type Flags = Readonly<
+  { course: CourseId; student: StudentId; score: Opt.Option<number>; save: Opt.Option<Save> }
+>
 
-/** How the last save ended, shown until the score is typed again. */
-export type Outcome = "Saved" | "Failed"
-
-/** The grade: one state machine. Only an editing grade can be typed into or saved. */
+/**
+ * The grade: one state machine. Only an editing grade can be typed into or saved. How the last save ended is shown
+ * until the score is typed again.
+ */
 export type Grading = Data.TaggedEnum<{
   Editing: { text: string; last: Opt.Option<Outcome> }
   Saving: { text: string }
@@ -37,19 +39,16 @@ export type State = Readonly<{ course: CourseId; student: StudentId; grading: Gr
 export type Own = Data.TaggedEnum<{
   ScoreTyped: { value: string }
   SaveClicked: object
-  SaveSucceeded: { score: number }
-  SaveFailed: object
 }>
 
 // Not exported, so that no view calls its constructors, as the guide's "Model" says.
 const Own = Data.taggedEnum<Own>()
 
-export type Command = Data.TaggedEnum<{ Save: { course: CourseId; student: StudentId; score: number } }>
+/** A grade to save. */
+export type Graded = Readonly<{ _tag: "Graded"; course: CourseId; student: StudentId; score: number }>
 
-export const Command = Data.taggedEnum<Command>()
-
-/** The student's page asked for. */
-export type Event = Opened
+/** The student's page asked for, or the grade saved. */
+export type Event = Opened | Graded
 
 /** The score of a text: a whole number from 0 to 100. `update` and `makeModel` both ask this. */
 export const scoreOf = (text: string): Opt.Option<number> =>
@@ -57,16 +56,15 @@ export const scoreOf = (text: string): Opt.Option<number> =>
 
 const studentOf = (state: State) => Route.Student({ student: state.student })
 
-const runCommand = (command: Command): Execution<Own, Records> =>
-  Effect.flatMap(Effect.service(Records), (records) => records.grade(command.course, command.student, command.score))
-    .pipe(
-      Effect.retry({ times: 2 }),
-      Effect.match({
-        onSuccess: (): Own => Own.SaveSucceeded({ score: command.score }),
-        onFailure: (): Own => Own.SaveFailed()
-      }),
-      Effect.asSome
-    )
+/** Where a grade starts: from its save, which is later than what the load read, or from the score loaded. */
+const gradingOf = ({ save, score }: Flags): Grading =>
+  Opt.match(save, {
+    onNone: () => Grading.Editing({ text: Opt.match(score, { onNone: () => "", onSome: String }), last: Opt.none() }),
+    onSome: ({ score, status }) =>
+      status === "Saving"
+        ? Grading.Saving({ text: String(score) })
+        : Grading.Editing({ text: String(score), last: Opt.some(status) })
+  })
 
 /** What is typed, held without its text: the view fills the text that the field holds. */
 type Typing = Readonly<{ _tag: "ScoreTyped" }>
@@ -74,15 +72,9 @@ type Typing = Readonly<{ _tag: "ScoreTyped" }>
 export type Status = "Idle" | "Saving" | Outcome
 
 export const submission = program<
-  { state: State; message: Own | LinkFollowed; command: Command; event: Event; flags: Flags }
+  { state: State; message: Own | LinkFollowed; event: Event; flags: Flags }
 >().make({
-  init: ({ course, score, student }) => ({
-    state: {
-      course,
-      student,
-      grading: Grading.Editing({ text: Opt.match(score, { onNone: () => "", onSome: String }), last: Opt.none() })
-    }
-  }),
+  init: (flags) => ({ state: { course: flags.course, student: flags.student, grading: gradingOf(flags) } }),
   update: (message) => (state) => {
     const { grading } = state
     switch (message._tag) {
@@ -95,28 +87,19 @@ export const submission = program<
         return grading._tag === "Editing"
           ? { state: { ...state, grading: Grading.Editing({ text: message.value, last: Opt.none() }) } }
           : reject
+      // The school saves it, and the save under way starts this work again, in `Saving`.
       case "SaveClicked": {
         if (grading._tag !== "Editing") return reject
         return Opt.match(scoreOf(grading.text), {
           onNone: () => reject,
           onSome: (score) => ({
-            state: { ...state, grading: Grading.Saving({ text: grading.text }) },
-            commands: [Command.Save({ course: state.course, student: state.student, score })]
+            state,
+            events: [{ _tag: "Graded", course: state.course, student: state.student, score }]
           })
         })
       }
-      // An answer arrives only while saving: anywhere else it is a bug, and the run dies with it.
-      case "SaveSucceeded":
-        return grading._tag === "Saving"
-          ? { state: { ...state, grading: Grading.Editing({ text: String(message.score), last: Opt.some("Saved") }) } }
-          : defect("A grade was saved while nothing was saving")
-      case "SaveFailed":
-        return grading._tag === "Saving"
-          ? { state: { ...state, grading: Grading.Editing({ text: grading.text, last: Opt.some("Failed") }) } }
-          : defect("A save failed while nothing was saving")
     }
   },
-  runCommand,
   makeModel: (state) => {
     const { grading } = state
     const editing = grading._tag === "Editing"
