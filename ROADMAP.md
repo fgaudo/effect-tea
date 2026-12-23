@@ -130,6 +130,13 @@ The one below is of the review of step 157.
   end of a history, that a `Host` shown and not crashed has one run, and that a boundary has the death of the run
   that was on its page, would show what they hide.
 
+The one below is of the review of step 161.
+
+- **A mouse that drags a slider of `volume` out of the window of Firefox may end the drag there.** Playwright's Firefox
+  sends, as the mouse leaves the viewport, a move with no button held, which `update` takes for a release that was lost.
+  Chromium and WebKit say that the button is held. A mouse dragged by hand out of the window of a real Firefox, and
+  back, would show it (`examples/review-161/leaves-viewport.ts` of the local branch `review-161`).
+
 ## Next, in order
 
 The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143

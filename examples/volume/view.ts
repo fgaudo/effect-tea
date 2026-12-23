@@ -11,7 +11,7 @@ const heard = (hears: Hears, dispatch: Dispatch<Message>) => {
       return {}
     case "Press":
       return {
-        // Only the main button of a mouse drags, which is the one that a finger reports.
+        // Only the main button of a mouse drags, which is the one that a finger reports: the track captures no other.
         pointerdown: ({ button, clientX, currentTarget, pointerId }: PointerEvent) => {
           if (button !== 0) return
           const element = currentTarget as Element
@@ -22,24 +22,21 @@ const heard = (hears: Hears, dispatch: Dispatch<Message>) => {
       }
     case "Drag":
       return {
-        // A move without the main button ends the drag: the button was lifted while another is held, or its release was
-        // lost, as to a menu of the browser's.
         pointermove: ({ buttons, clientX, pointerId }: PointerEvent) =>
-          dispatch((buttons & 1) === 1 ? { ...hears.move, pointerId, clientX } : { ...hears.end, pointerId }),
-        // Where the pointer is let go of is a move of its own: a browser may send the last move after it.
-        pointerup: ({ clientX, pointerId }: PointerEvent) => dispatch({ ...hears.move, pointerId, clientX }),
-        // It follows a release, and a pointer that the browser cancels, for a gesture that it takes over.
+          dispatch({ ...hears.move, pointerId, clientX, buttons }),
+        pointerup: ({ clientX, pointerId }: PointerEvent) => dispatch({ ...hears.release, pointerId, clientX }),
         lostpointercapture: ({ pointerId }: PointerEvent) => dispatch({ ...hears.end, pointerId })
       }
   }
 }
 
-// The browser does nothing of its own with a press on the track. A drag off it would select the text around, and WebKit
-// would take the next press for a drag of that text, whose release it never sends.
+// The browser does nothing of its own with a press on the track. It would take a finger that moves for a scroll, and
+// cancel it, which `touchAction` rules out. And a mouse that drags off the track would select the text around, so that
+// Chromium and WebKit may take the next press for a drag of that text.
 const mousedown = (event: MouseEvent) => event.preventDefault()
 
 const track = (name: string, { hears, level, max }: Track, dispatch: Dispatch<Message>): VNode =>
-  h(`div.track.${name}`, { on: { mousedown, ...heard(hears, dispatch) } }, [
+  h(`div.track.${name}`, { style: { touchAction: "none" }, on: { mousedown, ...heard(hears, dispatch) } }, [
     h("div.fill", { style: { width: `${level}%` } }),
     h("div.cap", { style: { left: `${max}%` } })
   ])

@@ -208,8 +208,8 @@ const volumeView: View<VolumeModel, VolumeMessage> = ({ ringer: { hears, level }
           }
           : hears._tag === "Drag"
           ? {
-            onPointerMove: ({ clientX, pointerId }: ReactPointerEvent) =>
-              dispatch({ ...hears.move, pointerId, clientX }),
+            onPointerMove: ({ buttons, clientX, pointerId }: ReactPointerEvent) =>
+              dispatch({ ...hears.move, pointerId, clientX, buttons }),
             onLostPointerCapture: ({ pointerId }: ReactPointerEvent) => dispatch({ ...hears.end, pointerId })
           }
           : {})

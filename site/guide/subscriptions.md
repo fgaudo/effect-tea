@@ -107,14 +107,15 @@ window. A subscription starts and stops after the state that lists or drops its 
 given may reach the program after the next event. Where an event must not be lost, nor come after the user's next click,
 hear it in its own call:
 
-- In the view, where an element hears it, as the drag of a slider. A bridge draws each state before the next event (see
-  [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)), so the handlers of the moves are there before the
-  first move. A track of [`volume`](../../examples/volume/view.ts) captures the pointer that presses it, and hears that
-  pointer until it is let go of.
-- In code bound to the `App`, where no element does, as a device's back button. The code that starts the program reads
-  the state from `app.model()`, and sends with `app.dispatch`, which applies the message in the call that sends it (see
-  [guarantees](./guarantees.md#what-you-can-rely-on)). Where the platform must follow the state, a listener of
-  `app.subscribe` tells it each new one.
+- In the view, where an element hears it, as the drag of a slider, whose track captures the pointer in
+  [`volume`](../../examples/volume/view.ts), or a click that closes a menu, heard by the element that holds the page. In
+  a browser, a bridge draws each state before the next event, and changes nothing of the event under way (see
+  [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)). So the handlers of the moves are there before the
+  first move, and the click that opens the menu does not close it.
+- In code bound to the `App`, where no element does, as a device's back button, or a key pressed anywhere on the page.
+  The code that starts the program reads `app.model()`, and sends with `app.dispatch`, which applies the message at
+  once. An event that the view has heard first finds the state that the view's handler made. Where the platform must
+  follow the state, a listener of `app.subscribe` tells it each new one.
 
 Android's back button asks, at each press, whether the app takes it: an answer of an older state would be a press lost,
 or the app left. The notes of [`react-native`](../../examples/react-native/App.tsx) take the press while a note is open:

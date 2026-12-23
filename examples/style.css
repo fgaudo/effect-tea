@@ -208,7 +208,6 @@ time {
   border-radius: 0.75rem;
   overflow: hidden;
   cursor: pointer;
-  touch-action: none;
 }
 
 .fill {

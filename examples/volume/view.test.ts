@@ -15,7 +15,7 @@ let captured: Array<number>
 const media = () => ({ level: app.model().media.level, hears: app.model().media.hears._tag })
 
 const track = () => {
-  const found = document.querySelector(".track.media")
+  const found = document.querySelector<HTMLElement>(".track.media")
   if (found === null) throw new Error("no track of the media")
   return found
 }
@@ -27,7 +27,7 @@ const pointer = async (
   type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "lostpointercapture",
   pointerId: number,
   clientX: number,
-  { button = 0, buttons = type === "pointerdown" || type === "pointermove" ? 1 : 0, on = track() } = {}
+  { button = 0, buttons = type === "pointerdown" || type === "pointermove" ? 1 : 0, on = track() as HTMLElement } = {}
 ) => {
   on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, button, buttons }))
   await new Promise<void>((resolve) => queueMicrotask(resolve))
@@ -73,9 +73,9 @@ describe("a track under a pointer", () => {
   })
 
   // A mouse whose right button is held too sends no `pointerup` as its main one is lifted, but a move.
-  test("ends the drag as the main button is lifted while another is held", async () => {
+  test("ends the drag where the main button is lifted while another is held", async () => {
     await pointer("pointerdown", 1, 40)
-    await pointer("pointermove", 1, 60, { buttons: 3 })
+    await pointer("pointermove", 1, 50, { buttons: 3 })
     await pointer("pointermove", 1, 60, { buttons: 2 })
     await pointer("pointermove", 1, 90, { buttons: 2 })
     expect(media()).toEqual({ level: 60, hears: "Press" })
@@ -87,6 +87,14 @@ describe("a track under a pointer", () => {
     await pointer("pointermove", 1, 60)
     await pointer("pointermove", 1, 5, { buttons: 0 })
     expect(media()).toEqual({ level: 60, hears: "Press" })
+  })
+
+  // What the browser would do with the press by itself is seen in a real one alone: it cancels a finger that moves, and
+  // takes a press on selected text for a drag of that text.
+  test("leaves the browser nothing to do with a press of its own", () => {
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+    track().dispatchEvent(press)
+    expect([press.defaultPrevented, track().style.touchAction]).toEqual([true, "none"])
   })
 
   test("starts no drag for the right button of a mouse", async () => {

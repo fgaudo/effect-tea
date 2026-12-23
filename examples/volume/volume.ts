@@ -62,7 +62,8 @@ export type Message = Data.TaggedEnum<{
   QuietClicked: object
   FullClicked: object
   DragStarted: { slider: Slider; pointerId: number; clientX: number; left: number; width: number }
-  Moved: { pointerId: number; clientX: number }
+  Moved: { pointerId: number; clientX: number; buttons: number }
+  Released: { pointerId: number; clientX: number }
   DragEnded: { pointerId: number }
 }>
 
@@ -85,6 +86,13 @@ const pointed = (state: State, slider: Slider, clientX: number, track: Span): St
         ? { ...state, media: within(at, 100) }
         : { ...state, ringer: within(at, maxOf(state.limit)) }
   })
+
+// The state once the pointer that drags is at `clientX`. One that is where it was moves nothing: the bounds may have
+// changed the level since it came there.
+const followed = (state: State, drag: Extract<Drag, { _tag: "Dragging" }>, clientX: number): State =>
+  clientX === drag.clientX
+    ? state
+    : { ...pointed(state, drag.slider, clientX, drag.track), drag: Drag.Dragging({ ...drag, clientX }) }
 
 const dragged = (state: State): Opt.Option<Slider> =>
   state.drag._tag === "Dragging" ? Opt.some(state.drag.slider) : Opt.none()
@@ -125,18 +133,26 @@ export const update: Update<State, Message> = (message) => (state) => {
         }
       }
     }
-    // Another finger on the track moves nothing. Nor does a pointer that is where it was, as at its release: the bounds
-    // may have changed the level since it came there.
+    // What another finger does on the track of a drag does nothing, here and below. A move says which buttons are held,
+    // the main one the first bit, which a finger reports too. With none, the release was lost, as to a menu of the
+    // browser's: the drag ended where the pointer was last. With another alone, the main one was lifted there.
     case "Moved": {
       const { drag } = state
       if (drag._tag === "Idle") return reject
-      return message.pointerId !== drag.pointerId || message.clientX === drag.clientX ? { state } : {
-        state: {
-          ...pointed(state, drag.slider, message.clientX, drag.track),
-          drag: Drag.Dragging({ ...drag, clientX: message.clientX })
-        }
-      }
+      if (message.pointerId !== drag.pointerId) return { state }
+      if (message.buttons === 0) return { state: { ...state, drag: Drag.Idle() } }
+      const moved = followed(state, drag, message.clientX)
+      return { state: (message.buttons & 1) === 1 ? moved : { ...moved, drag: Drag.Idle() } }
     }
+    // Where the pointer is let go of is a move of its own: a browser may send the last move after it.
+    case "Released": {
+      const { drag } = state
+      if (drag._tag === "Idle") return reject
+      return message.pointerId === drag.pointerId
+        ? { state: { ...followed(state, drag, message.clientX), drag: Drag.Idle() } }
+        : { state }
+    }
+    // The track hears the pointer no more, with no release: the browser cancelled it, for a gesture that it took over.
     case "DragEnded":
       if (state.drag._tag === "Idle") return reject
       return message.pointerId === state.drag.pointerId ? { state: { ...state, drag: Drag.Idle() } } : { state }
@@ -144,14 +160,18 @@ export const update: Update<State, Message> = (message) => (state) => {
 }
 
 /**
- * What a track hears: the press that starts a drag of it, while any may; the moves and the end of the drag of it; or
- * nothing. Each message is held without what its event reports, which the view fills: which pointer it is of, where
- * that pointer is, and, for a press, where the track lies.
+ * What a track hears: the press that starts a drag of it, while any may; the moves, the release and the end of the drag
+ * of it; or nothing. Each message is held without what its event reports, which the view fills: which pointer it is of,
+ * where that pointer is, which buttons it holds as it moves, and, for a press, where the track lies.
  */
 export type Hears = Data.TaggedEnum<{
   Nothing: object
   Press: { press: Readonly<{ _tag: "DragStarted"; slider: Slider }> }
-  Drag: { move: Readonly<{ _tag: "Moved" }>; end: Readonly<{ _tag: "DragEnded" }> }
+  Drag: {
+    move: Readonly<{ _tag: "Moved" }>
+    release: Readonly<{ _tag: "Released" }>
+    end: Readonly<{ _tag: "DragEnded" }>
+  }
 }>
 
 export const Hears = Data.taggedEnum<Hears>()
@@ -173,7 +193,7 @@ export type Model = Readonly<{
 const hears = (state: State, slider: Slider): Hears => {
   if (pressable(state, slider)) return Hears.Press({ press: { _tag: "DragStarted", slider } })
   return Opt.contains(dragged(state), slider)
-    ? Hears.Drag({ move: { _tag: "Moved" }, end: { _tag: "DragEnded" } })
+    ? Hears.Drag({ move: { _tag: "Moved" }, release: { _tag: "Released" }, end: { _tag: "DragEnded" } })
     : Hears.Nothing()
 }
 

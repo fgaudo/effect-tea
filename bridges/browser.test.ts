@@ -599,8 +599,10 @@ const volumeWithReact: View<ReactNode, ModelOf<typeof volume>, MessageOf<typeof 
         }
         : hears._tag === "Drag"
         ? {
-          onPointerMove: ({ clientX, pointerId }: ReactPointerEvent) => dispatch({ ...hears.move, pointerId, clientX }),
-          onPointerUp: ({ clientX, pointerId }: ReactPointerEvent) => dispatch({ ...hears.move, pointerId, clientX }),
+          onPointerMove: ({ buttons, clientX, pointerId }: ReactPointerEvent) =>
+            dispatch({ ...hears.move, pointerId, clientX, buttons }),
+          onPointerUp: ({ clientX, pointerId }: ReactPointerEvent) =>
+            dispatch({ ...hears.release, pointerId, clientX }),
           onLostPointerCapture: ({ pointerId }: ReactPointerEvent) => dispatch({ ...hears.end, pointerId })
         }
         : {})
@@ -614,19 +616,18 @@ const dragTests = <Node>(
   view: View<Node, ModelOf<typeof volume>, MessageOf<typeof volume>>
 ) =>
   // The bridge draws the handlers of the drag before the browser sends the first move, and the track, which has
-  // captured the mouse, hears it off the track too. The second drag shows that the first one selected no text: WebKit
-  // would take its press for a drag of that text, and never end it. The end of each drag is awaited, since Playwright
-  // may say that it has made one before the page hears of it.
-  test(`${name}: a slider follows the mouse that pressed it, and stays where it is let go of, off the slider too`, async () => {
-    const levels: Array<number> = []
+  // captured the mouse, hears it off the track too: the slider is where the mouse is as the page hears the release,
+  // before the track does. The second drag shows that the first one selected no text: here WebKit would take its press
+  // for a drag of that text. The end of each drag is awaited, since Playwright may say that it has made one before the
+  // page hears of it.
+  test(`${name}: a slider follows the mouse that pressed it, and stays where it is let go of, off the slider too`, async ({ onTestFinished }) => {
     let ended = () => {}
     const { app } = mount(
       drawInto,
       view,
       start(volume, {
-        onApplied: ({ after, message }) => {
-          levels.push(after.media)
-          if (message._tag === "DragEnded") ended()
+        onApplied: ({ after, before }) => {
+          if (before.drag._tag === "Dragging" && after.drag._tag === "Idle") ended()
         }
       })
     )
@@ -635,6 +636,12 @@ const dragTests = <Node>(
     const track = element<HTMLElement>(".track.media")
     const aside = element<HTMLElement>("#aside")
     for (const each of [track, aside]) Object.assign(each.style, { width: "200px", height: "40px" })
+    const levels: Array<number> = []
+    const level = () => void levels.push(app.model().media.level)
+    const heard = new AbortController()
+    onTestFinished(() => heard.abort())
+    document.addEventListener("pointerdown", level, { signal: heard.signal })
+    document.addEventListener("pointerup", level, { capture: true, signal: heard.signal })
     for (const [from, to] of [[40, 150], [20, 60]] as const) {
       levels.length = 0
       const end = new Promise<void>((resolve) => {
@@ -645,7 +652,8 @@ const dragTests = <Node>(
         targetPosition: { x: to, y: 30 }
       })
       await end
-      expect([levels[0], levels.at(-1), app.model().media.hears._tag]).toEqual([from / 2, to / 2, "Press"])
+      expect([...levels, app.model().media.level, app.model().media.hears._tag])
+        .toEqual([from / 2, to / 2, to / 2, "Press"])
     }
   })
 

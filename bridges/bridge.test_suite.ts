@@ -694,7 +694,7 @@ export const bridgeTests = <Node>(bridge: Bridge<Node>) => {
       const track = element(".track.ringer")
       track.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 0, width: 100, height: 10 })
       const pointer = (type: string, clientX: number) =>
-        act(() => track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX })))
+        act(() => track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX, buttons: 1 })))
       await pointer("pointerdown", 120)
       expect(element("output.ringer").textContent).toBe("20")
       await pointer("pointermove", 164.4)

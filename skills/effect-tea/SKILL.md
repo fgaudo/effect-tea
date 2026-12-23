@@ -244,7 +244,7 @@ does not hold.
   - The view draws an element that holds a value as a controlled element
 - What an element reports
   - A value that the program keeps is a message
-  - What is there whatever is drawn is a subscription
+  - What is there whatever is drawn comes from no element
 - In each row
 
 ### [What an element gives](../../site/guide/what-an-element-gives.md), "Advice"
