@@ -134,9 +134,9 @@ for itself, and how a check is built, in the engine and in the testing tools.
     refuse a job, and lose the effects of its step.
   - A dispatch sent once the end has stopped the engine applies nothing, and throws nothing.
   - What the loop of `apply` meets thrown outside the program's functions, by the engine or by what `recordThrown` reads
-    of a message, its `catch` records as it is, after the defect it was saying, and the run dies of it. Its `finally`
-    resets `applying` and does what the call owes; the `catch` throws nothing, so what is in the `finally` rather than
-    after the `try` has no mutation, only what it does.
+    of a message, its `catch` records as it is, after the defect it was saying, and the run dies of it. The `finally`
+    of the outermost call (`enter` in `engine.ts`) resets `applying` and does what the call owes; nothing that is called
+    there throws, so that it is a `finally` has no mutation, only what it does.
 - **A subscription never ends in silence**: its end value is a message (or `never`). An ended subscription keeps its
   key among the active ones until the key goes away and comes back: never restart it automatically, which would loop
   on one that ends at once. What the end of a stream means is the caller's decision, and the type asks for it
@@ -170,7 +170,8 @@ for itself, and how a check is built, in the engine and in the testing tools.
   would outlive them, and be released before their fibers are interrupted.
 - **A model is made only when it is read**: `app.model()` makes the model of the current state, kept in one slot
   (`last` in `run.ts`), a model that failed included, so a second read of the same state gives the very same model, or
-  throws the very same defect, recorded once. The first listener of the engine, added before the handle is given,
+  throws the very same defect, recorded once. It is made in a call of the engine (`enter`), so a defect recorded there
+  ends the run only once the slot holds it. The first listener of the engine, added before the handle is given,
   empties the slot at each new state, so no read finds the model of the state before, and the slot needs no check of
   the state it was made of. Never make a model in the thunk: a model nobody reads would cost every message.
   - A parent keeps its own state when a child's step leaves the child's as it is, so the very same state has the very
@@ -198,8 +199,8 @@ for itself, and how a check is built, in the engine and in the testing tools.
     it acquires in the scope the library gives it is released after.
   - Where the engine knows where a defect happened, it wraps each defect of the cause in a `ProgramDefect` that holds it
     as its `cause` and says where (`diesIn` in `shell.ts`); what a function throws in the thunk is wrapped alike
-    (`recordThrown`, over `Core.wrapDefects`), and what `makeModel` throws as the model is read (`modelOf` in `run.ts`),
-    recorded only once the slot of the model holds it. Every site, a `diesIn`, a `scopedIn` or a `recordThrown`, in the
+    (`recordThrown`, over `Core.wrapDefects`), and so is what `makeModel` throws as the model is read (`modelOf` in
+    `run.ts`). Every site, a `diesIn`, a `scopedIn` or a `recordThrown`, in the
     engine and in each tool, has a mutation that takes it out or gives it another site, and one that drops the key or
     the message it names: where is what a report groups defects by.
   - The run stops each fiber of the program with a mark of its own, made anew for each stop, which names the fiber it
@@ -255,8 +256,9 @@ for itself, and how a check is built, in the engine and in the testing tools.
     a step: what waits on a death waits on the engine's `died`, which resumes it, for a defect recorded during a step,
     only as the outermost call returns, and an end that comes during a step, as whoever runs the program stops it on the
     stack of a listener that completed what it waits for, is marked as that call returns (`end`, `owe`), in the engine's
-    `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied, and on that of a read of
-    the model or of `die` outside a step, whose defect is recorded there.
+    `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied, on that of a read of the
+    model outside a step, once the model's slot is written, and on that of `die` and of a fiber that dies, as each
+    records ("A step, and who may enter it").
   - From the first defect on, the run applies no message: it calls no `update`, checked in the thunk before each
     message, with the end (the loop of `apply` in `engine.ts`), the only check. A defect in the thunk stops the step
     there: one of `update` changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys
@@ -288,7 +290,8 @@ A step is what one message comes to, once the engine is seen to still apply: the
 `update`, the option that hears it, the new state with its keys, and the notice of each listener (`applyOne` in
 `engine.ts`). The outermost call of `apply` does the step of its message, then that of each message sent meanwhile, and
 does in its `finally` what they owe: the offer of the jobs, the wake of a death, the mark of an end, the waits of
-`drive` (`owe`).
+`drive` (`owe`). A read that makes a model outside a step is an outermost call too, with no step: `enter`, which both go
+through, is the one place that sets `applying` and does what is owed. `makeModel` is pure, so nothing is sent there.
 
 A step calls code that is not the engine's: `update` and `subscriptions`, the options, and the listeners. That code may
 call the engine back, and may wake a fiber that does, on the same stack, since a fiber that waits on a `Deferred` runs
@@ -319,6 +322,17 @@ Three entries act at once instead:
   wakes as the call returns: a fiber that the register's own `died` resumes inside the step only owes its resumption
   (`outside`).
 
+A defect recorded outside every call of the engine wakes what waits on `died` at once, in the middle of what recorded
+it. Each site that records so writes nothing after that the end, or whoever runs the program, may read:
+
+- `die` (`run.ts`) then only checks whether the run had ended without the defect, which a run that ends of it has not.
+- A fiber of the run records as the last act of a cleanup (`recorded` in `shell.ts`), and from there on writes the
+  register alone, with what its release dies of. It reads its own scope and the exit of its effect, to which the end
+  that it woke may have added the run's stop of it, beside the defect, as for any fiber that dies as it is stopped. One
+  that dies as a job starts it does so on the stack of the fiber of effects, which has yet to keep it in its set: the
+  end stops that fiber first, and waits for it, before it reads the sets (`stop`).
+- An `init` that throws, and the first `subscriptions`, are recorded as the program is started, before a run waits.
+
 A tool that plays a program gives its scenario no way into a step: no tool takes an option that hears one, and the one
 listener of a tool reads a model, and in `drive` owes the wake of its waits as the outermost call returns (`owe`). So a
 call that a wait makes acts there, as one made right after the call.
@@ -346,8 +360,9 @@ Four actors enter the engine, each at eight moments:
 - **In a callback of a step**: on the stack of an option, of a notice, or of a fiber that one of them wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
   what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own. A
-  defect recorded outside a step, by a read of the model, by `die` or by a fiber that dies, wakes at once, on the stack
-  of what records it: the same moment, with no call to return.
+  read that makes a model outside a step has the same `finally`. A defect that `die` or a fiber that dies records
+  outside a step wakes at once, on the stack of what records it: the same moment, with no call to return, since neither
+  writes anything after ("A step, and who may enter it").
 - **During the end**: from the mark of the end (`stopped`) until the run has ended. A rehearsal and a simulation have
   no end of their own: nothing of theirs outlives a call.
 
@@ -357,12 +372,12 @@ list below names. "None yet" is a cell that a page shows and no test reaches: it
 a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page shows ("Deciding" in
 [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the actor cannot call the engine.
 
-|                                | Between two tasks              | Between two listeners of an event     | At a yield                                      | In a job           | Inside a call of a tool                          | In a callback of a step       | In a wake of the `finally`                         | During the end                                |
-| ------------------------------ | ------------------------------ | ------------------------------------- | ----------------------------------------------- | ------------------ | ------------------------------------------------ | ----------------------------- | -------------------------------------------------- | --------------------------------------------- |
-| The program's effects          | the search                     | as between two tasks                  | the search                                      | `contract.test.ts` | `contract.test.ts`                               | unspecified: no page shows it | `start.test.ts`, `contract.test.ts`                | the search, `run.test.ts`, `contract.test.ts` |
-| The renderer                   | the search, the bridges' suite | `snabbdom.test.ts`, `browser.test.ts` | the search                                      | no entry           | no entry                                         | the search, `engine.test.ts`  | no entry                                           | the search, `engine.test.ts`, `run.test.ts`   |
-| Whoever runs the program       | the search, `start.test.ts`    | as between two tasks                  | the sweep as the run begins, the search past it | `engine.test.ts`   | no entry                                         | the search, `start.test.ts`   | `engine.test.ts`, `start.test.ts`, `drive.test.ts` | `contract.test.ts`                            |
-| The scenario of a testing tool | each tool's tests              | no entry                              | the sweep                                       | `drive.test.ts`    | the sweep, each tool's tests, `contract.test.ts` | no entry                      | `drive.test.ts`                                    | `contract.test.ts`                            |
+|                                | Between two tasks              | Between two listeners of an event     | At a yield                                      | In a job           | Inside a call of a tool                          | In a callback of a step       | In a wake of the `finally`                                     | During the end                                |
+| ------------------------------ | ------------------------------ | ------------------------------------- | ----------------------------------------------- | ------------------ | ------------------------------------------------ | ----------------------------- | -------------------------------------------------------------- | --------------------------------------------- |
+| The program's effects          | the search                     | as between two tasks                  | the search                                      | `contract.test.ts` | `contract.test.ts`                               | unspecified: no page shows it | `start.test.ts`, `contract.test.ts`                            | the search, `run.test.ts`, `contract.test.ts` |
+| The renderer                   | the search, the bridges' suite | `snabbdom.test.ts`, `browser.test.ts` | the search                                      | no entry           | no entry                                         | the search, `engine.test.ts`  | no entry                                                       | the search, `engine.test.ts`, `run.test.ts`   |
+| Whoever runs the program       | the search, `start.test.ts`    | as between two tasks                  | the sweep as the run begins, the search past it | `engine.test.ts`   | no entry                                         | the search, `start.test.ts`   | the search, `engine.test.ts`, `start.test.ts`, `drive.test.ts` | `contract.test.ts`                            |
+| The scenario of a testing tool | each tool's tests              | no entry                              | the sweep                                       | `drive.test.ts`    | the sweep, each tool's tests, `contract.test.ts` | no entry                      | `drive.test.ts`                                                | `contract.test.ts`                            |
 
 - **The program's effects** are a command, a subscription and what they release: they send an answer, a message or an
   end value, die, interrupt themselves, and end.
@@ -430,10 +445,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     so a failure that only they meet is no finding.
   - In a wake of the `finally`, the run ends itself as `died` wakes it (`engine.test.ts`, "died wakes no fiber inside a
     step: a defect a listener throws completes it once every listener is told"; `start.test.ts`, "the end of a run"),
-    what whoever runs it does with its cause included, as an `onError` that reads the model again, on the stack of the
-    read whose defect ends the run (`run.test.ts`, "a model that throws is made once, and is one defect, though whoever
-    runs the program reads it as that defect ends the run"),
-    and `drive`, which runs the run, interrupts it as its scenario returns from a wait that the return of the call woke
+    what whoever runs it does with its cause included. The search has whoever runs the program read the model and send,
+    in an `onError`, as each run ends: on the stack of the read whose model ends it too (`run.test.ts`, "a model that
+    throws is made once, and is one defect, though whoever runs the program reads it as that defect ends the run").
+    `drive`, which runs the run, interrupts it as its scenario returns from a wait that the return of the call woke
     (`drive.test.ts`, "drive's send, made by a wait that a step wakes").
   - During the end, a second interruption of the run, as a `stop` of "Running" called twice makes, ends with the first
     once the run has ended (`contract.test.ts`, "whoever runs the program, during the end of the run").
@@ -550,36 +565,38 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   the first step of an effect of the program, is no act the guide promises about.
 
   A thunk writes first and offers or completes last. In the engine, what a step leaves to offer or to wake is owed, and
-  done in one place, the `finally` of the outermost `apply`, once every step of the call is written and every listener
-  told (`owe`): the jobs offered, what waits on `died`, the mark of an end, and the waits of `drive`. So the engine and
-  the tools wake no fiber inside a step: one that a callback of the step wakes enters as "A step, and who may enter it"
-  says. The check of `owe`, its loop in the `finally`, and each entry that owes have a mutation, whose killers rest on a
-  fiber resumed on the stack of whoever completes its `Deferred`, a premise of the tests alone. A wait of `drive` reads
-  each model in order, from a place of its own among the models `drive` read (`place` in `drive.ts`), never only the
-  latest; the models are kept from the oldest place a wait holds, and a wait lets go of its place however it ends. That
-  the effects of a step start only once its call has returned rests on the queue resuming the fiber of effects in a
-  task, which the guide leaves unspecified. The release of the snabbdom bridge's subscription to the handle has no
-  killer: its stop sets `stopped` first.
-  A region nothing may interrupt holds no code of the program, but it is no exemption: whoever runs the program may
-  interrupt its fiber at any yield of the scheduler, before the region or where `restore` makes it interruptible. One
-  test sweeps that interruption over every yield of whoever runs the run, `drive`, `rehearse` and `simulate`, on
-  Effect's own scheduler, given a program that holds a command and a subscription from its first state, and checks that
-  each was never begun or is stopped, with no fiber left and nothing held as it ends (`contract.test.ts`, "the run and
-  each tool, interrupted by whoever runs it at any yield of the scheduler"). It kills the mutation that takes out the
-  region of `run` (`startWith` in `run.ts`), of `runFirst` in `testing/stage.ts`, by the row of `simulate`, whose
-  scenario runs a command, and of `drive`. The region of `Stage.play` keeps only the read of the register as an
-  interruption ends the scenario, which a program that dies of nothing does not show: `rehearse.test.ts` kills it ("a
-  defect of what the command it was running releases fails it, once, before the interruption"). One has none: the
-  region of the fork of the fiber of effects (the end of `effectsIn` in `engine.ts`), which only keeps that fiber for
-  the end to stop first: without it, `FiberSet` and `FiberMap` still stop what that fiber forks late, and only the order
-  of the releases at the end changes, which the guide leaves unspecified, as for the stop of the fiber of effects.
-  The checks beside them have mutations with deterministic killers.
+  done in one place, the `finally` of the outermost call (`enter`), once every step of the call is written and every
+  listener told, or the model read is kept (`owe`): the jobs offered, what waits on `died`, the mark of an end, and the
+  waits of `drive`. So the engine and the tools wake no fiber inside a step: one that a callback of the step wakes
+  enters as "A step, and who may enter it" says. What records a defect outside every call of the engine writes nothing
+  after it (the same section). The check of `owe`, its loop in the `finally`, and each entry that owes have a mutation,
+  whose killers rest on a fiber resumed on the stack of whoever completes its `Deferred`, a premise of the tests alone.
+  A wait of `drive` reads each model in order, from a place of its own among the models `drive` read (`place` in
+  `drive.ts`), never only the latest; the models are kept from the oldest place a wait holds, and a wait lets go of its
+  place however it ends. That the effects of a step start only once its call has returned rests on the queue resuming
+  the fiber of effects in a task, which the guide leaves unspecified. The release of the snabbdom bridge's subscription
+  to the handle has no killer: its stop sets `stopped` first. A region nothing may interrupt holds no code of the
+  program, but it is no exemption: whoever runs the program may interrupt its fiber at any yield of the scheduler,
+  before the region or where `restore` makes it interruptible. One test sweeps that interruption over every yield of
+  whoever runs the run, `drive`, `rehearse` and `simulate`, on Effect's own scheduler, given a program that holds a
+  command and a subscription from its first state, and checks that each was never begun or is stopped, with no fiber
+  left and nothing held as it ends (`contract.test.ts`, "the run and each tool, interrupted by whoever runs it at any
+  yield of the scheduler"). It kills the mutation that takes out the region of `run` (`startWith` in `run.ts`), of
+  `runFirst` in `testing/stage.ts`, by the row of `simulate`, whose scenario runs a command, and of `drive`. The region
+  of `Stage.play` keeps only the read of the register as an interruption ends the scenario, which a program that dies of
+  nothing does not show: `rehearse.test.ts` kills it ("a defect of what the command it was running releases fails it,
+  once, before the interruption"). One has none: the region of the fork of the fiber of effects (the end of `effectsIn`
+  in `engine.ts`), which only keeps that fiber for the end to stop first: without it, `FiberSet` and `FiberMap` still
+  stop what that fiber forks late, and only the order of the releases at the end changes, which the guide leaves
+  unspecified, as for the stop of the fiber of effects. The checks beside them have mutations with deterministic
+  killers.
 - **What the engine gives a testing tool is its store** ([`one-engine.md`](records/one-engine.md), "What the engine
   gets", for how it came to be).
   - `Engine.store` makes the half of the engine that applies messages, by plain code, with no effect: `current`,
     `subscribe` and `dispatch`, which a handle is made of (`partsOf` in `run.ts`), `send`, which applies a message as
-    its source sends it and returns what it came to, so that a tool knows the commands of every step, and `active`,
-    the keys of the current state. A store keeps no job, since nothing would do it.
+    its source sends it and returns what it came to, so that a tool knows the commands of every step, `active`, the keys
+    of the current state, and `enter`, the call in which the handle makes a model. A store keeps no job, since nothing
+    would do it.
   - `Engine.build` makes the engine over the same store (`assemble`), given the program's `runCommand` and `listen`,
     and adds the effects: `effects`, `died` and `run`, and two that `drive` is given through `startWith`:
     `after`, a job that only tells, done once every job before it is, and `owe`, what is done once no step is under

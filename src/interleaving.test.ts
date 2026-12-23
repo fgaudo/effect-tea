@@ -153,6 +153,12 @@ type Fates = Readonly<{
   rendererDies: Opt.Option<Readonly<{ how: "throws" | "gives"; at: number }>>
   /** Whether the renderer stops listening before the act `at`, as a bridge stops when it is unmounted. */
   rendererStops: Opt.Option<number>
+  /**
+   * How far the list has gone from its first state (`goneFrom`) where `makeModel` throws, on each such state: never on
+   * the first. The death is of the read that makes the model, in a notice, or outside a step where the renderer was
+   * told of the state and did not read it.
+   */
+  modelDies: Opt.Option<number>
   /** Whether the renderer reads the model when it is told of a new state. */
   reads: ReadonlyArray<boolean>
   /** Whether the renderer, once it has read the model, sends a poke of the first row from inside the step. */
@@ -232,8 +238,12 @@ const fates: fc.Arbitrary<Fates> = fc.record({
     { arbitrary: fc.constant(Opt.none()), weight: 8 },
     { arbitrary: fc.integer({ min: 0, max: 8 }).map(Opt.some), weight: 1 }
   ),
+  modelDies: fc.oneof(
+    { arbitrary: fc.constant(Opt.none()), weight: 3 },
+    { arbitrary: fc.integer({ min: 1, max: 2 }).map(Opt.some), weight: 1 }
+  ),
   reads: fc.array(
-    fc.oneof({ arbitrary: fc.constant(true), weight: 4 }, { arbitrary: fc.constant(false), weight: 1 }),
+    fc.oneof({ arbitrary: fc.constant(true), weight: 3 }, { arbitrary: fc.constant(false), weight: 1 }),
     { minLength: 1, maxLength: 6 }
   ),
   pokes: fc.array(
@@ -264,6 +274,9 @@ type Where = Extract<DefectSite, "subscription" | "command" | "render" | "onAppl
 /** What a holder other than a subscription is called in the events: a command, by its name. */
 type Holder = `command ${string}`
 
+/** Who reads the model, and when. */
+type Reader = "notice" | "start" | "typing" | "end"
+
 /** What happened, in the order it happened, as the program's own code, the renderer and the options saw it. */
 type Event =
   | Readonly<{ _tag: "Updated" }>
@@ -281,11 +294,15 @@ type Event =
   | Readonly<{ _tag: "Running" }>
   | Readonly<{ _tag: "Stopping"; where: Stop["where"] }>
   | Readonly<{ _tag: "Interrupting" }>
-  // The renderer told of a new state, or stopped; a model read, by the renderer as it starts or is told, or by the
-  // element as the user types into it; a poke the renderer sends from inside a step, and what the element sends.
+  // Whoever runs the program told that the run has ended, on the stack where it ends: it reads the model, and sends.
+  | Readonly<{ _tag: "RunEnded" }>
+  // The renderer told of a new state, or stopped; a model read, by the renderer as it starts or is told, by the
+  // element as the user types into it, or by whoever runs the program as the run ends, and what a read threw, `last`
+  // once nothing is under way; a poke the renderer sends from inside a step, and what the element sends.
   | Readonly<{ _tag: "Noticed" }>
   | Readonly<{ _tag: "Stopped" }>
-  | Readonly<{ _tag: "Read"; model: Model; why: "notice" | "start" | "typing" }>
+  | Readonly<{ _tag: "Read"; model: Model; why: Reader }>
+  | Readonly<{ _tag: "Threw"; thrown: unknown; why: Reader | "last" }>
   | Readonly<{ _tag: "Reentering"; message: unknown }>
   | Readonly<{ _tag: "Typed"; message: Typed }>
   // A dispatch of the user's about to be called, and returned, with the message `update` gets, unwrapped.
@@ -299,9 +316,10 @@ type Event =
   // `released`: what died is a release, whose defect counts only once the scope it is in has closed (guide), which
   // the scenario does not see.
   | Readonly<{ _tag: "Died"; where: Where; how: Death; defect: string; released: boolean }>
-  // A fiber of the program that interrupts a command or a subscription once the run has stopped it: whether that is a
-  // defect is unspecified ("Guarantees"), so the cause may hold it, or not.
-  | Readonly<{ _tag: "Excused"; where: Where }>
+  // A death that the cause may hold, or not: of a fiber of the program that interrupts a command or a subscription once
+  // the run has stopped it, which is unspecified ("Guarantees"), or of a model read while the run may be ending, which
+  // may have read what it dies of.
+  | Readonly<{ _tag: "Excused"; where: Where; defect: string }>
 
 const listener = (born: number, session: number) => `${born}.${session}`
 
@@ -311,6 +329,8 @@ const interrupted = "interrupted by the program"
 /** What the renderer throws: from its listener, or as it draws outside one, given to `die`. */
 const thrownByListener = "the renderer's listener"
 const thrownByDraw = "the renderer's draw"
+/** What `makeModel` throws, an error made for each call, as `String` gives it. */
+const thrownByModel = "Error: the model"
 
 /** A death decided, by the fiber that decides it. */
 type Decision = Readonly<{ where: Where; how: Death; fiber: number }>
@@ -361,7 +381,7 @@ const dies = (events: Array<Event>, where: Where, how: Death, defect: string): E
     case "isInterrupted":
       return Effect.withFiber((self) =>
         Effect.forkDetach(Effect.withFiber((interrupter) => {
-          if (endedIn(events).has(defect)) events.push({ _tag: "Excused", where })
+          if (endedIn(events).has(defect)) events.push({ _tag: "Excused", where, defect: interrupted })
           decidedIn(events).set(defect, { where, how, fiber: interrupter.id })
           return Fiber.interrupt(self)
         })).pipe(Effect.andThen(Effect.never))
@@ -392,7 +412,7 @@ const endsAs = (events: Array<Event>, name: string) => <A, E>(exit: Exit.Exit<A,
         ? Cause.isDieReason(reason) && reason.defect === name
         : Cause.isInterruptReason(reason) && reason.fiberId === fiber
     )
-    if (!died && how === "isInterrupted") events.push({ _tag: "Excused", where })
+    if (!died && how === "isInterrupted") events.push({ _tag: "Excused", where, defect: interrupted })
     if (!died) return Effect.void
     return unpreempted.pipe(Effect.andThen(Effect.sync(() => {
       events.push({
@@ -442,6 +462,12 @@ const initialOwnOf = (fates: Fates): ListOwn => {
   const rows = ids.slice(0, fates.rows).map((id, index) => ({ id, born: index + 1 }))
   return { rows, born: rows.length, field: emptyField }
 }
+
+/**
+ * How far a state is from the first one, by its data alone, as `makeModel` may read it: the rows added since, and the
+ * letters in the field.
+ */
+const goneFrom = (first: ListState, { own }: ListState) => own.born - first.own.born + own.field.text.length
 
 /** The rows that the library keeps in a state. */
 const rowsOf = (state: ListState): ReadonlyArray<Row> =>
@@ -764,8 +790,8 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   const events: Array<Event> = []
   const list = makeList(fates, events)
   let made = 0
-  // The state of each model made, by the model's identity.
-  const stateOf = new Map<Model, ListState>()
+  // The state of each model made, by the model's identity, and by that of what `makeModel` threw.
+  const stateOf = new Map<unknown, ListState>()
   const counted: List = {
     ...list,
     // Recorded as the run calls `update`, which is what it applies.
@@ -775,6 +801,17 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     },
     makeModel: (state) => {
       made += 1
+      if (Opt.contains(fates.modelDies, goneFrom(list.init.state, state))) {
+        // The first death of a run that nobody stops is in the cause, one that the run may have ended before may not be,
+        // and one made once it has ended is in none.
+        const certain = !events.some(({ _tag }) => _tag === "Died" || _tag === "Excused" || _tag === "Stopping")
+        const death = { where: "render", defect: thrownByModel } as const
+        if (certain) events.push({ _tag: "Died", ...death, how: "defect", released: false })
+        else if (!events.some(({ _tag }) => _tag === "RunEnded")) events.push({ _tag: "Excused", ...death })
+        const thrown = new Error("the model")
+        stateOf.set(thrown, state)
+        throw thrown
+      }
       const model = list.makeModel(state)
       stateOf.set(model, state)
       return model
@@ -822,11 +859,33 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     onApplied: (applied) => hearing({ _tag: "Applied", applied }),
     onIgnored: (ignored) => hearing({ _tag: "Ignored", ignored })
   })
-  const read = (why: "notice" | "start" | "typing") => {
-    const model = app.model()
-    events.push({ _tag: "Read", model, why })
-    shown.push(model)
-    return model
+  const read = (why: Reader) => {
+    try {
+      const model = app.model()
+      events.push({ _tag: "Read", model, why })
+      shown.push(model)
+      return model
+    } catch (thrown) {
+      events.push({ _tag: "Threw", thrown, why })
+      throw thrown
+    }
+  }
+  // A read by one that goes on where the model throws, whose death the run holds: the renderer's listener throws it.
+  const readOrNone = (why: Reader): Opt.Option<Model> => {
+    try {
+      return Opt.some(read(why))
+    } catch {
+      return Opt.none()
+    }
+  }
+  // Once nothing is under way, apart from the reads of the renderer.
+  const readLast = (): Model | undefined => {
+    try {
+      return app.model()
+    } catch (thrown) {
+      events.push({ _tag: "Threw", thrown, why: "last" })
+      return undefined
+    }
   }
   let latest = read("start")
   let notices = 0
@@ -858,7 +917,9 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     let before: string | undefined
     return (dispatch) =>
       Effect.sync(() => {
-        const model = read("typing")
+        const drawn = readOrNone("typing")
+        if (Opt.isNone(drawn)) return
+        const model = drawn.value
         const message: Typed = { ...model.typed, value: before ?? typed(model.field.text, pick) }
         before = model.field.text
         events.push({ _tag: "Typed", message })
@@ -866,12 +927,20 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
         return message
       })
   }
+  // What whoever runs the program sends as the run ends: accepted in any state, so `update` is called where it applies.
+  const swapped: Own = { _tag: "Swap" }
   let caller: Tracer.Span | undefined
   const running = yield* Effect.forkChild(
     Effect.gen(function*() {
       caller = yield* Effect.orDie(Effect.currentSpan)
       events.push({ _tag: "Running" })
-      return yield* run
+      return yield* run.pipe(Effect.onError(() =>
+        Effect.sync(() => {
+          events.push({ _tag: "RunEnded" })
+          readOrNone("end")
+          app.dispatch(swapped)
+        })
+      ))
     }).pipe(
       Effect.withSpan("caller"),
       // Down to debug: what the subscriptions and the commands log is among them.
@@ -917,7 +986,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   }
   yield* idle
   const settled = events.length
-  const last = running.pollUnsafe() !== undefined ? undefined : app.model()
+  const last = running.pollUnsafe() !== undefined ? undefined : readLast()
   yield* Fiber.interrupt(running)
   const exit = yield* Fiber.await(running)
   return { exit, events, settled, last, made, stateOf, caller, first: list.init.state }
@@ -956,7 +1025,7 @@ const finalState = (first: ListState, events: ReadonlyArray<Event>): ListState =
  */
 const sameStateAfter = (
   events: ReadonlyArray<Event>,
-  stateOf: ReadonlyMap<Model, ListState>,
+  stateOf: ReadonlyMap<unknown, ListState>,
   count = events.length
 ): ListState | undefined => {
   const last = applied(events.slice(0, count)).at(-1)
@@ -1012,7 +1081,7 @@ const deaths = (events: ReadonlyArray<Event>) =>
  */
 const withoutExcused = (cause: ReadonlyArray<unknown>, events: ReadonlyArray<Event>) => {
   const expected = deaths(events)
-  const excused = events.flatMap((event) => event._tag === "Excused" ? [`${event.where}: ${interrupted}`] : [])
+  const excused = events.flatMap((event) => event._tag === "Excused" ? [`${event.where}: ${event.defect}`] : [])
   const kept: Array<unknown> = []
   for (const defect of cause) {
     const at = typeof defect === "string" ? excused.indexOf(defect) : -1
@@ -1157,8 +1226,9 @@ const sinceFirstDefect = (events: ReadonlyArray<Event>, tags: ReadonlyArray<Even
 test("the scenarios reach every message, every way of dying, and what each property checks", () => {
   const seed = Opt.getOrElse(chosen.seed, () => Math.floor(Math.random() * 2 ** 31))
   const reached = new Set<string>()
-  // The rarest case, a defect after a stop asked in its step, comes some 3 times in 2000 scenarios, and 2000 missed it
-  // on a seed in 25: 6000 meet it some 10 times, and miss it on a seed in some 20000.
+  // The two rarest cases, a defect after a stop asked in its step and a run that ends on the stack of the read whose
+  // model throws, come some 3 times each in 2000 scenarios, and 2000 missed the first on a seed in 25: 6000 meet each
+  // some 10 times, and miss it on a seed in some 20000.
   property(({ events, first, made: models }) => {
     events.forEach((event, index) => {
       if (Opt.isSome(answerOf(event)) && given(events.slice(0, index)).has(Opt.getOrThrow(answerOf(event)))) {
@@ -1216,6 +1286,12 @@ test("the scenarios reach every message, every way of dying, and what each prope
       if (event.defect === thrownByListener) reached.add("a defect a listener throws")
       if (event.defect === thrownByDraw) reached.add("a defect given to die")
     }
+    const dead = events.findIndex((event) => event._tag === "Died" && event.defect === thrownByModel)
+    const next = dead === -1
+      ? undefined
+      : events.slice(dead + 1).find(({ _tag }) => _tag === "Threw" || _tag === "RunEnded")
+    if (next?._tag === "Threw") reached.add("a model that throws")
+    if (next?._tag === "RunEnded") reached.add("a run that ends on the stack of the read whose model throws")
     if (events.some(({ _tag }) => _tag === "Ignored")) reached.add("rejected")
     const stopping = events.findIndex(({ _tag }) => _tag === "Stopping")
     const asked = events[stopping]
@@ -1277,6 +1353,8 @@ test("the scenarios reach every message, every way of dying, and what each prope
     ),
     "a defect a listener throws",
     "a defect given to die",
+    "a model that throws",
+    "a run that ends on the stack of the read whose model throws",
     "onApplied defect",
     "onIgnored defect",
     "rejected",
@@ -1607,6 +1685,15 @@ describe("Nothing ends in silence", () => {
     )
   }, Infinity)
 
+  // Whoever runs the program sends as the run ends, on whatever stack it ends, and the user may act after.
+  test("once the run has ended, of a defect or stopped, it applies no message", () => {
+    property(({ events }) => {
+      const ended = events.findIndex(({ _tag }) => _tag === "RunEnded")
+      expect(ended).not.toBe(-1)
+      expect(events.slice(ended).filter(({ _tag }) => _tag === "Updated")).toEqual([])
+    }, { numRuns: 500 })
+  }, Infinity)
+
   test("a subscription that ends while its key stays is heard ending", () => {
     property(({ events, first, settled }) => {
       if (firstDeath(events) < events.length || stoppedEarly(events)) return
@@ -1644,12 +1731,21 @@ describe("A model is made only when it is read", () => {
     })
   }, Infinity)
 
-  test("a model is made only when read, once for each state read", () => {
+  // Whoever runs the program reads the model as the run ends, on the stack of the read whose model ends it.
+  test("a model is made only when read, once for each state read, and one that throws is one defect", () => {
     property(({ events, made, last, stateOf }) => {
       const read = new Set(events.flatMap((event) => event._tag === "Read" ? [stateOf.get(event.model)] : []))
       if (last !== undefined) read.add(stateOf.get(last))
+      const threw = new Map<ListState | undefined, Set<unknown>>()
+      for (const event of events) {
+        if (event._tag !== "Threw") continue
+        const state = stateOf.get(event.thrown instanceof ProgramDefect ? event.thrown.cause : undefined)
+        threw.set(state, (threw.get(state) ?? new Set()).add(event.thrown))
+        read.add(state)
+      }
+      expect(Array.from(threw.values(), ({ size }) => size).filter((defects) => defects > 1)).toEqual([])
       expect(made).toBe(read.size)
-    })
+    }, { numRuns: 1500 })
   }, Infinity)
 
   test("once everything has happened, a model read is of the last state", () => {

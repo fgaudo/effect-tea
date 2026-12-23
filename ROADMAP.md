@@ -143,45 +143,13 @@ The readings over steps 143 to 156 are done, in the commit "The readings of the 
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
 `Host` (step 157, done: `CHANGELOG.md`).
 
-Steps 160 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
+Steps 161 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
 of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
-a mechanism out, or change a promise, and each names the bug that a test showed. None of the four holds 0.13.0 up.
-
-### Step 160: a defect recorded wakes nobody on the stack of what records it
-
-Opus 5.5, `high`: it keeps invariants. It depends on nothing.
-
-A defect recorded completes the register's `died` (`makeDeaths` in `src/shell.ts`), and a fiber that waits on it runs
-on that stack. Inside a step the engine owes that wake to the `finally` of the outermost call (`owe` in
-`src/engine.ts`). Outside one, `owe` acts at once: the end of the run, and what whoever runs the program does with its
-cause, run in the middle of the function that recorded. So "a thunk writes first and offers or completes last" is kept
-by hand at each site that records outside a step: the `model` and the `die` of `src/run.ts`, and each fiber that dies.
-
-The fact: a model that throws was made twice (a187bd1). It is the third bug of code that enters the engine in the
-middle of what it does, after the two of 0.11.0: a run stopped from a listener, and a scenario of `drive` woken inside
-a step. `owe` closed those two, for a step alone.
-
-What is known:
-
-- `model()` and `die` could enter the engine as a dispatch does, under the same mark and the same `finally`, so that a
-  record made there owes its wake.
-- A fiber that dies records on its own stack, before its scope releases (`scopedIn`). What it writes after the record
-  has not been read.
-- The fix of a187bd1 left the test of its sequence alone, where the rule of fixes asks for a generator. In the search,
-  whoever runs the program only stops the run (`Stop` in `src/interleaving.test.ts`). `src/reads.test.ts` of the local
-  branch `premise-143-156-engine` draws its reads.
-
-Done when the search draws a read of the model and a send by whoever runs the program as the run ends, seen to fail on
-the `src/run.ts` of before a187bd1; then the test "a model that throws is made once, and is one defect, though whoever
-runs the program reads it as that defect ends the run" passes with the record first in `model`, as it was, and the
-mutation of that order goes, since no test kills it; each site that records owes its wake, or has a sentence of
-`docs/invariants.md` that says what it writes after; the moment "a defect recorded outside a step wakes at once" leaves
-the table of "Who may act, and when", or stays with its reason; and the checks of `change-engine` pass.
+a mechanism out, or change a promise, and each names the bug that a test showed. None of the three holds 0.13.0 up.
 
 ### Step 161: the effects of a step start before the browser handles its next event
 
-Fable 5.2, `high`: the constraints pull apart. It depends on step 160, which changes what the `finally` of a call owes.
-It is a spike first, on a branch of its own.
+Fable 5.2, `high`: the constraints pull apart. It depends on nothing. It is a spike first, on a branch of its own.
 
 A subscription that a message asks for starts a task later. The fiber of effects takes its jobs from a queue, and
 Effect resumes it through its scheduler, which in a browser is `setTimeout(f, 0)` (`MixedScheduler`, in
@@ -201,6 +169,9 @@ What is known:
 
 - `FiberSet.run` and `FiberMap.run` run a fiber at once on their caller's stack, as documented. So a job done in what
   the outermost call owes, or in a microtask, starts each subscription as far as its first wait.
+- What a call owes is done in one place, the `finally` of `enter` (`src/engine.ts`), which a read that makes a model
+  outside a step goes through too, with no job to offer. `die`, and a fiber that dies, wake what waits on a death at
+  once, through no call: each writes nothing after its record (`docs/invariants.md`, "A step, and who may enter it").
 - The gone keys of a job are awaited before its starts. A release that waits holds the starts of that job and of the
   later ones, by need: no design promises more than a job whose stops wait for nothing.
 - A fiber resumed on the stack of whoever completes what it waits for is an open premise, which holds no promise
@@ -245,7 +216,7 @@ Done when the rule is written once, `Host`, the examples, "Running" and the tuto
 
 ### Step 163: the list of mutations is judged for what it misses
 
-Opus 5.5, `high`: a review. It depends on steps 160 and 161, which change the engine first.
+Opus 5.5, `high`: a review. It depends on step 161, which changes the engine first.
 
 Each check has a mutation, written by hand (`tools/mutations/mutations.ts`), so the list holds what its authors thought
 of. The facts, of the readings over steps 143 to 156: an engine that kept every rejected message passed the 726 tests of

@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Core from "./core.ts"
-import { programDefect } from "./defect.ts"
 import type { Dispatch } from "./dispatch.ts"
 import type { RunOptions } from "./engine.ts"
 import * as Engine from "./engine.ts"
@@ -199,7 +198,10 @@ export const partsOf = <
     try {
       return { made: true, model: makeModel(state) }
     } catch (thrown) {
-      return { made: false, defect: programDefect({ where: "render", cause: thrown }) }
+      // Recorded here, wherever the model is read: in a listener, or outside any fiber.
+      const defect = Engine.recordThrown(deaths, "render", thrown)
+      thrownToReaders.add(defect)
+      return { made: false, defect }
     }
   }
   // The model of the current state, or the defect `makeModel` threw, from the first read of it: a model is made only
@@ -210,16 +212,9 @@ export const partsOf = <
     last = undefined
   })
   const model = (): Model => {
-    const read = last ?? modelOf(engine.current())
-    if (last === undefined) {
-      // A defect is recorded here, wherever the model is read, in a listener or outside any fiber, and last: the record
-      // may end the run on its stack, where whoever runs the program may read the model again.
-      last = read
-      if (!read.made) {
-        thrownToReaders.add(read.defect)
-        Engine.recordThrown(deaths, "render", read.defect, undefined, isThrown)
-      }
-    }
+    // Made in a call of the engine: a defect recorded there may end the run once `last` holds it, on this stack, where
+    // whoever runs the program may read the model again.
+    const read = last ?? engine.enter(() => (last = modelOf(engine.current())))
     if (read.made) return read.model
     throw read.defect
   }

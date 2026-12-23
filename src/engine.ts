@@ -200,6 +200,12 @@ export interface Store<State, Message, K = never, Command = unknown, Event = unk
   readonly send: (message: Message, source: Core.Source<K>) => Opt.Option<Core.Arrived<State, Command, Event>>
   /** The keys of the current state, each with its start. */
   readonly active: () => Core.Active<K>
+  /**
+   * Calls `call` as a call of the engine, and returns what it returns: outside a step it is the outermost call, and a
+   * defect recorded in it wakes nobody before it has returned; in one it is part of the step. For the read of a model,
+   * which writes what it made and may record a defect. `call` sends no message.
+   */
+  readonly enter: <A>(call: () => A) => A
 }
 
 /**
@@ -344,6 +350,22 @@ const assemble = <State, Message, Command, K, Event>(
   }
   // What a fiber that a step may resume waits on: it goes on once no step is under way.
   const outside: Effect.Effect<void> = Effect.callback<void>((resume) => owe(() => resume(Effect.void)))
+  // The one place where a call of the engine is the outermost, or part of the one under way. What `call` throws goes on
+  // once what it owed is done.
+  const enter = <A>(call: () => A): A => {
+    if (applying) return call()
+    applying = true
+    try {
+      return call()
+    } finally {
+      applying = false
+      // A thunk that applies a message makes an outermost call of its own, which does what it owes as it returns,
+      // before the next thunk here.
+      const due = owed
+      owed = []
+      for (const thunk of due) thunk()
+    }
+  }
   const listeners = new Set<() => void>()
   // The jobs not offered yet, in the order of the states, and the queue the fiber of effects takes them from, once
   // `effects` has made it. The thunk only adds to `waiting`: they are offered once, as the outermost `apply` returns.
@@ -451,35 +473,30 @@ const assemble = <State, Message, Command, K, Event>(
   const apply = (message: Message, source: Core.Source<K>): Opt.Option<Core.Arrived<State, Command, Event>> => {
     pending.push({ message, source })
     if (applying) return Opt.none()
-    applying = true
-    owed.push(offer)
-    let arrived: Opt.Option<Core.Arrived<State, Command, Event>> = Opt.none()
-    try {
-      // The one check of whether the engine still applies, before each message, in the thunk that applies it, since
-      // the scheduler may yield at any other operation: no fiber can die or end the engine between the check and
-      // `update`, and a defect of `update` dies in `update`. A message sent after the end, or after a death, is applied
-      // by nobody, though messages may still be sent until whoever runs the engine ends it: what is left is dropped.
-      for (let first = true; !stopped && !dead() && pending.length > 0; first = false) {
-        const next = pending.shift()
-        if (next === undefined) break
-        const came = applyOne(next.message, next.source)
-        if (first) arrived = came
+    return enter(() => {
+      owed.push(offer)
+      let arrived: Opt.Option<Core.Arrived<State, Command, Event>> = Opt.none()
+      try {
+        // The one check of whether the engine still applies, before each message, in the thunk that applies it, since
+        // the scheduler may yield at any other operation: no fiber can die or end the engine between the check and
+        // `update`, and a defect of `update` dies in `update`. A message sent after the end, or after a death, is
+        // applied by nobody, though messages may still be sent until whoever runs the engine ends it: what is left is
+        // dropped.
+        for (let first = true; !stopped && !dead() && pending.length > 0; first = false) {
+          const next = pending.shift()
+          if (next === undefined) break
+          const came = applyOne(next.message, next.source)
+          if (first) arrived = came
+        }
+      } catch (thrown) {
+        // What the program throws, `attempt` records, so what reaches here was thrown outside it: by the engine's own
+        // code, or by what it reads of a message to say what a defect was on. It is recorded as it is, with no site,
+        // never thrown to whoever sent the message, and the run dies of it.
+        deaths.record(Cause.die(thrown))
       }
-    } catch (thrown) {
-      // What the program throws, `attempt` records, so what reaches here was thrown outside it: by the engine's own
-      // code, or by what it reads of a message to say what a defect was on. It is recorded as it is, with no site,
-      // never thrown to whoever sent the message, and the run dies of it.
-      deaths.record(Cause.die(thrown))
-    } finally {
       pending.length = 0
-      applying = false
-      // Once every message sent during the call is applied and every listener told. A thunk that applies a message
-      // makes an outermost call of its own, which does what it owes as it returns, before the next thunk here.
-      const due = owed
-      owed = []
-      for (const thunk of due) thunk()
-    }
-    return arrived
+      return arrived
+    })
   }
   const sending = (source: Core.Source<K>) => (message: Message) => Effect.sync(() => void apply(message, source))
   // The keys of the first state. A defect of `subscriptions` here is recorded as one in a step: the engine applies
@@ -502,7 +519,8 @@ const assemble = <State, Message, Command, K, Event>(
     },
     dispatch: (message) => void apply(message, Core.fromDispatch),
     send: apply,
-    active: () => active
+    active: () => active,
+    enter
   }
   const performing = <R>(
     { runCommand, listen }: Fibers<Message, Command, R, K>

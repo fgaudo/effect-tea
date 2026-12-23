@@ -1783,6 +1783,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/engine.test.ts",
         "a defect of update in a dispatch is recorded in update, never thrown to the caller, leaves the state as it was, and no update follows"
+      ],
+      [
+        "src/run.test.ts",
+        "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
       ]
     ]
   },
@@ -2149,8 +2153,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a model is made again for the state it was made for",
     guarantees: ["A model is made only when it is read"],
     file: "src/run.ts",
-    from: "const read = last ?? modelOf(engine.current())\n    if (last === undefined) {",
-    to: "const read = modelOf(engine.current())\n    if (last !== read) {",
+    from: "const read = last ?? engine.enter(",
+    to: "const read = engine.enter(",
     killedBy: [
       ["src/run.test.ts", "a model is made only when read, once for each state"],
       ["src/run.test.ts", "a second read of the same state throws the same defect, recorded once"]
@@ -2171,8 +2175,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a model's defect is not recorded where the model is read",
     guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
     file: "src/run.ts",
-    from: "        Engine.recordThrown(deaths, \"render\", read.defect, undefined, isThrown)\n",
-    to: "",
+    from: "const defect = Engine.recordThrown(deaths, \"render\", thrown)",
+    to: "const defect = thrown",
     killedBy: [
       [
         "src/run.test.ts",
@@ -2181,13 +2185,11 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a model's defect is recorded before the read has kept it",
+    name: "a model is made outside a call of the engine, so that its defect ends the run before the read has kept it",
     guarantees: ["A model is made only when it is read"],
     file: "src/run.ts",
-    from: "      last = read\n      if (!read.made) {\n        thrownToReaders.add(read.defect)\n"
-      + "        Engine.recordThrown(deaths, \"render\", read.defect, undefined, isThrown)\n      }\n",
-    to: "      if (!read.made) {\n        thrownToReaders.add(read.defect)\n"
-      + "        Engine.recordThrown(deaths, \"render\", read.defect, undefined, isThrown)\n      }\n      last = read\n",
+    from: "engine.enter(() => (last = modelOf(engine.current())))",
+    to: "(last = modelOf(engine.current()))",
     killedBy: [
       [
         "src/run.test.ts",
@@ -2199,8 +2201,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a model's defect is recorded in another site than render",
     guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
     file: "src/run.ts",
-    from: "programDefect({ where: \"render\", cause: thrown })",
-    to: "programDefect({ where: \"update\", cause: thrown })",
+    from: "const defect = Engine.recordThrown(deaths, \"render\", thrown)",
+    to: "const defect = Engine.recordThrown(deaths, \"update\", thrown)",
     killedBy: [
       [
         "src/run.test.ts",
@@ -2521,8 +2523,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the jobs of a call are not offered as it returns",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "    applying = true\n    owed.push(offer)\n",
-    to: "    applying = true\n",
+    from: "      owed.push(offer)\n",
+    to: "",
     killedBy: [
       ["src/engine.test.ts", "a step applied before the first defect goes on whole: its commands still start"],
       [
@@ -2535,8 +2537,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "what the loop of apply meets thrown outside the program reaches whoever sent the message",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "      deaths.record(Cause.die(thrown))\n    } finally {",
-    to: "      throw thrown\n    } finally {",
+    from: "        deaths.record(Cause.die(thrown))\n      }\n      pending.length = 0\n",
+    to: "        throw thrown\n      }\n      pending.length = 0\n",
     killedBy: [
       [
         "src/start.test.ts",
@@ -2659,8 +2661,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "active gives the keys of no state",
     file: "src/engine.ts",
-    from: "    active: () => active\n",
-    to: "    active: () => Core.noneActive\n",
+    from: "    active: () => active,\n",
+    to: "    active: () => Core.noneActive,\n",
     killedBy: [
       [
         "src/engine.test.ts",
