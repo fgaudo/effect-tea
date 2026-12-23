@@ -35,10 +35,7 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-- **`Origin` of a command's answer names no command**, where that of a subscription names its key: a log of `onApplied`
-  cannot say which command answered. Shown by a user's log, or a program of a reader, that needs it.
-- **A pause of `timer` drops the part of a second under way**, up to a second for each. Shown by a user who counts on
-  it.
+None is open.
 
 ## Next, in order
 

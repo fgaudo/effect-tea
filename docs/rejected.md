@@ -955,6 +955,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   rejection in `ignored` in 0.11.0, with the same row of the table of "Testing tools", so no new fact asked for it,
   and taking it would break a tested promise. _Reopen if_ a user's test passes on a `hear` that `update` rejected by
   mistake.
+- **The command in the `Origin` of its answer**, as the key is in that of a subscription's message, so that a log of
+  `onApplied` says which command answered. A lead of the hunt of 23 December 2026, tried the same day (`trial/log.ts`
+  and `trial/tie.ts` of the local branch `leads-2026-12-23-2`): a program started with its `runCommand` wrapped, as
+  "Running" says of work that must wait, logs each command beside its answer, where two commands answer with one same
+  message, and in a parent, whose commands name the child. The answer that the wrap sees is the very message that
+  `onApplied` hears, so that a log may join the two, and `Applied` holds the commands that each step decides. The field
+  would be a second way to that line (value 3). A key is what the run tells a subscription by, where two equal commands
+  are two, and a defect of a command names none either. _Reopen if_ a user's log, or a reader's, cannot be written so.
 
 ## The bridges
 
@@ -1228,6 +1236,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   counts that the page shows, and the scan that is lost is not among them: the page and the server agree, where a drag
   or a back that comes late leaves two things that do not. And the subscription is what starts the scanner, says that
   it is gone and starts it again, all from the state. _Reopen if_ a user loses a scan so.
+- **A `timer`, or a stopwatch, that keeps the part of a second under way as it is paused.** A lead of the hunt of 23
+  December 2026, tried the same day (`trial/pause.ts` of the local branch `leads-2026-12-23-2`): a timer of one minute
+  paused after ten runs of 900 ms still has its 60 seconds, and after ten of 1.9 s it has 50. Each pause drops what the
+  wait under way has lasted, less than a second unless the browser wakes the page late. The number on the screen never
+  jumps: the timer goes on from the one it showed. What a stopped subscription sends is dropped, so to keep that part
+  takes a command that reads the clock at the pause, and a phase that waits for its answer, in the step of the tutorial
+  that shows a first command and a first subscription. A shorter wait loses less, for more messages and more draws, and
+  is one word for whoever wants it. _Reopen if_ a user counts on that part, or a page comes to show less than a second.
 - **Naming Foldkit in the README**, for a reader who weighs the two, as the adoption record
   ([`adoption.md`](records/adoption.md)) and step 67 asked. Written in step 67, in Foldkit's own words and with no
   comparison, since none may decide what this library does (`AGENTS.md`, "What belongs here"), and taken out by the
