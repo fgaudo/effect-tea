@@ -11,7 +11,8 @@
 //   older than the state: a key is typed over what the program put there. The notices of one task, or of one
 //   listener the browser calls, are drawn once. A listener called while a patch runs (a browser calls `blur` as a patch
 //   removes the focused element, and the DOM calls `blur` and `focus` as an `insert` hook focuses one) is drawn after
-//   that patch, since no microtask runs while the patch is on the stack.
+//   that patch, since no microtask runs while the patch is on the stack. And in a microtask after each `input` of
+//   an element that has no handler to report it with, as one that the state locks: no message asks for that draw.
 // - A draw may so come in the middle of an event, between two of its listeners, and before another event of the same
 //   act of the user: a click on a checkbox toggles it, is heard, and only then is reported with `change`. The bridge
 //   calls the handlers itself, with a module of its own in the place of snabbdom's (`hearing`), so that such a draw
@@ -106,9 +107,14 @@ type Under = {
 }
 
 // The handlers of the view, called by one listener of the bridge's own, in the place of snabbdom's module: `module`
-// keeps each element listening for the events of the vnode drawn last, and `held` gives the elements that a draw
-// leaves as they are (`giveBack`).
-const hearing = (): Readonly<{ module: Module; held: () => ReadonlyArray<Element> }> => {
+// keeps each element listening for the events of the vnode drawn last, `reporting` says whether the view gave an
+// element a handler that reports what it holds, and `held` gives the elements that a draw leaves as they are
+// (`giveBack`).
+const hearing = (): Readonly<{
+  module: Module
+  reporting: (element: Element) => boolean
+  held: () => ReadonlyArray<Element>
+}> => {
   // The vnode drawn last of each element that has handlers: a `thunk` that skips its view gives its own, with the
   // handlers of the view it drew last.
   const drawn = new WeakMap<Element, VNode>()
@@ -160,16 +166,18 @@ const hearing = (): Readonly<{ module: Module; held: () => ReadonlyArray<Element
       else element.removeEventListener(type, hear)
     }
   }
+  const reporting = (element: Element): boolean => Object.keys(drawn.get(element)?.data?.on ?? {}).some(reports)
   return {
     module: {
       create: (_, vnode) => drawnAs(vnode.elm, vnode),
       update: (_, vnode) => drawnAs(vnode.elm, vnode),
       destroy: (vnode) => drawnAs(vnode.elm, undefined)
     },
+    reporting,
     // A target that the view gave no such handler has nothing to report with.
     held: () =>
       underWay().flatMap(({ event: { target }, reported }) =>
-        !reported && target instanceof Element && Object.keys(drawn.get(target)?.data?.on ?? {}).some(reports)
+        !reported && target instanceof Element && reporting(target)
           ? [target]
           : []
       )
@@ -186,6 +194,8 @@ const hearing = (): Readonly<{ module: Module; held: () => ReadonlyArray<Element
  *   message a handler of the view sends, whether it made a new state or not: once the code that sent it returns, and
  *   before the browser handles the next event. What a task, or a listener that the browser calls, sends until it
  *   returns is drawn once.
+ * - It draws in a microtask after each `input` event of an element that has no handler of `input` or of `change` too:
+ *   so a checkbox that the state locks, drawn with no handler, shows the model again once the user has clicked it.
  * - It draws each model whole, and nothing between two draws. A model that is the very one drawn last is not drawn
  *   again.
  * - After each draw, an element drawn with a `value` or a `checked` in `props` is given it back where the element
@@ -259,9 +269,15 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   // Once it is stopped, a draw it asked for before is not made: the root may be another program's by then.
   let stopped = false
   let unsubscribe = () => {}
+  // An element that the state locks has no handler, so no message asks for the draw that gives it its prop back. One
+  // that reports with its `change` has yet to: a draw before it would have its handler read the old value.
+  const unreported = ({ target }: Event) => {
+    if (target instanceof Element && !heard.reporting(target)) notice()
+  }
   const stop = () => {
     stopped = true
     unsubscribe()
+    root.removeEventListener("input", unreported)
   }
   // What a draw throws is the run's to die of, in `'render'`: a microtask is called by nothing of the run. A defect
   // of `makeModel` is the one the run recorded where the model was read, so it is still one defect.
@@ -292,6 +308,7 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   // #endregion dispatch
   // #region handle
   unsubscribe = app.subscribe(notice)
+  root.addEventListener("input", unreported)
   attempt()
   return stop
   // #endregion handle

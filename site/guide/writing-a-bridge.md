@@ -40,7 +40,8 @@ before is not made, since another program may draw into the same root by then:
 
 {@includeCode ../../bridges/snabbdom.ts#notice}
 
-The bridge listens for the notices, draws as it is called, and returns what stops it:
+The bridge listens for the notices, and for each `input` event in its root, draws as it is called, and returns what
+stops it:
 
 {@includeCode ../../bridges/snabbdom.ts#handle}
 
@@ -103,7 +104,8 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   holds for it, filled with what the element holds.
 - **After each draw, the element shows the value of its model.** A bridge whose renderer sets a value only where its
   own tree changed gives each controlled element its value back after each draw, where the element differs from it.
-  React Native keeps it late (see [what is left out](#what-is-left-out)).
+  It draws after the `input` of an element with no handler too, as one that the state locks: no message asks for that
+  draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
 - **Each new state is drawn before the browser handles the next event**, as React renders a store. So is each message
   that a handler sends, whether it made a new state or not. Otherwise a handler runs on a view older than the state: a
   key is typed over a value that the program has replaced since, and its message carries the old value back. A

@@ -29,6 +29,8 @@ version, and everything else, features included, the patch version.
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
   Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
   only once the target's handler of `input` or of `change` has run, or in the first draw after the event.
+- `drawInto`, of `./snabbdom`: a controlled element that the state locks, drawn with no handler, as a checkbox, kept
+  what the user changed on the screen until the next draw. Now it shows the model again at once.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
   a transition of the application waited as the run died.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its

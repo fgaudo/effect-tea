@@ -95,10 +95,15 @@ for itself, and how a check is built, in the engine and in the testing tools.
   - The bridge to snabbdom gives each element drawn with a `value` or a `checked` in `props` that prop back after each
     draw, where the element differs (`giveBack`), since snabbdom sets a prop only where the vnode changed. It draws in a
     microtask after each notice, and after each message its view's `dispatch` sends, whether it made a state or not
-    (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser calls. The notices
-    of one task are drawn once; a message a listener sends during a patch is drawn after it, in a microtask of its own;
-    a draw asked for before the bridge stops is not made after it. The check that asks one microtask for a task's
-    notices (`if (queued) return`) has no mutation: a second one draws the model drawn last, which patches nothing.
+    (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser calls. It draws so
+    after the `input` of an element that has no handler of `input` or of `change` too (`unreported`): one that the
+    state locks sends no message that would ask for the draw. After `input` and not `change`, which a browser sends for
+    a text field only as the user leaves it, once it has changed what the user pressed next: a draw there would give a
+    range, or a list box, its value back before it has reported. Not after the `input` of an element that reports with
+    its `change`, whose handler would read the old value. The notices of one task are drawn once; a message a listener
+    sends during a patch is drawn after it, in a microtask of its own; a draw asked for before the bridge stops is not
+    made after it. The check that asks one microtask for a task's notices (`if (queued) return`) has no mutation: a
+    second one draws the model drawn last, which patches nothing.
   - So the bridge to snabbdom may draw between two listeners of one event, and between two events of one act of the
     user: a click on a checkbox toggles it, is sent, and only then is reported, with `input` and `change`. A draw
     there changes nothing of an event under way. The bridge calls the handlers itself, by one listener of its own
@@ -118,7 +123,8 @@ for itself, and how a check is built, in the engine and in the testing tools.
       `change` for a radio that a listener of its click unchecked. A target that has neither handler is not held,
       since nothing would report it: so is a checkbox that the state locks, and one that reports with its click, which
       it has heard before any draw. Once the event has ended, the next draw gives the target its prop back as any
-      element, and none is asked for: a target that neither event reached shows what the user left until then.
+      element, and none is asked for: a target that never sends the event that its handler hears shows what the user
+      left until then.
     - With that listener an element runs the handlers of the vnode drawn last, through a `thunk` that skipped its view
       too: snabbdom's own module leaves such an element with the listener of an older draw.
     - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
@@ -412,7 +418,7 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     panel are in `bridges/browser.test.ts`, with snabbdom and with React. The same file draws each control (a checkbox,
     one that hears its own click too, a radio, a range, a select, a text field), with each bridge, in a row that hears
     the mouse, key, `click` or `input` events of the act that changes it, stored and rejected: the generator that this
-    cell lacked, which shows what one browser alone does.
+    cell lacked, which shows what one browser alone does. And it draws each with no handler, as the state locks it.
   - In a job it has no entry: a notice of a message sent there is a callback of its step.
   - Inside a call of a tool it has no entry: no tool gives a renderer its handle, and the one listener of `rehearse`
     reads a model.
@@ -576,8 +582,7 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   place however it ends. That the effects of a step start only once its call has returned rests on the queue resuming
   the fiber of effects in a task, which the guide leaves unspecified. So a subscription that an event asks for hears
   nothing more of that event, which no test holds ([`rejected.md`](rejected.md), "A bound on how far the effects lag
-  behind the state"). The release of the snabbdom bridge's subscription
-  to the handle has no killer: its stop sets `stopped` first. A region nothing may interrupt holds no code of the
+  behind the state"). A region nothing may interrupt holds no code of the
   program, but it is no exemption: whoever runs the program may interrupt its fiber at any yield of the scheduler,
   before the region or where `restore` makes it interruptible. One test sweeps that interruption over every yield of
   whoever runs the run, `drive`, `rehearse` and `simulate`, on Effect's own scheduler, given a program that holds a

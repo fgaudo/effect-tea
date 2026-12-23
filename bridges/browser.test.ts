@@ -825,10 +825,10 @@ const controlsInARow: ReadonlyArray<Control> = [
 
 type RowDrawn = Readonly<{
   bridge: string
-  /** Draws a control in a row that hears `type`, in a run of `program`. */
+  /** Draws a control in a row that hears `type`, or nothing where there is none, in a run of `program`. */
   draw: (
     control: Control,
-    type: string,
+    type: string | undefined,
     started: Started<RowModel, MessageOf<typeof row>>
   ) => { readonly app: App<RowModel, MessageOf<typeof row>> }
   /** What the bridge leaves out (the guide's "Writing a bridge", "What is left out"). */
@@ -837,10 +837,15 @@ type RowDrawn = Readonly<{
 
 const rowOfSnabbdom = (
   control: Control,
-  type: string,
+  type: string | undefined,
   model: RowModel,
   dispatch: (message: MessageOf<typeof row>) => void
-) => h("ul", [h("li", { on: { [type]: () => dispatch(model.choose) } }, [...control.draw(model, dispatch)])])
+) =>
+  h("ul", [
+    h("li", type === undefined ? {} : { on: { [type]: () => dispatch(model.choose) } }, [
+      ...control.draw(model, dispatch)
+    ])
+  ])
 
 // The same tree in React's elements, so that each control is written once: a control reports with `onChange`, by
 // `input` or by `change`, as React names both.
@@ -924,6 +929,36 @@ describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of 
         }
       )
     }
+  }
+})
+
+// The lock of "What an element gives": the model holds no message for the control, so the view draws it with no
+// handler, and no message asks for a draw. Firefox sends no `change` for the second key in a range that was given its
+// value back after the first, nor any browser one for a key in a text field, before the user leaves it.
+const lockedControls = controlsInARow
+  .filter(({ name }) => !name.includes("whose own click sends too"))
+  .flatMap((control): ReadonlyArray<Control> =>
+    control.reports === "LevelMoved"
+      ? [control, { ...control, name: "a range that two keys move", act: keyed("{ArrowRight}{ArrowRight}") }]
+      : [control]
+  )
+  .map((control): Control => ({
+    ...control,
+    draw: (model, dispatch) =>
+      control.draw(model, dispatch).map((node) => ({ ...node, data: { props: node.data?.props ?? {} } }))
+  }))
+
+describe.each(rowsDrawn)("$bridge, each control that the state locks, drawn with no handler", (drawn) => {
+  for (const control of lockedControls) {
+    test(`${control.name} shows the model again`, async () => {
+      const { app } = drawn.draw(control, undefined, start(sealed))
+      settle()
+      await task()
+      const first = control.shown()
+      await control.act()
+      await task()
+      expect([control.shown(), control.held(app.model())]).toEqual([first, first])
+    })
   }
 })
 

@@ -39,33 +39,24 @@ None is open: the last were weighed on 23 December 2026.
 
 ## Next, in order
 
-**Step 165. A checkbox that the state locks shows the model, with snabbdom.** On Opus 5.6, `high`. It depends on
+**Step 166. The test of the memory of a long run measures the run alone.** On Opus 5.6, `high`. It depends on
 nothing.
 
-"What an element gives" says that a lock leaves the view no handler, and "Writing a bridge" that a checkbox is drawn as
-a controlled element. A checkbox drawn so, with no handler and not `disabled`, stays as the user clicked it until the
-next draw, in the three browsers: no message is sent, so no draw comes. The screen shows a mark that the state does not
-have. With React the click is taken back at once. `readOnly` does nothing for a checkbox, and `disabled` loses the
-focus.
+"past two thousand rounds, four thousand more grow the objects of a run that goes on by less than 100 kB"
+(`src/run.test.ts`) fails in about two runs of `bun run test` out of five, by 104 to 117 kB, on the owner's Linux
+machine, on 23 December 2026, before step 165 as after it. Alone (`bun test src/run.test.ts`) it passed in each of
+eight runs. `bun test` runs every file in one process, and `objectHeap` counts the objects of them all: in a copy of the
+repository, where Bun takes the files in another order, the same test read a growth of -3.3 MB, since objects of the
+files before it went away meanwhile. There it would pass whatever the run kept.
 
-- Tried, on the local branch `leads-2026-12-23-browsers`: `root.addEventListener("change", notice)` in `drawInto`, and
-  its removal in `stop`. The checkbox shows the model again in the three browsers, by a click and by the space key
-  (`bridges/leads-controls.test.ts`), and the tests of the bridges and of the examples pass. `bun run test:browsers` was
-  not run with it.
-- Of `change` alone, in the bubble phase: a draw at `input` would come before the `change` of a checkbox or of a select,
-  whose handler would then report the old value; and one asked for in the capture phase, before the handler of the
-  target.
-- To weigh: a radio and a select that the state locks, a view that stops the `change` on its way, and what a `root` that
-  another program draws into later hears.
-- Done when: a test of the locked checkbox fails without the listener, in `bridges/browser.test.ts` and in
-  `bridges/snabbdom.test.ts`; both lines have a mutation; `docs/invariants.md` ("a target that neither event reached
-  shows what the user left until then"), the doc comment of `drawInto` and "Writing a bridge" say what holds, with its
-  region of the bridge read again; the changelog has its entry; and `bun run test:browsers` passes. An agent that wrote
-  none of it reads the diff.
+- To weigh: a process of its own for the tests that read the heap (`src/engine.test.ts` has one too), or a measure that
+  the other files cannot move. A higher bound alone leaves the test blind where the growth reads negative.
+- Done when: `bun run test` passes in twenty runs out of twenty, in the repository and in a copy of it; the mutations
+  that the two tests kill are still killed; and `bun run test:node` passes.
 
 The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
-`Host` (step 157, done: `CHANGELOG.md`). They come once step 165 is done, since a reading covers what changed since the
+`Host` (step 157, done: `CHANGELOG.md`). They come once step 166 is done, since a reading covers what changed since the
 last one, on Opus 5.6, `high`, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
 
 ## For the owner
@@ -101,10 +92,10 @@ owner does it.
 None of these waits for the steps above, nor holds them up, and "proceed with the roadmap" takes none of them. Each is
 for Opus 5.5, `medium`, but where it says otherwise.
 
-- **What a real browser has not run of the bridges.** Firefox runs in the CI alone (`bun run test:browsers`): on the
-  owner's Windows machine, Playwright's Firefox does not start ("side-by-side configuration is incorrect"), so a test
-  of the bridges runs in Firefox only after the owner's push. An IME is driven in Chromium alone, through its
-  protocol: Playwright drives none in Firefox or WebKit, so a composition there is not run.
+- **What a real browser has not run of the bridges.** An IME is driven in Chromium alone, through its protocol:
+  Playwright drives none in Firefox or WebKit, so a composition there is not run. On the owner's Windows machine,
+  Playwright's Firefox does not start ("side-by-side configuration is incorrect"): there `bun run test:browsers` runs
+  the other two, and Firefox runs in the CI, and on the owner's Linux machine.
 - **A benchmark that runs in the CI.** Many children, many messages per second, to keep what a message costs the event
   that sends it, and a model made only when it is read, from regressing. `bun run bench`
   (`tools/bench/subscriptions.ts`) measures a parent's subscriptions only, and `tools/bench/writes.ts`, run by hand,

@@ -55,6 +55,7 @@ import {
   panel,
   row,
   sealed,
+  setChecked,
   settle,
   type steps,
   stop,
@@ -292,6 +293,49 @@ describe("when the bridge to snabbdom draws", () => {
     stopDrawing()
     await drawn()
     expect([app.model().count, element("output").textContent]).toEqual([1, "0"])
+  })
+
+  test("once it is stopped, neither a new state nor an input in its root asks for a draw", async () => {
+    document.body.innerHTML = "<div id=\"app\"></div>"
+    const root = element("#app")
+    const { app, run } = start(counter)
+    const stopDrawing = drawInto(root, { app, view: counterView })
+    forked(run)
+    settle()
+    await drawn()
+    const asked = { count: 0 }
+    const queue = globalThis.queueMicrotask
+    const countedAs = (act: () => void) => {
+      asked.count = 0
+      globalThis.queueMicrotask = (task) => {
+        asked.count += 1
+        queue(task)
+      }
+      try {
+        act()
+      } finally {
+        globalThis.queueMicrotask = queue
+      }
+      return asked.count
+    }
+    const send = () => app.dispatch(app.model().increment)
+    const input = () => void element("output").dispatchEvent(new Event("input", { bubbles: true }))
+    const started = [countedAs(send), (await drawn(), countedAs(input))]
+    await drawn()
+    stopDrawing()
+    const stopped = [countedAs(send), countedAs(input)]
+    expect({ started, stopped }).toEqual({ started: [1, 1], stopped: [0, 0] })
+  })
+
+  // The lock of "What an element gives": the model holds no message, so the view draws no handler.
+  test("a checkbox that the state locks, drawn with no handler, shows the model again once it is clicked", async () => {
+    mount(drawInto, (model) => h("input", { props: { type: "checkbox", checked: model.done } }), start(sealed))
+    settle()
+    const box = element<HTMLInputElement>("input")
+    setChecked(box, true)
+    const clicked = box.checked
+    await drawn()
+    expect([clicked, box.checked]).toEqual([true, false])
   })
 
   test("asks for no screen refresh", async () => {
@@ -574,6 +618,17 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     })
   })
 
+  test("leaves a checkbox that has yet to report with its change as its click toggled it, once it has sent its input", () => {
+    const { app } = mount(drawInto, (model, dispatch) => boxOf(model, dispatch), start(row))
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("#app"), "input")
+      clickedByUser(box)
+    })
+    expect([app.model().done, box.checked]).toEqual([true, true])
+  })
+
   // Either event reports what the checkbox holds: a view may hear `input` alone.
   test("leaves a checkbox that reports with input alone as its click toggled it, in a row that hears the click", () => {
     const heard: Array<unknown> = []
@@ -641,19 +696,26 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   })
 
   // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports, and
-  // nothing will report the click.
-  test("gives a checkbox drawn with no handler that reports its prop back at once, in a row that hears its click", () => {
+  // no draw comes after the event for a checkbox held during it.
+  test("gives a checkbox drawn with no handler that reports its prop back, in a row that hears its input", () => {
     const { app } = mount(
       drawInto,
-      rowView((model, dispatch) => [
-        h("input", { props: { type: "checkbox", checked: model.done }, on: { focus: () => dispatch(model.choose) } })
-      ]),
+      (model, dispatch) =>
+        h("ul", [
+          h("li", { on: { input: () => dispatch(model.choose) } }, [
+            h("input", {
+              props: { type: "checkbox", checked: model.done },
+              on: { focus: () => dispatch(model.choose) }
+            })
+          ])
+        ]),
       start(row)
     )
     settle()
     const box = element<HTMLInputElement>("input")
     asBrowser((after) => {
-      after(element("li"), "click")
+      after(element("li"), "input")
+      after(element("#app"), "input")
       clickedByUser(box)
     })
     expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])

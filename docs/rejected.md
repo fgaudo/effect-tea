@@ -1037,6 +1037,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   the draw comes, so a click that a script dispatches, as in a user's test, would run what a user's click does not,
   and React would send a message that snabbdom does not. _Reopen if_ a test shows a handler that must not hear the
   rest of an event that its own view heard.
+- **A draw of the bridge to snabbdom after each `change`**, for an element that the state locks, in the place of one
+  after the `input` of an element with no handler that reports. Tried in the three browsers in step 165, 23 December
+  2026. A text field sends its `change` as the user leaves it, after the browser has changed the range or the list box
+  pressed next and before that one reports: the draw there lost the user's choice. Asked for only by an element with no
+  handler, it left a locked text field as typed until the user left it, and in Firefox a locked range that a second key
+  moved. What the draw after `input` costs: a view that reports a control by a `change` handler of an element around it
+  alone reads the old value, and a text field whose only handler is of another event, as `blur`, takes no key, as with
+  React. No page shows either: the guide's handler is the control's own, of `input` or of `change`. _Reopen if_ a user's
+  view reports so.
 - **Removing the listener of `examples/react-native/App.tsx` as Fast Refresh evaluates it again.** A lead of the review
   of a187bd1, and no fault. Read in Metro's source on 23 December 2026: a module is evaluated again in place only up to
   one whose exports are all components. `App.tsx` exports `pressBack`, and `index.js` exports nothing, so a change that
@@ -1056,6 +1065,11 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   select its old value back, and the choice is lost, with snabbdom and with React. React alone, with no program of the
   library, loses it too. No page shows a list box, nor a control in a row that hears either event. _Reopen if_ a user's
   view does, or a page comes to show one.
+- **A range that reports with `change` alone, or a list box, clicked while the focus is in a field whose `blur` sends a
+  message.** Tried in the three browsers in step 165, 23 December 2026. The browser changes the range, then takes the
+  focus from the field, and only then has the range report: the draw of the message gives the range its old value back,
+  and the click is lost, with snabbdom in Chromium and in WebKit. So is that of a list box in Firefox, with React too.
+  No page shows a handler of `blur`, nor either control. _Reopen if_ a user's view does, or a page comes to show one.
 - **Holding a `change` for the page that its click left.** A click on a checkbox, in a row whose click opens another
   page with a checkbox in the same place, checks the one of the new page: snabbdom keeps the element, and its `change`
   runs the handler drawn last. Tried again the same day, on the same branch (`bridges/leads-reuse.test.ts`): so in the

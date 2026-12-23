@@ -3524,12 +3524,12 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge leaves as it is a target that has no handler of input or of change to report with",
     file: "bridges/snabbdom.ts",
-    from: " && Object.keys(drawn.get(target)?.data?.on ?? {}).some(reports)",
+    from: " && reporting(target)",
     to: "",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "gives a checkbox drawn with no handler that reports its prop back at once, in a row that hears its click"
+        "gives a checkbox drawn with no handler that reports its prop back, in a row that hears its input"
       ]
     ]
   },
@@ -3595,6 +3595,54 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "bridges/snabbdom.test.ts",
         "by the view, stops the bridge, which draws nothing more when a button on screen is clicked"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge does not draw after the input of an element with no handler to report it",
+    file: "bridges/snabbdom.ts",
+    from: "  root.addEventListener(\"input\", unreported)\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "a checkbox that the state locks, drawn with no handler, shows the model again once it is clicked"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge draws after the input of an element that has yet to report with its change",
+    file: "bridges/snabbdom.ts",
+    from: " && !heard.reporting(target)) notice()",
+    to: ") notice()",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "leaves a checkbox that has yet to report with its change as its click toggled it, once it has sent its input"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge hears the inputs in its root once it is stopped",
+    file: "bridges/snabbdom.ts",
+    from: "    root.removeEventListener(\"input\", unreported)\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "once it is stopped, neither a new state nor an input in its root asks for a draw"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge hears the new states once it is stopped",
+    file: "bridges/snabbdom.ts",
+    from: "    unsubscribe()\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "once it is stopped, neither a new state nor an input in its root asks for a draw"
       ]
     ]
   },
