@@ -102,65 +102,45 @@ runCommand: (command) =>
   ),
 ```
 
-**Bind to the `App` a source that asks for an answer as it calls**, such as Android's back button, which asks at each
-press whether the app takes it. It is no subscription: a subscription starts and stops after the state that lists or
-drops its key, so its answer would be of an older state, and a moment late is a press lost, or the app left. The code
-that starts the program reads the answer from `app.model()`, and sends the message with `app.dispatch`, which applies it
-in the call that sends it (see [guarantees](./guarantees.md#what-you-can-rely-on)). Where the platform must be told
-before the event, a listener of `app.subscribe` tells it at each new state. The notes of
-[`react-native`](../../examples/react-native/App.tsx) take the press while a note is open:
+**Make a source a subscription only where a moment late does no harm**, as for a clock, a feed or the size of the
+window. A subscription starts and stops after the state that lists or drops its key, and a value that its `Stream` is
+given may reach the program after the next event. Where an event must not be lost, nor come after the user's next click,
+hear it in its own call:
+
+- In the view, where an element hears it, as the drag of a slider. A bridge draws each state before the next event (see
+  [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)), so the handlers of the moves are there before the
+  first move. A track of [`volume`](../../examples/volume/view.ts) captures the pointer that presses it, and hears that
+  pointer until it is let go of.
+- In code bound to the `App`, where no element does, as a device's back button. The code that starts the program reads
+  the state from `app.model()`, and sends with `app.dispatch`, which applies the message in the call that sends it (see
+  [guarantees](./guarantees.md#what-you-can-rely-on)). Where the platform must follow the state, a listener of
+  `app.subscribe` tells it each new one.
+
+Android's back button asks, at each press, whether the app takes it: an answer of an older state would be a press lost,
+or the app left. The notes of [`react-native`](../../examples/react-native/App.tsx) take the press while a note is open:
 
 {@includeCode ../../examples/react-native/App.tsx#back}
 
-**Bind to the `App` a source that must stay in step with the user's clicks**, such as the address bar. A subscription
-would hear a back a moment late, and a command would push the address of a link a moment late: a click or a back in
-that moment would leave the page and the bar at two addresses. In [`school`](../../examples/school/address.ts), a
-listener of `app.subscribe` pushes the address of each new page:
+The address bar must stay in step with the user's clicks: a back heard late, or an address pushed late, would leave the
+page and the bar at two addresses. In [`school`](../../examples/school/address.ts), a listener of `app.subscribe` pushes
+the address of each new page:
 
 {@includeCode ../../examples/school/address.ts#bind}
 
-Any other source that only sends, such as a clock or a feed, is a subscription. Where the moment before it starts
-matters, as after a press, its service keeps the last value and gives it first, as in
-[`volume`](../../examples/volume/pointer.ts). A program under `Host` is given no `App`, so one bound to a source is
-started with `start`.
+A program under `Host` is given no `App`, so one bound to a source is started with `start`.
 
 ## More examples
 
 This section explains, and adds no rule. A subscription is written with Effect's own combinators.
 
 **A `Stream` as a subscription.** A `Stream` becomes a subscription with `Stream.toChannel`, `Channel.flattenArray` and
-`Channel.mapDone`. `Channel.mapDone` is where you say what the end of the stream means. A drag sends each move of the
-pointer that its key names, then one last message when the user lets go:
-
-```ts
-const dragging = ({ pointerId }: Key): Subscription<Message, Pointer> =>
-  Channel.unwrap(
-    Effect.map(Effect.service(Pointer), (pointer) =>
-      Stream.toChannel(pointer.moves(pointerId)).pipe(
-        Channel.flattenArray,
-        Channel.map((clientX) => Message.Moved({ clientX })),
-        Channel.mapDone(() => Message.DragEnded())
-      ))
-  )
-```
-
-The whole program is in [`volume`](../../examples/volume/volume.ts).
-
-**A source of callbacks as a subscription.** A source that calls back with each value, and returns what stops it,
-becomes a `Stream` with `Stream.callback`. Give the source's stop as the release of an `Effect.acquireRelease`: it runs
-when the stream ends, by the end of the source, because its key went away, or because the run ended. `Queue.endUnsafe`
-ends the stream, and `Channel.mapDone` says what that end means:
+`Channel.mapDone`. `Channel.mapDone` is where you say what the end of the stream means. A scanner sends each code that
+it reads, then one last message when it is unplugged:
 
 ```ts
 const scans: Subscription<Message, Scanner> = Channel.unwrap(
   Effect.map(Effect.service(Scanner), (scanner) =>
-    Stream.callback<string>((queue) =>
-      Effect.acquireRelease(
-        Effect.sync(() => scanner.listen((code) => Queue.offerUnsafe(queue, code), () => Queue.endUnsafe(queue))),
-        (stop) => Effect.sync(stop)
-      )
-    ).pipe(
-      Stream.toChannel,
+    Stream.toChannel(scanner.codes).pipe(
       Channel.flattenArray,
       Channel.map((code) => Message.Scanned({ code })),
       Channel.mapDone(() => Message.ScannerGone())
@@ -168,4 +148,20 @@ const scans: Subscription<Message, Scanner> = Channel.unwrap(
 )
 ```
 
-[`volume`](../../examples/volume/pointer.ts) and [`bounce`](../../examples/bounce/main.ts) make their streams this way.
+A whole program with a scanner is in [`stocktake`](../../examples/stocktake/stocktake.ts).
+
+**A source of callbacks as a `Stream`.** A source that calls back with each value, and returns what stops it, becomes a
+`Stream` with `Stream.callback`. Give the source's stop as the release of an `Effect.acquireRelease`: it runs when the
+stream ends, by the end of the source, because its key went away, or because the run ended. `Queue.endUnsafe` ends the
+stream:
+
+```ts
+const codes: Stream.Stream<string> = Stream.callback<string>((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() => reader.listen((code) => Queue.offerUnsafe(queue, code), () => Queue.endUnsafe(queue))),
+    (stop) => Effect.sync(stop)
+  )
+)
+```
+
+[`bounce`](../../examples/bounce/main.ts) makes its stream this way.

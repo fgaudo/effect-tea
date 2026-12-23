@@ -113,7 +113,24 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   `Effect.runSyncExit` inside a running fiber leaves that fiber the current one.
 - **A bound on how far the effects lag behind the state.** Reasoned, 20 November 2026
   ([`synchronous-dispatch.md`](records/synchronous-dispatch.md), E5): it needs a dispatch that waits, which a function
-  called in a handler cannot be. _Reopen if_ a dispatch may wait.
+  called in a handler cannot be. Weighed again as less than a bound, once the drag of `volume`, a subscription, was
+  found to lose the moves made right after the press: a step's job done before the browser handles its next event.
+  Spiked, 23 December 2026 (`14e2655` on the local branch `spike/effects-before-next-event`): the fiber of effects is
+  resumed by `Queue.flushUnsafe`, as documented, in the call that owes the job, or in a microtask, where every test of
+  the engine passed. Rejected by what it measured in Chromium, Firefox and WebKit, alike for the two forms:
+  - A subscription starts in the middle of the event that asked for it, and hears the rest of it. A menu that a click
+    opens, and that a subscription to the clicks of the page closes, was closed by the click that opened it 10 times of
+    10 in each browser, with each bridge, and never by the engine as it is. The bridge to snabbdom keeps its own draws
+    from this, since it knows the events under way ([`invariants.md`](invariants.md), "What a program may rely on"),
+    and the engine knows none.
+  - It is still no bound. Of 40 quick drags the engine as it is lost 40 in Chromium, and the spike none. But the spike
+    lost the second of two drags with no pause between them, 40 times of 40 there, since the end of the first came from
+    its stream a task late; and 38 times of 40 or more in each browser where the release of the first took 100 ms. So
+    the guide could promise nothing, and a user would still have to tell which source may lose an event.
+  - The view heard the same drags, on a track that captures the pointer, and lost none, with the engine as it is. So
+    what cannot be late is no subscription ("Subscriptions", "Advice").
+
+  _Reopen if_ a dispatch may wait, or a source that cannot be late is found that neither a view nor the `App` can hear.
 - **A job for the fiber of effects only while debug logs are enabled.** Refused in the same spike, reasoned: it would
   rest on how `LogLevel.isEnabled` reads the level. Done otherwise: the run writes no log, and a job is made only for a
   step that has effects, decided from the step alone. _Reopen if_ the run writes logs of its own again, and Effect
@@ -412,8 +429,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **A hook called in the step as a key comes and goes**, so that a source of the platform's is held and released in
   the call that changed the state. Reasoned, 8 December 2026, from the same report: a second kind of subscription,
   whose code acts inside a step, for what a listener of the `App` does already, told of each new state in the call
-  that made it (`AGENTS.md`, value 3: a thing is done one way). _Reopen if_ a listener of the `App` cannot do what
-  the hook would.
+  that made it (`AGENTS.md`, value 3: a thing is done one way). Weighed again, 23 December 2026, after the drag of
+  `volume`: a source held in the call hears the rest of the event that changed the state, as the spike of "A bound on
+  how far the effects lag behind the state" measured. _Reopen if_ a listener of the `App` cannot do what the hook would.
 
 ## The API
 
@@ -653,9 +671,8 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   rejects is found in an application, and no test the tools allow finds it.
 - **A subscription that declares what it sends.** Parked on 15 November 2026, rejected by the owner on 23 November: a
   type of the library's own where `Subscription` is Effect's. A test lists what each key sends, a function of the type
-  of the keys ([`bounce`](../examples/bounce/bounce.test.ts), [`volume`](../examples/volume/volume.test.ts)). _Reopen
-  if_ a key's message that `update` rejects, or that does nothing, is found in an application, and such a test does
-  not find it.
+  of the keys ([`bounce`](../examples/bounce/bounce.test.ts)). _Reopen if_ a key's message that `update` rejects, or
+  that does nothing, is found in an application, and such a test does not find it.
 - **A value that an element reports, declared in `make` with the message made of it.** Reasoned, 23 November 2026: it
   holds nothing the held message does not, for a third way to send. _Reopen if_ a model cannot hold such a message as
   data, or a view cannot fill it without building the rest.

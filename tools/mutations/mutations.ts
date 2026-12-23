@@ -1592,7 +1592,10 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/testing/dispatch-violations.test.ts",
         "spares a message inert on purpose in the state, and only a step that does nothing"
       ],
-      ["examples/volume/volume.test.ts", "update accepts what each key it listens to sends"]
+      [
+        "examples/volume/volume.test.ts",
+        "the model holds what update accepts, all of it, and each acts once when sent twice"
+      ]
     ]
   },
   {

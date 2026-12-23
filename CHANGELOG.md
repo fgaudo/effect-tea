@@ -44,11 +44,14 @@ version, and everything else, features included, the patch version.
 - The guide's "Running", the tutorial and the examples: a run that reports its own crash does so with `Effect.onError`.
   They showed `Effect.tapCause`, which reports no defect that the run meets as it is stopped.
 - The example `volume`: a move that came right after the press was lost, and the slider stayed where it was pressed. The
-  main button of a mouse, lifted while another was held, did not end the drag.
+  main button of a mouse, lifted while another was held, did not end the drag. In WebKit, a drag off the slider selected
+  the text around, and the next drag never ended. Now the track that is pressed captures the pointer and hears the whole
+  drag, in place of a subscription.
 - The guide's "Rejections and defects", "Advice": a scenario of `drive` may end before the command that reports a bug
   starts, so a test in which the bug happens does not always fail.
-- The guide's "Subscriptions", "Advice": bind to the `App` a source that must stay in step with the user's clicks,
-  such as the address bar. It was a subscription, as any source that only sends.
+- The guide's "Subscriptions", "Advice", has one rule for what is a subscription: a source for which a moment late does
+  no harm. The view hears any other where an element does, as the drag of a slider, and code bound to the `App` where
+  none does, as the address bar. The page made a subscription of both, whose events could be lost or come late.
 
 ### Changed
 

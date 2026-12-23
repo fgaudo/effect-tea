@@ -3,27 +3,15 @@
 // is replaced by one the program draws. Neither slider holds a value of its own: a press on its track starts a drag, a
 // message that the model holds without which pointer pressed, where it is and where the track lies, which the view
 // fills as the element and its event report them. `update` sets the level at the point pressed, and keeps where the
-// track lies for the drag. The moves are the messages of a subscription keyed by the pointer that drags, so that a
-// second finger neither moves the slider nor ends the drag. Each says where the pointer is, which `update` puts along
-// the track and within the bounds it holds, whatever they were when the drag began. The media's bounds never change,
-// and muting draws it at 0, with no press, without touching the level, which unmuting gives back; a mute ends a drag of
-// it. The ringer's bounds narrow: quiet hours bring its maximum down to 30, under a drag in progress too.
-import { defect, program, reject, type Subscription, type Update } from "@fgaudo/effect-tea"
-import * as Channel from "effect/Channel"
-import * as Context from "effect/Context"
+// track lies for the drag. The track hears the moves and the release too, from the press on, so no move is lost to a
+// subscription that would start a moment later. Each says which pointer it is of, so that a second finger neither moves
+// the slider nor ends the drag, and where that pointer is, which `update` puts along the track and within the bounds it
+// holds, whatever they were when the drag began. The media's bounds never change, and muting draws it at 0, with no
+// press, without touching the level, which unmuting gives back; a mute ends a drag of it. The ringer's bounds narrow:
+// quiet hours bring its maximum down to 30, under a drag in progress too.
+import { program, reject, type Update } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
-import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
-import * as Stream from "effect/Stream"
-
-/**
- * Where a pointer is across the page, its `clientX`, from the press that started a drag: where it is as this is heard,
- * then each move, ending when it is released. A mouse is a pointer, and so is each finger, by its `pointerId`. The
- * program knows only this interface: `pointer.ts` and the tests provide it.
- */
-export class Pointer extends Context.Service<Pointer, {
-  readonly moves: (pointerId: number) => Stream.Stream<number>
-}>()("examples/volume/Pointer") {}
 
 /** Whether the media is heard: a muted one keeps its level, to give it back. */
 export type Sound = Data.TaggedEnum<{
@@ -49,10 +37,13 @@ export type Slider = "Media" | "Ringer"
 /** Where a track lies across the page, as the element reports it when it is pressed. */
 export type Span = Readonly<{ left: number; width: number }>
 
-/** One state machine for both sliders: idle, or one pointer dragging one of them along its track. */
+/**
+ * One state machine for both sliders: idle, or one pointer dragging one of them along its track, with where across the
+ * page, its `clientX`, that pointer was last.
+ */
 export type Drag = Data.TaggedEnum<{
   Idle: object
-  Dragging: { slider: Slider; pointerId: number; track: Span }
+  Dragging: { slider: Slider; pointerId: number; clientX: number; track: Span }
 }>
 
 export const Drag = Data.taggedEnum<Drag>()
@@ -71,28 +62,12 @@ export type Message = Data.TaggedEnum<{
   QuietClicked: object
   FullClicked: object
   DragStarted: { slider: Slider; pointerId: number; clientX: number; left: number; width: number }
-  Moved: { clientX: number }
-  DragEnded: object
+  Moved: { pointerId: number; clientX: number }
+  DragEnded: { pointerId: number }
 }>
 
 // Not exported, so that no view calls its constructors, as the guide's "Model" says.
 const Message = Data.taggedEnum<Message>()
-
-/** What the program listens to: the pointer that drags. */
-export type Key = Data.TaggedEnum<{ Drag: { pointerId: number } }>
-
-export const Key = Data.taggedEnum<Key>()
-
-// What the subscription of a drag sends: each move of the pointer that drags, then its release, the last message.
-const dragging = ({ pointerId }: Key): Subscription<Message, Pointer> =>
-  Channel.unwrap(
-    Effect.map(Effect.service(Pointer), (pointer) =>
-      Stream.toChannel(pointer.moves(pointerId)).pipe(
-        Channel.flattenArray,
-        Channel.map((clientX) => Message.Moved({ clientX })),
-        Channel.mapDone(() => Message.DragEnded())
-      ))
-  )
 
 const within = (at: number, max: number) => Math.min(Math.max(Math.round(at), 0), max)
 
@@ -146,32 +121,43 @@ export const update: Update<State, Message> = (message) => (state) => {
       return {
         state: {
           ...pointed(state, message.slider, message.clientX, track),
-          drag: Drag.Dragging({ slider: message.slider, pointerId: message.pointerId, track })
+          drag: Drag.Dragging({ slider: message.slider, pointerId: message.pointerId, clientX: message.clientX, track })
         }
       }
     }
-    // A move comes only while dragging: the subscription that sends it stops with the drag, and the run drops what
-    // it sent after. Anywhere else it is a bug, and the run dies with it.
-    case "Moved":
-      return state.drag._tag === "Dragging"
-        ? { state: pointed(state, state.drag.slider, message.clientX, state.drag.track) }
-        : defect("A move of a slider while nothing was dragged")
+    // Another finger on the track moves nothing. Nor does a pointer that is where it was, as at its release: the bounds
+    // may have changed the level since it came there.
+    case "Moved": {
+      const { drag } = state
+      if (drag._tag === "Idle") return reject
+      return message.pointerId !== drag.pointerId || message.clientX === drag.clientX ? { state } : {
+        state: {
+          ...pointed(state, drag.slider, message.clientX, drag.track),
+          drag: Drag.Dragging({ ...drag, clientX: message.clientX })
+        }
+      }
+    }
     case "DragEnded":
-      return state.drag._tag === "Dragging"
-        ? { state: { ...state, drag: Drag.Idle() } }
-        : defect("A drag ended while nothing was dragged")
+      if (state.drag._tag === "Idle") return reject
+      return message.pointerId === state.drag.pointerId ? { state: { ...state, drag: Drag.Idle() } } : { state }
   }
 }
 
 /**
- * What a slider is drawn from: its level, how far it may go, and the press that starts a drag of it, while any may.
- * The press is held without which pointer pressed, where it is and where the track lies, which the view fills.
+ * What a track hears: the press that starts a drag of it, while any may; the moves and the end of the drag of it; or
+ * nothing. Each message is held without what its event reports, which the view fills: which pointer it is of, where
+ * that pointer is, and, for a press, where the track lies.
  */
-export type Track = Readonly<{
-  level: number
-  max: number
-  press: Opt.Option<Readonly<{ _tag: "DragStarted"; slider: Slider }>>
+export type Hears = Data.TaggedEnum<{
+  Nothing: object
+  Press: { press: Readonly<{ _tag: "DragStarted"; slider: Slider }> }
+  Drag: { move: Readonly<{ _tag: "Moved" }>; end: Readonly<{ _tag: "DragEnded" }> }
 }>
+
+export const Hears = Data.taggedEnum<Hears>()
+
+/** What a slider is drawn from: its level, how far it may go, and what its track hears. */
+export type Track = Readonly<{ level: number; max: number; hears: Hears }>
 
 export type Model = Readonly<{
   media: Track
@@ -184,21 +170,23 @@ export type Model = Readonly<{
     | Readonly<{ _tag: "Full"; quiet: Message }>
 }>
 
-const press = (state: State, slider: Slider): Track["press"] =>
-  pressable(state, slider) ? Opt.some({ _tag: "DragStarted", slider } as const) : Opt.none()
+const hears = (state: State, slider: Slider): Hears => {
+  if (pressable(state, slider)) return Hears.Press({ press: { _tag: "DragStarted", slider } })
+  return Opt.contains(dragged(state), slider)
+    ? Hears.Drag({ move: { _tag: "Moved" }, end: { _tag: "DragEnded" } })
+    : Hears.Nothing()
+}
 
-export const volume = program<{ state: State; model: Model; message: Message; key: Key }>().make({
+export const volume = program<{ state: State; model: Model; message: Message }>().make({
   init: { state: { media: 50, sound: Sound.Audible(), ringer: 80, limit: Limit.Full(), drag: Drag.Idle() } },
   update,
-  subscriptions: (state) => state.drag._tag === "Dragging" ? [Key.Drag({ pointerId: state.drag.pointerId })] : [],
-  listen: dragging,
   makeModel: (state) => ({
     // Muted, the media's slider shows 0, and cannot be dragged.
-    media: { level: state.sound._tag === "Muted" ? 0 : state.media, max: 100, press: press(state, "Media") },
+    media: { level: state.sound._tag === "Muted" ? 0 : state.media, max: 100, hears: hears(state, "Media") },
     sound: state.sound._tag === "Muted"
       ? { _tag: "Muted", unmute: Message.UnmuteClicked() }
       : { _tag: "Audible", mute: Message.MuteClicked() },
-    ringer: { level: state.ringer, max: maxOf(state.limit), press: press(state, "Ringer") },
+    ringer: { level: state.ringer, max: maxOf(state.limit), hears: hears(state, "Ringer") },
     limit: state.limit._tag === "Quiet"
       ? { _tag: "Quiet", full: Message.FullClicked() }
       : { _tag: "Full", quiet: Message.QuietClicked() }

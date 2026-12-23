@@ -81,8 +81,9 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   value its model holds in `props`, no key, and a handler that sends the message that its model holds for it, filled
   with what the element holds.
   What the bridges leave out ("Writing a bridge", "What is left out") is used by no example. A control drawn by the
-  program, as a slider, has its press a message of the model, and its drag a subscription (`volume`). A child's view is
-  memoized with snabbdom's `thunk`, its dispatch among the arguments (`pages/view.ts`).
+  program, as a slider, has its press and the moves of its drag messages of the model, heard by the element, which
+  captures the pointer (`volume`). A child's view is memoized with snabbdom's `thunk`, its dispatch among the arguments
+  (`pages/view.ts`).
 - **An example that needs more than the guide gives is a change of design**, decided first ("Deciding" in
   `AGENTS.md`): a renderer other than `drawInto` and `Draw`; a view that takes more than its model and its dispatch;
   something on screen kept outside the program's state; a rule of the guide the example needs in order to be allowed.
@@ -104,10 +105,10 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who sends it. A new check
   of this kind is seen to fail on a model that shows what `update` rejects, and
   on a reader that forgets a field. A check that needs a DOM goes into the bridges' tests: `bridge.test_suite.ts` for
-  every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a real browser shows. A service
-  that reads the page itself, as the pointers of `volume`, is tested in a DOM beside it (`volume/pointer.test.ts`). An
-  element is compared with `toBe`, never inside `toEqual`, which walks what React puts on an element, and the program
-  through it.
+  every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a real browser shows. A view
+  whose handlers follow several events of one act, as the tracks of `volume`, is tested in a DOM beside it
+  (`volume/view.test.ts`), and the act itself, made by a mouse, in `browser.test.ts`. An element is compared with
+  `toBe`, never inside `toEqual`, which walks what React puts on an element, and the program through it.
 
 ## Run it
 

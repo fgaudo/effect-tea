@@ -96,20 +96,24 @@ const deskView: View<ModelOf<typeof desk>, MessageOf<typeof desk>> = (model, dis
     h("ul", model.sent.map((text) => h("li", text)))
   ])
 
-const volumeView: View<VolumeModel, VolumeMessage> = (model, dispatch) =>
+const volumeView: View<VolumeModel, VolumeMessage> = ({ ringer: { hears, level } }, dispatch) =>
   h("main", [
     h("div.track.ringer", {
-      on: Opt.match(model.ringer.press, {
-        onNone: () => ({}),
-        onSome: (press) => ({
-          pointerdown: (event: PointerEvent) => {
-            const { left, width } = (event.currentTarget as Element).getBoundingClientRect()
-            dispatch({ ...press, pointerId: event.pointerId, clientX: event.clientX, left, width })
+      on: hears._tag === "Press"
+        ? {
+          pointerdown: ({ clientX, currentTarget, pointerId }: PointerEvent) => {
+            const { left, width } = (currentTarget as Element).getBoundingClientRect()
+            dispatch({ ...hears.press, pointerId, clientX, left, width })
           }
-        })
-      })
-    }, [h("div.fill", { style: { width: `${model.ringer.level}%` } })]),
-    h("output.ringer", String(model.ringer.level))
+        }
+        : hears._tag === "Drag"
+        ? {
+          pointermove: ({ clientX, pointerId }: PointerEvent) => dispatch({ ...hears.move, pointerId, clientX }),
+          lostpointercapture: ({ pointerId }: PointerEvent) => dispatch({ ...hears.end, pointerId })
+        }
+        : {}
+    }, [h("div.fill", { style: { width: `${level}%` } })]),
+    h("output.ringer", String(level))
   ])
 
 const noteView: View<ModelOf<typeof note>, MessageOf<typeof note>> = (model, dispatch) =>

@@ -56,9 +56,9 @@ commands and no events: so keep states data. What the test gives it says what is
   are checked.
 - **`repeatable`** marks, by the message and the state, the messages meant to act again when sent twice, as a "+1".
 - **`inert`** marks, by the message and the state, a message held on purpose though it does nothing: a tab already
-  selected, where a tab bar shows every tab, or the messages of a key, which no control sends.
-  [`volume`](../../examples/volume/volume.test.ts) gives the tool those of its drag, and a move to where the slider is
-  does nothing.
+  selected, where a tab bar shows every tab, or a move of a pointer to where it is, as in
+  [`volume`](../../examples/volume/volume.test.ts). The messages of a key, which no control sends, are marked so too, as
+  in [`bounce`](../../examples/bounce/bounce.test.ts).
 - **`withheld`** marks a candidate left out on purpose, as the controls of a page that another page covers, which would
   act on the hidden state of the covered page.
 

@@ -574,7 +574,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   A wait of `drive` reads each model in order, from a place of its own among the models `drive` read (`place` in
   `drive.ts`), never only the latest; the models are kept from the oldest place a wait holds, and a wait lets go of its
   place however it ends. That the effects of a step start only once its call has returned rests on the queue resuming
-  the fiber of effects in a task, which the guide leaves unspecified. The release of the snabbdom bridge's subscription
+  the fiber of effects in a task, which the guide leaves unspecified. So a subscription starts once the browser has done
+  with the event that asked for it, and does not hear the rest of it ([`rejected.md`](rejected.md), "A bound on how far
+  the effects lag behind the state"). The release of the snabbdom bridge's subscription
   to the handle has no killer: its stop sets `stopped` first. A region nothing may interrupt holds no code of the
   program, but it is no exemption: whoever runs the program may interrupt its fiber at any yield of the scheduler,
   before the region or where `restore` makes it interruptible. One test sweeps that interruption over every yield of

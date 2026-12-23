@@ -186,8 +186,8 @@ The package's bridges promise nothing of what follows:
   With snabbdom, the message it sends carries what the element held, and `update` stores it over what the program put
   there in that task. With React, the program's value stays, and is drawn.
 - **Other widgets.** A widget of a component library with `value` and `onChange` props is drawn as a controlled
-  element. Where connecting a widget is too complex, prefer a widget that the program draws: its press is a message,
-  and its drag a subscription. The sliders of [`examples/volume`](../../examples/volume) are drawn this way.
+  element. Where connecting a widget is too complex, prefer a widget that the program draws: its press and the moves of
+  its drag are messages. The sliders of [`examples/volume`](../../examples/volume) are drawn this way.
 
 Any other feature of a renderer is left to the bridge that needs it.
 

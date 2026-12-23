@@ -191,7 +191,7 @@ const deskView: View<ModelOf<typeof desk>, MessageOf<typeof desk>> = (model, dis
     createElement("ul", null, ...model.sent.map((text, index) => createElement("li", { key: index }, text)))
   )
 
-const volumeView: View<VolumeModel, VolumeMessage> = (model, dispatch) =>
+const volumeView: View<VolumeModel, VolumeMessage> = ({ ringer: { hears, level } }, dispatch) =>
   createElement(
     "main",
     null,
@@ -199,17 +199,24 @@ const volumeView: View<VolumeModel, VolumeMessage> = (model, dispatch) =>
       "div",
       {
         className: "track ringer",
-        onPointerDown: Opt.match(model.ringer.press, {
-          onNone: () => undefined,
-          onSome: (press) => (event: ReactPointerEvent<HTMLDivElement>) => {
-            const { left, width } = event.currentTarget.getBoundingClientRect()
-            dispatch({ ...press, pointerId: event.pointerId, clientX: event.clientX, left, width })
+        ...(hears._tag === "Press"
+          ? {
+            onPointerDown: ({ clientX, currentTarget, pointerId }: ReactPointerEvent<HTMLDivElement>) => {
+              const { left, width } = currentTarget.getBoundingClientRect()
+              dispatch({ ...hears.press, pointerId, clientX, left, width })
+            }
           }
-        })
+          : hears._tag === "Drag"
+          ? {
+            onPointerMove: ({ clientX, pointerId }: ReactPointerEvent) =>
+              dispatch({ ...hears.move, pointerId, clientX }),
+            onLostPointerCapture: ({ pointerId }: ReactPointerEvent) => dispatch({ ...hears.end, pointerId })
+          }
+          : {})
       },
-      createElement("div", { className: "fill", style: { width: `${model.ringer.level}%` } })
+      createElement("div", { className: "fill", style: { width: `${level}%` } })
     ),
-    createElement("output", { className: "ringer" }, String(model.ringer.level))
+    createElement("output", { className: "ringer" }, String(level))
   )
 
 type NoteModel = ModelOf<typeof note>

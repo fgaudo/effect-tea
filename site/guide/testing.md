@@ -95,7 +95,7 @@ fills it into each message that the model holds without it, as the view does (se
 - Exempt with `inert` the values at which the message means nothing.
 - Fill the held messages and the `candidates` with the same values: `Missing` compares whole messages.
 
-[`volume`](../../examples/volume/volume.test.ts) does this, for a press on its track.
+[`volume`](../../examples/volume/volume.test.ts) does this, for the press and the moves on its tracks.
 
 **Children.** A parent's reader calls the readers of its children, and wraps what they return as the parent receives
 it: `{ _tag: 'Clock', message }`, with the `id` for children by id, as [`pages`](../../examples/pages/app.test.ts) and

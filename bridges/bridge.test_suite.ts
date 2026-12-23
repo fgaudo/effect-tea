@@ -20,11 +20,10 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Scheduler from "effect/Scheduler"
-import * as Stream from "effect/Stream"
 import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
 import { form, type Message as FormMessage, type Model as FormModel } from "../examples/form/form.ts"
 import { Storage, StorageError } from "../examples/form/storage.ts"
-import { type Message as VolumeMessage, type Model as VolumeModel, Pointer, volume } from "../examples/volume/volume.ts"
+import { type Message as VolumeMessage, type Model as VolumeModel, volume } from "../examples/volume/volume.ts"
 
 // The callbacks waiting for the next screen refresh: none runs until `paint`.
 const waiting = new Map<number, FrameRequestCallback>()
@@ -454,6 +453,10 @@ export type Bridge<Node> = Readonly<{
     form: View<Node, FormModel, FormMessage>
     /** As `../bridge.test_suite.ts` describes it, with a controlled `<input>`. */
     desk: View<Node, ModelOf<typeof desk>, MessageOf<typeof desk>>
+    /**
+     * The ringer's track, which hears its press, its moves and `lostpointercapture`, with no capture of the pointer,
+     * and its level.
+     */
     volume: View<Node, VolumeModel, VolumeMessage>
     /** The note's controlled `<input>`, alone. */
     note: View<Node, ModelOf<typeof note>, MessageOf<typeof note>>
@@ -683,24 +686,23 @@ export const bridgeTests = <Node>(bridge: Bridge<Node>) => {
   })
 
   describe("the sliders of the volume", () => {
-    test("a press on the one the program draws starts a drag, whose moves set it", async () => {
-      mount(
-        bridge.drawInto,
-        bridge.views.volume,
-        start(volume),
-        Effect.provideService(Pointer, Pointer.of({ moves: () => Stream.make(140, 164.4) }))
-      )
+    test("a press on the one the program draws starts a drag, whose moves set it until it ends", async () => {
+      mount(bridge.drawInto, bridge.views.volume, start(volume))
       settle()
       await bridge.drawn()
       // happy-dom lays nothing out: the track says it lies from 100 to 200 across the page.
       const track = element(".track.ringer")
       track.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 0, width: 100, height: 10 })
-      await act(() => track.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 120 })))
+      const pointer = (type: string, clientX: number) =>
+        act(() => track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX })))
+      await pointer("pointerdown", 120)
       expect(element("output.ringer").textContent).toBe("20")
-      await paint()
-      await paint()
+      await pointer("pointermove", 164.4)
       expect(element("output.ringer").textContent).toBe("64")
       expect(element<HTMLElement>(".track.ringer .fill").style.width).toBe("64%")
+      await pointer("lostpointercapture", 164.4)
+      await pointer("pointermove", 190)
+      expect(element("output.ringer").textContent).toBe("64")
     })
   })
 

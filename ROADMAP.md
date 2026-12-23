@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-The three below are of the review of the decisions of a187bd1, on 22 December 2026, by three reviewers apart.
+The two below are of the review of the decisions of a187bd1, on 22 December 2026, by three reviewers apart.
 
 - **What a declaration tells does not reach the children "each to its end" where a handler starts another child of their
   name.** The doc comment of `make` says "in the order of the names in `withChildren`, then of the ids, each child to
@@ -41,13 +41,6 @@ The three below are of the review of the decisions of a187bd1, on 22 December 20
   tests of `compose.test.ts` and of `composition.test.ts`, not checked since. `src/composition.test.ts` takes any of the
   readings, so it does not see this order. What holds, over 20,000 histories on three levels: each child was last told
   the value of its parent's last state, none twice, and none a value that no state declared.
-- **`volume`: a mouse pressed twice before the drag of its first press listens drags the slider to the second press.**
-  Pressed on the track, released, and pressed again beside it, in one task: the slider goes to where the second press
-  is, and the drag stays open and follows the mouse. `Pointer.moves` names a pointer, and not a press, and a mouse is
-  always pointer 1 (`examples/volume/pointer.ts`). Test, marked: `examples/volume/pointer.test.ts`, "a mouse pressed on
-  the track, released, and pressed again beside it before the drag listens drags nothing". Seen in happy-dom, with
-  events that the test dispatches: a browser needs a page held up for as long as a double click, which was not shown.
-  Step 161 may take this source away, so the fix waits for it.
 - **`timer`: the bell does not ring in WebKit, and leaves an `AudioContext` open at each ring.**
   `examples/timer/main.ts` opens an `AudioContext` as a timer ends, a minute or more after the user's last click. WebKit
   leaves it suspended, as its rule for audio with no gesture says: no tone, `onended` never comes, and `close` is never
@@ -143,51 +136,9 @@ The readings over steps 143 to 156 are done, in the commit "The readings of the 
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
 `Host` (step 157, done: `CHANGELOG.md`).
 
-Steps 161 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
+Steps 162 and 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
 of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
-a mechanism out, or change a promise, and each names the bug that a test showed. None of the three holds 0.13.0 up.
-
-### Step 161: the effects of a step start before the browser handles its next event
-
-Fable 5.2, `high`: the constraints pull apart. It depends on nothing. It is a spike first, on a branch of its own.
-
-A subscription that a message asks for starts a task later. The fiber of effects takes its jobs from a queue, and
-Effect resumes it through its scheduler, which in a browser is `setTimeout(f, 0)` (`MixedScheduler`, in
-`node_modules/effect/src/Scheduler.ts`, Effect 4.1.6). A browser may send events before that timer.
-
-The facts: `volume` lost the moves made right after the press, in 20 quick drags of 40 in Chromium (a187bd1), with its
-drag written as "Subscriptions" showed one; the back button of an application on Android, on 8 December 2026; and the
-address bar of `school`. Each brought the guide another way to listen: a subscription, a source bound to the `App`, and
-a source that keeps what came before it listens (`examples/volume/pointer.ts`). A user must tell which of them a source
-needs, and a wrong choice is an event lost in silence.
-
-It reopens "A bound on how far the effects lag behind the state" and "A hook called in the step as a key comes and
-goes" of `docs/rejected.md`, by the first fact. What is asked is less than a bound: that a job whose stops wait for
-nothing is done before the browser handles its next event, as the bridge to snabbdom draws before it.
-
-What is known:
-
-- `FiberSet.run` and `FiberMap.run` run a fiber at once on their caller's stack, as documented. So a job done in what
-  the outermost call owes, or in a microtask, starts each subscription as far as its first wait.
-- What a call owes is done in one place, the `finally` of `enter` (`src/engine.ts`), which a read that makes a model
-  outside a step goes through too, with no job to offer. `die`, and a fiber that dies, wake what waits on a death at
-  once, through no call: each writes nothing after its record (`docs/invariants.md`, "A step, and who may enter it").
-- The gone keys of a job are awaited before its starts. A release that waits holds the starts of that job and of the
-  later ones, by need: no design promises more than a job whose stops wait for nothing.
-- A fiber resumed on the stack of whoever completes what it waits for is an open premise, which holds no promise
-  (`docs/premises.md`). A design that rests on it has today's delay where the premise falls, and the guide promises
-  nothing of it.
-- Code of the program would run in the call of the dispatch: `listen` and `runCommand`, each as far as its first wait.
-- A source that asks for an answer as it calls, as Android's back button, stays bound to the `App` in any design.
-
-Done when a design is taken or rejected, by a measure. Taken: the drag of `volume` written as a plain subscription to
-the events of the page, as its `main.ts` was before a187bd1, loses no move in 40 quick drags in Chromium and in
-Firefox, measured as the review did (`examples/review/browser.ts` of the local branch `premise-143-156-examples`);
-"Subscriptions" teaches one way for a source that only sends; and the checks of `change-engine` pass. Rejected: the two
-entries of `docs/rejected.md` say what the spike measured; "Subscriptions" gives one rule by which a user tells a
-subscription from a source bound to the `App`; and a drag is no longer its example of a subscription. Taken, the
-ceilings of words of "Subscriptions" and of "Structuring a program" go back by the 20 words that a187bd1 raised each
-for, with the sentences that they were raised for.
+a mechanism out, or change a promise, and each names the bug that a test showed. Neither holds 0.13.0 up.
 
 ### Step 162: the report of a crash is written once
 
@@ -216,7 +167,7 @@ Done when the rule is written once, `Host`, the examples, "Running" and the tuto
 
 ### Step 163: the list of mutations is judged for what it misses
 
-Opus 5.5, `high`: a review. It depends on step 161, which changes the engine first.
+Opus 5.5, `high`: a review. It depends on nothing.
 
 Each check has a mutation, written by hand (`tools/mutations/mutations.ts`), so the list holds what its authors thought
 of. The facts, of the readings over steps 143 to 156: an engine that kept every rejected message passed the 726 tests of

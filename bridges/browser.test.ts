@@ -9,7 +9,7 @@
 import { type App, type MessageOf, type ModelOf, start, type Started } from "@fgaudo/effect-tea"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { createElement, type ReactNode, useState } from "react"
+import { createElement, type PointerEvent as ReactPointerEvent, type ReactNode, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { h, type VNode } from "snabbdom"
@@ -20,6 +20,8 @@ import { form } from "../examples/form/form.ts"
 import { Storage } from "../examples/form/storage.ts"
 import { view as formWithReact } from "../examples/form/view-react.tsx"
 import { view as formWithSnabbdom } from "../examples/form/view-snabbdom.ts"
+import { view as volumeWithSnabbdom } from "../examples/volume/view.ts"
+import { volume } from "../examples/volume/volume.ts"
 import {
   button,
   type DrawInto,
@@ -575,6 +577,81 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
 rowTests("snabbdom", snabbdomRows)
 
 rowTests("React", reactRows)
+
+// The media's slider, with React, as the view of the example draws it with snabbdom.
+const volumeWithReact: View<ReactNode, ModelOf<typeof volume>, MessageOf<typeof volume>> = (
+  { media: { hears, level } },
+  dispatch
+) =>
+  createElement(
+    "main",
+    null,
+    createElement("div", {
+      className: "track media",
+      onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(),
+      ...(hears._tag === "Press"
+        ? {
+          onPointerDown: ({ clientX, currentTarget, pointerId }: ReactPointerEvent) => {
+            currentTarget.setPointerCapture(pointerId)
+            const { left, width } = currentTarget.getBoundingClientRect()
+            dispatch({ ...hears.press, pointerId, clientX, left, width })
+          }
+        }
+        : hears._tag === "Drag"
+        ? {
+          onPointerMove: ({ clientX, pointerId }: ReactPointerEvent) => dispatch({ ...hears.move, pointerId, clientX }),
+          onPointerUp: ({ clientX, pointerId }: ReactPointerEvent) => dispatch({ ...hears.move, pointerId, clientX }),
+          onLostPointerCapture: ({ pointerId }: ReactPointerEvent) => dispatch({ ...hears.end, pointerId })
+        }
+        : {})
+    }),
+    createElement("output", { className: "media" }, String(level))
+  )
+
+const dragTests = <Node>(
+  name: string,
+  { drawInto }: Bridge<Node>,
+  view: View<Node, ModelOf<typeof volume>, MessageOf<typeof volume>>
+) =>
+  // The bridge draws the handlers of the drag before the browser sends the first move, and the track, which has
+  // captured the mouse, hears it off the track too. The second drag shows that the first one selected no text: WebKit
+  // would take its press for a drag of that text, and never end it. The end of each drag is awaited, since Playwright
+  // may say that it has made one before the page hears of it.
+  test(`${name}: a slider follows the mouse that pressed it, and stays where it is let go of, off the slider too`, async () => {
+    const levels: Array<number> = []
+    let ended = () => {}
+    const { app } = mount(
+      drawInto,
+      view,
+      start(volume, {
+        onApplied: ({ after, message }) => {
+          levels.push(after.media)
+          if (message._tag === "DragEnded") ended()
+        }
+      })
+    )
+    settle()
+    await task()
+    const track = element<HTMLElement>(".track.media")
+    const aside = element<HTMLElement>("#aside")
+    for (const each of [track, aside]) Object.assign(each.style, { width: "200px", height: "40px" })
+    for (const [from, to] of [[40, 150], [20, 60]] as const) {
+      levels.length = 0
+      const end = new Promise<void>((resolve) => {
+        ended = resolve
+      })
+      await userEvent.dragAndDrop(track, aside, {
+        sourcePosition: { x: from, y: 20 },
+        targetPosition: { x: to, y: 30 }
+      })
+      await end
+      expect([levels[0], levels.at(-1), app.model().media.hears._tag]).toEqual([from / 2, to / 2, "Press"])
+    }
+  })
+
+dragTests("snabbdom", snabbdom, volumeWithSnabbdom)
+
+dragTests("React", react, volumeWithReact)
 
 // React alone, with no program of the library: what "Writing a bridge" leaves out of a select ("What is left out"),
 // and the roadmap keeps for a report to React. It is the killer of no mutation.
