@@ -66,11 +66,15 @@ const textOf = (model: Model, id: string) =>
     ? undefined
     : model.items.find((line) => line.id === id)?.model.entry.text
 
+/** The state after messages that start no command, which it checks. */
+const stored = (messages: ReadonlyArray<Message>, from: State): State => {
+  const { state, commands } = applyAll(update, messages, from)
+  expect(commands).toEqual([])
+  return state
+}
+
 const typed = (state: State, texts: Readonly<Record<string, string>>): State =>
-  Object.entries(texts).reduce(
-    (state, [id, value]) => applyAll(update, [typedAt(state, id, value)], state).state,
-    state
-  )
+  Object.entries(texts).reduce((state, [id, value]) => stored([typedAt(state, id, value)], state), state)
 
 describe("update", () => {
   test("starts loading the aisle", () => {
@@ -114,19 +118,19 @@ describe("update", () => {
 
   test("a scan adds one to its item, replacing the text", () => {
     const scan: Message = { _tag: "Scanned", code: "C-BOLT" }
-    const once = applyAll(update, [scan], loaded).state
+    const once = stored([scan], loaded)
     expect(textOf(stocktake.makeModel(once), "i1")).toBe("1")
-    const twice = applyAll(update, [scan], typed(once, { i1: "41" })).state
+    const twice = stored([scan], typed(once, { i1: "41" }))
     expect(textOf(stocktake.makeModel(twice), "i1")).toBe("42")
     // A scan over a text that is no whole number starts the count at one.
-    const over = applyAll(update, [scan], typed(loaded, { i1: "abc" })).state
+    const over = stored([scan], typed(loaded, { i1: "abc" }))
     expect(textOf(stocktake.makeModel(over), "i1")).toBe("1")
     expect(counting(stocktake.makeModel(twice)).total).toBe(42)
   })
 
   test("unknown scans are listed newest first, at most five", () => {
     const codes = ["u1", "u2", "u3", "u4", "u5", "u6"]
-    const { state } = applyAll(update, codes.map((code): Message => ({ _tag: "Scanned", code })), loaded)
+    const state = stored(codes.map((code): Message => ({ _tag: "Scanned", code })), loaded)
     expect(counting(stocktake.makeModel(state)).unknown).toEqual(Opt.some(["u6", "u5", "u4", "u3", "u2"]))
     expect(counting(stocktake.makeModel(loaded)).unknown).toEqual(Opt.none())
   })
@@ -134,10 +138,10 @@ describe("update", () => {
   test("the scanner is listened to while open, and its end shows Reconnect, which listens again", () => {
     expect(stocktake.subscriptions(start.state)).toEqual([])
     expect(stocktake.subscriptions(loaded)).toEqual(["scanner"])
-    const ended = applyAll(update, [{ _tag: "ScannerDisconnected" }], loaded).state
+    const ended = stored([{ _tag: "ScannerDisconnected" }], loaded)
     expect(stocktake.subscriptions(ended)).toEqual([])
     expect(counting(stocktake.makeModel(ended)).scanner._tag).toBe("Disconnected")
-    const again = applyAll(update, [{ _tag: "ReconnectClicked" }], ended).state
+    const again = stored([{ _tag: "ReconnectClicked" }], ended)
     expect(stocktake.subscriptions(again)).toEqual(["scanner"])
     expect(update({ _tag: "ReconnectClicked" })(again)).toBe(reject)
   })
@@ -159,7 +163,8 @@ describe("update", () => {
 
   test("a failed submit shows the error and gives the fields back", () => {
     const ready = typed(loaded, { i1: "10", i2: "5" })
-    const { state } = applyAll(update, [{ _tag: "SubmitClicked" }, { _tag: "SubmitFailed", error: "refused" }], ready)
+    const submitting = applyAll(update, [{ _tag: "SubmitClicked" }], ready).state
+    const state = stored([{ _tag: "SubmitFailed", error: "refused" }], submitting)
     const model = counting(stocktake.makeModel(state))
     expect(model.error).toEqual(Opt.some("refused"))
     expect(model.items.map(({ model }) => model.entry._tag)).toEqual(["Editable", "Editable"])
@@ -170,12 +175,13 @@ describe("update", () => {
   test("a successful submit closes the stock-take, stops the scanner, and counts the items that differ", () => {
     // Two items differ and one agrees, so that neither those that agree nor all of them make the same count.
     const three = [...items, { id: "i3", code: "C-WASHER", name: "Washers", expected: 7 }]
-    const ready = typed(applyAll(update, [{ _tag: "Loaded", items: three }], start.state).state, {
+    const ready = typed(stored([{ _tag: "Loaded", items: three }], start.state), {
       i1: "10",
       i2: "5",
       i3: "6"
     })
-    const { state } = applyAll(update, [{ _tag: "SubmitClicked" }, { _tag: "SubmitSucceeded" }], ready)
+    const submitting = applyAll(update, [{ _tag: "SubmitClicked" }], ready).state
+    const state = stored([{ _tag: "SubmitSucceeded" }], submitting)
     const model = stocktake.makeModel(state)
     expect(model).toMatchObject({ _tag: "Closed", total: 21, differing: 2 })
     expect(stocktake.subscriptions(state)).toEqual([])

@@ -1,4 +1,4 @@
-// A page with a clock that ticks every second while the page is shown, in the format the user picks.
+// A page with a clock that ticks about every second while the page is shown, in the format the user picks.
 import { program, reject, type Subscription, type Update } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"

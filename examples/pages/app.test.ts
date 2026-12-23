@@ -104,7 +104,9 @@ describe("pages", () => {
     })
 
     test("About asks to be left, and the Clock is back as it was", () => {
-      const { state } = applyAll(app.update, [ticked(0), aboutClicked, backClicked], app.init.state)
+      const opened = applyAll(app.update, [ticked(0), aboutClicked], app.init.state).state
+      const { state, commands } = applyAll(app.update, [backClicked], opened)
+      expect(commands).toEqual([])
       expect(state.own).toEqual({ about: Opt.none() })
       expect(state.children.About).toEqual(Opt.none())
       expect(Opt.map(state.children.Clock, (clock) => clock.state)).toEqual(
@@ -121,10 +123,12 @@ describe("pages", () => {
       const toUnix: Message = { _tag: "Clock", message: { _tag: "FormatPicked", format: "Unix" } }
       const toIso: Message = { _tag: "Clock", message: { _tag: "FormatPicked", format: "Iso" } }
       const shown = ({ page }: Model) => page._tag === "Clock" ? page.model.time : page._tag
-      const iso = applyAll(app.update, [ticked(90_000)], app.init.state).state
+      const { state: iso, commands } = applyAll(app.update, [ticked(90_000)], app.init.state)
+      expect(commands).toEqual([])
       expect(shown(app.makeModel(iso))).toBe("1970-01-01T00:01:30.000Z")
       expect(app.update(toIso)(iso)).toBe(reject)
-      const unix = applyAll(app.update, [toUnix], iso).state
+      const { state: unix, commands: picked } = applyAll(app.update, [toUnix], iso)
+      expect(picked).toEqual([])
       expect(shown(app.makeModel(unix))).toBe("90")
       expect(app.update(toUnix)(unix)).toBe(reject)
     })
@@ -132,7 +136,8 @@ describe("pages", () => {
     test("About takes the saying it picked", () => {
       const opened = applyAll(app.update, [aboutClicked], app.init.state).state
       const picked: Message = { _tag: "About", message: { _tag: "SayingPicked", saying: About.sayings[0] } }
-      const { state } = applyAll(app.update, [picked], opened)
+      const { state, commands } = applyAll(app.update, [picked], opened)
+      expect(commands).toEqual([])
       expect(Opt.map(state.children.About, (about) => about.state.maybeSaying)).toEqual(
         Opt.some(Opt.some(About.sayings[0]))
       )

@@ -34,6 +34,9 @@ version, and everything else, features included, the patch version.
 - The guide's "Writing a bridge", "What a bridge does", asks the three of a bridge of your own too: a draw in the middle
   of an event changes nothing of it, one follows the `input` of an element with no handler, and an element keeps its
   focus where it moves among its siblings.
+- The guide's "Writing a bridge" and the doc comment of `drawInto`: snabbdom may make a field with no `key` anew, or
+  take it for another, where siblings of it come, go or change, so a view gives it a `key`. They said that the bridge
+  always keeps it.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
   a transition of the application waited as the run died.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its

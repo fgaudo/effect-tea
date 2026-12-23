@@ -347,7 +347,9 @@ describe("school", () => {
         ["alan", editing("87", Opt.some("Failed"))],
         ["grace", editing("90", Opt.some("Saved"))]
       ])
-      expect(applyAll(school.update, [followed(Route.Courses())], from).state.own.saves).toEqual([
+      const { state, commands } = applyAll(school.update, [followed(Route.Courses())], from)
+      expect(commands).toEqual([])
+      expect(state.own.saves).toEqual([
         { course: "algebra", student: "ada", score: 80, status: "Saving" },
         { course: "algebra", student: "alan", score: 87, status: "Failed" }
       ])

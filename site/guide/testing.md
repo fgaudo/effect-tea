@@ -55,12 +55,13 @@ The tests of a program follow its shape, in four steps:
 gives the subscription of a key. `program.output(state)` is what a parent would read of it.
 
 **That the model is data** is checked on two equal states built apart, which `fc.clone` draws, as
-[`form`](../../examples/form/form.test.ts) does. One state object used twice passes whatever its model holds, because a
-parent keeps each child's model while the child keeps its state (see
+[`form`](../../examples/form/form.test.ts) does. One state object used twice hides a function in a child's
+model, because a parent keeps that model while the child keeps its state (see
 [what the library derives](./composition.md#what-the-library-derives)):
 
 ```ts
 await fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
+  expect(one).not.toBe(other)
   expect(Equal.equals(counter.makeModel(one), counter.makeModel(other))).toBe(true)
 }))
 ```

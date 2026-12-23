@@ -198,11 +198,14 @@ const hearing = (): Readonly<{
 
 // The DOM that snabbdom is given, which never moves an element that holds the focus: it moves, to the other side of it,
 // the siblings between the element and its new place, in their order. `module` knows the elements that a patch has
-// removed.
+// removed, and stands before the style module, which starts their fade.
 const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
   const removed = new WeakSet<Node>()
+  // Whether an element has moved since the browser last laid the page out for `module`.
+  let isReset = false
   // `moveBefore` keeps what `insertBefore` resets in the element moved, as its scroll. WebKit has none yet.
   const move = (parent: Node, node: Node, before: Node | null): void => {
+    isReset = true
     if ("moveBefore" in parent) (parent as Element).moveBefore(node, before)
     else htmlDomApi.insertBefore(parent, node, before)
   }
@@ -210,6 +213,17 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
     module: {
       destroy: ({ elm }) => {
         if (elm !== undefined) removed.add(elm)
+      },
+      // An element that this patch has moved, or that is in one, may have no style to fade from until the browser lays
+      // the page out: with no transition to end, it would never go. In WebKit it has none, and in Firefox none inside
+      // an element moved with `moveBefore`. The style module asks for the layout once in a patch, maybe before the
+      // move.
+      remove: ({ data, elm }, done) => {
+        if (isReset && data?.style?.["remove"] !== undefined) {
+          ;(elm as Element).getBoundingClientRect()
+          isReset = false
+        }
+        done()
       }
     },
     domApi: {
@@ -221,13 +235,20 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
         if (focused === null || !node.contains(focused)) return move(parent, node, before)
         const later = before === null
           || (node.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        const place = later ? node : node.nextSibling
-        const end = later ? before : node
-        for (let each = later ? node.nextSibling : before; each !== null && each !== end;) {
-          const next = each.nextSibling
+        // From the last to the first, each before the one moved last: WebKit numbers again every `li` after one that
+        // moves, so that from the first to the last, the moves from one end of a list to the other would cost its
+        // square.
+        const end = later ? node : before.previousSibling
+        let place = later ? node : node.nextSibling
+        let each = later ? (before === null ? parent.lastChild : before.previousSibling) : node.previousSibling
+        while (each !== null && each !== end) {
+          const next = each.previousSibling
           // One that the style module keeps on screen while it fades stays where it is: moved with `insertBefore`, its
           // transition would never end, and it would never go.
-          if (!removed.has(each)) move(parent, each, place)
+          if (!removed.has(each)) {
+            move(parent, each, place)
+            place = each
+          }
           each = next
         }
       }
@@ -252,8 +273,11 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  * - After each draw, an element drawn with a `value` or a `checked` in `props` is given it back where the element
  *   differs from it: what the user typed and the program rejected is taken back. The element is not replaced, and
  *   keeps its focus. Where it keeps its value, it keeps its caret and its selection too.
- * - An element that a view draws again, in another place among its siblings, is moved there, and keeps its focus: so
- *   does a field in a row with a `key`, as the rows are listed in another order.
+ * - An element with a `key` that a view draws again, in another place among its siblings, is moved there, and keeps its
+ *   focus: so does a field in a row with a `key`, as the rows are listed in another order.
+ * - snabbdom may make an element with no `key` anew, or take it for another, where siblings of it come, go or change:
+ *   the user's next keys are lost, or go to another field. So a view gives a `key` to a field, or to the element around
+ *   it, drawn there.
  * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an event
  *   that an element of the view has heard. Such a draw changes no handler of that event: each element that still hears
  *   it runs the handlers that it had as the event began. And it gives the target of the event nothing back, where the
@@ -262,13 +286,13 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  *   reports it. Where the target is a radio, it leaves the others of its group too. A target that neither event then
  *   reaches is given its prop back by the first draw after the event.
  * - snabbdom never removes a prop. So a view gives a prop it changes in every state: `disabled: false` too.
- * - It draws a node's `class`, `props`, `attrs`, `dataset`, `style` and `on`, with snabbdom's modules of each. Unlike
- *   a prop, a class, an attribute or a data entry that a later vnode leaves out is removed.
+ * - It draws a node's `class`, `props`, `attrs`, `dataset` and `style` with snabbdom's modules, and `on` with one of
+ *   its own. Unlike a prop, a class, an attribute or a data entry that a later vnode leaves out is removed.
  * - What a listener sends while a patch runs, as a `blur` that the patch makes, is drawn after that patch, in a
  *   microtask of its own.
  * - What a view or `makeModel` throws as it is drawn ends the run, the first draw's too: it draws nothing more, and
- *   the program's `run` dies of it, in `'render'`. A draw that comes once the run has ended throws it out of its
- *   microtask, as an error of the page.
+ *   the program's `run` dies of it, in `'render'`. A draw that throws once the run has ended is an error of
+ *   the page, thrown out of its microtask.
  * - The run does not stop it: whoever started the program calls what it returns, or does not. Once it is stopped, a
  *   draw it asked for before is not made. Whether a handler of what it drew still sends its message then is
  *   unspecified.
@@ -298,9 +322,9 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
     propsModule,
     attributesModule,
     datasetModule,
+    moved.module,
     styleModule,
     heard.module,
-    moved.module,
     controlledModule(controlled)
   ], moved.domApi)
   // A child of the bridge's own, which the first patch replaces with the view's top element: so `root` keeps its

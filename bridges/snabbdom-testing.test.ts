@@ -153,8 +153,13 @@ describe("messagesSentBy", () => {
 
   test("without a reader, a handler that reads another field than value and checked gets undefined", () => {
     const scrolled: View<null, number | undefined> = (_, dispatch) =>
-      h("ul.list", { on: { scrollend: (event) => dispatch((event.target as HTMLElement).scrollTop) } })
-    expect(messagesSentBy(scrolled, null)).toEqual([undefined])
+      h("ul.list", {
+        on: {
+          scrollend: (event) => dispatch((event.target as HTMLElement).scrollTop),
+          click: (event) => dispatch(event.clientX)
+        }
+      })
+    expect(messagesSentBy(scrolled, null)).toEqual([undefined, undefined])
   })
 
   test("asks what is reported for each listener, with its node and its event, and lays it over what the view drew", () => {

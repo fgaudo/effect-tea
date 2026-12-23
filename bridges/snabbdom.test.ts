@@ -1280,12 +1280,61 @@ describe("a draw that lists the siblings of the element that holds the focus ane
     }
   })
 
+  test("moves them in a root with no parent too", async () => {
+    const root = document.createElement("div")
+    const { app, run } = start(rows)
+    drawInto(root, { app, view: rowsView })
+    forked(run)
+    settle()
+    app.dispatch(["d", "b", "a", "c"])
+    await drawn()
+    expect([...root.querySelectorAll("li")].map(({ id }) => id)).toEqual(["d", "b", "a", "c"])
+  })
+
+  // With no key, snabbdom takes the first of two fields for the one that was alone, and the focus goes to it.
+  test("keeps a field with a key, and its focus, where another field comes above it", async () => {
+    const formView: View<Rows, Rows> = (model) =>
+      h("form", [
+        model.length > 0 ? null : h("label", { key: "company" }, [h("input")]),
+        h("label", { key: "email" }, [h("input")]),
+        h("button")
+      ])
+    const { app } = mount(drawInto, formView, start(rows))
+    settle()
+    const field = element<HTMLInputElement>("input")
+    field.focus()
+    app.dispatch([])
+    await drawn()
+    expect([...document.querySelectorAll("input")].indexOf(field)).toBe(1)
+    expect(document.activeElement).toBe(field)
+  })
+
+  // With no key, snabbdom makes this field anew: it finds one so only from the siblings on one side of it.
+  test("keeps a field with a key, and its focus, where the siblings on both sides of it change", async () => {
+    const formView: View<Rows, Rows> = (model) =>
+      h("form", [
+        h(model.length > 0 ? "p.hint" : "p.error"),
+        h("input", { key: "name" }),
+        h(model.length > 0 ? "button" : "p.locked")
+      ])
+    const { app } = mount(drawInto, formView, start(rows))
+    settle()
+    const field = element<HTMLInputElement>("input")
+    field.focus()
+    app.dispatch([])
+    await drawn()
+    expect(element("form").children).toHaveLength(3)
+    expect(element("p.error").nextElementSibling).toBe(field)
+    expect(field.nextElementSibling).toBe(element("p.locked"))
+    expect(document.activeElement).toBe(field)
+  })
+
   test("does not move a row that the style module keeps on screen while it fades", async () => {
     const { app } = mount(drawInto, rowsView, start(rows))
     settle()
     await drawnWith(app, "a", ["a", "c", "d"])
     expect(listed()).toEqual(["a", "b", "c", "d"])
-    expect(await drawnWith(app, "a", ["c", "d", "a"])).toEqual(["c", "d"])
+    expect((await drawnWith(app, "a", ["c", "d", "a"])).sort()).toEqual(["c", "d"])
     expect(listed()).toEqual(["c", "d", "a", "b"])
   })
 })
@@ -1398,11 +1447,22 @@ describe("snabbdom, as the bridge rests on it", () => {
   test("snabbdom reuses an <input> with no key in the same place", () => {
     document.body.innerHTML = "<div id=\"app\"></div>"
     const patch = init([propsModule])
-    const first = patch(element("#app"), h("main", [h("input", { props: { placeholder: "first" } })]))
+    let tree = patch(element("#app"), h("main", [h("input", { props: { placeholder: "alone" } })]))
     const drawn = element<HTMLInputElement>("input")
-    patch(first, h("main", [h("input", { props: { placeholder: "second" } })]))
-    expect(element("input")).toBe(drawn)
-    expect(drawn.placeholder).toBe("second")
+    // Then with the siblings on one side of it as they were, whatever those on the other do.
+    const input = (placeholder: string) => h("input", { props: { placeholder } })
+    const lists = [
+      [input("one comes below"), h("p")],
+      [h("p.error"), input("one comes above"), h("p")],
+      [h("p.hint"), input("the one above changes"), h("p")],
+      [h("p.hint"), input("the one below changes"), h("button")],
+      [h("p.hint"), input("the one below goes")]
+    ]
+    for (const children of lists) {
+      tree = patch(tree, h("main", children))
+      expect(element("input")).toBe(drawn)
+    }
+    expect(drawn.placeholder).toBe("the one below goes")
   })
 
   test("snabbdom calls a module's update hook on every element h draws again, one h is given no data for included", () => {

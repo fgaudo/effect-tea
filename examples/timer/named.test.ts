@@ -50,8 +50,11 @@ describe("named", () => {
   // #region update
   test("a name typed is stored", () => {
     const start = named.init.state
-    const { state } = applyAll(named.update, [{ _tag: "NameTyped", value: "Tea" }], start)
-    expect(state).toEqual({ ...start, own: { name: "Tea" } })
+    expect(applyAll(named.update, [{ _tag: "NameTyped", value: "Tea" }], start)).toEqual({
+      state: { ...start, own: { name: "Tea" } },
+      commands: [],
+      events: []
+    })
   })
   // #endregion update
 

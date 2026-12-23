@@ -31,7 +31,7 @@ const messagesOf = (model: Model): ReadonlyArray<Message> => [
 const state: fc.Arbitrary<State> = fc
   .uniqueArray(
     fc.record({
-      id: fc.nat(20),
+      id: fc.integer({ min: 1, max: 20 }),
       timer: fc.record({
         minutes: fc.constantFrom(1, 2),
         phase: fc.constantFrom(
@@ -44,6 +44,8 @@ const state: fc.Arbitrary<State> = fc
     }),
     { selector: (entry) => entry.id, maxLength: 4 }
   )
+  // The ids ascend, as each is added after the last.
+  .map((entries) => [...entries].sort((one, other) => one.id - other.id))
   .map((entries) =>
     stateOf(timers, { nextId: 21, ids: entries.map((entry) => entry.id) }, {
       Timer: entries.map((entry) => [entry.id, entry.timer] as const)

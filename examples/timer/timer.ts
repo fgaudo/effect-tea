@@ -56,8 +56,10 @@ export const runCommand = (command: Command): Execution<Message, Bell> => {
 // #endregion command
 
 // #region update
-// Asked by `update` and by `makeModel` alike, so that both give one answer.
+// Each is asked by `update` and by `makeModel` alike, so that both give one answer.
 const canTakeAMinute = ({ minutes, phase }: State): boolean => phase._tag === "Setting" && minutes > 1
+
+const secondsShown = (secondsLeft: number): number => Math.round(secondsLeft)
 
 export const update: Update<State, Message, Command> = (message) => (state) => {
   const { minutes, phase } = state
@@ -86,7 +88,7 @@ export const update: Update<State, Message, Command> = (message) => (state) => {
       if (phase._tag !== "Running") return defect("A tick while the timer was not running")
       const secondsLeft = phase.secondsLeft - message.seconds
       // Over once none is left to show: a wait may end a little early, and what it leaves is not worth another.
-      return Math.round(secondsLeft) > 0
+      return secondsShown(secondsLeft) > 0
         ? { state: { ...state, phase: Phase.Running({ secondsLeft }) } }
         : { state: { ...state, phase: Phase.Finished() }, commands: [Command.Ring()] }
   }
@@ -123,9 +125,9 @@ const makeModel = (state: State): Model => {
         start: Message.StartClicked()
       }
     case "Running":
-      return { _tag: "Running", secondsLeft: Math.round(phase.secondsLeft), pause: Message.PauseClicked(), reset }
+      return { _tag: "Running", secondsLeft: secondsShown(phase.secondsLeft), pause: Message.PauseClicked(), reset }
     case "Paused":
-      return { _tag: "Paused", secondsLeft: Math.round(phase.secondsLeft), resume: Message.ResumeClicked(), reset }
+      return { _tag: "Paused", secondsLeft: secondsShown(phase.secondsLeft), resume: Message.ResumeClicked(), reset }
     case "Finished":
       return { _tag: "Finished", reset }
   }

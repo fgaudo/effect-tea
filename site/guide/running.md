@@ -61,15 +61,16 @@ that waits for a microtask before it reads the model draws once the new states t
 browser calls, made, as the bridge to snabbdom does.
 
 **A program starts elsewhere from another first step**: `{ ...program, init: { state } }`, with the step's commands,
-if any. A parent's state is one that this program made, as one that `onApplied` saved in a run of it (see
+if any. A parent's state is one that this program made, as one that `onApplied` heard in a run of it (see
 [what is left to you](./guarantees.md#what-is-left-to-you)). A test gives such a program to `drive` and `rehearse`
 the same way, and plays a session recorded with `onApplied` again with `applyAll`.
 
 **A state does not say what is under way, and a parent's is not plain data.** No state says which commands are still to
 answer. So a program started from one asks again, in the commands of its first step, for what its state waits for.
-Otherwise it waits for ever. The whole state of a parent is the library's value, and JSON does not give it back. What
-goes to disk is a value of the program's own, which its model holds, given back as flags. A parent makes it from the
-outputs of its children, and gives each child its part as flags.
+Otherwise it waits for ever. The work may be done already, so asking twice must do no harm. The whole state of a parent
+is the library's value: do not start from what JSON gives back of it. What goes to disk is a value of the program's own,
+which its model holds, given back as flags. A parent makes it from the outputs of its children, and gives each child its
+part as flags.
 
 ```ts
 type Saved = Readonly<{ name: string; isSaving: boolean }>

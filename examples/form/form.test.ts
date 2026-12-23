@@ -88,8 +88,11 @@ describe("form", () => {
 
     test("stores what is typed, as it is typed, and keeps the name a save failed on", () => {
       const failed = { ...empty, draft: Draft.Editing({ name: "Ada", failed: Opt.some("Ada") }) }
-      const { state } = applyAll(update, [{ _tag: "NameTyped", value: " Ada x" }], failed)
-      expect(state.draft).toEqual(Draft.Editing({ name: " Ada x", failed: Opt.some("Ada") }))
+      expect(applyAll(update, [{ _tag: "NameTyped", value: " Ada x" }], failed)).toEqual({
+        state: { ...empty, draft: Draft.Editing({ name: " Ada x", failed: Opt.some("Ada") }) },
+        commands: [],
+        events: []
+      })
     })
 
     // While saving, the name cannot be typed into: what is typed, as a script may send it into the read-only field, is
@@ -100,12 +103,13 @@ describe("form", () => {
     })
 
     test("a completed save leaves the form as it starts, with the name listed", () => {
-      const { state } = applyAll(
+      const { state, commands } = applyAll(
         update,
         [{ _tag: "SaveClicked" }, { _tag: "SaveSucceeded", name: "Ada" }],
         editing("Ada")
       )
       expect(state).toEqual({ ...empty, saved: ["Ada"] })
+      expect(commands).toEqual([Command.Save({ name: "Ada" })])
     })
 
     test("has nothing to type into while saving", () => {

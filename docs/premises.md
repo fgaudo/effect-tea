@@ -106,9 +106,11 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   (`runFirst`), as `Effect.forkChild` does not say. Agreed by the owner on 21 November 2026, for the sets. Its tests,
   one for each form, on Bun and on Node, fail with a fiber kept as it is made. By the model, and not asked, as that of a
   `Queue`.
-- **snabbdom reuses an `<input>` with no key in the same place**: so a controlled element of the bridge to snabbdom
-  keeps its focus, caret and selection while the program changes its value. snabbdom's README describes the reuse of
-  keyed elements only. Its test, in `bridges/snabbdom.test.ts`, fails with a key of its own for the second input.
+- **snabbdom reuses an `<input>` with no key in the same place, where the siblings on one side of it are drawn as they
+  were, and no other `<input>` comes or goes among them**: so a controlled element of the bridge to snabbdom keeps its
+  focus, caret and selection while the program changes its value, and the guide asks for a `key` elsewhere. snabbdom's
+  README describes the reuse of keyed elements only. Its test, in `bridges/snabbdom.test.ts`, fails with a key of its
+  own for the second input.
 - **snabbdom calls a module's `update` hook on every element `h` draws again, one `h` is given no data for
   included**: so the bridge's module of the controlled elements (`controlledModule`) forgets an element drawn without a
   `value` or a `checked`. snabbdom skips the hooks of a vnode whose `data` is `undefined`, and `h` gives every vnode

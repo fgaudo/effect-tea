@@ -37,7 +37,7 @@ const over = (name: string) => `${name}1`
 const state: fc.Arbitrary<State> = fc
   .uniqueArray(
     fc.record({
-      id: fc.nat(20),
+      id: fc.integer({ min: 1, max: 20 }),
       timer: fc.record({
         name: fc.string(),
         timer: fc.record({
@@ -53,6 +53,8 @@ const state: fc.Arbitrary<State> = fc
     }),
     { selector: (entry) => entry.id, maxLength: 4 }
   )
+  // The ids ascend, as each is added after the last.
+  .map((entries) => [...entries].sort((one, other) => one.id - other.id))
   // A named timer is a parent too: its state is made as the list's is, from its own and from its timer's.
   .map((entries) =>
     stateOf(namedTimers, { nextId: 21, ids: entries.map((entry) => entry.id) }, {

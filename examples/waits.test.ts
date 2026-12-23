@@ -124,6 +124,14 @@ describe("a timer of one minute", () => {
     expect(await timerAfter(Phase.Running({ secondsLeft: 30 }), [[1000]])).toBe("29 seconds left")
   })
 
+  test("loses no part of a second of its waits, and shows whole seconds", async () => {
+    expect(await timerAfter(Phase.Setting(), [[1400], [1400], [1400]])).toBe("56 seconds left")
+  })
+
+  test("goes on while the second left is not over by half", async () => {
+    expect(await timerAfter(Phase.Setting(), [[59_400]])).toBe("1 seconds left")
+  })
+
   // Firefox ends a wait up to a millisecond early: what is left after the sixtieth tick is not one more second.
   test("is done at its sixtieth tick, though each came a millisecond early", () => {
     const ticks = Array.from({ length: 60 }, () => ({ _tag: "Ticked", seconds: 0.999 }) as const)
@@ -135,6 +143,10 @@ describe("a timer of one minute", () => {
 describe("a running stopwatch", () => {
   test("shows the minute that has gone by, in a hidden tab that is woken once", async () => {
     expect(await stopwatchAfter([[60_000]])).toBe(60)
+  })
+
+  test("loses no part of a second of its waits, and shows whole seconds", async () => {
+    expect(await stopwatchAfter([[1400], [1400], [1400], [1400]])).toBe(6)
   })
 
   test("goes on as it was where the system clock is set back by an hour", async () => {

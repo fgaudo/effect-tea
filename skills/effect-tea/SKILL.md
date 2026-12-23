@@ -353,6 +353,7 @@ does not hold.
   - The renderer keeps an element drawn in the same place from one draw to the next
 - The package's bridges
   - snabbdom never removes a prop
+  - snabbdom may make a field with no `key` anew, or take it for another
   - With the bridge to React, the run lives as long as the effect that starts it
   - With the bridge to React, a run that dies is reported, and thrown to the nearest error boundary
   - With the bridge to React, `Host` and `Draw` draw the first model on a server

@@ -47,6 +47,12 @@ export const runTests = Effect.fnUntraced(function*(dir: string, readme: string,
   const { join } = yield* Path.Path
   const tests = /^### With its tests$[\s\S]*?^```ts$\n([\s\S]*?)^```$/m.exec(readme)?.[1]
   if (tests === undefined) return yield* new Failed({ message: "The README has no tests" })
+  const unknown = [...tests.matchAll(/^test\("([^"]+)"/gm)].flatMap(([, name = ""]) =>
+    name in passesBroken ? [] : [name]
+  )
+  if (unknown.length > 0) {
+    return yield* new Failed({ message: `Not in \`passesBroken\`, of the README's tests: ${unknown.join(", ")}` })
+  }
   if (quickStart.split(whole).length !== 2) {
     return yield* new Failed({ message: `The quick start has not one ${whole}, which is broken on purpose` })
   }

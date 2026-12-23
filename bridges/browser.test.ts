@@ -1404,3 +1404,92 @@ test("with snabbdom, a row that moves around the focus keeps its scroll where th
   expect([...document.querySelectorAll("input")].map(({ id }) => id)).toEqual(["b", "a"])
   expect(box.scrollTop).toBe("moveBefore" in Element.prototype ? 50 : 0)
 })
+
+// Two lists of rows that fade as they go, drawn by one patch. The first list loses a row, for which the style module
+// has the browser lay the page out, once in a patch. Then the bridge moves the rows of the second around the focus, and
+// this same patch removes one of them, or a row inside one of them. A row so removed may have no style of before its
+// fade: with no transition, it would never go.
+type FadingRow = Readonly<{ id: string; rows: ReadonlyArray<FadingRow> }>
+type Sections = ReadonlyArray<ReadonlyArray<FadingRow>>
+const sections = (state: Sections) =>
+  programOf<{ state: Sections; message: Sections }>().make({
+    init: { state },
+    update: (listed) => () => ({ state: listed }),
+    makeModel: (listed) => listed
+  })
+const fadingList = (rows: ReadonlyArray<FadingRow>): VNode =>
+  h(
+    "ul",
+    rows.map(({ id, rows }) =>
+      h("li", { key: id, style: { opacity: "1", transition: "opacity 0.1s", remove: { opacity: "0" } } }, [
+        h("input", { attrs: { id }, props: { value: "" } }),
+        fadingList(rows)
+      ])
+    )
+  )
+const fading = (id: string, ...rows: ReadonlyArray<FadingRow>): FadingRow => ({ id, rows })
+test.each([
+  {
+    gone: "from the list of the focus",
+    from: [[fading("p"), fading("q")], [fading("a"), fading("x"), fading("b")]],
+    to: [[fading("q")], [fading("b"), fading("a")]],
+    left: ["q", "b", "a"]
+  },
+  {
+    gone: "from inside a row that moves around the focus",
+    from: [[fading("p"), fading("q")], [fading("a"), fading("b", fading("x"), fading("y"))]],
+    to: [[fading("q")], [fading("b", fading("y")), fading("a")]],
+    left: ["q", "b", "y", "a"]
+  }
+])(
+  "with snabbdom, a row that goes $gone fades and goes, as one goes from another list too",
+  async ({ from, left, to }) => {
+    const { app } = mount(
+      drawWithSnabbdom,
+      (model: Sections) => h("main", model.map(fadingList)),
+      start(sections(from))
+    )
+    settle()
+    await task()
+    await frame()
+    element<HTMLInputElement>("#a").focus()
+    app.dispatch(to)
+    await task()
+    expect(document.querySelectorAll("input")).toHaveLength(left.length + 2)
+    await vi.waitFor(() => expect([...document.querySelectorAll("input")].map(({ id }) => id)).toEqual(left), {
+      timeout: 5000
+    })
+  }
+)
+
+// The row of the focus goes to the other end of its list, and the bridge moves every other row. WebKit numbers the `li`
+// that follow one that is moved, so the rows moved from the front cost the length of the list each, and from the back
+// nothing: the same rows drawn as `div` are what the moves cost by themselves.
+test(
+  "with snabbdom, the row of the focus goes to the other end of a list at the cost of its moves, whatever the rows are",
+  async () => {
+    const ids = Array.from({ length: 2000 }, (_, at) => `r${at}`)
+    const tookBy = async (list: string, item: string) => {
+      const took: Array<number> = []
+      for (let round = 0; round < 3; round += 1) {
+        const view = (model: LinesModel) =>
+          h(list, model.map(({ id }) => h(item, { key: id }, [h("input", { attrs: { id }, props: { value: id } })])))
+        const { app } = mount(drawWithSnabbdom, view, start(linesOf(ids, false)))
+        settle()
+        await task()
+        element<HTMLInputElement>("#r0").focus()
+        await frame()
+        app.dispatch({ _tag: "Listed", ids: [...ids.slice(1), "r0"] })
+        const begun = performance.now()
+        await Promise.resolve()
+        took.push(performance.now() - begun)
+        expect(element(`${list} > :last-child > input`).id).toBe("r0")
+        await stop()
+      }
+      return Math.min(...took)
+    }
+    const divs = await tookBy("div.list", "div")
+    expect(await tookBy("ul.list", "li")).toBeLessThan(10 * Math.max(divs, 5))
+  },
+  60_000
+)

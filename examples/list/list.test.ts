@@ -24,7 +24,7 @@ const state: fc.Arbitrary<State> = fc.record({
   lock: fc.boolean().map((locked) => locked ? Stopwatch.Lock.Locked() : Stopwatch.Lock.Unlocked()),
   drawn: fc.uniqueArray(
     fc.record({
-      id: fc.nat(20),
+      id: fc.integer({ min: 1, max: 20 }),
       seconds: fc.double({ min: 0, max: 1_000_000, noNaN: true }),
       watch: fc.boolean().map((running) => running ? Stopwatch.Watch.Running() : Stopwatch.Watch.Stopped())
     }),

@@ -16,7 +16,7 @@ Its `listen(key)` makes the subscription of a key: an Effect `Channel` of messag
 ## An example
 
 The timer ticks only while it runs (`examples/timer/timer.ts`). The subscription is a `Channel` that sends `Ticked` after
-each wait of a second, forever. A program that measures time asks how long it waited, and never counts its ticks: a
+each wait of a second, forever. The timer does not count its ticks. Each one says how long its wait lasted, since a
 browser may wake a hidden tab once a minute.
 
 {@includeCode ../../examples/timer/timer.ts#subscriptions}

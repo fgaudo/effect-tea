@@ -39,11 +39,14 @@ None is open.
 
 ## Next, in order
 
-### The readings, and 0.13.0
+### 0.13.0, which waits for the owner
 
-The readings of the promises and the premises over steps 157 to 166 are done, in the commit "The readings of the
-promises over steps 157 to 166": the next ones start from it, read steps 167 to 171 alone, and are due before the
-release, on Opus 5.6, `high`.
+The owner postponed the release on 23 December 2026: "proceed with the roadmap" does not take this step, until the owner
+asks for it.
+
+The readings of the promises and the premises over steps 167 to 171 are done, in the commit "The readings of the
+promises and the premises over steps 167 to 171": the next ones start from it, read what has changed since, and are due
+before the release, on Opus 5.6, `high`. Where nothing has, none is due.
 
 What is left of 0.13.0 is then the release itself, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders
 it, from the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on Opus 5.6,

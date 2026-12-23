@@ -16,7 +16,7 @@ export const app = program<{ state: Own }>().withChildren({
 }).make({
   init: { state: { about: Opt.none() } },
   onEvent: {
-    // Opening About again while it is open changes nothing, so that a double click opens it once.
+    // Opening About again while it is open changes nothing, so a second click from the same view does no harm.
     Clock: (event) => (state) =>
       Opt.isSome(state.about) ? { state } : { state: { about: Opt.some({ openedAt: event.at }) } },
     About: () => () => ({ state: { about: Opt.none() } })

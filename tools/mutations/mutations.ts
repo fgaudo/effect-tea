@@ -3722,8 +3722,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge leaves the siblings of the focus on their side of it, where its new place is before it",
     file: "bridges/snabbdom.ts",
-    from: "const place = later ? node : node.nextSibling",
-    to: "const place = later ? node : before",
+    from: "let place = later ? node : node.nextSibling",
+    to: "let place = later ? node : before",
     killedBy: [
       ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: b"],
       ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: c"]
@@ -3732,8 +3732,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge moves the siblings of the focus in the opposite order",
     file: "bridges/snabbdom.ts",
-    from: "move(parent, each, place)\n",
-    to: "move(parent, each, later ? node : node.nextSibling)\n",
+    from: "place = each\n",
+    to: "\n",
     killedBy: [
       ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: c"],
       ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: d"]
@@ -3742,8 +3742,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge moves a row that fades, as it moves the siblings of the focus",
     file: "bridges/snabbdom.ts",
-    from: "if (!removed.has(each)) move(",
-    to: "move(",
+    from: "if (!removed.has(each)) {",
+    to: "{",
     killedBy: [
       ["bridges/snabbdom.test.ts", "does not move a row that the style module keeps on screen while it fades"]
     ]
