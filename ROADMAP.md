@@ -154,15 +154,14 @@ owner does it.
   interrupted as its source closes, dies of a symbol of its own, from 4.0.0 to 4.2.2
   ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251)); `addEqualityTesters` of `@effect/vitest`
   registers nothing in v4, so `toEqual` fails on equal maps
-  ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); and snabbdom does not load
-  where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
-- **A report to happy-dom, drafted and not sent**: `scratch/happy-dom/issue-2-shadow-root.md`, on the owner's machine. In
-  21.0.4, its newest, `activeElement` of a shadow root throws where the focus is in a shadow root outside it. The bridge
-  to snabbdom reads it as it moves a row, so a test of a view drawn in a shadow root, which no page shows, may end the
-  run in `'render'`; no browser does. happy-dom asks that a person opens each issue, with its template ("AI
-  Contributions", in its `CONTRIBUTING.md`). Reported already: a focused `<select>` or `<form>` is still the active
-  element once it is removed and inserted again
-  ([capricorn86/happy-dom#2693](https://github.com/capricorn86/happy-dom/issues/2693)), which has the same end there.
+  ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); snabbdom does not load
+  where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)); and, in
+  happy-dom 21.0.4, a focused `<select>` or `<form>` is still the active element once it is removed and inserted again
+  ([capricorn86/happy-dom#2693](https://github.com/capricorn86/happy-dom/issues/2693)), and `activeElement` of a shadow
+  root throws where the focus is in a shadow root outside it
+  ([capricorn86/happy-dom#2694](https://github.com/capricorn86/happy-dom/issues/2694)). The bridge to snabbdom reads it
+  as it moves a row, so either may end the run in `'render'` in a test of a view drawn in a shadow root, which no page
+  shows; no browser does.
 - **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
   focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
   159 a range that the user drags stops following the mouse, as it does with `insertBefore`
