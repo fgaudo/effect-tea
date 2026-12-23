@@ -85,6 +85,7 @@ picks. A filter in the key would start the subscription anew at each change, and
 // The service: one connection for the whole run.
 class Feed extends Context.Service<Feed, {
   readonly items: Channel.Channel<Item, never, never>
+  // Waits for nothing: commands run at once, so a slow one could leave an older filter in force.
   readonly filter: (filter: string) => Effect.Effect<void>
 }>()('Feed') {}
 

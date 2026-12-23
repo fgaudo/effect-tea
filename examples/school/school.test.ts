@@ -749,7 +749,7 @@ describe("school", () => {
   // The work of Alan, once its save has ended well.
   const savedWork = (driver: Driver<Model, Message>) =>
     driver.waitFor((model) =>
-      Opt.filter(workOf(model, "alan"), ({ editor }) => editor._tag !== "Saving" && Opt.contains(editor.last, "Saved"))
+      Opt.filter(workOf(model, "alan"), ({ editor }) => editor._tag === "Scored" && Opt.contains(editor.last, "Saved"))
     )
 
   // Records whose saves each end when the test says so, by their score. A load answers at once with what is saved.
@@ -933,7 +933,7 @@ describe("school", () => {
           return studentIds.flatMap((student) =>
             Opt.toArray(workOf(model, student)).map(({ editor, text }) => ({
               student,
-              last: editor._tag === "Saving" ? Opt.none<Outcome>() : editor.last,
+              last: editor._tag === "Scored" ? editor.last : Opt.none<Outcome>(),
               text,
               held: Opt.match(heldOf(course, student), { onNone: () => "", onSome: String })
             }))

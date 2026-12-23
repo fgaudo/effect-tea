@@ -175,9 +175,9 @@ The package's bridges promise nothing of what follows:
   of the first model, and sends no `onChange`.
 - **With React, a value that a script writes into a text field with `element.value = …`**, and announces with an
   input event. React's setter on the element takes it for a value React gave, and sends no `onChange`, so it is lost.
-- **With React, a select in an element that hears its `input`**, as a form with `onInput`. In Chromium and in WebKit,
-  React gives the select the value it was drawn with before its `change`, and `onChange` sends that value. React does
-  so with no program of the library.
+- **With React, a select in an element that hears its `input`**, as a form with `onInput`. React may give the select the
+  value it was drawn with before its `change`, and `onChange` then sends that value. React does so with no program of
+  the library.
 - **In WebKit, a choice made with the keys in a drop-down select, where it is what the select last sent**, or what it
   held as it last got focus or its list was last opened, if later. The browser sends no `change`, though the program
   has rejected that choice or set another since, and the choice stays on the screen.

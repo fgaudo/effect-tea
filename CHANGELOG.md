@@ -37,8 +37,8 @@ version, and everything else, features included, the patch version.
   runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect.
 - A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
-- The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
-  what the user chose, in Chromium and in WebKit; and, in WebKit, a drop-down select sends no `change` where the user
+- The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` may lose
+  what the user chose; and, in WebKit, a drop-down select sends no `change` where the user
   makes, with the keys, the choice that it last sent, though the program has rejected it or taken it back since, until
   the select gets a new focus or its list is opened.
 - The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
@@ -61,6 +61,11 @@ version, and everything else, features included, the patch version.
   no harm. The view hears any other where an element does, as the drag of a slider, and code bound to the `App` where
   none does, as the address bar, or a key pressed anywhere on the page. The guide made a subscription of the three,
   whose events could be lost, or come after the user's next click.
+- The guide's "Subscriptions", "Advice": the feed whose filter is a command says that its service waits for nothing as
+  it takes a filter. A service that waited could leave an older filter in force than the one that the state shows.
+
+- The guide's "Running" no longer names `pagehide` as a place to interrupt the run. A page that the browser brings back
+  from its back/forward cache would be on the screen with a run that has ended, and answer nothing.
 
 ### Changed
 

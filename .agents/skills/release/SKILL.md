@@ -43,24 +43,26 @@ An entry for the guide names its pages.
 
 ## Releasing
 
-1. The readings that `ROADMAP.md`, "Next, in order", names as due before this release are done: of the premises
+1. The leads of `ROADMAP.md`, "Leads", are weighed together, each tried once by what its line says would show it: one
+   that a program of the guide shows becomes a step of this release, and any other an entry of `docs/rejected.md`. The
+   steps are done before the readings, which so read what they change.
+2. The readings that `ROADMAP.md`, "Next, in order", names as due before this release are done: of the premises
    ([`premise-review`](../premise-review/SKILL.md)), then of the promises against the tests, and of the guide's rules
    against the examples ([`promise-reading`](../promise-reading/SKILL.md)), each over the changes since the commit
    that the roadmap names for it. What either found is fixed, or is in `ROADMAP.md`, and is weighed before the
-   release. The leads of `ROADMAP.md`, "Leads", are weighed together then: each becomes a step of this release, or an
-   entry of `docs/rejected.md`. Where the release's section of `CHANGELOG.md` has a `**Breaking**` entry, and the owner
-   has an application on an earlier version, or keeps the project of an earlier reader's check, a check of an upgrade
-   ([`guide-reader`](../guide-reader/SKILL.md)) reads that section first, and what it found is fixed, or is in
+   release, the leads that it left too. Where the release's section of `CHANGELOG.md` has a `**Breaking**` entry, and
+   the owner has an application on an earlier version, or keeps the project of an earlier reader's check, a check of an
+   upgrade ([`guide-reader`](../guide-reader/SKILL.md)) reads that section first, and what it found is fixed, or is in
    `ROADMAP.md`.
-2. The checks pass (`bun run typecheck`, `bun run lint`, `bun run test`, `bun run comments`), every mutation is killed
+3. The checks pass (`bun run typecheck`, `bun run lint`, `bun run test`, `bun run comments`), every mutation is killed
    (`bun run mutations`), and the site builds without warnings. `bun run interleavings` runs too: an order it finds
    goes in `ROADMAP.md`, and is weighed before the release.
-3. In `CHANGELOG.md`, replace `(unreleased)` with the date: `## 0.6.0 (2026-10-23)`.
-4. Commit that change alone, `release <version>`, and tag it `v<version>` (a lightweight tag). The owner pushes the
+4. In `CHANGELOG.md`, replace `(unreleased)` with the date: `## 0.6.0 (2026-10-23)`.
+5. Commit that change alone, `release <version>`, and tag it `v<version>` (a lightweight tag). The owner pushes the
    commit and the tag ("Deciding" in `AGENTS.md`); the tag deploys the site (`.github/workflows/docs.yml`). The
    version is released once the owner has published it, not before: a change that needs an entry before then reopens
    its section, `(unreleased)` again with the same version, and deletes the tag, which this point makes again.
-5. The owner publishes the package: never run `npm publish` or `bun publish`.
+6. The owner publishes the package: never run `npm publish` or `bun publish`.
 
 ## What the package contains
 

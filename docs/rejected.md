@@ -45,6 +45,18 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   value of its parent's last state ("Guarantees"). That the siblings that wait are left to their turn, whatever the
   handler's step changes, is another question, and the doc comment answers it: "each child to its end". _Reopen if_
   a user's program rests on one of the two.
+- **A step of any number of events or commands in the testing tools**, by a loop in place of `push(...list)` in
+  `applyAll`, `simulate` and `Stage`. Tried on 23 December 2026 (`trial/push.ts` of the local branch
+  `leads-2026-12-23`): on Node, a step of 130,000 events fails `simulate` with a `RangeError`, and one of 100,000 does
+  not; on Bun, none of 200,000 does. No page shows a step near that size, and the test fails in plain sight. _Reopen if_
+  a user's test meets it.
+- **A register of the deaths that is not copied at each** (`record`, in `core.ts`). Measured the same day, on a machine
+  that others loaded (`trial/deaths.ts`): the end of a run whose 8000 commands all die as they are stopped takes about
+  half a second, and 16,000 some two seconds, a fifth of it in `record`. What grows is the number of the defects of one
+  run, which ends at the first. _Reopen if_ a user's run ends slowly.
+- **Memory kept on Bun as keys come and go at once**: a lead of the hunt of 22 December 2026, and no fault. The heap
+  read right after 60,000 messages holds some 20 MB, and none of it once the jobs that wait are done, on Bun as on Node
+  (`trial/heap.ts`, the same day).
 - **Asking every `listen` to make its channel anew**, so that the library rests on no channel run twice. Reasoned, 24
   November 2026, in step 57: a rule nothing could check, where a value run again is how Effect's descriptions are
   written. The premise is listed instead ([`premises.md`](premises.md), "One channel runs afresh each time it is run").
@@ -1025,6 +1037,10 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   the draw comes, so a click that a script dispatches, as in a user's test, would run what a user's click does not,
   and React would send a message that snabbdom does not. _Reopen if_ a test shows a handler that must not hear the
   rest of an event that its own view heard.
+- **Removing the listener of `examples/react-native/App.tsx` as Fast Refresh evaluates it again.** A lead of the review
+  of a187bd1, and no fault. Read in Metro's source on 23 December 2026: a module is evaluated again in place only up to
+  one whose exports are all components. `App.tsx` exports `pressBack`, and `index.js` exports nothing, so a change that
+  reaches either reloads the whole application, with no older listener. _Reopen if_ a second `notes` is seen.
 - **A `messagesSentBy` for a view of React**, in an entry `./react/testing`, as snabbdom has one. Removed on 14
   November 2026 ([`boundary.md`](records/boundary.md), item 1), and decided against again in step 84, 25 November 2026,
   after a spike ([`react-view-tests.md`](records/react-view-tests.md)). A walk that calls no component misses in
@@ -1034,6 +1050,24 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   their renderers do: a view of snabbdom returns its whole tree as data, and React alone calls a component. A test
   draws `view(model, record)` with its renderer's testing library instead. _Reopen if_ React gives a stable way to
   read the props of the components it has rendered, or keeps a renderer of tests of its own.
+- **A list box, `<select size="3">`, kept while the row around it hears `pointerup` or `mouseup`.** Tried in the three
+  browsers on 23 December 2026, on the local branch `leads-2026-12-23-browsers` (`bridges/leads-controls.test.ts`): the
+  browser selects the option before `pointerup`, and reports it after `mouseup`, so a draw between the two gives the
+  select its old value back, and the choice is lost, with snabbdom and with React. React alone, with no program of the
+  library, loses it too. No page shows a list box, nor a control in a row that hears either event. _Reopen if_ a user's
+  view does, or a page comes to show one.
+- **Holding a `change` for the page that its click left.** A click on a checkbox, in a row whose click opens another
+  page with a checkbox in the same place, checks the one of the new page: snabbdom keeps the element, and its `change`
+  runs the handler drawn last. Tried again the same day, on the same branch (`bridges/leads-reuse.test.ts`): so in the
+  three browsers with snabbdom, and not with React, nor with a `key` on the row. No page shows a control inside what a
+  click opens another page by: their clicks are on buttons and links. The advice of "Composition" that the package's
+  bridges need no `key` is of a click on an older draw, and stays right. _Reopen if_ a user's program meets it, or a
+  page comes to show such a row.
+- **A drag of `volume` that Firefox ends out of its window.** A lead of the review of step 161, and no fault.
+  Playwright's Firefox makes a move out of the window by itself, at the corner and with no button. Firefox with a mouse
+  of the system (`xdotool`, on X11, 23 December 2026, on the same branch) sends each move with the button held, and the
+  release too, and the slider follows. Not tried on Windows, on macOS or on Wayland. _Reopen if_ a user sees the drag
+  end.
 - **Leaving unsent a report to WebKit of a select that sends no `change`.** Decided by the owner on 22 December 2026,
   since the tracker asks for more than the bug is worth to the library, and undone by the owner the same day: the report
   is [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), with its test case, in plain DOM code. With the keys,
@@ -1111,6 +1145,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
     tens of thousands of messages at each run, on Bun and on Node, and a ratio of times that the machine's load moves,
     to hold what a comment at each site says and a diff that copies again would show. _Reopen if_ a cost that grows
     with no need comes back at a site whose comment says why, or a user meets one.
+- **More forms of the guide in the random histories**, those that `src/interleaving.test.ts`, `src/composition.test.ts`
+  and a program of the review of step 157 do not draw: leads of three reviews. Tried on 23 December 2026, on the local
+  branch `leads-2026-12-23`. The search with commands in `init`, answers at once, slow acquires, and a key that its own
+  message takes away (`src/widened.test.ts`) finds nothing on four seeds. The review's model of the composition, which
+  draws every form of a declaration, was given the rule of 1cb1333 (`src/premise-compose.test.ts`), and finds nothing in
+  some 80,000 histories. What the histories of `Host` pass over, two mutations hold ("the React bridge's Host does not
+  throw what its run died of", "… runs again a program whose run has ended"), and those histories never came to `main`.
+  Each other form has a test of its own, or was drawn by the hunt, and more to draw is more to keep (value 7). _Reopen
+  if_ a bug is found in a form that the histories do not draw, by whatever way: that form is then drawn.
 - **A scheduler of the tests that reads Effect's loop**: the one before step 129, which told by `currentOpCount` a fiber
   that starts, resumes or ends from one that runs on, named the task of each yield it made, and ran in two modes, a
   fiber resumed `'inline'`, where Effect resumes it, or `'queued'`, made to wait for a pick. Spiked, 2 December 2026, in
@@ -1163,6 +1206,13 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   goes and comes back, does what "Subscriptions" says. The reader wrote the service that keeps it, with no page to say
   so: no program went wrong, so no sentence is owed it (as the entry above). _Reopen if_ a user, or a reader's program,
   loses the value so.
+- **A sentence on an event that comes after its child was dropped, or started again**, by the handler of an earlier
+  event of the same step. Tried on 23 December 2026 (`trial/dropped.test.ts` of the local branch `leads-2026-12-23`):
+  the event is handled, with its id, and a handler that then tells that place reaches the new child, or is a
+  `CompositionDefect` where there is none. Two sentences already give it: "The events of a step are handled in order,
+  each to its end", and the doc comment of `make`, by which a step tells the instance that is there once it is taken. No
+  page shows a child that raises another event after the one that closes it. _Reopen if_ a user's program, or a
+  reader's, goes wrong so.
 - **A word of its own for all that the run does with one message**, since "step" names both what `update` returns for
   a message it accepts (the glossary) and the whole of applying a message, a rejected one too ("Guarantees": "The step
   of a message is its `update`, then `onApplied` or `onIgnored`, then the listeners"; "Running"): a lead of the

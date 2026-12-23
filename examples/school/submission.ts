@@ -69,10 +69,13 @@ const gradingOf = ({ save, score }: Flags): Grading =>
 /** What is typed, held without its text: the view fills the text that the field holds. */
 type Typing = Readonly<{ _tag: "ScoreTyped" }>
 
-/** What the teacher may do with the grade: type, and save what is typed where it is a score, but not while it saves. */
+/**
+ * What the teacher may do with the grade: type, and save what is typed where it is a score, but not while it saves. How
+ * the last save ended comes with the score that it saved.
+ */
 export type Editor = Data.TaggedEnum<{
   Saving: object
-  Unscored: { typed: Typing; last: Opt.Option<Outcome> }
+  Unscored: { typed: Typing }
   Scored: { typed: Typing; save: Own; last: Opt.Option<Outcome> }
 }>
 
@@ -84,7 +87,7 @@ const editorOf = (grading: Grading): Editor => {
   const typed: Typing = { _tag: "ScoreTyped" }
   return Opt.isSome(scoreOf(text))
     ? Editor.Scored({ typed, save: Own.SaveClicked(), last })
-    : Editor.Unscored({ typed, last })
+    : Editor.Unscored({ typed })
 }
 
 export const submission = program<

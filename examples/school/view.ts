@@ -44,8 +44,16 @@ const failed = <M>(retry: M, dispatch: Dispatch<M>): VNode =>
 
 const outcomeText: Record<Outcome, string> = { Saved: "Saved", Failed: "Could not save" }
 
-const statusOf = (editor: Work.Editor): ReadonlyArray<string> =>
-  editor._tag === "Saving" ? ["Saving…"] : Opt.toArray(editor.last).map((last) => outcomeText[last])
+const statusOf = (editor: Work.Editor): ReadonlyArray<string> => {
+  switch (editor._tag) {
+    case "Saving":
+      return ["Saving…"]
+    case "Unscored":
+      return []
+    case "Scored":
+      return Opt.toArray(editor.last).map((last) => outcomeText[last])
+  }
+}
 
 const workView: View<Work.Model, Work.Message> = (model, dispatch) => {
   const { editor } = model

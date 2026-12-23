@@ -29,8 +29,8 @@ runs, no effect of the program runs, and no defect is reported.
 
 The list (`examples/list/main.ts`) starts its program in a browser, and logs the crash of its run itself, with every
 defect, where a promise rejects with one. It forks the run with `Effect.runFork`, which returns a fiber to interrupt,
-and reports nothing: a run forked so reports its own crash. An interruption of the fiber, on `pagehide` for example,
-ends the run too, and is no crash.
+and reports nothing: a run forked so reports its own crash. An interruption of the fiber ends the run too, and is no
+crash.
 
 {@includeCode ../../examples/list/main.ts#run}
 

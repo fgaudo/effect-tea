@@ -35,90 +35,38 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-The first are of the hunt of 22 December 2026. Its measures were taken once, on a machine that five sessions shared.
-
-- **Forms of the guide that the search may not draw** (`src/interleaving.test.ts`). The engine's session of the hunt
-  names eight (`git log -1 --format=%B claude/hunt-engine-1dce01`, "Suspects ruled out"): commands in `init`, several
-  commands in one step, an answer given at once, a key listed twice, a `Stream.callback` fed by plain code, a
-  subscription whose message removes its own key, an acquire or a release that takes time, and a stop early or once
-  quiet. Its own search of them found nothing, over 3000 histories by 2 schedules on three seeds, and was not kept.
-  Each form, read against the generator and added where it is missing, with its line in the test of what the scenarios
-  reach, would show what it hides.
-- **One step with some 130,000 events or commands kills a tool on Node, and not the run**: `applyAll`, `simulate` and
-  `Stage` append with `push(...list)`, which throws a `RangeError`. A program whose one message returns 130,000 events,
-  given to `rehearse` on Node, would show it.
-- **The end of a run whose commands all die as they are stopped takes more than linear time**: 2607 ms for 8000, where
-  316 ms if none dies. By a reading, `record` in `src/core.ts` copies and scans the register at each death. A profile
-  would show it.
-- **The heap on Bun as keys come and go at once** grew by 2645 kB over 60,000 messages, and by less than 10 kB on Node.
-  It may be the jobs that wait. The same history, with the heap read once the queue is empty, would tell.
-- **The feed of "Subscriptions" whose filter is a command**: two commands run at once, so a `Feed.filter` that waits may
-  leave the older filter in force. The code of the page, run with a first call slower than the second, would show it.
-- **"Running" advises to interrupt the run on `pagehide`**: a page that the browser restores from its back/forward cache
-  would then be dead. A back to such a page, in a real browser, would show it.
-
-The two below are of the review of step 148, by tests that it did not keep.
-
-- **A checkbox that the state locks, drawn with no handler and not disabled, stays as the user clicked it** where
-  nothing else hears the click: no message is sent, so no draw comes. A click on such a checkbox, in happy-dom, would
-  show it.
-- **A list box, `<select size="3">`, in a row that hears `mouseup` or `pointerup`, loses what the user chose**, in
-  Chromium and in Firefox, with snabbdom and with React alike. A case of the matrix of `bridges/browser.test.ts`
-  ("each control in a row that hears an event of the act that changes it") would show it.
-
-The two below are of the readings over steps 143 to 156.
-
-- **Forms of the guide that the model of the composition does not draw** (`src/composition.test.ts`): another id in the
-  place of one with the very same flags, a handler that keeps the very same own state and tells a child, `ids` without
-  flags, `child`, `key`, a name with no declared `tell`, a listing that is no array, flags made anew at each call, and
-  `listening` of a child alone. Examples of `src/compose.test.ts` hold the checks of the first two, seen by a mutant of
-  each, and the others were read and not tried. The review of 22 December 2026 drew all of them against a model of its
-  own, over 80,000 histories, and found nothing: its program, not typed, is on the local branch
-  `premise-143-156-compose`.
-- **With snabbdom, a `change` that reaches the control of another page.** A click on a checkbox, in a row whose click
-  opens another page, draws that page's checkbox in the same element, where neither has a key. The checkbox stays as
-  clicked, and its `change` runs the new page's handler: the check is stored for the new page. React stores it for the
-  old one, and with a key on the row nothing is stored. Seen in the three browsers by
-  `bridges/review-reuse.test.ts` of the local branch `premise-143-156-bridges`. What would settle it: whether a page
-  shows such a row, and whether "Composition", "Advice", is right that the package's bridges need no key there.
-
-The four below are of the review of the decisions of a187bd1.
-
-- **An event of a child that an earlier event of the same step dropped or started again is still handled, with its id.**
-  A handler that then tells that place reaches the new instance, or is a `CompositionDefect` where the child is gone,
-  and no page says so. A child that raises two events, whose first handler starts it again and whose second tells it,
-  would show it.
-- **The records of `school`, in its `main.ts`, share their three failures between two loads of physics.** Its comment
-  says "the first three loads of physics fail, all the tries of one command". Physics opened, left and opened again
-  within 400 ms, with a look for "Could not load", would show it.
-- **The `Unscored` case of the editor of `school` carries `last`, which no state reaches with a value**: how the last
-  save ended always comes with a score as its text. "Model", "Advice", asks for only what makes sense in a case.
-  `examples/review-decisions/school-editor.test.ts` of the local branch `worktree-agent-a72031e0649fe06b0` holds the
-  test, marked.
-- **`examples/react-native/App.tsx` under Fast Refresh may start a second `notes` with the first listener of the back
-  button still there.** The module evaluated twice under Metro would show it.
-
-The one below is of the review of step 157.
-
-- **The random histories of `Host` compare the reports with the runs that died, and not the page with them**
-  (`bridges/review-host.test.ts` of the local branch `step-157-review-host`). They passed over a `Host` that threw
-  nothing for the run on the page, and over one that never started again once `<Activity>` showed it. A check, at the
-  end of a history, that a `Host` shown and not crashed has one run, and that a boundary has the death of the run
-  that was on its page, would show what they hide.
-
-The one below is of the review of step 161.
-
-- **A mouse that drags a slider of `volume` out of the window of Firefox may end the drag there.** Playwright's Firefox
-  sends, as the mouse leaves the viewport, a move with no button held, which `update` takes for a release that was lost.
-  Chromium and WebKit say that the button is held. A mouse dragged by hand out of the window of a real Firefox, and
-  back, would show it (`examples/review-161/leaves-viewport.ts` of the local branch `review-161`).
+None is open: the last were weighed on 23 December 2026.
 
 ## Next, in order
 
+**Step 165. A checkbox that the state locks shows the model, with snabbdom.** On Opus 5.6, `high`. It depends on
+nothing.
+
+"What an element gives" says that a lock leaves the view no handler, and "Writing a bridge" that a checkbox is drawn as
+a controlled element. A checkbox drawn so, with no handler and not `disabled`, stays as the user clicked it until the
+next draw, in the three browsers: no message is sent, so no draw comes. The screen shows a mark that the state does not
+have. With React the click is taken back at once. `readOnly` does nothing for a checkbox, and `disabled` loses the
+focus.
+
+- Tried, on the local branch `leads-2026-12-23-browsers`: `root.addEventListener("change", notice)` in `drawInto`, and
+  its removal in `stop`. The checkbox shows the model again in the three browsers, by a click and by the space key
+  (`bridges/leads-controls.test.ts`), and the tests of the bridges and of the examples pass. `bun run test:browsers` was
+  not run with it.
+- Of `change` alone, in the bubble phase: a draw at `input` would come before the `change` of a checkbox or of a select,
+  whose handler would then report the old value; and one asked for in the capture phase, before the handler of the
+  target.
+- To weigh: a radio and a select that the state locks, a view that stops the `change` on its way, and what a `root` that
+  another program draws into later hears.
+- Done when: a test of the locked checkbox fails without the listener, in `bridges/browser.test.ts` and in
+  `bridges/snabbdom.test.ts`; both lines have a mutation; `docs/invariants.md` ("a target that neither event reached
+  shows what the user left until then"), the doc comment of `drawInto` and "Writing a bridge" say what holds, with its
+  region of the bridge read again; the changelog has its entry; and `bun run test:browsers` passes. An agent that wrote
+  none of it reads the diff.
+
 The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
-`Host` (step 157, done: `CHANGELOG.md`). No step stands before them: they come next, on Opus 5.6, `high`, as
-[`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
+`Host` (step 157, done: `CHANGELOG.md`). They come once step 165 is done, since a reading covers what changed since the
+last one, on Opus 5.6, `high`, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
 
 ## For the owner
 
@@ -127,9 +75,10 @@ owner does it.
 
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
 - **A report to React of a select that loses what the user chose.** A controlled `<select>` with `onChange`, in a form
-  whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React
-  19.3.0 alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its
-  input"). The test passes again, with `keeps` true, once React keeps the select.
+  whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React 19.3.0
+  alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
+  In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
+  React keeps the select.
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
   and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Writing a
