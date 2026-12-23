@@ -52,6 +52,9 @@ version, and everything else, features included, the patch version.
   main button of a mouse, lifted while another was held, did not end the drag. A drag off the slider selected the text
   around, and Chromium and WebKit could take the next one for a drag of that text. Now the track that is pressed
   captures the pointer and hears the whole drag, in place of a subscription.
+- The example `timer`, and the tutorial's "What the user types": in WebKit the bell did not ring, as a timer ends long
+  after the user's last click, and each ring left an `AudioContext` open. Now the page has one, which each click
+  resumes.
 - The guide's "Rejections and defects", "Advice": a scenario of `drive` may end before the command that reports a bug
   starts, so a test in which the bug happens does not always fail.
 - The guide's "Subscriptions", "Advice", has one rule for what is a subscription: a source for which a moment late does

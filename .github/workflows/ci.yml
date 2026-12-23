@@ -53,7 +53,8 @@ jobs:
       - run: bun run test:node
 
   # The bridges' tests in real browsers, Chromium, Firefox and WebKit (`tools/browser/vitest.config.ts`): those the job
-  # above runs on happy-dom, and those of `bridges/browser.test.ts`, which no DOM of the tests can run.
+  # above runs on happy-dom, and those of `bridges/browser.test.ts` and of the bell of `examples/timer`, which no DOM of
+  # the tests can run.
   browsers:
     runs-on: ubuntu-latest
     timeout-minutes: 20

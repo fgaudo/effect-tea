@@ -25,17 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-The one below is of the review of the decisions of a187bd1, on 22 December 2026, by three reviewers apart.
-
-- **`timer`: the bell does not ring in WebKit, and leaves an `AudioContext` open at each ring.**
-  `examples/timer/main.ts` opens an `AudioContext` as a timer ends, a minute or more after the user's last click. WebKit
-  leaves it suspended, as its rule for audio with no gesture says: no tone, `onended` never comes, and `close` is never
-  called. Chromium and Firefox ring. The block is in page 4 of the tutorial too (the region `bell`). Test:
-  `examples/review-decisions/timer-browser.test.ts` of the local branch `worktree-agent-a72031e0649fe06b0` (c78d8fe),
-  "rings, and closes what it opened, in WebKit", run again on 22 December 2026: `played: false`, and `interrupted`. It
-  is not on `main`: it takes a minute of real time in a real browser, and Playwright evaluates in WebKit as if in a
-  gesture, so a test that polls the page passes. Seen in Playwright's WebKit on Linux, not in Safari. The fix finds the
-  test a home.
+None is open.
 
 ## Leads
 

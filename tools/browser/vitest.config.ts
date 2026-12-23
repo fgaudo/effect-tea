@@ -1,6 +1,7 @@
 // The bridges' tests in real browsers, Chromium, Firefox and WebKit, by Vitest's browser mode over Playwright:
 // `bun run test:browsers`. The tests are those `bun test` runs on happy-dom, unchanged: `bun:test` is Vitest, whose
-// `describe`, `test` and `expect` they use alike, and happy-dom's registrator is one that registers nothing.
+// `describe`, `test` and `expect` they use alike, and happy-dom's registrator is one that registers nothing. An
+// example's test of what only a real browser shows is a `main.test_browser.ts`, which `bun test` does not take.
 import { playwright } from "@vitest/browser-playwright"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
@@ -25,7 +26,8 @@ export default defineConfig({
       "bridges/snabbdom.test.ts",
       "bridges/react.test.ts",
       "bridges/browser.test.ts",
-      "bridges/fast-refresh.test.ts"
+      "bridges/fast-refresh.test.ts",
+      "examples/timer/main.test_browser.ts"
     ],
     browser: {
       enabled: true,
