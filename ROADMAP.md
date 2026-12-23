@@ -186,7 +186,7 @@ owner does it.
 - **Two reports to snabbdom, drafted and not sent**, in `scratch/` on the owner's machine, each run as it is written,
   before and after its fix, and better sent some days after
   [snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149). First `snabbdom-null-order-issue.md`: a
-  new row that a `null` child follows goes to the end of a list that changes its order, a fault of three lines. Then
+  new child that a `null` follows can go to the end of its parent, with keys or without, and three lines cure it. Then
   `snabbdom-focus-issue.md`, with `snabbdom-focus-fix.diff`: rows that keep their order are moved as others go, and lose
   the focus (step 167). Reported already: `Stream.timeout` of Effect, interrupted as its source closes, dies of a symbol
   of its own, from 4.0.0 to 4.2.2 ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251));
