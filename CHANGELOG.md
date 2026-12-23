@@ -64,8 +64,8 @@ version, and everything else, features included, the patch version.
   none does, as the address bar, or a key pressed anywhere on the page. The guide made a subscription of the three,
   whose events could be lost, or come after the user's next click.
 - The guide's "Subscriptions", "Advice": the feed whose filter is a command says that its service waits for nothing as
-  it takes a filter. A service that waited could leave an older filter in force than the one that the state shows.
-
+  it takes a filter. A service that waited could leave an older filter in force than the one that the state shows. And
+  each item now says its filter: one of the filter before could be shown under the one that the user had picked since.
 - The guide's "Running" no longer names `pagehide` as a place to interrupt the run. A page that the browser brings back
   from its back/forward cache would be on the screen with a run that has ended, and answer nothing.
 

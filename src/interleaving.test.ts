@@ -303,6 +303,8 @@ type Event =
   | Readonly<{ _tag: "Stopped" }>
   | Readonly<{ _tag: "Read"; model: Model; why: Reader }>
   | Readonly<{ _tag: "Threw"; thrown: unknown; why: Reader | "last" }>
+  // What a renderer gave `die`, once each, the defect or what the defect is of, and whether `die` threw it back.
+  | Readonly<{ _tag: "Given"; what: unknown; back: boolean }>
   | Readonly<{ _tag: "Reentering"; message: unknown }>
   | Readonly<{ _tag: "Typed"; message: Typed }>
   // A dispatch of the user's about to be called, and returned, with the message `update` gets, unwrapped.
@@ -859,6 +861,20 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     onApplied: (applied) => hearing({ _tag: "Applied", applied }),
     onIgnored: (ignored) => hearing({ _tag: "Ignored", ignored })
   })
+  // As a bridge does of what it meets as it draws: what `die` takes is the run's, and what it throws back is not.
+  // One of a draw is a death where it stands, before what the record of it wakes on this stack; one of a model already
+  // was, as the model was read.
+  const give = (what: unknown) => {
+    const died: Event = { _tag: "Died", where: "render", how: "defect", defect: String(what), released: false }
+    if (!(what instanceof ProgramDefect)) events.push(died)
+    try {
+      app.die(what)
+      events.push({ _tag: "Given", what, back: false })
+    } catch {
+      if (events.includes(died)) events.splice(events.indexOf(died), 1)
+      events.push({ _tag: "Given", what, back: true })
+    }
+  }
   const read = (why: Reader) => {
     try {
       const model = app.model()
@@ -867,6 +883,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
       return model
     } catch (thrown) {
       events.push({ _tag: "Threw", thrown, why })
+      give(thrown)
       throw thrown
     }
   }
@@ -884,6 +901,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
       return app.model()
     } catch (thrown) {
       events.push({ _tag: "Threw", thrown, why: "last" })
+      give(thrown)
       return undefined
     }
   }
@@ -939,6 +957,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
           events.push({ _tag: "RunEnded" })
           readOrNone("end")
           app.dispatch(swapped)
+          give(new Error("given as the run ends"))
         })
       ))
     }).pipe(
@@ -966,12 +985,15 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
       events.push({ _tag: "Stopped" })
     }
     // A draw outside a listener that throws, given to `die` by plain code, while nothing has died and the run is not
-    // stopped: once it has ended, `die` throws back what the cause lacks, which `run.test.ts` checks and the search
-    // does not.
+    // stopped. One that comes later is given below.
     const gives = Opt.exists(fates.rendererDies, ({ how, at }) => how === "gives" && at === nth)
     if (gives && !stopped && running.pollUnsafe() === undefined && !events.some(({ _tag }) => _tag === "Died")) {
       events.push({ _tag: "Died", where: "render", how: "defect", defect: thrownByDraw, released: false })
       app.die(thrownByDraw)
+    }
+    // A draw that throws once the run dies, is being stopped or has ended: in the cause, or thrown back.
+    if (stopped || running.pollUnsafe() !== undefined || events.some(({ _tag }) => _tag === "Died")) {
+      give(new Error("a late draw"))
     }
     const older = Opt.flatMap(act.stale, (index) => Arr.get(shown, index % Math.max(shown.length, 1)))
     const control = Opt.isSome(older)
@@ -1676,6 +1698,36 @@ describe("Nothing ends in silence", () => {
     property(({ exit, events }) => {
       expect(withoutExcused(defects(exit), events)).toEqual(deaths(events))
     })
+  }, Infinity)
+
+  // Before the end, as it goes on and after it: what `makeModel` throws once the run dies or is stopped is excused from
+  // the deaths above, and is held by this.
+  test("what a renderer gives die is in the cause of the run once, or is thrown back, never both nor neither", () => {
+    const reached = new Set<string>()
+    property(({ exit, events }) => {
+      const died = Exit.isFailure(exit)
+        ? exit.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
+        : []
+      const ended = events.findIndex(({ _tag }) => _tag === "RunEnded")
+      events.forEach((event, index) => {
+        if (event._tag !== "Given") return
+        const held = died.filter((defect) =>
+          defect === event.what || (defect instanceof ProgramDefect && defect.cause === event.what)
+        )
+        const what = event.what instanceof ProgramDefect ? "a model's defect" : "a draw's"
+        reached.add(`${what}, ${event.back ? "thrown back" : "held"}, ${index < ended ? "before" : "after"} the end`)
+        expect({ what, held: held.length }).toEqual({ what, held: event.back ? 0 : 1 })
+      })
+    }, { numRuns: 1500, schedules: 2 })
+    const missing = [
+      "a draw's, held, before the end",
+      "a draw's, thrown back, before the end",
+      "a draw's, thrown back, after the end",
+      "a model's defect, held, before the end",
+      "a model's defect, held, after the end",
+      "a model's defect, thrown back, after the end"
+    ].filter((which) => !reached.has(which))
+    expect(missing).toEqual([])
   }, Infinity)
 
   test("from the first defect on, the run applies no message", () => {

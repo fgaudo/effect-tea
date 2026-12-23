@@ -99,20 +99,21 @@ const reports = (type: string): boolean => type === "input" || type === "change"
 // click of a checkbox inside the click of its label.
 type Under = {
   readonly event: Event
-  // Whether a handler of `input` or of `change` of the event's own target has run since, for this event or for one
-  // that began inside it: an element reports what it holds with these two events, to its own handler.
-  reported: boolean
+  // The events, of `input` and `change`, by which the event's own target may still report what it holds to a handler of
+  // its own: not one that has come since, as this event or inside it, and neither once such a handler has heard this
+  // event.
+  readonly awaited: Set<string>
   // The vnode that each element changed by a draw since had as that draw began, none for one that had no handler.
   readonly before: Map<Element, VNode | undefined>
 }
 
 // The handlers of the view, called by one listener of the bridge's own, in the place of snabbdom's module: `module`
-// keeps each element listening for the events of the vnode drawn last, `reporting` says whether the view gave an
-// element a handler that reports what it holds, and `held` gives the elements that a draw leaves as they are
-// (`giveBack`).
+// keeps each element listening for the events of the vnode drawn last, `unreported` says whether an `input` event leaves
+// its target with no handler that reports what it holds, and `held` gives the elements that a draw leaves as they
+// are (`giveBack`).
 const hearing = (): Readonly<{
   module: Module
-  reporting: (element: Element) => boolean
+  unreported: (event: Event) => boolean
   held: () => ReadonlyArray<Element>
 }> => {
   // The vnode drawn last of each element that has handlers: a `thunk` that skips its view gives its own, with the
@@ -138,13 +139,15 @@ const hearing = (): Readonly<{
     const element = event.currentTarget as Element
     let heard = underWay().find((each) => each.event === event)
     if (heard === undefined) {
-      heard = { event, reported: false, before: new Map() }
+      heard = { event, awaited: new Set(["input", "change"]), before: new Map() }
       under = [...under, heard]
+      // The target hears it first: a handler of it that a draw gives the target since hears the next one.
+      for (const each of under) if (each.event.target === event.target) each.awaited.delete(event.type)
     }
     const vnode = heard.before.has(element) ? heard.before.get(element) : drawn.get(element)
     const listeners: Listener | ReadonlyArray<Listener> | undefined = vnode?.data?.on?.[event.type]
     if (vnode === undefined || listeners === undefined) return
-    for (const each of under) if (reports(event.type) && each.event.target === element) each.reported = true
+    if (reports(event.type) && event.target === element) heard.awaited.clear()
     for (const listener of Array.isArray(listeners) ? listeners : [listeners]) listener.call(vnode, event, vnode)
   }
   // An element drawn anew is on the path of no event under way, and one removed stays on it, with its listeners.
@@ -166,20 +169,24 @@ const hearing = (): Readonly<{
       else element.removeEventListener(type, hear)
     }
   }
-  const reporting = (element: Element): boolean => Object.keys(drawn.get(element)?.data?.on ?? {}).some(reports)
+  const reporting = (element: Element, awaited: ReadonlySet<string>): boolean =>
+    Object.keys(drawn.get(element)?.data?.on ?? {}).some((type) => awaited.has(type))
   return {
     module: {
       create: (_, vnode) => drawnAs(vnode.elm, vnode),
       update: (_, vnode) => drawnAs(vnode.elm, vnode),
       destroy: (vnode) => drawnAs(vnode.elm, undefined)
     },
-    reporting,
+    // An event that no element of the view has heard is none under way: its target has no handler of it.
+    unreported: (event) => {
+      const { target } = event
+      const awaited = underWay().find((each) => each.event === event)?.awaited ?? new Set(["change"])
+      return target instanceof Element && awaited.size > 0 && !reporting(target, awaited)
+    },
     // A target that the view gave no such handler has nothing to report with.
     held: () =>
-      underWay().flatMap(({ event: { target }, reported }) =>
-        !reported && target instanceof Element && reporting(target)
-          ? [target]
-          : []
+      underWay().flatMap(({ event: { target }, awaited }) =>
+        target instanceof Element && reporting(target, awaited) ? [target] : []
       )
   }
 }
@@ -204,10 +211,10 @@ const hearing = (): Readonly<{
  * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an event
  *   that an element of the view has heard. Such a draw changes no handler of that event: each element that still hears
  *   it runs the handlers that it had as the event began. And it gives the target of the event nothing back, where the
- *   target has a handler of `input` or of `change`, until one of them has run: a checkbox that a click toggled, in a
- *   row that hears the click, still holds what was clicked when its `change` reports it. Where the target is a radio,
- *   it leaves the others of its group too. A target that neither event then reaches is given its prop back by the first
- *   draw after the event.
+ *   target has a handler of `input` or of `change` that may still hear what was done, until one of them has run: a
+ *   checkbox that a click toggled, in a row that hears the click, still holds what was clicked when its `change`
+ *   reports it. Where the target is a radio, it leaves the others of its group too. A target that neither event then
+ *   reaches is given its prop back by the first draw after the event.
  * - snabbdom never removes a prop. So a view gives a prop it changes in every state: `disabled: false` too.
  * - It draws a node's `class`, `props`, `attrs`, `dataset`, `style` and `on`, with snabbdom's modules of each. Unlike
  *   a prop, a class, an attribute or a data entry that a later vnode leaves out is removed.
@@ -271,8 +278,8 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   let unsubscribe = () => {}
   // An element that the state locks has no handler, so no message asks for the draw that gives it its prop back. One
   // that reports with its `change` has yet to: a draw before it would have its handler read the old value.
-  const unreported = ({ target }: Event) => {
-    if (target instanceof Element && !heard.reporting(target)) notice()
+  const unreported = (event: Event) => {
+    if (heard.unreported(event)) notice()
   }
   const stop = () => {
     stopped = true

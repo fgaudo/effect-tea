@@ -315,6 +315,20 @@ describe("a model's defect", () => {
     expect(wheres(await ended(fiber))).toEqual(["render: makeModel threw"])
   })
 
+  // The read is part of the call of the step: an outermost call of its own would end that call before its time.
+  test("a listener that makes the model is still in the step: what it sends next waits until the others are told", () => {
+    const { app } = start(counter)
+    const told: Array<string> = []
+    app.subscribe(() => {
+      const { count } = app.model()
+      told.push(`first ${count}`)
+      if (count === 1) app.dispatch("Increment")
+    })
+    app.subscribe(() => void told.push(`second ${app.model().count}`))
+    app.dispatch("Increment")
+    expect(told).toEqual(["first 1", "second 1", "first 2", "second 2"])
+  })
+
   // Before the run starts, as the second read above.
   test("a model's defect a renderer gives to die is one defect, in render", async () => {
     const { app, run } = start(throwing)

@@ -90,7 +90,7 @@ const ceilings: Readonly<Record<string, number>> = {
   "Model": 650,
   "View": 500,
   "Commands": 650,
-  "Subscriptions": 1260,
+  "Subscriptions": 1320,
   "Rejections and defects": 1190,
   "Composition": 2300,
   "Structuring a program": 2400,

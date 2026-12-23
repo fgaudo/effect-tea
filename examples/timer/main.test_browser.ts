@@ -4,7 +4,7 @@
 import { expect, test, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
-test("the bell rings as each timer ends, and leaves at most one audio context open", async () => {
+test("the bell rings as each timer ends or not at all, and leaves at most one audio context open", async () => {
   // Every wait of the page is 8 times shorter, so that a minute takes 7.5 seconds. WebKit still plays a sound 3
   // seconds after a click, and no more after 8: a shorter minute would check nothing.
   const wait = globalThis.setTimeout
@@ -43,4 +43,18 @@ test("the bell rings as each timer ends, and leaves at most one audio context op
   await new Promise((resolve) => wait(resolve, 1000))
   expect(heard).toBe(2)
   expect(opened.filter(({ state }) => state !== "closed").length).toBeLessThanOrEqual(1)
-}, 40_000)
+
+  // A browser holds the sound of a page back, as during a call: a timer that ends meanwhile rings no later.
+  const [again] = await buttons("Again", 2)
+  again?.click()
+  const [less] = await buttons("−", 1)
+  for (let minutes = 25; minutes > 1; minutes--) less?.click()
+  const [start] = await buttons("Start", 1)
+  await userEvent.click(start!)
+  await Promise.all(opened.map((audio) => audio.suspend()))
+  await buttons("Again", 2)
+  const [last] = await buttons("Again", 2)
+  await userEvent.click(last!)
+  await new Promise((resolve) => wait(resolve, 1000))
+  expect(heard).toBe(2)
+}, 60_000)

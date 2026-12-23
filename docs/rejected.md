@@ -988,6 +988,13 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   cost: an application hears a death twice where it has a boundary and listens to the reports, and where it has no
   boundary React reports what `Host` threw as well. _Reopen if_ React tells a component that a render of its own was
   dropped, or a user's crash reports count a death twice and cannot tell it for one.
+- **A `Host` that sets no state while React renders**, so that React does not warn, in development, that it "cannot
+  update a component while rendering a different component". A lead of the review of the bridges before 0.13.0, 23
+  December 2026: `<Activity>` shows `Host` again, the first command of the new start answers before React has drawn it,
+  and its model throws, so the first read of it, in the render of `Draw`, ends the run on that stack. The death is
+  reported once and thrown once. A wait before `Host` sets it would put a moment between the end of a run and its page
+  of error in every program, for a warning in one whose crash is reported anyway. _Reopen if_ React does more than warn,
+  or a user meets it.
 - **`Host` giving React the model as the program makes it**, with no last model kept, so that a `makeModel` that throws
   is thrown as `Draw` renders, as for a program that the application starts. Written and dropped in step 157, 23
   December 2026, once each death was reported: `<Activity>` keeps the program of a `Host` that it hides, and a program

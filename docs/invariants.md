@@ -48,8 +48,8 @@ for itself, and how a check is built, in the engine and in the testing tools.
     before the step in `update` and `external`, as the child's step and the handlers of its earlier events left them in
     a handler of `onEvent`, of the state given in `makeModel`, `output` and `subscriptions`.
   - What a parent tells is data of its step, `tell`, given to the children once the step's state is reconciled, in
-    order, each to its end (`ownStep`). An item bound to an instance that an earlier item dropped or started again is
-    told nothing.
+    order, each to its end (`ownStep`). An item bound to an instance that an earlier item, or an answer to
+    a declaration, dropped or started again is told nothing.
   - What the `tell` of a declaration gives is told to a child as it starts, and again where it is another, by `Equal`,
     than the last the child was told (`sync`), once the step is reconciled and what it lists is bound, and before that
     is told. No field of the state keeps what a child was told: as a step is taken, every child was last told what the
@@ -115,10 +115,13 @@ for itself, and how a check is built, in the engine and in the testing tools.
       handler that the panel's draw gives the page. A handler that such a draw takes away listens until no event is
       under way (`left`). That it then stops listening has no mutation: a listener left on an element finds no handler
       to call.
-    - The target of an event under way is not given its prop back until its handler of `input` or of `change` has run
-      (`held`), for that event or for one that began inside it: an element reports the value that it holds with these
-      two events, and Firefox sends the `input` of a range inside the `mousedown` that moves it. A handler of another
-      event reports nothing: a checkbox may hear its own click before its `change`. Nor is any radio given its prop
+    - The target of an event under way is not given its prop back while a handler of its own of `input` or of `change`
+      may still report what it holds (`held`): an element reports with these two events. Each event under way keeps
+      which of the two it awaits (`awaited`): one that comes, as that event or inside it, is awaited no more, since the
+      target hears it first, and Firefox sends the `input` of a range inside the `mousedown` that moves it; and none is
+      once a handler of either has heard that event. So a handler of `input` that a draw gives a locked range during its
+      `input` holds nothing, and `unreported` asks for the draw. A handler of another event reports nothing: a checkbox
+      may hear its own click before its `change`. Nor is any radio given its prop
       back where the target is one: the browser has unchecked another radio for it, and Chromium and WebKit send no
       `change` for a radio that a listener of its click unchecked. A target that has neither handler is not held,
       since nothing would report it: so is a checkbox that the state locks, and one that reports with its click, which
@@ -418,7 +421,8 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     panel are in `bridges/browser.test.ts`, with snabbdom and with React. The same file draws each control (a checkbox,
     one that hears its own click too, a radio, a range, a select, a text field), with each bridge, in a row that hears
     the mouse, key, `click` or `input` events of the act that changes it, stored and rejected: the generator that this
-    cell lacked, which shows what one browser alone does. And it draws each with no handler, as the state locks it.
+    cell lacked, which shows what one browser alone does. And it draws each with no handler, as the state locks it,
+    alone and in such a row, whose message is rejected or unlocks it.
   - In a job it has no entry: a notice of a message sent there is a callback of its step.
   - Inside a call of a tool it has no entry: no tool gives a renderer its handle, and the one listener of `rehearse`
     reads a model.
@@ -518,9 +522,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     hold what grows with the messages, those rejected too, and allow a few objects to stay. The ends of a run, what only
     the first step gives, what only a read replaces and the first and the last message, have a test each, by their own
     objects, with none allowed to stay. What lets go is an assignment that replaces, or a closure that does not read,
-    not a check, so only the removal of a listener, the emptying of `last`, and the emptying of `pending` after a death
-    or the end (`engine.test.ts`) have a mutation: the tests were seen to fail under a retention of each of the others,
-    written by hand on 21 and 23 November 2026, and met in the code on 22 December 2026 for the first step.
+    not a check, so only the removal of a listener, the emptying of `last`, and the emptying of `pending` once the
+    engine applies nothing (`engine.test.ts`, after a death) have a mutation: the tests were seen to fail under a
+    retention of each of the others, written by hand on 21 and 23 November 2026, and met in the code on 22 December
+    2026 for the first step.
   - A store, which a testing tool makes with no fiber of effects, keeps no job at all (`performed` in `engine.ts`), by a
     check with a mutation and a test of the heap (`engine.test.ts`): a job kept for each step would grow with the
     messages of a test.

@@ -1234,7 +1234,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/compose.test.ts",
-        "an id that listening lists and that is not there listens to nothing, and one listed twice listens once"
+        "an id that listening lists and that is not there listens to nothing, and one listed twice gives one key"
       ]
     ]
   },
@@ -2203,6 +2203,19 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/run.test.ts",
         "a model that throws is made once, and is one defect, though whoever runs the program reads it as that defect ends the run"
+      ]
+    ]
+  },
+  {
+    name: "a model made in a notice ends the call of the step",
+    guarantees: ["One message at a time, in the order they were sent"],
+    file: "src/engine.ts",
+    from: "    if (applying) return call()\n",
+    to: "",
+    killedBy: [
+      [
+        "src/run.test.ts",
+        "a listener that makes the model is still in the step: what it sends next waits until the others are told"
       ]
     ]
   },
@@ -3447,8 +3460,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge takes change alone for an event that reports",
     file: "bridges/snabbdom.ts",
-    from: "type === \"input\" || type === \"change\"",
-    to: "type === \"change\"",
+    from: "awaited: new Set([\"input\", \"change\"])",
+    to: "awaited: new Set([\"change\"])",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3483,25 +3496,20 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge leaves the target of an event as it is, though its own handler has heard it",
     file: "bridges/snabbdom.ts",
-    from:
-      "    for (const each of under) if (reports(event.type) && each.event.target === element) each.reported = true\n",
+    from: "    if (reports(event.type) && event.target === element) heard.awaited.clear()\n",
     to: "",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "gives a checkbox its prop back once its change has reported what was clicked, and the program rejected it"
-      ],
-      [
-        "bridges/snabbdom.test.ts",
-        "gives a range its prop back once its handler has heard an event sent inside the one under way, and the program rejected it"
+        "gives a text field that reports with input and with change its prop back once its input is rejected"
       ]
     ]
   },
   {
     name: "the snabbdom bridge takes a target to have reported once any handler of its own has run",
     file: "bridges/snabbdom.ts",
-    from: "reports(event.type) && each.event.target === element",
-    to: "each.event.target === element",
+    from: "reports(event.type) && event.target === element",
+    to: "event.target === element",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3512,8 +3520,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge takes a target to have reported only by the event that its handler hears",
     file: "bridges/snabbdom.ts",
-    from: "for (const each of under) if (reports(event.type) && each.event.target === element) each.reported = true",
-    to: "if (reports(event.type) && event.target === element) heard.reported = true",
+    from: "for (const each of under) if (each.event.target === event.target) each.awaited.delete(event.type)",
+    to: "heard.awaited.delete(event.type)",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3524,12 +3532,24 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge leaves as it is a target that has no handler of input or of change to report with",
     file: "bridges/snabbdom.ts",
-    from: " && reporting(target)",
-    to: "",
+    from: "target instanceof Element && reporting(target, awaited) ?",
+    to: "target instanceof Element && awaited.size > 0 ?",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
         "gives a checkbox drawn with no handler that reports its prop back, in a row that hears its input"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge waits for a report by the event under way from a handler that a draw during it gave",
+    file: "bridges/snabbdom.ts",
+    from: "      for (const each of under) if (each.event.target === event.target) each.awaited.delete(event.type)\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a range that the state locks its prop back, though its form unlocks the state as it hears the range's input"
       ]
     ]
   },
@@ -3613,8 +3633,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge draws after the input of an element that has yet to report with its change",
     file: "bridges/snabbdom.ts",
-    from: " && !heard.reporting(target)) notice()",
-    to: ") notice()",
+    from: "awaited.size > 0 && !reporting(target, awaited)",
+    to: "awaited.size > 0",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",

@@ -721,6 +721,54 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
   })
 
+  // The draw between the two listeners gives the range a handler of the event under way, which hears the next one alone.
+  test("gives a range that the state locks its prop back, though its form unlocks the state as it hears the range's input", () => {
+    type Level = Readonly<{ _tag: "Applied" | "Editing"; level: string }>
+    type Sent = Readonly<{ _tag: "EditBegun" }> | Readonly<{ _tag: "LevelMoved"; value: string }>
+    const settings = program<{ state: Level; message: Sent }>().make({
+      init: { state: { _tag: "Applied", level: "0" } },
+      update: (message) => (held) => {
+        if (message._tag === "EditBegun") {
+          return held._tag === "Applied"
+            ? { state: { ...held, _tag: "Editing" } }
+            : reject
+        }
+        return held._tag === "Editing" ? { state: { ...held, level: message.value } } : reject
+      },
+      makeModel: ({ _tag, level }) =>
+        _tag === "Applied"
+          ? { _tag, level, edit: { _tag: "EditBegun" } as const }
+          : { _tag, level, moved: { _tag: "LevelMoved" } as const }
+    })
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("form", { on: model._tag === "Applied" ? { input: () => dispatch(model.edit) } : {} }, [
+          h("input", {
+            props: { type: "range", value: model.level },
+            on: model._tag === "Editing"
+              ? {
+                input: (event: Event) => dispatch({ ...model.moved, value: (event.target as HTMLInputElement).value })
+              }
+              : {}
+          })
+        ]),
+      start(settings, { onApplied: ({ message }) => void heard.push(message) })
+    )
+    settle()
+    const range = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("form"), "input")
+      after(element("#app"), "input")
+      type(range, "50")
+    })
+    expect({ heard, shown: [app.model().level, range.value] }).toEqual({
+      heard: [{ _tag: "EditBegun" }],
+      shown: ["0", "0"]
+    })
+  })
+
   // Firefox sends the `input` of a range inside the `mousedown` that moves it, where Chromium and WebKit send it once
   // that event has ended (`browser.test.ts`): the range has reported, though no handler of its own hears `mousedown`.
   test("gives a range its prop back once its handler has heard an event sent inside the one under way, and the program rejected it", () => {
@@ -764,6 +812,26 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       clickedByUser(box)
     })
     expect([app.model().done, box.checked]).toEqual([false, false])
+  })
+
+  // A browser sends the `change` of a text field only as the user leaves it: the key would stay until then.
+  test("gives a text field that reports with input and with change its prop back once its input is rejected", () => {
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) => {
+        const typed = (event: Event) =>
+          dispatch({ ...model.noteTyped, value: (event.target as HTMLInputElement).value })
+        return h("input", { props: { value: model.note }, on: { input: typed, change: typed } })
+      },
+      start(sealed)
+    )
+    settle()
+    const field = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(field, "input")
+      type(field, "a key")
+    })
+    expect(field.value).toBe(app.model().note)
   })
 
   test("leaves a checkbox as its click toggled it, though a handler of its own has heard the click, until its change", () => {

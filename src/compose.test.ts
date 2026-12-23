@@ -692,13 +692,13 @@ describe("children by id", () => {
     expect(some.update({ _tag: "Tickers", id: 8, message: { _tag: "Tick" } })(some.init.state)).not.toBe(reject)
   })
 
-  test("an id that listening lists and that is not there listens to nothing, and one listed twice listens once", () => {
+  test("an id that listening lists and that is not there listens to nothing, and one listed twice gives one key", () => {
     type Listening = Readonly<{ ids: ReadonlyArray<number>; listening: ReadonlyArray<number> }>
     const Tickers = program<{ state: Listening }>()
     const some = Tickers.withChildren({
       Tickers: childById(ticker, { ids: (state) => state.ids, listening: (state) => state.listening })
     }).make({ init: { state: { ids: [7, 8], listening: [9, 8, 8] } }, makeModel: () => null })
-    // The run counts a key listed twice once.
+    // The run counts a key listed twice once (`core.test.ts`).
     expect(new Set(some.subscriptions(some.init.state).map(keyText))).toEqual(
       new Set([keyText({ _tag: "Tickers", id: 8, instance: 2, key: "ticks" })])
     )

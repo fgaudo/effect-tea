@@ -81,10 +81,13 @@ picks. A filter in the key would start the subscription anew at each change, and
 - A **subscription**, under a key that stays the same, listens to what the service receives.
 - A **command** sends the service the new value, when `update` decides that the value changed.
 
+An item of the filter before may arrive after the new one is picked. So each item says its filter, and `update` rejects
+one of another.
+
 ```ts
 // The service: one connection for the whole run.
 class Feed extends Context.Service<Feed, {
-  readonly items: Channel.Channel<Item, never, never>
+  readonly items: Channel.Channel<{ filter: string; item: Item }, never, never>
   // Waits for nothing: commands run at once, so a slow one could leave an older filter in force.
   readonly filter: (filter: string) => Effect.Effect<void>
 }>()('Feed') {}
@@ -93,8 +96,12 @@ class Feed extends Context.Service<Feed, {
 subscriptions: (state) => state.feed._tag === 'Open' ? ['feed'] : [],
 listen: () =>
   Channel.unwrap(Effect.map(Effect.service(Feed), (feed) =>
-    Channel.map(feed.items, (item) => Message.Received({ item }))
+    Channel.map(feed.items, ({ filter, item }) => Message.Received({ filter, item }))
   )),
+
+// In `update`:
+case 'Received':
+  return message.filter === state.filter ? { state: { ...state, items: [...state.items, message.item] } } : reject
 
 // A new filter is a command: the connection stays open.
 runCommand: (command) =>

@@ -942,23 +942,45 @@ const lockedControls = controlsInARow
       ? [control, { ...control, name: "a range that two keys move", act: keyed("{ArrowRight}{ArrowRight}") }]
       : [control]
   )
-  .map((control): Control => ({
-    ...control,
-    draw: (model, dispatch) =>
-      control.draw(model, dispatch).map((node) => ({ ...node, data: { props: node.data?.props ?? {} } }))
-  }))
+const withNoHandler = (nodes: ReadonlyArray<VNode>) =>
+  nodes.map((node) => ({ ...node, data: { props: node.data?.props ?? {} } }))
 
 describe.each(rowsDrawn)("$bridge, each control that the state locks, drawn with no handler", (drawn) => {
+  const acted = async (control: Control, type: string | undefined, program: typeof row) => {
+    const { app } = drawn.draw(control, type, start(program))
+    settle()
+    await task()
+    const first = control.shown()
+    await control.act()
+    await task()
+    return { first, shown: control.shown(), held: control.held(app.model()) }
+  }
   for (const control of lockedControls) {
-    test(`${control.name} shows the model again`, async () => {
-      const { app } = drawn.draw(control, undefined, start(sealed))
-      settle()
-      await task()
-      const first = control.shown()
-      await control.act()
-      await task()
-      expect([control.shown(), control.held(app.model())]).toEqual([first, first])
-    })
+    const locked: Control = { ...control, draw: (model, dispatch) => withNoHandler(control.draw(model, dispatch)) }
+    for (const type of [undefined, ...control.heardBy]) {
+      const where = type === undefined ? "" : `, in a row that hears ${type},`
+      test(`${control.name}${where} shows the model again`, async () => {
+        const { first, shown, held } = await acted(locked, type, sealed)
+        expect([shown, held]).toEqual([first, first])
+      })
+    }
+
+    // The message of the row gives the control its handler, between two listeners of an event of the act.
+    const unlocked: Control = {
+      ...control,
+      draw: (model, dispatch) =>
+        model.chosen ? control.draw(model, dispatch) : withNoHandler(control.draw(model, dispatch))
+    }
+    for (const type of control.heardBy) {
+      const played = drawn.leftOut(control, type) ? test.skip : test
+      played(
+        `${control.name}, in a row that unlocks it as it hears ${type}, shows what the program holds`,
+        async () => {
+          const { shown, held } = await acted(unlocked, type, row)
+          expect(shown).toEqual(held)
+        }
+      )
+    }
   }
 })
 

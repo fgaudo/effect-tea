@@ -24,7 +24,8 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   "drive wakes its waits inside the step", which tell a wake inside the step only where it is resumed there; that of "a
   model is made outside a call of the engine, so that its defect ends the run before the read has kept it", and the case
   of the search that shows it ("a run that ends on the stack of the read whose model throws"); those of "an end that
-  whoever runs the program makes during a step begins inside it", where whoever runs it, so resumed by a listener,
+  whoever runs the program makes during a step begins inside it" and "the end of the engine goes on before it is
+  marked", where whoever runs it, so resumed by a listener,
   interrupts the run, whose end then runs on the same stack (`Fiber.interrupt` runs a fiber that waits where it is
   interrupted, read in the source, `interruptUnsafe`). Should it fall, `bun run mutations` reports those mutations as
   survivors, the search no longer reaches its case, and the library stays correct. Read in the source
