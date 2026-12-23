@@ -22,6 +22,8 @@
 //   leaves with the listener of an older draw.
 // - An element that holds the focus is not moved: a browser takes the focus from what is moved, and the next keys of the
 //   user go nowhere. Where snabbdom moves one among its siblings, the bridge moves the siblings around it (`moving`).
+//   snabbdom moves some that keep their order too (https://github.com/snabbdom/snabbdom/issues/166): once it does not,
+//   the bridge still does this for those that change it.
 // Checked with snabbdom 3.6.4, the start of its peer range; the daily job runs its tests with the newest snabbdom 3.
 /**
  * The bridge to snabbdom: draws a program with snabbdom 3.6.4 or a newer 3.x, which you install beside the package.
