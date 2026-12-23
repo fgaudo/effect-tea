@@ -10,7 +10,7 @@ import * as Opt from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import { gate } from "../test/gate.test_helper.ts"
-import { collectGarbage, objectHeap } from "../test/gc.test_helper.ts"
+import { collectGarbage, heapKept, heapTest } from "../test/gc.test_helper.ts"
 import type { Execution } from "./command.ts"
 import * as Core from "./core.ts"
 import { ProgramDefect } from "./defect.ts"
@@ -1794,7 +1794,8 @@ describe("what a testing tool, and drive, are given", () => {
 
   // Nothing does the jobs of a store, which a testing tool makes for a whole test: one kept for each step would grow
   // with the messages. Each step here stops a key, starts another and starts a command.
-  test(
+  heapTest(
+    import.meta.url,
     "a store keeps nothing of the steps it has applied: a hundred thousand grow its objects by less than 1 MB",
     async () => {
       const store = Engine.store<Seen, Order, number, string>({
@@ -1809,20 +1810,11 @@ describe("what a testing tool, and drive, are given", () => {
       const work = (steps: number) => {
         for (let step = 0; step < steps; step++) store.dispatch({ _tag: "Work" })
       }
-      const heap = async () => {
-        let least = Infinity
-        for (let read = 0; read < 5; read++) {
-          await new Promise((resolve) => setTimeout(resolve, 0))
-          collectGarbage()
-          least = Math.min(least, objectHeap())
-        }
-        return least
-      }
       work(10_000)
-      const before = await heap()
+      const before = await heapKept()
       work(100_000)
       // Measured on 2 December 2026: with a job kept for each step, the objects grew by 37 MB.
-      expect(await heap() - before).toBeLessThan(1_000_000)
+      expect(await heapKept() - before).toBeLessThan(1_000_000)
       expect(store.current().works).toBe(110_000)
     },
     20_000

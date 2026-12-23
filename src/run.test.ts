@@ -18,7 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 import type * as Tracer from "effect/Tracer"
 import { gate } from "../test/gate.test_helper.ts"
-import { collectGarbage, objectHeap } from "../test/gc.test_helper.ts"
+import { collectGarbage, heapKept, heapTest } from "../test/gc.test_helper.ts"
 import type { Execution, RunCommand } from "./command.ts"
 import { child, childById, childWhen, program } from "./compose.ts"
 import { CompositionDefect, defect, type DefectSite, InvariantDefect, ProgramDefect } from "./defect.ts"
@@ -3237,7 +3237,8 @@ describe("what a run that goes on keeps", () => {
     expect(wheres(await interrupted(fiber))).toEqual([])
   })
 
-  test(
+  heapTest(
+    import.meta.url,
     "past two thousand rounds, four thousand more grow the objects of a run that goes on by less than 100 kB",
     async () => {
       const { fiber, playRound } = playing(() => undefined)
@@ -3252,26 +3253,13 @@ describe("what a run that goes on keeps", () => {
           if (round % 50 === 0) collectGarbage()
         }
       }
-      // The least of a few reads, each after a macrotask and a collection: what a read finds that is gone at the next
-      // is no part of what the run keeps.
-      const heap = async () => {
-        let least = Infinity
-        for (let read = 0; read < 5; read++) {
-          await new Promise((resolve) => setTimeout(resolve, 0))
-          collectGarbage()
-          least = Math.min(least, objectHeap())
-        }
-        return least
-      }
       await playTo(2_000)
-      const before = await heap()
+      const before = await heapKept()
       await playTo(6_000)
-      // Measured on 23 November 2026: the objects grew by 43 to 46 kB on Bun, and by 10 to 27 kB on Node, with V8's
-      // compilation delayed or not (`--concurrent-recompilation-delay=50`, as a loaded machine delays it). With one
-      // entry of a `Map` from a number to a number kept by the engine for each command, they grew by 529 to 538 kB on
-      // Bun and by 198 kB on Node: a `Map` grows by doubling its table, and from 2,000 entries to 6,000 it doubles at
-      // least once.
-      expect(await heap() - before).toBeLessThan(100_000)
+      // Measured on 23 December 2026, on Bun and on Node: the objects grew by 1 to 6 kB and by 17 to 19 kB. With one entry
+      // of a `Map` from a number to a number kept by the engine for each command, they grew by 492 to 495 kB and by
+      // 192 kB: a `Map` grows by doubling its table, and from 2,000 entries to 6,000 it doubles at least once.
+      expect(await heapKept() - before).toBeLessThan(100_000)
       expect(fiber.pollUnsafe()).toBeUndefined()
       expect(wheres(await interrupted(fiber))).toEqual([])
     },

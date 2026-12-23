@@ -39,25 +39,10 @@ None is open: the last were weighed on 23 December 2026.
 
 ## Next, in order
 
-**Step 166. The test of the memory of a long run measures the run alone.** On Opus 5.6, `high`. It depends on
-nothing.
-
-"past two thousand rounds, four thousand more grow the objects of a run that goes on by less than 100 kB"
-(`src/run.test.ts`) fails in about two runs of `bun run test` out of five, by 104 to 117 kB, on the owner's Linux
-machine, on 23 December 2026, before step 165 as after it. Alone (`bun test src/run.test.ts`) it passed in each of
-eight runs. `bun test` runs every file in one process, and `objectHeap` counts the objects of them all: in a copy of the
-repository, where Bun takes the files in another order, the same test read a growth of -3.3 MB, since objects of the
-files before it went away meanwhile. There it would pass whatever the run kept.
-
-- To weigh: a process of its own for the tests that read the heap (`src/engine.test.ts` has one too), or a measure that
-  the other files cannot move. A higher bound alone leaves the test blind where the growth reads negative.
-- Done when: `bun run test` passes in twenty runs out of twenty, in the repository and in a copy of it; the mutations
-  that the two tests kill are still killed; and `bun run test:node` passes.
-
 The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
-`Host` (step 157, done: `CHANGELOG.md`). They come once step 166 is done, since a reading covers what changed since the
-last one, on Opus 5.6, `high`, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
+`Host` (step 157, done: `CHANGELOG.md`). No step is left before them: they are what comes next, on Opus 5.6, `high`, as
+[`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
 
 ## For the owner
 

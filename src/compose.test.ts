@@ -11,7 +11,7 @@ import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
-import { collectGarbage } from "../test/gc.test_helper.ts"
+import { collectGarbage, heapKept, heapTest } from "../test/gc.test_helper.ts"
 import type { Execution } from "./command.ts"
 import {
   Child,
@@ -592,13 +592,16 @@ describe("children by id", () => {
     expect(left()).toBeLessThanOrEqual(10)
   })
 
-  test("the models of ids shown once each, under one shared state, do not pile up", () => {
-    collectGarbage()
-    const before = process.memoryUsage().heapUsed
-    for (let id = 0; id < 50_000; id++) list.makeModel(rows(id))
-    collectGarbage()
-    expect(process.memoryUsage().heapUsed - before).toBeLessThan(5_000_000)
-  })
+  heapTest(
+    import.meta.url,
+    "the models of ids shown once each, under one shared state, do not pile up",
+    async () => {
+      const before = await heapKept()
+      for (let id = 0; id < 50_000; id++) list.makeModel(rows(id))
+      expect(await heapKept() - before).toBeLessThan(5_000_000)
+    },
+    20_000
+  )
 
   // Lists A and B, each with counter 1 in the counter's initial state. The first state and each new one are drawn, as a
   // renderer does; each of the first `draws` draws increments A's counter, or B's on draw `bumpingB`. Returns the

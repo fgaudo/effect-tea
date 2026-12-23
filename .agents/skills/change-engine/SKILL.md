@@ -36,8 +36,9 @@ more; the search in `src/interleaving.test.ts`; the contracts in
 tool in its own file of `src/testing/`, of a premise in `test/premises.test.ts`, of the scheduler of the tests in
 `test/scheduled.test.ts`, and of the memory guard in `test/memory-guard.test.ts`; the types beside the tests of their
 function. A test that needs more of `bun:test` on Node adds it to `test/node/bun-test.test_shim.ts`, and one that asks
-for a collection calls `test/gc.test_helper.ts`, never `Bun.gc`. See each new test fail without what it checks, and
-name the premises listed and the tests seen to fail in the report of the change.
+for a collection calls `test/gc.test_helper.ts`, never `Bun.gc`. One that reads the heap is a `heapTest` of that file,
+which runs it in a process of its own. See each new test fail without what it checks, and name the premises listed and
+the tests seen to fail in the report of the change.
 
 A property of the search sits in the `describe` named by the bold title, without its final period, of the item of
 "What you can rely on" that it checks, and `bun run comments` fails on a `describe` named by no item. A property that
