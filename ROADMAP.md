@@ -143,25 +143,9 @@ The readings over steps 143 to 156 are done, in the commit "The readings of the 
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
 `Host` (step 157, done: `CHANGELOG.md`).
 
-Steps 159 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
+Steps 160 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
 of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
-a mechanism out, or change a promise, and each names the bug that a test showed. None of the five holds 0.13.0 up.
-
-### Step 159: the rule of fixes asks for a design first
-
-Opus 5.5, `medium`. It depends on nothing.
-
-The rule of fixes (`docs/premises.md`, "Reviews and fixes", and `change-engine`) says that a bug that escaped is a bug
-of the search first. So each bug has added a check: a cell, a generator, a mutation, a sentence. The one kind of bug
-that stopped coming stopped by a design: the testing tools had more than fifteen fixes from 0.8.0 to 0.11.0, and the
-review over steps 143 to 156 found none, since they play on the engine's store.
-
-The rule asks first which mechanism the bug needed, and whether it can go: taken out, made one with another, or its
-promise narrowed. The generator of the search comes second, for what stays. It is written in the place of the sentence
-that opens the rule of fixes, and adds none. The paragraph before it, which places a bug as the library's or a
-dependency's, stays first: whose the bug is, then which mechanism it needed, then the generator.
-
-Done when the rule says so in its one place, and `change-engine` and `premise-review` say it by a link.
+a mechanism out, or change a promise, and each names the bug that a test showed. None of the four holds 0.13.0 up.
 
 ### Step 160: a defect recorded wakes nobody on the stack of what records it
 

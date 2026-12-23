@@ -83,9 +83,8 @@ Effect may give: a finding. `INTERLEAVINGS_SEED` runs from a seed, and `INTERLEA
 each property, and a search that checks a lead or a change names them. A finding goes in `ROADMAP.md` with its seed and
 path until a fix leaves a deterministic test of it.
 
-A bug that the search did not find, met by a review, a user or a test written by hand, is a bug of the search first:
-its fix adds the generator that would have found it, in the cell of the table of the actors that it was in, and not
-only the test of its sequence (`docs/premises.md`, the rule of fixes).
+A bug that the search did not find, met by a review, a user or a test written by hand, is fixed by the rule of fixes
+([`docs/premises.md`](../../../docs/premises.md#reviews-and-fixes), "Reviews and fixes").
 
 ## In the same commit
 

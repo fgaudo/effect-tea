@@ -1,6 +1,6 @@
 ---
 name: premise-review
-description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed, by the cell of the table of the actors that it was in. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridges and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
+description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridges and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
 ---
 
 # A review of the premises
@@ -147,10 +147,9 @@ Your last message says the branch, the commit and the findings in a few lines.
 - A finding is placed first, as the library's or a dependency's (`docs/premises.md`, "Reviews and fixes"): what is
   done of one of a dependency is said there.
 - A finding of the library's is an open problem of `ROADMAP.md`, and its test comes to `main` with its `test.failing`
-  mark. Its fix, by the rule of fixes of `docs/premises.md`, removes the mark and the item in one commit, names the cell
-  of the table that the bug was in, adds the generator of the search or the row of `contract.test.ts` that would have
-  found it, and names the places it checked: `startWith`, the engine's finalizer, `drive`, `simulate`, `rehearse`, and
-  any added since.
+  mark. Its fix follows the rule of fixes ([`docs/premises.md`](../../../docs/premises.md#reviews-and-fixes), "Reviews
+  and fixes"), removes the mark and the item in one commit, and names the places it checked: `startWith`, the engine's
+  finalizer, `drive`, `simulate`, `rehearse`, and any added since.
 - A fix or a design the report proposes is read against `docs/rejected.md`; one rejected is added there.
 - A suspect ruled out by a test, resting on what Effect or the JavaScript engine does without promising it, is a
   premise, added to `docs/premises.md` with its test. One ruled out by a stable API's documentation is no premise.

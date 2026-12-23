@@ -213,14 +213,16 @@ the second case it is a premise, listed or not. For a bug of a dependency:
 - A premise on Effect that falls at a version the range accepts follows
   [`upgrade-effect`](../.agents/skills/upgrade-effect/SKILL.md), which says what the agent prepares.
 
-The rule of fixes: a bug that escaped is a bug of the search first. Its fix names the cell it was in, an actor at a
-moment, of the table of [`invariants.md`](invariants.md), "Who may act, and when", and adds what would have found it:
-the generator that the search lacked for that cell, or the row of `src/testing/contract.test.ts`, checked by the
-property of a step, and not only the test of its sequence. An actor or a moment that the table lacks is added to it,
-with every cell it opens. The fix then looks for the same entry in every place of the engine, of the tools and of the
-bridges that ends a run, applies a message, releases what a fiber holds, or waits for what a job or a fiber gives, and
-leaves a test at each place it can reach. Two kinds of bug are of no cell, and are fixed by their form: a cost in memory
-or in time that grows with the messages, and a tool that does otherwise than what it imitates.
+The rule of fixes: the fix of a bug that escaped asks first which mechanism the bug needed, and whether it can go (taken
+out, made one with another, or its promise narrowed); for what stays, the bug is one of the search. The fix names the
+cell it was in, an actor at a moment, of the table of [`invariants.md`](invariants.md), "Who may act, and when", and
+adds what would have found it: the generator that the search lacked for that cell, or the row of
+`src/testing/contract.test.ts`, checked by the property of a step, and not only the test of its sequence. An actor or a
+moment that the table lacks is added to it, with every cell it opens. The fix then looks for the same entry in every
+place of the engine, of the tools and of the bridges that ends a run, applies a message, releases what a fiber holds, or
+waits for what a job or a fiber gives, and leaves a test at each place it can reach. Two kinds of bug are of no cell,
+and are fixed by their form: a cost in memory or in time that grows with the messages, and a tool that does otherwise
+than what it imitates.
 
 ## Premises that no test reaches yet
 
