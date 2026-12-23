@@ -1,9 +1,10 @@
-// A stopwatch that ticks every second while it runs: its subscription exists only in the running state. It
+// A stopwatch that ticks about every second while it runs: its subscription exists only in the running state. It
 // asks its parent to be removed with an event, its parent may halt it, in any state, and reads whether it runs.
 // While its parent is locked, it is too: told the lock, it keeps it in its state, and its controls are gone.
 import { defect, program, reject, type Subscription, type Update } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 
@@ -15,12 +16,13 @@ export type Lock = Data.TaggedEnum<{ Unlocked: object; Locked: object }>
 
 export const Lock = Data.taggedEnum<Lock>()
 
+/** The seconds may have a fraction, since a tick adds the time that has gone by. */
 export type State = Readonly<{ seconds: number; watch: Watch; lock: Lock }>
 
 export type Message = Data.TaggedEnum<{
   Started: object
   Stopped: object
-  Ticked: object
+  Ticked: { seconds: number }
   RemoveClicked: object
 }>
 
@@ -50,7 +52,7 @@ export const update: Update<State, Message, never, Event> = (message) => (state)
     // anywhere else is a bug, and the run dies with it.
     case "Ticked":
       return state.watch._tag === "Running"
-        ? { state: { ...state, seconds: state.seconds + 1 } }
+        ? { state: { ...state, seconds: state.seconds + message.seconds } }
         : defect("A tick while the stopwatch was stopped")
     case "RemoveClicked":
       return state.lock._tag === "Locked" ? reject : { state, events: [{ _tag: "RemoveRequested" }] }
@@ -67,9 +69,10 @@ export const external = (message: External) => (state: State) => {
   }
 }
 
+// A wait may last longer than it asks, as in a hidden tab: each tick says how long its own lasted.
 const ticks: Subscription<Message> = Channel.forever(
-  Channel.fromEffectDrain(Effect.sleep("1 second")).pipe(
-    Channel.concatWith(() => Channel.succeed(Message.Ticked()))
+  Channel.fromEffect(Effect.timed(Effect.sleep("1 second"))).pipe(
+    Channel.map(([waited]) => Message.Ticked({ seconds: Duration.toSeconds(waited) }))
   )
 )
 
@@ -104,7 +107,7 @@ export const stopwatch = program<{
   subscriptions: (state) => state.watch._tag === "Running" ? ["ticks"] : [],
   listen: () => ticks,
   makeModel: (state) => ({
-    seconds: state.seconds,
+    seconds: Math.round(state.seconds),
     controls: state.lock._tag === "Locked" ? Opt.none() : Opt.some({
       remove: Message.RemoveClicked(),
       watch: state.watch._tag === "Running"

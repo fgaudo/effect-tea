@@ -9,6 +9,9 @@ test("the bell rings as each timer ends or not at all, and leaves at most one au
   // seconds after a click, and no more after 8: a shorter minute would check nothing.
   const wait = globalThis.setTimeout
   vi.stubGlobal("setTimeout", (run: () => void, ms = 0) => wait(run, ms / 8))
+  // The page measures its waits, so its clock runs 8 times faster.
+  const now = performance.now.bind(performance)
+  vi.spyOn(performance, "now").mockImplementation(() => now() * 8)
   const opened: Array<AudioContext> = []
   let heard = 0
   vi.stubGlobal(

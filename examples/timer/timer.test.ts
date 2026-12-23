@@ -11,18 +11,19 @@ import { Bell, Command, type Message, Phase, type State, timer, update } from ".
 // #endregion imports
 
 // #region states
-// Any valid state: every phase, with no more seconds left than the minutes set.
-const state: fc.Arbitrary<State> = fc.integer({ min: 1, max: 120 }).chain((minutes) =>
-  fc.record({
+// Any valid state: every phase, with no more seconds left than the minutes set, and at least one to show.
+const state: fc.Arbitrary<State> = fc.integer({ min: 1, max: 120 }).chain((minutes) => {
+  const secondsLeft = fc.double({ min: 0.5, max: minutes * 60, noNaN: true })
+  return fc.record({
     minutes: fc.constant(minutes),
     phase: fc.oneof(
       fc.constant(Phase.Setting()),
-      fc.integer({ min: 1, max: minutes * 60 }).map((secondsLeft) => Phase.Running({ secondsLeft })),
-      fc.integer({ min: 1, max: minutes * 60 }).map((secondsLeft) => Phase.Paused({ secondsLeft })),
+      secondsLeft.map((secondsLeft) => Phase.Running({ secondsLeft })),
+      secondsLeft.map((secondsLeft) => Phase.Paused({ secondsLeft })),
       fc.constant(Phase.Finished())
     )
   })
-)
+})
 
 const setting = timer.init.state
 // #endregion states
@@ -55,7 +56,7 @@ describe("timer", () => {
     test("starts from the minutes set, and rings once at zero", () => {
       const { state, commands, events } = applyAll(update, [
         { _tag: "StartClicked" },
-        ...Array.from({ length: 60 }, (): Message => ({ _tag: "Ticked" }))
+        ...Array.from({ length: 60 }, (): Message => ({ _tag: "Ticked", seconds: 1 }))
       ], { ...setting, minutes: 1 })
       expect(state).toEqual({ minutes: 1, phase: Phase.Finished() })
       expect(commands).toEqual([Command.Ring()])
@@ -87,7 +88,7 @@ describe("timer", () => {
     test("dies on a tick while not running", () => {
       fc.assert(fc.property(state, (before) => {
         fc.pre(before.phase._tag !== "Running")
-        expect(() => update({ _tag: "Ticked" })(before)).toThrow(InvariantDefect)
+        expect(() => update({ _tag: "Ticked", seconds: 1 })(before)).toThrow(InvariantDefect)
       }))
     })
   })
@@ -136,7 +137,7 @@ describe("timer", () => {
       rehearse(
         { ...timer, init: { state: { minutes: 1, phase: Phase.Running({ secondsLeft: 1 }) } } },
         Effect.fnUntraced(function*(rehearsal) {
-          yield* rehearsal.hear((key) => key === "ticks", { _tag: "Ticked" })
+          yield* rehearsal.hear((key) => key === "ticks", { _tag: "Ticked", seconds: 1 })
           const finished = (yield* rehearsal.model)._tag
           expect(rings).toBe(0)
           yield* rehearsal.run((command) => command._tag === "Ring")

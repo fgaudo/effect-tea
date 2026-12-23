@@ -69,6 +69,9 @@ version, and everything else, features included, the patch version.
 - The guide's "Subscriptions", "Advice": the feed whose filter is a command says that its service waits for nothing as
   it takes a filter. A service that waited could leave an older filter in force than the one that the state shows. And
   each item now says its filter: one of the filter before could be shown under the one that the user had picked since.
+- The examples `timer` and `list`, the tutorial, the guide's "Subscriptions" and the doc comment of `Subscription`: a
+  timer and a stopwatch counted their ticks, and fell behind in a hidden tab, which a browser wakes late: a timer of one
+  minute could take an hour. Now each tick says how long its wait lasted, by `Effect.timed`, and `update` counts that.
 - The guide's "Running" no longer names `pagehide` as a place to interrupt the run. A page that the browser brings back
   from its back/forward cache would be on the screen with a run that has ended, and answer nothing.
 

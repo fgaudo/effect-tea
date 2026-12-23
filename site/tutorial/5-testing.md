@@ -32,7 +32,8 @@ and fails the test when `update` rejects one of them. Three things to notice in 
 
 {@includeCode ../../examples/timer/timer.test.ts#update}
 
-The second test runs a whole minute, sixty ticks, without waiting: a tick is only a message.
+The second test runs a whole minute, sixty ticks, without waiting: a tick is only a message, which says how long its
+wait lasted.
 
 `timer.subscriptions(state)` lists the keys of what the program listens to in a state. So "the clock runs exactly while the
 timer does" is one line, checked for any state:

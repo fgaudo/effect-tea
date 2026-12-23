@@ -14,10 +14,11 @@ import type * as Channel from "effect/Channel"
  *
  * @example
  * ```ts
- * // `Ticked` once a second, forever, with no services.
+ * // `Ticked` about once a second, forever, with no services. It says how long the wait lasted: one may last longer
+ * // than it asks, as in a hidden tab of a browser.
  * const ticks: Subscription<Message> = Channel.forever(
- *   Channel.fromEffectDrain(Effect.sleep('1 second')).pipe(
- *     Channel.concatWith(() => Channel.succeed(Message.Ticked())),
+ *   Channel.fromEffect(Effect.timed(Effect.sleep('1 second'))).pipe(
+ *     Channel.map(([waited]) => Message.Ticked({ seconds: Duration.toSeconds(waited) })),
  *   ),
  * )
  * ```

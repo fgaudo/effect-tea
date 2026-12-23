@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None is open: what is left of the hunt of 23 December 2026 is steps 168 to 171.
+None is open: what is left of the hunt of 23 December 2026 is steps 169 to 171.
 
 ## Leads
 
@@ -42,37 +42,14 @@ and one not taken then goes to `docs/rejected.md`.
 
 ## Next, in order
 
-Steps 168 to 171 answer the second hunt of 23 December 2026, by the classes of what it found, and come before 0.13.0,
-which would otherwise ship the bug of 168. The reports are the bodies of `0acb634`, `bba1962`, `ee31751`,
-`ba1a1ff`, `73b9ad2` and `3e9fe59`, on the local branches `claude/hunt2-*`; the failing tests are on `main`, marked. The
-steps are corrected for a review by Fable 5.2.
-
-### 168. A program that measures time asks how long it waited
-
-Opus 5.6, `medium`. Depends on nothing. `examples/timer`, `examples/list`, steps 2 and 5 of the tutorial,
-"Subscriptions", the doc comment of `Subscription`. Tried, on the local branch
-`trials-2026-12-23`, whose commit says how its programs run, with `examples/clock-changes.test.ts`.
-
-`Effect.timed(Effect.sleep("1 second"))` gives how long the wait lasted, by the clock that only goes forward, and
-`Ticked({ seconds })` carries it: `update` adds or takes it, and `makeModel` rounds it (`Math.round`: Firefox wakes a
-page up to a millisecond early, 13 waits of 600). It is as many lines as today's, with no module and no arithmetic of
-the clock.
-
-Seen: the two marked tests pass; so do a system clock set back and set forward by an hour, and a timer started again
-from a saved state, which a first trial (the seconds since the subscription began, by the wall clock) failed. Three
-tests fail, those that write `Ticked` with no seconds. `main.test_browser.ts` shortens the waits and must speed
-`performance.now` alike.
-
-Left: a pause drops the part of a second under way; whether a browser counts the time a computer sleeps is not checked.
-`pages/clock.ts` reads the clock already, and `bounce` loses the time of a hidden page on purpose.
-
-Done when: the two tests pass unmarked, and the four of `clock-changes.test.ts` are beside them; no page nor doc comment
-counts wakes; `add-example` says that a test of an example has its world answer late, and out of order.
+Steps 169 to 171 answer the second hunt of 23 December 2026, by the classes of what it found, and come before 0.13.0.
+The reports are the bodies of `0acb634`, `bba1962`, `ee31751`, `ba1a1ff`, `73b9ad2` and `3e9fe59`, on the local branches
+`claude/hunt2-*`; the failing tests are on `main`, marked. The steps are corrected for a review by Fable 5.2.
 
 ### 169. The tests of the documentation hold with fast-check 5
 
-Opus 5.6, `medium`; the `await` of the call sites on Sonnet 5.6, `medium`. After 168, which changes some of the same
-tests. `upgrade-effect`, "Upgrading the development dependencies".
+Opus 5.6, `medium`; the `await` of the call sites on Sonnet 5.6, `medium`. Depends on nothing.
+`upgrade-effect`, "Upgrading the development dependencies".
 
 fast-check goes to `^5.0.1`, with `import * as fc`, and `await` at the README's test, the guide's, the tutorial's and
 the 67 calls of `assert`. The 28 of `sample` are fourteen pairs, the copies of "the model is data", and become one

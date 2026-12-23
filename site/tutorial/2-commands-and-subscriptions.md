@@ -5,7 +5,7 @@ title: Commands and subscriptions
 # Commands and subscriptions
 
 Now the duration becomes a timer. Once its minutes are set, the timer starts, may pause and resume, and finishes. It
-ticks every second while it runs, and rings a bell when the time is up.
+ticks about every second while it runs, and rings a bell when the time is up.
 
 You will learn two new things. The program acts on the world with a **command** (the bell). The world acts on the
 program through a **subscription** (the clock). Neither happens inside `update`.
@@ -67,14 +67,18 @@ in an array, and `listen(key)` makes the subscription of a key. After every chan
 The timer has the key `'ticks'` only while it runs. Pausing removes the key, so the clock stops. Resuming brings the
 key back, and a new clock starts. Nobody starts or stops a clock by hand: the state says when one is wanted.
 
-The clock is an Effect `Channel` that sends `Ticked` every second and never ends. It needs nothing, so its key is the
-string `'ticks'`, and `listen` returns the clock for it:
+The clock is an Effect `Channel` that waits a second, sends `Ticked`, and starts again, forever. A wait may last longer
+than a second: a browser wakes a hidden tab late, at times once a minute. So the timer does not count its ticks. Each
+one says how long its wait lasted, which `Effect.timed` measures, and `update` takes that time away.
+
+The clock needs nothing, so its key is the string `'ticks'`, and `listen` returns the clock for it:
 
 {@includeCode ../../examples/timer/timer.ts#subscriptions}
 
 ## Model and program
 
-The model has a case for each phase the screen tells apart, each with the messages of its controls:
+The model has a case for each phase the screen tells apart, each with the messages of its controls. The seconds left may
+have a fraction in the state, and the model rounds them:
 
 {@includeCode ../../examples/timer/timer.ts#model}
 

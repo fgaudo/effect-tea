@@ -99,7 +99,9 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
 - **The test** shows the testing tools, from the cheapest that proves the point: `applyAll` and `dispatchViolations`
   always, then `simulate`, `rehearse` or `drive`. The program as it runs is tested with `drive`, which fails on a defect
   that the run meets as it stops; a test that needs an option of `start` forks the run, interrupts it and reads its exit
-  (`bounce`), never `Effect.raceFirst(run, …)`, which drops that exit. The candidates of tagged messages are a record
+  (`bounce`), never `Effect.raceFirst(run, …)`, which drops that exit. Its world answers late, and out of order, as a
+  real one does: a wait that lasts longer than it asks, by a clock of the test's own, since a `TestClock` is never late
+  (`waits.test.ts`), and two answers that come in the other order. The candidates of tagged messages are a record
   with an entry for each tag, checked with
   `satisfies { [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }` and flattened, a parent's
   from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who sends it. A new check

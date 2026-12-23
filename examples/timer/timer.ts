@@ -1,9 +1,10 @@
 // The tutorial's second step: the duration becomes a timer. Its phase is one state machine: it is set, then runs,
-// may pause, and finishes. It ticks every second only while it runs, and rings a bell when it finishes.
+// may pause, and finishes. It ticks about every second only while it runs, and rings a bell when it finishes.
 import { defect, type Execution, program, reject, type Subscription, type Update } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 
@@ -17,7 +18,10 @@ export type Phase = Data.TaggedEnum<{
 
 export const Phase = Data.taggedEnum<Phase>()
 
-/** `minutes` is kept while the timer runs, so that a reset sets it again as it was. */
+/**
+ * `minutes` is kept while the timer runs, so that a reset sets it again as it was. The seconds left may have a fraction,
+ * since a tick takes away the time that has gone by.
+ */
 export type State = Readonly<{ minutes: number; phase: Phase }>
 
 export type Message = Data.TaggedEnum<{
@@ -27,7 +31,7 @@ export type Message = Data.TaggedEnum<{
   PauseClicked: object
   ResumeClicked: object
   ResetClicked: object
-  Ticked: object
+  Ticked: { seconds: number }
 }>
 
 // Not exported, so that no view calls its constructors, as the guide's "Model" says.
@@ -80,17 +84,20 @@ export const update: Update<State, Message, Command> = (message) => (state) => {
     // any other phase is a bug, and the run dies with it.
     case "Ticked":
       if (phase._tag !== "Running") return defect("A tick while the timer was not running")
-      return phase.secondsLeft > 1
-        ? { state: { ...state, phase: Phase.Running({ secondsLeft: phase.secondsLeft - 1 }) } }
+      const secondsLeft = phase.secondsLeft - message.seconds
+      // Over once none is left to show: a wait may end a little early, and what it leaves is not worth another.
+      return Math.round(secondsLeft) > 0
+        ? { state: { ...state, phase: Phase.Running({ secondsLeft }) } }
         : { state: { ...state, phase: Phase.Finished() }, commands: [Command.Ring()] }
   }
 }
 // #endregion update
 
 // #region subscriptions
+// A wait may last longer than it asks, as in a hidden tab: each tick says how long its own lasted.
 const ticks: Subscription<Message> = Channel.forever(
-  Channel.fromEffectDrain(Effect.sleep("1 second")).pipe(
-    Channel.concatWith(() => Channel.succeed(Message.Ticked()))
+  Channel.fromEffect(Effect.timed(Effect.sleep("1 second"))).pipe(
+    Channel.map(([waited]) => Message.Ticked({ seconds: Duration.toSeconds(waited) }))
   )
 )
 // #endregion subscriptions
@@ -116,9 +123,9 @@ const makeModel = (state: State): Model => {
         start: Message.StartClicked()
       }
     case "Running":
-      return { _tag: "Running", secondsLeft: phase.secondsLeft, pause: Message.PauseClicked(), reset }
+      return { _tag: "Running", secondsLeft: Math.round(phase.secondsLeft), pause: Message.PauseClicked(), reset }
     case "Paused":
-      return { _tag: "Paused", secondsLeft: phase.secondsLeft, resume: Message.ResumeClicked(), reset }
+      return { _tag: "Paused", secondsLeft: Math.round(phase.secondsLeft), resume: Message.ResumeClicked(), reset }
     case "Finished":
       return { _tag: "Finished", reset }
   }

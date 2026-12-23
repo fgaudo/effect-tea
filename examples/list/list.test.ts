@@ -26,7 +26,7 @@ const states = (): fc.Arbitrary<State> =>
     drawn: fc.uniqueArray(
       fc.record({
         id: fc.nat(20),
-        seconds: fc.nat(),
+        seconds: fc.double({ min: 0, max: 1_000_000, noNaN: true }),
         watch: fc.boolean().map((running) => running ? Stopwatch.Watch.Running() : Stopwatch.Watch.Stopped())
       }),
       { selector: (entry) => entry.id, maxLength: 4 }
@@ -94,7 +94,7 @@ describe("list", () => {
     test("each stopwatch keeps its own state", () => {
       const { state } = applyAll(
         list.update,
-        [added, added, to(1, { _tag: "Started" }), to(1, { _tag: "Ticked" })],
+        [added, added, to(1, { _tag: "Started" }), to(1, { _tag: "Ticked", seconds: 1 })],
         list.init.state
       )
       expect(stopwatches(state)).toEqual([
@@ -175,7 +175,7 @@ describe("list", () => {
       expect(Stopwatch.update({ _tag: "Stopped" })(running)).toBe(reject)
       expect(Stopwatch.update({ _tag: "RemoveClicked" })(running)).toBe(reject)
       expect(Stopwatch.update({ _tag: "Started" })({ ...running, watch: Stopwatch.Watch.Stopped() })).toBe(reject)
-      expect(applyAll(Stopwatch.update, [{ _tag: "Ticked" }], running).state.seconds).toBe(4)
+      expect(applyAll(Stopwatch.update, [{ _tag: "Ticked", seconds: 1 }], running).state.seconds).toBe(4)
       expect(applyAll(Stopwatch.stopwatch.external, [{ _tag: "Halted" }], running).state.watch).toEqual(
         Stopwatch.Watch.Stopped()
       )
@@ -200,7 +200,7 @@ describe("list", () => {
     // Stopping a stopwatch stops its subscription, and the run drops what it sent: a tick while stopped is a bug.
     test("dies on a tick of a stopwatch that is stopped", () => {
       const { state } = applyAll(list.update, [added], list.init.state)
-      expect(() => list.update(to(1, { _tag: "Ticked" }))(state)).toThrow(InvariantDefect)
+      expect(() => list.update(to(1, { _tag: "Ticked", seconds: 1 }))(state)).toThrow(InvariantDefect)
     })
 
     test("only running stopwatches tick, each under its own key", () => {
