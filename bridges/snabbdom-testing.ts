@@ -23,6 +23,10 @@ type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
  * - It throws for a `thunk` whose selector is not the one of its view's root, as `thunk("section", …)` of a view
  *   that draws a `ul.rows`: snabbdom would draw a `section`, without the root's tag, id and classes.
  *
+ * It needs no DOM, but snabbdom reads the global `window` as it loads. Where there is none, load first a file that sets
+ * it to `undefined`, `Object.assign(globalThis, { window: undefined })`: with Vitest as one of its `setupFiles`, with
+ * Node by `--import`, with Bun as a `preload` of `bunfig.toml`.
+ *
  * A model holds what `update` accepts, which a test reads from the model itself. This checks that the view sends it.
  * Where the model holds a message without its values, the test draws one record of them, and gives it to its reader
  * and to `reports` alike.

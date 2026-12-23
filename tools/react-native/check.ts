@@ -17,20 +17,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import { exec, Failed, main, repository, step } from "../cli.ts"
-
-const readJson = Effect.fnUntraced(function*(path: string) {
-  const fs = yield* FileSystem.FileSystem
-  return JSON.parse(yield* fs.readFileString(path))
-})
-
-// The project of the application, in a directory of its own, which `--keep` leaves for a look.
-const projectDirectory = Effect.fnUntraced(function*(keep: boolean) {
-  const fs = yield* FileSystem.FileSystem
-  return yield* Effect.acquireRelease(
-    fs.makeTempDirectory({ prefix: "effect-tea-react-native-" }),
-    (dir) => keep ? Console.log(`kept ${dir}`) : Effect.orDie(fs.remove(dir, { recursive: true, force: true }))
-  )
-})
+import { copyExamples, install, packedProject, versionOf } from "../project.ts"
 
 // The files of the project that are no example's: the application's entry, and the configurations of the tools, as
 // React Native's documentation writes them.
@@ -75,11 +62,9 @@ run().catch((error) => {
   process.exit(1)
 })
 `,
-  // React Native's own configuration, as its template extends it, with the `lib` of what Hermes has. With
-  // `exactOptionalPropertyTypes`, under which the examples are written.
+  // React Native's own configuration, as its template extends it, with the `lib` of what Hermes has.
   "tsconfig.json": JSON.stringify({
     extends: "@react-native/typescript-config",
-    compilerOptions: { exactOptionalPropertyTypes: true },
     include: ["examples/react-native"],
     // The tests of the program, which `bun test` runs in the repository.
     exclude: ["examples/react-native/*.test.ts"]
@@ -112,10 +97,7 @@ const command = Command.make(
     const { join } = yield* Path.Path
     const root = yield* repository
     // Effect and React at the repository's versions, as `bun run smoke` installs them.
-    const [effect, react, types] = yield* Effect.forEach(
-      ["effect", "react", "@types/react"],
-      (name) => Effect.map(readJson(join(root, `node_modules/${name}/package.json`)), ({ version }) => version)
-    )
+    const [effect, react, types] = yield* Effect.forEach(["effect", "react", "@types/react"], (name) => versionOf(name))
     // jest at the version of the `babel-jest` that the preset depends on, which the preset's transform is.
     const preset = yield* exec(
       ChildProcess.make("npm", ["view", `@react-native/jest-preset@${reactNative}`, "dependencies.babel-jest"], {
@@ -129,9 +111,7 @@ const command = Command.make(
         message: `npm found no babel-jest in @react-native/jest-preset@${reactNative}:\n${preset.stderr}`
       })
     }
-    const dir = yield* projectDirectory(keep)
-    yield* step(root, "bun", ["pm", "pack", "--quiet", "--destination", dir])
-    const [tarball] = yield* fs.glob("*.tgz", { root: dir })
+    const { dir, tarball } = yield* packedProject("react-native", keep)
     yield* fs.writeFileString(
       join(dir, "package.json"),
       JSON.stringify({
@@ -159,16 +139,13 @@ const command = Command.make(
       })
     )
     for (const [name, text] of Object.entries(files)) yield* fs.writeFileString(join(dir, name), text)
-    yield* step(dir, "npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"])
+    yield* install(dir)
     const installed = yield* Effect.forEach(
       ["react-native", "react", "jest", "typescript"],
-      (name) =>
-        Effect.map(readJson(join(dir, `node_modules/${name}/package.json`)), ({ version }) => `${name} ${version}`)
+      (name) => Effect.map(versionOf(name, dir), (version) => `${name} ${version}`)
     )
     yield* Console.log(`${installed.join(", ")}, @fgaudo/effect-tea from ${tarball}`)
-    for (const example of examples) {
-      yield* fs.copy(join(dir, "node_modules/@fgaudo/effect-tea/examples", example), join(dir, "examples", example))
-    }
+    yield* copyExamples(dir, examples)
     yield* step(dir, "node", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json"])
     yield* Console.log("typescript: the example typechecks")
     yield* step(dir, "node", ["bundle.js"])

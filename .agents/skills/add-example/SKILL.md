@@ -63,8 +63,9 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
 ## The rules
 
 - **An example is a consumer.** It imports the package by its name, never by a relative path. `tsc -p examples` checks
-  it with the `bun` condition and the `DOM` lib. The examples are published, for the documents that link them, but
-  nothing of the package imports them; snabbdom and React are optional peers, for the bridges alone.
+  it with the `bun` condition and the `DOM` lib, and `bun run smoke` with `strict` alone, as a project that copies it
+  may have no other option on. The examples are published, for the documents that link them, but nothing of the package
+  imports them; snabbdom and React are optional peers, for the bridges alone.
 - **`main.ts`** finds `#app`, starts the program with `const { app, run } = start(program)`, draws it with
   `drawInto(root, { app, view })`, and runs it with `Effect.runFork(logCrash(run))`: `logCrash`, of `examples/crash.ts`,
   is the one place that says how a crash is reported (`test/guide.test.ts`). Those of `counter` and `form` are

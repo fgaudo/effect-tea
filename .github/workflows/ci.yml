@@ -76,7 +76,8 @@ jobs:
 
   # The package as a consumer outside Bun gets it (`tools/smoke/smoke.ts`): the tarball installed with npm, run with
   # Node and typechecked under the oldest TypeScript the package supports and the current one, with the Effect of the
-  # lockfile, which is the oldest its peer range accepts.
+  # lockfile, which is the oldest its peer range accepts. Then the examples are typechecked, and the README's tests run
+  # under Vitest and Node, with the test tools of the lockfile.
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 20

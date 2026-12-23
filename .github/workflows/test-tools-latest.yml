@@ -1,0 +1,38 @@
+name: Test tools latest
+
+# A user's `npm install --save-dev` takes the newest fast-check, Vitest, happy-dom and TypeScript, whatever their major,
+# and the README, the guide and the examples show tests written with them, at the versions of the lockfile alone. This
+# runs those tests at the newest versions, in the repository and as a user of the package runs them
+# (`tools/smoke/smoke.ts`), so that a major that breaks what the documentation teaches is known the day after it is
+# published. A failure here is a lead for a fix of the documentation, or for an upgrade, not a red commit.
+on:
+  schedule:
+    - cron: '27 4 * * *'
+  workflow_dispatch:
+
+jobs:
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # Node runs the consumer's TypeScript as it is, which needs Node 22.18 or newer.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun update --latest fast-check vitest @vitest/browser-playwright @happy-dom/global-registrator
+      - run: bun pm ls | grep -E 'fast-check|vitest|happy-dom'
+      # The smoke test installs the versions found in `node_modules`, and the TypeScript it is given: the repository's
+      # own stays, since `@effect/tsgo` patches the version that it knows. Each check runs though one before it failed.
+      - run: bun run smoke --typescript "$(npm view typescript version)"
+      - if: ${{ !cancelled() }}
+        run: bun run typecheck
+      # A deprecation a new version adds shows here first.
+      - if: ${{ !cancelled() }}
+        run: bun run lint
+      - if: ${{ !cancelled() }}
+        run: bun run test

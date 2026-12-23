@@ -5,7 +5,8 @@
 // `misprint.ts`. Under Bun the `bun` condition loads `src/`: nothing else imports `dist/`. It parses `dist/` at the
 // syntax the README promises, and checks that the documentation the package ships finds in it every file it links.
 // Then it installs the renderers, which the package takes as optional peers, and runs and typechecks `bridges.ts`, a
-// consumer of the bridges, the same way.
+// consumer of the bridges, the same way. Last, with the test tools at the lockfile's versions, it typechecks the
+// examples under `strict` alone, and runs the README's tests under Vitest and Node (`tests.ts`).
 //
 //   bun tools/smoke/smoke.ts [--effect <version>] [--typescript 5.9,6.0,7.0] [--keep]
 //   bun tools/smoke/smoke.ts --help     the same, as the command describes itself
@@ -19,22 +20,22 @@ import * as Opt from "effect/Option"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import { exec, Failed, main, repository, step } from "../cli.ts"
+import { copyExamples, install, packedProject, readJson, versionOf } from "../project.ts"
+import { runTests } from "./tests.ts"
 
 // Whether a node of an ESTree, or any node under it, is a class's `static {}` block.
 const staticBlockIn = (node: unknown): boolean =>
   typeof node === "object" && node !== null &&
   ((node as { readonly type?: unknown }).type === "StaticBlock" || Object.values(node).some(staticBlockIn))
 
-const readJson = Effect.fnUntraced(function*(path: string) {
-  const fs = yield* FileSystem.FileSystem
-  return JSON.parse(yield* fs.readFileString(path))
-})
-
 // What `program`, its functions and `rehearse` give is named, not spelled out: spelled out, it repeats the state for
 // each of its types. So are the types of `child` and `childById`, which take no type argument: spelled out, they
 // repeat the check of a child, in each export of an object that holds them.
 const named = ["ProgramMaker", "MakeProgram", "Child", "ChildById", "Rehearsal"]
 const namedPlain = ["DeclareChild", "DeclareChildById"]
+// `const { make, withChildren } = program<…>()`, which TypeScript 7.1 declares as it is written, with the one name of
+// what `program` gives, where an older one declares each of the two by its own.
+const destructured = /\bconst \{ make\b[^}]*\}: (\w+\.)?ProgramMaker</
 
 // How often the consumer's state is spelled out, by a field of its own: once for each place a declaration holds it,
 // 12 with each supported TypeScript: the alias `State`; `children` five times, once for each child whose options read
@@ -81,7 +82,9 @@ const problemsOf = (declared: string) => {
   const problems: Array<string> = []
   // At a word's start: `DeclareChild<` is no `Child<`, and `DeclareChildById` no `DeclareChild`.
   const unnamed = [
-    ...named.filter((name) => !new RegExp(`\\b${name}<`).test(declared)),
+    ...named.filter((name) =>
+      !new RegExp(`\\b${name}<`).test(declared) && !(name === "MakeProgram" && destructured.test(declared))
+    ),
     ...namedPlain.filter((name) => !new RegExp(`\\b${name}\\b`).test(declared))
   ]
   if (unnamed.length > 0) problems.push(`consumer.d.ts spells out ${unnamed.join(", ")}`)
@@ -99,15 +102,6 @@ const problemsOf = (declared: string) => {
   if (nevers > 0) problems.push(`consumer.d.ts names ${nevers} types of a program as never`)
   return problems
 }
-
-// The project of the consumer, in a directory of its own, which `--keep` leaves for a look.
-const consumerDirectory = Effect.fnUntraced(function*(keep: boolean) {
-  const fs = yield* FileSystem.FileSystem
-  return yield* Effect.acquireRelease(
-    fs.makeTempDirectory({ prefix: "effect-tea-smoke-" }),
-    (dir) => keep ? Console.log(`kept ${dir}`) : Effect.orDie(fs.remove(dir, { recursive: true, force: true }))
-  )
-})
 
 const command = Command.make(
   "smoke",
@@ -132,12 +126,8 @@ const command = Command.make(
     const fs = yield* FileSystem.FileSystem
     const { join } = yield* Path.Path
     const root = yield* repository
-    const effect = Opt.isSome(chosen)
-      ? chosen.value
-      : (yield* readJson(join(root, "node_modules/effect/package.json"))).version
-    const dir = yield* consumerDirectory(keep)
-    yield* step(root, "bun", ["pm", "pack", "--quiet", "--destination", dir])
-    const [tarball] = yield* fs.glob("*.tgz", { root: dir })
+    const effect = Opt.isSome(chosen) ? chosen.value : yield* versionOf("effect")
+    const { dir, tarball } = yield* packedProject("smoke", keep)
     yield* fs.writeFileString(
       join(dir, "package.json"),
       JSON.stringify({
@@ -189,7 +179,7 @@ const command = Command.make(
         files: ["misprint.ts"]
       })
     )
-    yield* step(dir, "npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"])
+    yield* install(dir)
     yield* Console.log(`effect ${effect}, @fgaudo/effect-tea from ${tarball}`)
     // TypeScript resolves a `.ts` import of a declaration to its `.d.ts` by itself, so no typecheck below would notice
     // a broken rewrite in `tools/build.ts`; other tools that read declarations do not.
@@ -240,9 +230,10 @@ const command = Command.make(
     }
     yield* Console.log("node: the quick start ran")
     yield* step(dir, "node", ["consumer.ts"])
+    // What failed under a compiler, reported at the end, so that it hides none of the checks after it.
     const failed: Array<string> = []
     for (const version of typescripts) {
-      const { version: exact } = yield* readJson(join(dir, `node_modules/typescript-${version}/package.json`))
+      const exact = yield* versionOf(`typescript-${version}`, dir)
       for (const resolution of ["nodenext", "bundler"]) {
         const tsc = join(dir, `node_modules/typescript-${version}/bin/tsc`)
         const { exitCode, stdout } = yield* exec(
@@ -273,21 +264,11 @@ const command = Command.make(
         for (const problem of problems) yield* Console.log(problem)
       }
     }
-    if (failed.length > 0) {
-      return yield* new Failed({
-        message: `The declarations do not typecheck, spell out what program returns, or print too much, with ${
-          failed.join("; ")
-        }`
-      })
-    }
     // The renderers are optional peers: installed only now, so that what is checked above needs none of them. React's
     // bridge gets `react` alone, as an application on another renderer of React would install it.
-    const renderers = yield* Effect.forEach(
-      ["snabbdom", "react", "@types/react"],
-      (name) =>
-        Effect.map(readJson(join(root, `node_modules/${name}/package.json`)), ({ version }) => `${name}@${version}`)
-    )
-    yield* step(dir, "npm", ["install", "--no-audit", "--no-fund", "--loglevel=error", ...renderers])
+    const ofLockfile = Effect.forEach((name: string) => Effect.map(versionOf(name), (version) => `${name}@${version}`))
+    const renderers = yield* ofLockfile(["snabbdom", "react", "@types/react"])
+    yield* install(dir, renderers)
     yield* Console.log(renderers.join(", "))
     yield* fs.copyFile(join(import.meta.dir, "bridges.ts"), join(dir, "bridges.ts"))
     yield* fs.writeFileString(join(dir, "window.ts"), "Object.assign(globalThis, { window: undefined })\n")
@@ -311,12 +292,68 @@ const command = Command.make(
         yield* Console.log(`typescript ${version}, ${resolution}, the bridges: ${exitCode === 0 ? "ok" : "failed"}`)
         if (exitCode !== 0) {
           yield* Console.log(stdout)
-          failed.push(`typescript ${version}, ${resolution}`)
+          failed.push(`typescript ${version}, ${resolution}, the bridges`)
         }
       }
     }
+    // What the examples and their tests import, beside the renderers.
+    const testTools = yield* ofLockfile([
+      "react-dom",
+      "@types/react-dom",
+      "@types/bun",
+      "@happy-dom/global-registrator",
+      "expect",
+      "fast-check",
+      "vitest"
+    ])
+    yield* install(dir, testTools)
+    yield* Console.log(testTools.join(", "))
+    yield* copyExamples(dir, yield* fs.readDirectory(join(dir, "node_modules/@fgaudo/effect-tea/examples")))
+    // Of the options that refuse code, `strict` alone, which the guide asks for: the repository has others on, under
+    // which an example compiles that a user's project refuses. The rest says where the code runs.
+    yield* fs.writeFileString(
+      join(dir, "tsconfig.examples.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          allowImportingTsExtensions: true,
+          noEmit: true,
+          target: "ES2022",
+          module: "esnext",
+          moduleResolution: "bundler",
+          jsx: "react-jsx",
+          skipLibCheck: true,
+          types: ["bun"]
+        },
+        include: ["examples"],
+        // What draws on React Native, which `tools/react-native/check.ts` checks, and what runs in Vitest's browser.
+        exclude: ["examples/react-native/*.tsx", "examples/**/*.test_browser.ts"]
+      })
+    )
+    const checked = yield* Effect.forEach(
+      typescripts,
+      (version) =>
+        exec(ChildProcess.make(
+          "node",
+          [join(dir, `node_modules/typescript-${version}/bin/tsc`), "-p", "tsconfig.examples.json"],
+          { cwd: dir }
+        )),
+      { concurrency: "unbounded" }
+    )
+    for (const [index, { exitCode, stdout }] of checked.entries()) {
+      yield* Console.log(`typescript ${typescripts[index]}, the examples: ${exitCode === 0 ? "ok" : "failed"}`)
+      if (exitCode !== 0) {
+        yield* Console.log(stdout)
+        failed.push(`typescript ${typescripts[index]}, the examples`)
+      }
+    }
+    yield* Effect.catchTag(
+      runTests(dir, readme, quickStart),
+      "Failed",
+      ({ message }) => Effect.map(Console.log(message), () => void failed.push("the README's tests"))
+    )
     if (failed.length > 0) {
-      return yield* new Failed({ message: `The bridges' declarations do not typecheck with ${failed.join("; ")}` })
+      return yield* new Failed({ message: `Failed, as printed above: ${failed.join("; ")}` })
     }
   }, Effect.scoped)
 )

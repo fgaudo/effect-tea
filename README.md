@@ -317,7 +317,8 @@ entities on a server, whose state a database keeps. It is experimental, and not 
 - `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the commits that only format, as
   GitHub does.
 - `bun run build` compiles the package into `dist/`.
-- `bun run smoke` checks the packed package as Node and TypeScript consumers get it.
+- `bun run smoke` checks the packed package as Node and TypeScript consumers get it. It typechecks the examples with
+  `strict` alone too, and runs the tests of this page under Vitest and Node, on its program and on a broken one.
 - `bun run test:react-native` checks the bridge to React on React Native. It installs the packed package beside React
   Native in a project of its own, typechecks [`examples/react-native`](examples/react-native) and runs the tests of its
   views with jest, bundles its application with Metro for iOS and Android, and compiles the bundles with Hermes.

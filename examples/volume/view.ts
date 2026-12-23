@@ -1,11 +1,11 @@
 import type { Dispatch } from "@fgaudo/effect-tea"
 import type { View } from "@fgaudo/effect-tea/snabbdom"
-import { h, type VNode } from "snabbdom"
+import { h, type On, type VNode } from "snabbdom"
 import type { Hears, Message, Model, Track } from "./volume.ts"
 
 // The track captures the pointer that presses it, so it hears that pointer wherever it goes, until it is let go of.
 // Each message is filled with what the event and the element report.
-const heard = (hears: Hears, dispatch: Dispatch<Message>) => {
+const heard = (hears: Hears, dispatch: Dispatch<Message>): On => {
   switch (hears._tag) {
     case "Nothing":
       return {}

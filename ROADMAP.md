@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None is open: what is left of the hunt of 23 December 2026 is steps 170 and 171.
+None is open: what is left of the hunt of 23 December 2026 is step 171.
 
 ## Leads
 
@@ -42,28 +42,9 @@ and one not taken then goes to `docs/rejected.md`.
 
 ## Next, in order
 
-Steps 170 and 171 answer the second hunt of 23 December 2026, by the classes of what it found, and come before 0.13.0.
+Step 171 answers the second hunt of 23 December 2026, with those done before it, and comes before 0.13.0.
 The reports are the bodies of `0acb634`, `bba1962`, `ee31751`, `ba1a1ff`, `73b9ad2` and `3e9fe59`, on the local branches
-`claude/hunt2-*`; the failing tests are on `main`, marked. The steps are corrected for a review by Fable 5.2.
-
-### 170. The examples are built as a user builds them
-
-Opus 5.6, `medium`. Depends on nothing. `tools/smoke/smoke.ts`, `tools/react-native/check.ts`,
-`examples/volume/view.ts`.
-
-`bun run smoke` also typechecks the examples of the installed package with `strict` and `allowImportingTsExtensions`
-alone; and runs the README's test, and one of a view with `messagesSentBy`, under Vitest and Node, on the README's
-program and on one broken on purpose, where it asks that the runner marks the test as failed: a right program passes
-with or without `await`. The versions are those of the lockfile, and a daily job, as `renderers-latest.yml` is, takes
-the newest fast-check, Vitest, happy-dom and TypeScript, so that no major turns a commit red. `heard` of `volume` says
-its type, `On`. The check of React Native drops `exactOptionalPropertyTypes`. The doc comment of `messagesSentBy` says
-what to load before snabbdom outside Bun. The two tools share the making of the project.
-
-Left with no check: the blocks of code written in the guide's pages, 34 fragments with no imports, each of which would
-need a program around it, and the `@example` of the doc comments.
-
-Done when: `bun run smoke` fails on `volume` as it was, and on the README as it was before step 169, whose `fc.assert`
-is not awaited, and passes; the marked test of `volume` goes, since the tool holds it.
+`claude/hunt2-*`; the failing test left is on `main`, marked. The step is corrected for a review by Fable 5.2.
 
 ### 171. What the pages say of a state
 
