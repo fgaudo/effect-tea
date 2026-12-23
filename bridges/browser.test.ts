@@ -17,11 +17,12 @@ import {
 } from "@fgaudo/effect-tea"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as fc from "fast-check"
 import { createElement, type PointerEvent as ReactPointerEvent, type ReactNode, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
-import { attributesModule, h, init, type VNode } from "snabbdom"
-import { afterEach, describe, expect, test } from "vitest"
+import { h, type VNode } from "snabbdom"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { cdp, server, userEvent } from "vitest/browser"
 import { counter } from "../examples/counter/counter.ts"
 import { form } from "../examples/form/form.ts"
@@ -1213,11 +1214,10 @@ const listings: ReadonlyArray<Readonly<{ listed: string; from: ReadonlyArray<str
 const listingTests = <Node>(
   name: string,
   drawInto: DrawInto<Node>,
-  view: View<Node, LinesModel, Listing>,
-  played: typeof test | typeof test.fails
+  view: View<Node, LinesModel, Listing>
 ) => {
   for (const { from, listed, to } of listings) {
-    played(`${name}: a field typed into keeps its focus as its rows are listed ${listed}`, async () => {
+    test(`${name}: a field typed into keeps its focus as its rows are listed ${listed}`, async () => {
       const { app } = mount(drawInto, view, start(linesOf(from, to === undefined)))
       settle()
       await task()
@@ -1239,20 +1239,168 @@ const listingTests = <Node>(
   }
 }
 
-listingTests("React", drawWithReact, linesWithReact, test)
+listingTests("React", drawWithReact, linesWithReact)
 
-listingTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom, test.fails)
+listingTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom)
 
-// snabbdom alone, with no program of the library: it moves the element of a row that keeps its place among the rows
-// that stay, and a browser takes the focus from an element that is moved.
-test.fails("snabbdom by itself: a field keeps its focus as the row above it goes and another comes at the end", () => {
-  document.body.innerHTML = "<div id=\"app\"></div>"
-  const patch = init([attributesModule])
-  const list = (ids: ReadonlyArray<string>) =>
-    h("ul", ids.map((id) => h("li", { key: id }, [h("input", { attrs: { id } })])))
-  const drawn = patch(element("#app"), list(["a", "b"]))
-  const field = element<HTMLInputElement>("#b")
+// Rows in rows, each with a text field, listed anew by an answer: up to eight rows, each with up to four of its own.
+type Nested = Readonly<{ id: string; text: string; rows: ReadonlyArray<Nested> }>
+type NestedMessage =
+  | Readonly<{ _tag: "Listed"; rows: ReadonlyArray<Nested> }>
+  | Readonly<{ _tag: "Typed"; id: string; value: string }>
+const typedInto = (rows: ReadonlyArray<Nested>, id: string, value: string): ReadonlyArray<Nested> =>
+  rows.map((row) => ({ id: row.id, text: row.id === id ? value : row.text, rows: typedInto(row.rows, id, value) }))
+const nestedOf = (rows: ReadonlyArray<Nested>) =>
+  programOf<{ state: ReadonlyArray<Nested>; message: NestedMessage }>().make({
+    init: { state: rows },
+    update: (message) => (held) => ({
+      state: message._tag === "Listed" ? message.rows : typedInto(held, message.id, message.value)
+    }),
+    makeModel: (held) => held
+  })
+type NestedView<Node> = View<Node, ReadonlyArray<Nested>, NestedMessage>
+
+const nestedWithSnabbdom: NestedView<VNode> = (model, dispatch) =>
+  h(
+    "ul",
+    model.map(({ id, rows, text }) =>
+      h("li", { key: id }, [
+        h("input", {
+          attrs: { id },
+          props: { value: text },
+          on: { input: (event) => dispatch({ _tag: "Typed", id, value: (event.target as HTMLInputElement).value }) }
+        }),
+        nestedWithSnabbdom(rows, dispatch)
+      ])
+    )
+  )
+const nestedWithReact: NestedView<ReactNode> = (model, dispatch) =>
+  createElement(
+    "ul",
+    null,
+    model.map(({ id, rows, text }) =>
+      createElement(
+        "li",
+        { key: id },
+        createElement("input", {
+          id,
+          value: text,
+          onChange: (event: { target: { value: string } }) => dispatch({ _tag: "Typed", id, value: event.target.value })
+        }),
+        nestedWithReact(rows, dispatch)
+      )
+    )
+  )
+
+// Two lists that keep the row of one field at least, each kept row at any place among its siblings, and that field.
+const idsOf = (rows: ReadonlyArray<Nested>): ReadonlyArray<string> =>
+  rows.flatMap(({ id, rows }) => [id, ...idsOf(rows)])
+const nestedRows = fc.shuffledSubarray(["A", "B", "C", "D", "E", "F", "G", "H", "I"], { minLength: 1, maxLength: 8 })
+  .chain((ids) =>
+    fc.tuple(
+      ...ids.map((id) =>
+        fc.shuffledSubarray(["p", "q", "r", "s"]).map((under): Nested => ({
+          id,
+          text: "abc",
+          rows: under.map((each) => ({ id: `${id}${each}`, text: "abc", rows: [] }))
+        }))
+      )
+    )
+  )
+const relistings = fc.tuple(nestedRows, nestedRows, fc.nat()).map(([from, to, picked]) => {
+  const kept = idsOf(from).filter((id) => idsOf(to).includes(id))
+  return { from, to, id: kept[picked % kept.length] }
+})
+
+// `silent` is of a bridge that has the browser send no event for the move: React sends itself the `blur` and the
+// `focus` of a field that it moves.
+const nestedTests = <Node>(name: string, drawInto: DrawInto<Node>, view: NestedView<Node>, silent: boolean) =>
+  test(
+    `${name}: a field keeps its focus and its selection wherever its row, or the row around it, moves, and gets the key typed next`,
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(relistings, async ({ from, id, to }) => {
+          fc.pre(id !== undefined)
+          const { app } = mount(drawInto, view, start(nestedOf(from)))
+          settle()
+          await task()
+          const field = element<HTMLInputElement>(`#${id}`)
+          field.focus()
+          field.setSelectionRange(1, 2)
+          const heard: Array<string> = []
+          for (const type of ["blur", "focus", "change"]) {
+            element("#app").addEventListener(type, () => heard.push(type), true)
+          }
+          app.dispatch({ _tag: "Listed", rows: to })
+          await userEvent.keyboard("x")
+          await task()
+          const listed = [...document.querySelectorAll("input")].map((input) => input.id)
+          const focused = document.activeElement === field
+          const { selectionEnd, selectionStart, value } = field
+          await stop()
+          expect({ listed, focused, value, caret: [selectionStart, selectionEnd], heard: silent ? heard : [] })
+            .toEqual({ listed: idsOf(to), focused: true, value: "axc", caret: [2, 2], heard: [] })
+        }),
+        { numRuns: 60 }
+      )
+    },
+    60_000
+  )
+
+nestedTests("React", drawWithReact, nestedWithReact, false)
+
+nestedTests("snabbdom", drawWithSnabbdom, nestedWithSnabbdom, true)
+
+// The row that fades would lie among those that the bridge moves around the focus. Moved by `insertBefore`, as WebKit
+// moves it, an element loses its transition, and the style module waits for its end to remove it.
+test("with snabbdom, a row that fades goes away, though the rows around it change places meanwhile, around the focus", async () => {
+  const fading = (model: LinesModel) =>
+    h(
+      "ul",
+      model.map(({ id }) =>
+        h("li", {
+          key: id,
+          style: { opacity: "1", transition: "opacity 0.5s", remove: { opacity: "0" } }
+        }, [h("input", { attrs: { id }, props: { value: "" } })])
+      )
+    )
+  const { app } = mount(drawWithSnabbdom, fading, start(linesOf(["a", "x", "b"], false)))
+  settle()
+  await task()
+  await frame()
+  const field = element<HTMLInputElement>("#a")
   field.focus()
-  patch(drawn, list(["b", "c"]))
-  expect([element("#b") === field, document.activeElement === field]).toEqual([true, true])
+  const gone = element("#x")
+  app.dispatch({ _tag: "Listed", ids: ["a", "b"] })
+  await task()
+  app.dispatch({ _tag: "Listed", ids: ["b", "a"] })
+  await task()
+  expect([gone.isConnected, document.activeElement === field]).toEqual([true, true])
+  await vi.waitFor(() => expect(gone.isConnected).toBe(false), { timeout: 5000 })
+  expect([...document.querySelectorAll("input")].map(({ id }) => id)).toEqual(["b", "a"])
+})
+
+// The rows that the bridge moves around the focus, it moves with `moveBefore`, which keeps the scroll of what they
+// hold. WebKit has none: there, a row that moves loses it, as any element that a page moves.
+test("with snabbdom, a row that moves around the focus keeps its scroll where the browser has moveBefore", async () => {
+  const scrolled = (model: LinesModel) =>
+    h(
+      "ul",
+      model.map(({ id }) =>
+        h("li", { key: id }, [
+          h("input", { attrs: { id }, props: { value: "" } }),
+          h("div", { style: { height: "20px", overflow: "auto" } }, [h("p", { style: { height: "200px" } }, id)])
+        ])
+      )
+    )
+  const { app } = mount(drawWithSnabbdom, scrolled, start(linesOf(["a", "b"], false)))
+  settle()
+  await task()
+  element<HTMLInputElement>("#a").focus()
+  const box = element("#b").nextElementSibling as HTMLElement
+  box.scrollTop = 50
+  app.dispatch({ _tag: "Listed", ids: ["b", "a"] })
+  await task()
+  expect([...document.querySelectorAll("input")].map(({ id }) => id)).toEqual(["b", "a"])
+  expect(box.scrollTop).toBe("moveBefore" in Element.prototype ? 50 : 0)
 })

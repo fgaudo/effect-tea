@@ -3710,6 +3710,45 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the snabbdom bridge moves the element that holds the focus",
+    file: "bridges/snabbdom.ts",
+    from: "if (focused === null || !node.contains(focused)) return",
+    to: "if (true) return",
+    killedBy: [
+      ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: b"],
+      ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: c"]
+    ]
+  },
+  {
+    name: "the snabbdom bridge leaves the siblings of the focus on their side of it, where its new place is before it",
+    file: "bridges/snabbdom.ts",
+    from: "const place = later ? node : node.nextSibling",
+    to: "const place = later ? node : before",
+    killedBy: [
+      ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: b"],
+      ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: c"]
+    ]
+  },
+  {
+    name: "the snabbdom bridge moves the siblings of the focus in the opposite order",
+    file: "bridges/snabbdom.ts",
+    from: "move(parent, each, place)\n",
+    to: "move(parent, each, later ? node : node.nextSibling)\n",
+    killedBy: [
+      ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: c"],
+      ["bridges/snabbdom.test.ts", "does not move it, and moves the others around it: d"]
+    ]
+  },
+  {
+    name: "the snabbdom bridge moves a row that fades, as it moves the siblings of the focus",
+    file: "bridges/snabbdom.ts",
+    from: "if (!removed.has(each)) move(",
+    to: "move(",
+    killedBy: [
+      ["bridges/snabbdom.test.ts", "does not move a row that the style module keeps on screen while it fades"]
+    ]
+  },
+  {
     name: "the React bridge reads the model without subscribing",
     file: "bridges/react.ts",
     from: "view(useSyncExternalStore(app.subscribe, app.model, app.model), app.dispatch)",

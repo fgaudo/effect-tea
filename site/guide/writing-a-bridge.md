@@ -118,7 +118,9 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   given its value back while a handler of its own of `input` or of `change` may still report it: a checkbox reports with
   `change`, after its row has heard the click.
 - **The renderer keeps an element drawn in the same place from one draw to the next**, as snabbdom and React do.
-  Otherwise the element is made anew, and loses its focus, its caret and its selection.
+  Otherwise the element is made anew, and loses its focus, its caret and its selection. An element keeps its focus where
+  it moves among its siblings too, as a field in a row of a list that is sorted. A browser takes the focus from an
+  element that is moved, so the bridge to snabbdom moves the siblings around it (`moving`).
 
 ### The package's bridges
 
@@ -172,6 +174,8 @@ The package's bridges promise nothing of what follows:
   state rejects may show until then.
 - **An element that is not controlled**, as a text field drawn with no value. It shows what it holds, not the model,
   so a key that the state rejects stays on the screen.
+- **What an element holds beside its focus, where it moves among its siblings**, as its scroll, an animation, or a drag
+  that it has captured. A browser may reset it: WebKit does with both bridges.
 - **A form's reset**, by a reset button or `form.reset()`. A program may empty a field by leaving `''` in its state.
 - **With React, a value typed into what a server drew, before React hydrates it.** React gives the element the value
   of the first model, and sends no `onChange`.
@@ -206,8 +210,9 @@ the change in the manifest, or start the program outside the component that Reac
 Both bridges are tested in a DOM, with [happy-dom](https://github.com/capricorn86/happy-dom), and in Chromium, Firefox
 and WebKit, by the tests that they share, written once in
 [`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of
-[what a bridge does](#what-a-bridge-does), but for a draw in the middle of an event, and one after the `input` of an
-element with no handler, which [`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
+[what a bridge does](#what-a-bridge-does), but for a draw in the middle of an event, one after the `input` of an
+element with no handler, and the focus of an element that moves, which
+[`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
 
 A bridge of your own can start from them. To run them on it:
 

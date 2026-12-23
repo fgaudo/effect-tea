@@ -4,6 +4,7 @@
 // back to, what it draws of a node, and the buttons and the fields of the examples whose props snabbdom's props module
 // never removes; then the premises of the bridge on snabbdom (`docs/premises.md`).
 import {
+  type App,
   type Dispatch,
   forwardTo,
   type MessageOf,
@@ -22,7 +23,8 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Stream from "effect/Stream"
-import { h, init, propsModule, thunk, type VNode } from "snabbdom"
+import * as fc from "fast-check"
+import { type DOMAPI, h, htmlDomApi, init, propsModule, thunk, type VNode } from "snabbdom"
 import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
 import { view as counterView } from "../examples/counter/view-snabbdom.ts"
 import { form } from "../examples/form/form.ts"
@@ -1231,6 +1233,63 @@ describe("what the bridge to snabbdom draws of a node", () => {
   })
 })
 
+// A browser takes the focus from an element that is moved, which happy-dom may not: `browser.test.ts` checks the focus,
+// and these, in happy-dom too, which elements a draw moves.
+describe("a draw that lists the siblings of the element that holds the focus anew", () => {
+  type Rows = ReadonlyArray<string>
+  const rows = program<{ state: Rows; message: Rows }>().make({
+    init: { state: ["a", "b", "c", "d"] },
+    update: (listed) => () => ({ state: listed }),
+    makeModel: (listed) => listed
+  })
+  const rowsView: View<Rows, Rows> = (model) =>
+    h(
+      "ul",
+      model.map((id) =>
+        h("li", { key: id, attrs: { id }, style: { transition: "opacity 1s", remove: { opacity: "0" } } }, [h("input")])
+      )
+    )
+  const listed = () => [...document.querySelectorAll("li")].map(({ id }) => id)
+  // Draws `to` with the focus in the row `focused`, and gives the rows that the draw moved.
+  const drawnWith = async (app: App<Rows, Rows>, focused: string, to: Rows) => {
+    const field = element<HTMLInputElement>(`#${focused} input`)
+    field.focus()
+    const records: Array<MutationRecord> = []
+    const observer = new MutationObserver((given) => void records.push(...given))
+    observer.observe(element("ul"), { childList: true })
+    app.dispatch(to)
+    await drawn()
+    const moved = movedOf([...records, ...observer.takeRecords()]).map((node) => (node as Element).id)
+    observer.disconnect()
+    expect(document.activeElement).toBe(field)
+    return moved
+  }
+  // Every choice of the rows, in every order.
+  const ordersOf = (ids: Rows): ReadonlyArray<Rows> => [
+    [],
+    ...ids.flatMap((id) => ordersOf(ids.filter((each) => each !== id)).map((rest) => [id, ...rest]))
+  ]
+
+  test.each(["a", "b", "c", "d"])("does not move it, and moves the others around it: %s", async (focused) => {
+    for (const to of ordersOf(["a", "b", "c", "d", "e"]).filter((ids) => ids.includes(focused))) {
+      const { app } = mount(drawInto, rowsView, start(rows))
+      settle()
+      expect(await drawnWith(app, focused, to)).not.toContain(focused)
+      expect(listed().filter((id) => to.includes(id))).toEqual([...to])
+      await stop()
+    }
+  })
+
+  test("does not move a row that the style module keeps on screen while it fades", async () => {
+    const { app } = mount(drawInto, rowsView, start(rows))
+    settle()
+    await drawnWith(app, "a", ["a", "c", "d"])
+    expect(listed()).toEqual(["a", "b", "c", "d"])
+    expect(await drawnWith(app, "a", ["c", "d", "a"])).toEqual(["c", "d"])
+    expect(listed()).toEqual(["c", "d", "a", "b"])
+  })
+})
+
 // It holds the example's view, not the bridge: it fails once the "−" loses its key, and no mutation of the library
 // names it.
 describe("the buttons of the timer", () => {
@@ -1327,6 +1386,12 @@ describe("a thunk whose own element has a listener", () => {
   })
 })
 
+// The nodes that were in the element observed, and that a patch took out and put in again.
+const movedOf = (records: ReadonlyArray<MutationRecord>): ReadonlyArray<Node> => {
+  const removed = new Set(records.flatMap(({ removedNodes }) => [...removedNodes]))
+  return [...new Set(records.flatMap(({ addedNodes }) => [...addedNodes]))].filter((node) => removed.has(node))
+}
+
 // The premises of the bridge on snabbdom (`docs/premises.md`), each checked on snabbdom alone: its README describes the
 // reuse of keyed elements only, and says that `update` runs as an element is updated, nothing of the vnodes it skips.
 describe("snabbdom, as the bridge rests on it", () => {
@@ -1348,5 +1413,49 @@ describe("snabbdom, as the bridge rests on it", () => {
     const drawn = element<HTMLInputElement>("input")
     patch(first, h("main", [h("input")]))
     expect(updated).toContain(drawn)
+  })
+
+  test("snabbdom moves an element only by insertBefore of the DOM it is given, and only among its siblings", () => {
+    const lists = fc.array(fc.option(fc.record({ id: fc.nat(8), keyed: fc.boolean(), nested: fc.nat(2) })), {
+      maxLength: 8
+    })
+    const list = (rows: ReadonlyArray<{ id: number; keyed: boolean; nested: number } | null>) =>
+      h(
+        "ul",
+        rows.map((row, index) =>
+          row === null || rows.findIndex((each) => each?.id === row.id) < index
+            ? null
+            : h(
+              "li",
+              row.keyed ? { key: row.id } : {},
+              Array.from({ length: row.nested }, (_, at) => h("p", String(at)))
+            )
+        )
+      )
+    let moves = 0
+    fc.assert(fc.property(fc.array(lists, { minLength: 2, maxLength: 4 }), (listings) => {
+      document.body.innerHTML = "<div id=\"app\"></div>"
+      const asked = new Set<Node>()
+      const insertBefore: DOMAPI["insertBefore"] = (parent, node, before) => {
+        if (node.parentNode !== null) {
+          expect(node.parentNode === parent).toBe(true)
+          asked.add(node)
+        }
+        htmlDomApi.insertBefore(parent, node, before)
+      }
+      const patch = init([], { ...htmlDomApi, insertBefore })
+      const observer = new MutationObserver(() => {})
+      let drawn: VNode | Element = element("#app")
+      for (const rows of listings) {
+        drawn = patch(drawn, list(rows))
+        const moved = movedOf(observer.takeRecords())
+        expect(moved.filter((node) => !asked.has(node)).length).toBe(0)
+        moves += moved.length
+        asked.clear()
+        observer.observe(document.body, { childList: true, subtree: true })
+      }
+      observer.disconnect()
+    }))
+    expect(moves).toBeGreaterThan(0)
   })
 })

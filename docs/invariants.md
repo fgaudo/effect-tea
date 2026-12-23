@@ -136,6 +136,17 @@ for itself, and how a check is built, in the engine and in the testing tools.
     - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
       renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps no select so, between
       its `input` and its `change` ("Writing a bridge", "What is left out").
+  - The bridge to snabbdom never moves an element that holds the focus, since a browser takes the focus from an element
+    moved with `insertBefore`, and the user's next keys go nowhere. It gives snabbdom a DOM of its own (`moving`), whose
+    `insertBefore`, asked to move such an element among its siblings, moves those between it and its new place to its
+    other side, in their order: the page ends in the order that snabbdom asked for. A row that a patch has removed, and
+    that the style module keeps on screen while it fades, is not among them (`removed`): moved with `insertBefore`, it
+    would never go. Every element that is moved, around the focus or not, is moved with `moveBefore` where the browser
+    has it, which keeps what it holds, as its scroll, and with `insertBefore` in WebKit, which has none. That choice has
+    no mutation, since happy-dom lacks `moveBefore` too: `bridges/browser.test.ts` holds it, with the scroll of a row.
+    React gives the focus and the selection back itself, after it has moved an element. In WebKit a sibling so moved
+    loses the rest of what the browser keeps for it, as a drag that it has captured, or the fade of a child, which then
+    never goes: so does any element that snabbdom moves there, and the guide leaves it out.
   - No check holds an event that the program's own code dispatches before a draw (`element.click()`, `focus()`), whose
     handler runs on the view of before the notice: `bridges/browser.test.ts` shows it in real browsers.
 - **A dispatch is a function, and needs no services**: it applies its message on its caller's stack, and records what

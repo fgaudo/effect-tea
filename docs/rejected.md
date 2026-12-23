@@ -961,8 +961,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **Bridges that support what a renderer does beyond drawing.** Decided by the owner on 16 November 2026, after a
   review found four gaps (a reset the user begins, a root in a shadow tree, Suspense in React, a field that strips line
   breaks): each fix brought more premises on the DOM and the renderer, outside the library's concern, and a bridge is
-  an example to start from. Since 20 November 2026 the bridge to React is hosted by React
-  ([`hosted-react.md`](records/hosted-react.md)), the bridges are entries of the package
+  an example to start from. Reopened once, by a test of 23 December 2026 that failed what `drawInto` says of the focus:
+  a field lost it, and the user's next keys, as its row moved. Since 20 November 2026 the bridge to React is hosted by
+  React ([`hosted-react.md`](records/hosted-react.md)), the bridges are entries of the package
   ([`adoption.md`](records/adoption.md)), and both draw native controlled elements; what they leave out is a form's
   reset, a value written past React's setter, and a value the element changes by itself. _Reopen if_ a user of an entry
   needs a feature of its renderer that it leaves out.
@@ -1051,6 +1052,18 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   the draw comes, so a click that a script dispatches, as in a user's test, would run what a user's click does not,
   and React would send a message that snabbdom does not. _Reopen if_ a test shows a handler that must not hear the
   rest of an event that its own view heard.
+- **Four other ways to keep the focus of an element that snabbdom moves**, in the place of moving its siblings
+  around it (`moving`). The first three were tried in the three browsers on 23 December 2026, on the local branch
+  `trials-2026-12-23`.
+  The element itself moved with `moveBefore`: in Playwright's Firefox the keys typed next were lost, 13 of 24, and in
+  Chromium a range stopped following the mouse that drags it. The focus given back after the patch, as React does: a
+  `blur` and a `focus` that nobody made reach the program, and an IME doubled a character. The siblings moved with
+  `insertBefore` in every browser: they lose their scroll where `moveBefore` would keep it. And, reasoned, the sentence
+  of `drawInto` made narrower: the user's keys would be lost in silence (value 1). What the choice costs was tried in
+  the three browsers the same day: in WebKit a drag in another row ends where that row is moved around the focus, and
+  not the focused one; and a row whose own `pointerdown` changes the order of the rows is moved during the press, so in
+  Chromium and Firefox the control pressed gets no focus. No page shows a list that does either. _Reopen if_ every browser of the tests
+  has a `moveBefore` that keeps the keys and the drag, or snabbdom moves no element that holds the focus.
 - **A draw of the bridge to snabbdom after each `change`**, for an element that the state locks, in the place of one
   after the `input` of an element with no handler that reports. Tried in the three browsers in step 165, 23 December
   2026. A text field sends its `change` as the user leaves it, after the browser has changed the range or the list box

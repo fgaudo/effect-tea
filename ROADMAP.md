@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None is open: what the hunt of 23 December 2026 found is steps 167 to 171.
+None is open: what is left of the hunt of 23 December 2026 is steps 168 to 171.
 
 ## Leads
 
@@ -42,57 +42,16 @@ and one not taken then goes to `docs/rejected.md`.
 
 ## Next, in order
 
-Steps 167 to 171 answer the second hunt of 23 December 2026, by the classes of what it found, and come before 0.13.0,
-which would otherwise ship the bugs of 167 and 168. The reports are the bodies of `0acb634`, `bba1962`, `ee31751`,
+Steps 168 to 171 answer the second hunt of 23 December 2026, by the classes of what it found, and come before 0.13.0,
+which would otherwise ship the bug of 168. The reports are the bodies of `0acb634`, `bba1962`, `ee31751`,
 `ba1a1ff`, `73b9ad2` and `3e9fe59`, on the local branches `claude/hunt2-*`; the failing tests are on `main`, marked. The
 steps are corrected for a review by Fable 5.2.
-
-### 167. A draw moves nothing out of the user's hands
-
-Opus 5.6, `high`. Depends on nothing. `bridges/snabbdom.ts`. Tried: `bridges/snabbdom.ts` of the local branch
-`trials-2026-12-23`, whose commit says how its programs run.
-
-snabbdom is given a DOM of the bridge's own (`init(modules, domApi)`), whose `insertBefore`, asked to move an element
-that holds the focus, leaves it where it is and moves those between it and its place around it. What it moves, it moves
-with `moveBefore` where the browser has it, which keeps the scroll, and with `insertBefore` elsewhere (WebKit). An
-element that a patch has removed, and that the style module keeps on screen while it fades, is not moved: its fade would
-never end.
-
-Seen, in Chromium 159, Firefox 159 and WebKit 27.2: none of the 270 lists, nor of 169 random nested ones, loses the
-focus; the keys typed at once after a move all arrive; no event is heard; a composition (Chromium) and the drag of a
-range go on; the whole of `bun run test:browsers` passes, and the hunt's marked tests, three times each.
-
-Weighed, for `docs/rejected.md`: the focused element moved with `moveBefore`, the first choice (`snabbdom-p4.ts` there):
-in Playwright's Firefox the keys typed next are lost, 13 of 24, and in Chromium a range stops following the mouse; the
-focus given back after the patch, as React does (`p3`): a `blur` and a `focus` that nobody made, and a character doubled
-under an IME; the others moved with `insertBefore` everywhere (`p1`): they lose their scroll; the sentence of `drawInto`
-made narrower: keys are lost in silence, against value 1.
-
-It costs one premise, that snabbdom moves an element only through `insertBefore` of its DOM, and in WebKit the rows
-moved around the focus lose their scroll, as any moved row does there today. It reopens "Bridges that support what a
-renderer does beyond drawing" on a new fact, a test that fails what `drawInto` says of the focus. The report drafted for
-snabbdom ("For the owner") asks it to move no row that keeps its order: the step stays for the rows that change it.
-
-Done when: the marked tests pass; a test of the bridges in the three browsers lists random nested lists of up to eight
-rows, and checks the order, the focus, the selection and the key typed at once after, and, with snabbdom alone, that no
-`blur`, `focus` or `change` is heard (React sends some itself); a row that fades goes away; the premise has its test;
-the order in which the others move has a mutation, killed on happy-dom, and `docs/invariants.md` says that the choice of
-`moveBefore` has none, since happy-dom lacks it, and that the browser tests hold it; "Writing a bridge" says in its last
-rule that an element keeps its focus where it moves among its siblings too.
-
-Then an agent that wrote none of it, on Opus 5.6 at `high`, tries to break it, as "How the steps run" asks of the
-engine: this file has had most of the bugs of the last days, and the fixes tried for this very fault were each seen
-right on the case at hand and wrong beside it. It reads the diff, and compares the bridge with the one before the step
-over random sequences of lists: rows with and without keys, `null` children, keys given twice, thunks, rows that fade,
-controlled fields, a draw in the middle of an event. The order on the page is held to what snabbdom gives alone, and not
-to the list asked for, since snabbdom 3.6.4 places some rows wrong beside a `null`
-([snabbdom/snabbdom#1150](https://github.com/snabbdom/snabbdom/issues/1150)). The step ends once it finds nothing, or
-stops the chain after two rounds.
 
 ### 168. A program that measures time asks how long it waited
 
 Opus 5.6, `medium`. Depends on nothing. `examples/timer`, `examples/list`, steps 2 and 5 of the tutorial,
-"Subscriptions", the doc comment of `Subscription`. Tried, on the same branch, with `examples/clock-changes.test.ts`.
+"Subscriptions", the doc comment of `Subscription`. Tried, on the local branch
+`trials-2026-12-23`, whose commit says how its programs run, with `examples/clock-changes.test.ts`.
 
 `Effect.timed(Effect.sleep("1 second"))` gives how long the wait lasted, by the clock that only goes forward, and
 `Ticked({ seconds })` carries it: `update` adds or takes it, and `makeModel` rounds it (`Math.round`: Firefox wakes a
@@ -186,7 +145,8 @@ owner does it.
   React keeps the select.
 - **A report to snabbdom, drafted and not sent**: `scratch/snabbdom-focus-issue.md`, on the owner's machine, with
   `snabbdom-focus-fix.diff`, run as it is written, before and after its fix. Rows that keep their order are moved as
-  others go, and lose the focus (step 167). Better sent some days after the two before it,
+  others go, and lose the focus. The bridge moves none that holds it (`moving`), and would still for the rows that
+  change their order. Better sent some days after the two before it,
   [snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149) and
   [snabbdom/snabbdom#1150](https://github.com/snabbdom/snabbdom/issues/1150). Reported already: a new child that a
   `null` follows can go to the end of its parent in snabbdom, with keys or without (#1150); `Stream.timeout` of Effect,
@@ -195,6 +155,10 @@ owner does it.
   registers nothing in v4, so `toEqual` fails on equal maps
   ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); and snabbdom does not load
   where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
+- **A fault of happy-dom, not reported.** In 21.0.4, its newest, `activeElement` of a shadow root throws a `TypeError`
+  once a focused `<select>` was removed from it, so the bridge to snabbdom ends the run there, in a test alone:
+  `scratch/step167-attack/repro-happy-select.ts`, on the owner's machine, shows it with no bridge. No issue that names
+  it was found on 23 December 2026. No page shows a root in a shadow tree.
 - **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
   focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
   159 a range that the user drags stops following the mouse, as it does with `insertBefore`

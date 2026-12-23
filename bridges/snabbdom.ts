@@ -2,7 +2,7 @@
 // The bridge is given the handle of a program that was started, an `App`: it draws `app.model()` as it is called, and
 // again once `app.subscribe` tells it of a new state. A view draws native controlled elements: a `value` or a `checked` in
 // `props`, the model's, and a listener that calls `dispatch` itself, with the value the element holds. The bridge keeps
-// three rules beside snabbdom, each with a test that fails without it:
+// four rules beside snabbdom, each with a test that fails without it:
 // - A controlled prop is compared with the element. snabbdom's props module sets `value` only where it differs from the
 //   vnode drawn before, and `checked` likewise, so after each draw every element drawn with either is given the vnode's
 //   where the element itself differs from it: what the user typed and the state rejected is taken back.
@@ -20,6 +20,8 @@
 //   target is not given its prop back until its handler of `input` or of `change` has run. With that module an element runs
 //   the handlers of the vnode drawn last, through a `thunk` that skipped its view too, which snabbdom's own module
 //   leaves with the listener of an older draw.
+// - An element that holds the focus is not moved: a browser takes the focus from what is moved, and the next keys of the
+//   user go nowhere. Where snabbdom moves one among its siblings, the bridge moves the siblings around it (`moving`).
 // Checked with snabbdom 3.6.4, the start of its peer range; the daily job runs its tests with the newest snabbdom 3.
 /**
  * The bridge to snabbdom: draws a program with snabbdom 3.6.4 or a newer 3.x, which you install beside the package.
@@ -34,6 +36,8 @@ import {
   attributesModule,
   classModule,
   datasetModule,
+  type DOMAPI,
+  htmlDomApi,
   init,
   type Module,
   type On,
@@ -190,6 +194,45 @@ const hearing = (): Readonly<{
   }
 }
 
+// The DOM that snabbdom is given, which never moves an element that holds the focus: it moves, to the other side of it,
+// the siblings between the element and its new place, in their order. `module` knows the elements that a patch has
+// removed.
+const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
+  const removed = new WeakSet<Node>()
+  // `moveBefore` keeps what `insertBefore` resets in the element moved, as its scroll. WebKit has none yet.
+  const move = (parent: Node, node: Node, before: Node | null): void => {
+    if ("moveBefore" in parent) (parent as Element).moveBefore(node, before)
+    else htmlDomApi.insertBefore(parent, node, before)
+  }
+  return {
+    module: {
+      destroy: ({ elm }) => {
+        if (elm !== undefined) removed.add(elm)
+      }
+    },
+    domApi: {
+      ...htmlDomApi,
+      insertBefore: (parent, node, before) => {
+        if (node.parentNode !== parent) return htmlDomApi.insertBefore(parent, node, before)
+        // None where the root has no parent.
+        const focused = (parent.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement ?? null
+        if (focused === null || !node.contains(focused)) return move(parent, node, before)
+        const later = before === null
+          || (node.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        const place = later ? node : node.nextSibling
+        const end = later ? before : node
+        for (let each = later ? node.nextSibling : before; each !== null && each !== end;) {
+          const next = each.nextSibling
+          // One that the style module keeps on screen while it fades stays where it is: moved with `insertBefore`, its
+          // transition would never end, and it would never go.
+          if (!removed.has(each)) move(parent, each, place)
+          each = next
+        }
+      }
+    }
+  }
+}
+
 /**
  * Draws the model of the current state of `app` into `root` with `view`, patching the tree it drew before, and returns
  * what stops it: for a program that was started.
@@ -207,6 +250,8 @@ const hearing = (): Readonly<{
  * - After each draw, an element drawn with a `value` or a `checked` in `props` is given it back where the element
  *   differs from it: what the user typed and the program rejected is taken back. The element is not replaced, and
  *   keeps its focus. Where it keeps its value, it keeps its caret and its selection too.
+ * - An element that a view draws again, in another place among its siblings, is moved there, and keeps its focus: so
+ *   does a field in a row with a `key`, as the rows are listed in another order.
  * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an event
  *   that an element of the view has heard. Such a draw changes no handler of that event: each element that still hears
  *   it runs the handlers that it had as the event began. And it gives the target of the event nothing back, where the
@@ -245,6 +290,7 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   // #region draw
   const controlled = new Map<Element, Controlled>()
   const heard = hearing()
+  const moved = moving()
   const patch = init([
     classModule,
     propsModule,
@@ -252,8 +298,9 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
     datasetModule,
     styleModule,
     heard.module,
+    moved.module,
     controlledModule(controlled)
-  ])
+  ], moved.domApi)
   // A child of the bridge's own, which the first patch replaces with the view's top element: so `root` keeps its
   // place, with a parent or without one, and holds what the view draws and nothing else.
   const place = root.ownerDocument.createElement("div")

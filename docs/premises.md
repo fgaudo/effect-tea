@@ -124,6 +124,11 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   snabbdom draws it for a root of another one, which `messagesSentBy` refuses: a test beside it draws such a thunk
   with snabbdom. That the bridge calls them alike is no premise: a property of the same file draws rows by thunks
   over several models with `drawInto`, each row's tree kept or changed, and fires every event after each draw.
+- **snabbdom moves an element only by `insertBefore` of the DOM it is given, and only among its siblings**: so the
+  bridge, which gives it one of its own (`moving`), moves no element that holds the focus. The type of
+  `init` takes a DOM, and nothing says what snabbdom asks of it: that is read in its source (`updateChildren` in
+  `init.js`). Its test, in `bridges/snabbdom.test.ts`, patches random lists, and fails with an element moved that
+  `insertBefore` was not asked for.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
   controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state

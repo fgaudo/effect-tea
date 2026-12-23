@@ -29,8 +29,11 @@ version, and everything else, features included, the patch version.
   only once no handler of the target's own may report it, or in the first draw after the event.
 - `drawInto`, of `./snabbdom`: a controlled element that the state locks, drawn with no handler, as a checkbox, kept
   what the user changed on the screen until the next draw. Now it shows the model again at once.
-- The guide's "Writing a bridge", "What a bridge does", asks both of a bridge of your own too: a draw in the middle of
-  an event changes nothing of it, and one follows the `input` of an element with no handler.
+- `drawInto`, of `./snabbdom`: a field lost its focus, and the user's next keys, as the rows of its list changed. Now it
+  keeps it. In Chromium and Firefox a row that moves keeps its scroll too; in WebKit the rows around the field lose it.
+- The guide's "Writing a bridge", "What a bridge does", asks the three of a bridge of your own too: a draw in the middle
+  of an event changes nothing of it, one follows the `input` of an element with no handler, and an element keeps its
+  focus where it moves among its siblings.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
   a transition of the application waited as the run died.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
