@@ -155,10 +155,13 @@ owner does it.
   registers nothing in v4, so `toEqual` fails on equal maps
   ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); and snabbdom does not load
   where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
-- **A fault of happy-dom, not reported.** In 21.0.4, its newest, `activeElement` of a shadow root throws a `TypeError`
-  once a focused `<select>` was removed from it, so the bridge to snabbdom ends the run there, in a test alone:
-  `scratch/step167-attack/repro-happy-select.ts`, on the owner's machine, shows it with no bridge. No issue that names
-  it was found on 23 December 2026. No page shows a root in a shadow tree.
+- **Two reports to happy-dom, drafted and not sent**: `scratch/happy-dom/issue-1-select-form.md` and
+  `issue-2-shadow-root.md`, on the owner's machine. In 21.0.4, its newest, a focused `<select>` or `<form>` stays the
+  active element once it is removed, and `activeElement` of a shadow root throws where the focus is in another tree. The
+  bridge to snabbdom reads it as it moves a row, so a test of a view drawn in a shadow root, which no page shows, may
+  end the run in `'render'`; no browser does. An agent that was not told what we thought confirmed both, with the cause
+  and a fix of each tried on a copy, and found no issue of either. happy-dom asks that a person opens each issue, with
+  its template ("AI Contributions", in its `CONTRIBUTING.md`).
 - **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
   focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
   159 a range that the user drags stops following the mouse, as it does with `insertBefore`
