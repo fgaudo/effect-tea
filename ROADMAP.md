@@ -143,10 +143,11 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
-- **A report to snabbdom, drafted and not sent**: `scratch/snabbdom-focus-issue.md`, on the owner's machine, with
-  `snabbdom-focus-fix.diff`, run as it is written, before and after its fix. Rows that keep their order are moved as
-  others go, and lose the focus. The bridge moves none that holds it (`moving`), and would still for the rows that
-  change their order. Better sent some days after the two before it,
+- **A report to snabbdom, drafted and not sent**: `scratch/snabbdom-focus-issue.md`, on the owner's machine, run as it
+  is written: a comment for [snabbdom/snabbdom#166](https://github.com/snabbdom/snabbdom/issues/166), open since 2016,
+  which reports the same. Rows that keep their order are moved as others go, and lose the focus, from 0.1.0 to 3.6.4.
+  The bridge moves none that holds it (`moving`), and would still for the rows that change their order. Better sent
+  some days after the two before it,
   [snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149) and
   [snabbdom/snabbdom#1150](https://github.com/snabbdom/snabbdom/issues/1150). Reported already: a new child that a
   `null` follows can go to the end of its parent in snabbdom, with keys or without (#1150); `Stream.timeout` of Effect,
