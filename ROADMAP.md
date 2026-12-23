@@ -141,10 +141,11 @@ the item of "Any time" on saving each state.
 asks again, in the commands of its first step, for what its state waits for; and the whole state of a parent is the
 library's value, not plain data, so what goes to disk is a value of the program's own, given back as flags. "Testing"
 links to it, and says that a value that holds a `HashMap` or a `HashSet`, as that state does, is compared with
-`Equal.equals`; `school` does so. The sentence stays whatever Effect does: the report drafted ("For the owner") is of
-`@effect/vitest`, and Bun has no equality testers to register. A map made with `HashMap.mutate` is not `toEqual` to an
-equal one even before a comparison. "Structuring a program" says that a double click sends one message twice on React
-Native, the one place where it still does.
+`Equal.equals`; `school` does so. The sentence stays whatever Effect does: the report sent
+([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252)) is of `@effect/vitest`, and Bun has no
+equality testers to register. A map made with `HashMap.mutate` is not `toEqual` to an equal one even before a
+comparison. "Structuring a program" says that a double click sends one message twice on React Native, the one place
+where it still does.
 
 Weighed: a comparison that does not hash (a second `Equal`, value 5); a container of the library's own for the children
 (ids compared by value again); `expect.addEqualityTesters`, which Bun has not.
@@ -174,14 +175,15 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
-- **Two reports drafted, and not sent**, in `scratch/` on the owner's machine, each run as it is written, before and
-  after the fix that it proposes. `effect-vitest-testers-issue.md`: `addEqualityTesters` of `@effect/vitest` registers
-  nothing in v4, so `toEqual` fails on equal maps (step 171). `snabbdom-focus-issue.md`: snabbdom moves rows that keep
-  their order as others go, and they lose the focus (step 167); better sent some days after
+- **A report to snabbdom, drafted and not sent**: `scratch/snabbdom-focus-issue.md`, on the owner's machine, run as it
+  is written, before and after the fix that it proposes. snabbdom moves rows that keep their order as others go, and
+  they lose the focus (step 167). Better sent some days after
   [snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149). Reported already: `Stream.timeout` of
   Effect, interrupted as its source closes, dies of a symbol of its own, from 4.0.0 to 4.2.2
-  ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251)); and snabbdom does not load where there
-  is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
+  ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251)); `addEqualityTesters` of `@effect/vitest`
+  registers nothing in v4, so `toEqual` fails on equal maps
+  ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); and snabbdom does not load
+  where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
 - **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
   focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
   159 a range that the user drags stops following the mouse, as it does with `insertBefore`
