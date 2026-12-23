@@ -6,13 +6,21 @@
 // with keys that Playwright sends as a user's. Run by
 // `bun run test:browsers` (`tools/browser/vitest.config.ts`), never by `bun run test`, which leaves it out. The rest of
 // the bridges' tests run there too, those of `snabbdom.test.ts` and `react.test.ts`, unchanged.
-import { type App, type MessageOf, type ModelOf, start, type Started } from "@fgaudo/effect-tea"
+import {
+  type App,
+  type MessageOf,
+  type ModelOf,
+  program as programOf,
+  reject,
+  start,
+  type Started
+} from "@fgaudo/effect-tea"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { createElement, type PointerEvent as ReactPointerEvent, type ReactNode, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
-import { h, type VNode } from "snabbdom"
+import { attributesModule, h, init, type VNode } from "snabbdom"
 import { afterEach, describe, expect, test } from "vitest"
 import { cdp, server, userEvent } from "vitest/browser"
 import { counter } from "../examples/counter/counter.ts"
@@ -1139,3 +1147,112 @@ test.each([false, true])(
     expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
   }
 )
+
+// Rows listed by id, each with a text field ("What an element gives", "In each row"), that the program lists anew while
+// the user types into one: by a message that no control sends, as an answer or a subscription does, or by the count
+// typed itself. The row typed into stays, and so does its element: `drawInto` says that it "keeps its focus", and its
+// caret and its selection too.
+type Lines = ReadonlyArray<Readonly<{ id: string; count: string }>>
+type Listing =
+  | Readonly<{ _tag: "Listed"; ids: ReadonlyArray<string> }>
+  | Readonly<{
+    _tag: "CountTyped"
+    id: string
+    value: string
+  }>
+const linesOf = (ids: ReadonlyArray<string>, sorts: boolean) =>
+  programOf<{ state: Lines; message: Listing }>().make({
+    init: { state: ids.map((id) => ({ id, count: "" })) },
+    update: (message) => (held) => {
+      if (message._tag === "Listed") {
+        return { state: message.ids.map((id) => held.find((line) => line.id === id) ?? { id, count: "" }) }
+      }
+      if (!held.some(({ id }) => id === message.id)) return reject
+      const counted = held.map((line) => (line.id === message.id ? { ...line, count: message.value } : line))
+      return { state: sorts ? [...counted].sort((one, other) => Number(one.count) - Number(other.count)) : counted }
+    },
+    makeModel: (held) => held.map((line) => ({ ...line, typed: { _tag: "CountTyped", id: line.id } as const }))
+  })
+type LinesModel = ModelOf<ReturnType<typeof linesOf>>
+
+const linesWithSnabbdom = (model: LinesModel, dispatch: (message: Listing) => void) =>
+  h(
+    "ul",
+    model.map(({ count, id, typed }) =>
+      h("li", { key: id }, [
+        h("input", {
+          attrs: { id },
+          props: { value: count },
+          on: { input: (event) => dispatch({ ...typed, value: (event.target as HTMLInputElement).value }) }
+        })
+      ])
+    )
+  )
+const linesWithReact = (model: LinesModel, dispatch: (message: Listing) => void) =>
+  createElement(
+    "ul",
+    null,
+    model.map(({ count, id, typed }) =>
+      createElement(
+        "li",
+        { key: id },
+        createElement("input", {
+          id,
+          value: count,
+          onChange: (event: { target: { value: string } }) => dispatch({ ...typed, value: event.target.value })
+        })
+      )
+    )
+  )
+
+const listings: ReadonlyArray<Readonly<{ listed: string; from: ReadonlyArray<string>; to?: ReadonlyArray<string> }>> = [
+  { listed: "without the row above it, and with a new one at the end", from: ["a", "b"], to: ["b", "c"] },
+  { listed: "without the rows around it", from: ["a", "b", "c"], to: ["b"] },
+  { listed: "in the order of the counts, which the key typed changes", from: ["a", "b", "c"] }
+]
+const listingTests = <Node>(
+  name: string,
+  drawInto: DrawInto<Node>,
+  view: View<Node, LinesModel, Listing>,
+  played: typeof test | typeof test.fails
+) => {
+  for (const { from, listed, to } of listings) {
+    played(`${name}: a field typed into keeps its focus as its rows are listed ${listed}`, async () => {
+      const { app } = mount(drawInto, view, start(linesOf(from, to === undefined)))
+      settle()
+      await task()
+      const field = element<HTMLInputElement>("#b")
+      field.focus()
+      await userEvent.keyboard("1")
+      if (to !== undefined) app.dispatch({ _tag: "Listed", ids: to })
+      await task()
+      const stays = element("#b") === field
+      await userEvent.keyboard("2")
+      await task()
+      expect({
+        stays,
+        focused: document.activeElement === field,
+        count: app.model().find(({ id }) => id === "b")?.count
+      })
+        .toEqual({ stays: true, focused: true, count: "12" })
+    })
+  }
+}
+
+listingTests("React", drawWithReact, linesWithReact, test)
+
+listingTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom, test.fails)
+
+// snabbdom alone, with no program of the library: it moves the element of a row that keeps its place among the rows
+// that stay, and a browser takes the focus from an element that is moved.
+test.fails("snabbdom by itself: a field keeps its focus as the row above it goes and another comes at the end", () => {
+  document.body.innerHTML = "<div id=\"app\"></div>"
+  const patch = init([attributesModule])
+  const list = (ids: ReadonlyArray<string>) =>
+    h("ul", ids.map((id) => h("li", { key: id }, [h("input", { attrs: { id } })])))
+  const drawn = patch(element("#app"), list(["a", "b"]))
+  const field = element<HTMLInputElement>("#b")
+  field.focus()
+  patch(drawn, list(["b", "c"]))
+  expect([element("#b") === field, document.activeElement === field]).toEqual([true, true])
+})

@@ -52,8 +52,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   a user's test meets it.
 - **A register of the deaths that is not copied at each** (`record`, in `core.ts`). Measured the same day, on a machine
   that others loaded (`trial/deaths.ts`): the end of a run whose 8000 commands all die as they are stopped takes about
-  half a second, and 16,000 some two seconds, a fifth of it in `record`. What grows is the number of the defects of one
-  run, which ends at the first. _Reopen if_ a user's run ends slowly.
+  half a second, and 16,000 some two seconds, most of it in `record`: measured again, by a clock around it, 60 to 80%,
+  where this entry said a fifth. What grows is the number of the defects of one run, which ends at the first. _Reopen
+  if_ a user's run ends slowly.
 - **Memory kept on Bun as keys come and go at once**: a lead of the hunt of 22 December 2026, and no fault. The heap
   read right after 60,000 messages holds some 20 MB, and none of it once the jobs that wait are done, on Bun as on Node
   (`trial/heap.ts`, the same day).
@@ -416,6 +417,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   and Effect does not document, and four tests of `start.test.ts` would rest on it. Forked first, the effects of the
   first state start as those of every later state do, and nothing rests on when. _Reopen if_ Effect documents that
   such a take does not yield, and a program is found that needs its first effects started as `run` is forked.
+- **Code written twice in `src/`, made one.** Weighed on 23 December 2026, over what a search of clones and a reading
+  found. The check that an instance is still the one there, in three places of `compose.ts`, and the value of a `Turn`,
+  read in two: a few lines each, in the code that two models and the histories agree on. How a handler is called, by
+  `hear` and by `messagesSentBy`: a property holds the two alike. What a call fails with after a defect, in
+  `Stage.deadOr` and in the `model` of `drive`: five lines. The type `Needed`: a copy made for the declarations of a
+  consumer. The rest is signatures. _Reopen if_ a bug is found in one copy that another has not.
 - **A child alone kept as children by id of one id**, so that `reconcile` in `compose.ts` has one body, as `sync`
   already reads a child alone as the one id `undefined`. Proposed by the weighing of 2 December 2026, of what the
   code could share for a promise or an invariant given up, and rejected the same day, reasoned, and weighed again

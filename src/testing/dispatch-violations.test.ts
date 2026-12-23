@@ -1,9 +1,11 @@
 import { describe, expect, expectTypeOf, test } from "bun:test"
-import { program } from "../compose.ts"
+import { childById, program } from "../compose.ts"
 import { defect, InvariantDefect } from "../defect.ts"
-import type { MessageOf } from "../program.ts"
+import type { MessageOf, StateOf } from "../program.ts"
 import { reject, type Update } from "../update.ts"
+import { applyAll } from "./apply-all.ts"
 import { type DispatchViolation, dispatchViolations } from "./dispatch-violations.ts"
+import { stateOf } from "./state-of.ts"
 
 type State = Readonly<{ count: number; isOpen: boolean }>
 
@@ -258,5 +260,42 @@ describe("dispatchViolations, of what an element gives", () => {
       { _tag: "Rejected", message: { _tag: "CountTyped", id: "eggs", value: "0" } },
       { _tag: "Missing", message: { _tag: "CountTyped", id: "tea", value: "20" } }
     ])
+  })
+})
+
+// A state shared by the tests of a program with children by id, as "Testing" writes them: the model of the state is
+// checked with `dispatchViolations`, and the step of a message by value, against a state made with `stateOf`, as
+// `examples/school/school.test.ts` does. The steps are the same whether the state was checked before or not.
+describe("dispatchViolations, and the state it was given, then compared by value", () => {
+  const counter = program<{ state: Readonly<{ count: number }>; message: "Clicked" }>().make({
+    init: { state: { count: 0 } },
+    update: () => ({ count }) => ({ state: { count: count + 1 } }),
+    makeModel: ({ count }) => ({ count, click: "Clicked" as const })
+  })
+  const counters = program<{ state: Readonly<{ ids: ReadonlyArray<number> }> }>().withChildren({
+    Counter: childById(counter, { ids: (state) => state.ids })
+  }).make({
+    init: { state: { ids: [] } },
+    makeModel: ({ ids }, children) => ids.map((id) => ({ id, ...children.Counter(id) }))
+  })
+  const clicked = (id: number): MessageOf<typeof counters> => ({ _tag: "Counter", id, message: "Clicked" })
+  const checked = (state: StateOf<typeof counters>) =>
+    dispatchViolations(counters.update, {
+      state,
+      held: counters.makeModel(state).map(({ id }) => clicked(id)),
+      repeatable: () => true
+    })
+  const once = () => stateOf(counters, { ids: [1, 2] }, { Counter: [[1, { count: 1 }]] })
+
+  test("a step from a state that it has not checked equals the state that stateOf makes", () => {
+    const state = stateOf(counters, { ids: [1, 2] })
+    expect(applyAll(counters.update, [clicked(1)], state).state).toEqual(once())
+  })
+
+  // The check hashes the state, by `Equal`, and Effect keeps the hash in the nodes of a `HashMap`, which `toEqual` reads.
+  test.failing("a step from a state that it has checked equals the state that stateOf makes", () => {
+    const state = stateOf(counters, { ids: [1, 2] })
+    expect(checked(state)).toEqual([])
+    expect(applyAll(counters.update, [clicked(1)], state).state).toEqual(once())
   })
 })
