@@ -175,13 +175,14 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
-- **A report to snabbdom, drafted and not sent**: `scratch/snabbdom-focus-issue.md`, on the owner's machine, run as it
-  is written, before and after the fix that it proposes. snabbdom moves rows that keep their order as others go, and
-  they lose the focus (step 167). Better sent some days after
-  [snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149). Reported already: `Stream.timeout` of
-  Effect, interrupted as its source closes, dies of a symbol of its own, from 4.0.0 to 4.2.2
-  ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251)); `addEqualityTesters` of `@effect/vitest`
-  registers nothing in v4, so `toEqual` fails on equal maps
+- **Two reports to snabbdom, drafted and not sent**, in `scratch/` on the owner's machine, each run as it is written,
+  before and after its fix, and better sent some days after
+  [snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149). First `snabbdom-null-order-issue.md`: a
+  new row that a `null` child follows goes to the end of a list that changes its order, a fault of three lines. Then
+  `snabbdom-focus-issue.md`, with `snabbdom-focus-fix.diff`: rows that keep their order are moved as others go, and lose
+  the focus (step 167). Reported already: `Stream.timeout` of Effect, interrupted as its source closes, dies of a symbol
+  of its own, from 4.0.0 to 4.2.2 ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251));
+  `addEqualityTesters` of `@effect/vitest` registers nothing in v4, so `toEqual` fails on equal maps
   ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); and snabbdom does not load
   where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
 - **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
