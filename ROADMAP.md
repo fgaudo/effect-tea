@@ -70,7 +70,8 @@ made narrower: keys are lost in silence, against value 1.
 
 It costs one premise, that snabbdom moves an element only through `insertBefore` of its DOM, and in WebKit the rows
 moved around the focus lose their scroll, as any moved row does there today. It reopens "Bridges that support what a
-renderer does beyond drawing" on a new fact, a test that fails what `drawInto` says of the focus.
+renderer does beyond drawing" on a new fact, a test that fails what `drawInto` says of the focus. The report drafted for
+snabbdom ("For the owner") asks it to move no row that keeps its order: the step stays for the rows that change it.
 
 Done when: the marked tests pass; a test of the bridges in the three browsers lists random nested lists of up to eight
 rows, and checks the order, the focus, the selection and the key typed at once after, and, with snabbdom alone, that no
@@ -140,9 +141,10 @@ the item of "Any time" on saving each state.
 asks again, in the commands of its first step, for what its state waits for; and the whole state of a parent is the
 library's value, not plain data, so what goes to disk is a value of the program's own, given back as flags. "Testing"
 links to it, and says that a value that holds a `HashMap` or a `HashSet`, as that state does, is compared with
-`Equal.equals`; `school` does so. The report to Effect is drafted ("For the owner"): once it is fixed there, and the
-range asks for that version, the sentence goes. "Structuring a program" says that a double click sends one message twice
-on React Native, the one place where it still does.
+`Equal.equals`; `school` does so. The sentence stays whatever Effect does: the report drafted ("For the owner") is of
+`@effect/vitest`, and Bun has no equality testers to register. A map made with `HashMap.mutate` is not `toEqual` to an
+equal one even before a comparison. "Structuring a program" says that a double click sends one message twice on React
+Native, the one place where it still does.
 
 Weighed: a comparison that does not hash (a second `Equal`, value 5); a container of the library's own for the children
 (ids compared by value again); `expect.addEqualityTesters`, which Bun has not.
@@ -172,17 +174,18 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
-- **Three reports drafted, and not sent**, in `scratch/` on the owner's machine, each with a reproduction that was run:
-  `effect-stream-timeout-issue.md`, a bug of Effect, whose `Stream.timeout`, interrupted as its source closes, dies of a
-  symbol of its own, from 4.0.0 to 4.2.2; `effect-hashmap-hash-issue.md`, a request, the hash of a `HashMap` that
-  `toEqual` sees (step 171); and `snabbdom-focus-issue.md`, a request, a row that stays and loses its focus (step 167).
-  That snabbdom does not load where there is no `window` is reported already
+- **Three reports drafted, and not sent**, in `scratch/` on the owner's machine, each run as it is written, before and
+  after the fix that it proposes, and read by an agent that had not written it. `effect-stream-timeout-issue.md`:
+  `Stream.timeout` of Effect, interrupted as its source closes, dies of a symbol of its own, from 4.0.0 to 4.2.2.
+  `effect-vitest-testers-issue.md`: `addEqualityTesters` of `@effect/vitest` registers nothing in v4, so `toEqual` fails
+  on equal maps (step 171). `snabbdom-focus-issue.md`: snabbdom moves rows that keep their order as others go, and they
+  lose the focus (step 167). That snabbdom does not load where there is no `window` is reported already
   ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)).
-- **Two bugs of browsers to see in ordinary ones first.** `moveBefore` of the row that holds the focus, in a bare page:
-  in Playwright's Firefox 159, which is patched, the keys typed at once after are lost, 26 times of 30; in Chromium 159
-  a range that the user drags stops following the mouse, 8 of 8 (`bridges/hunt2/bare.drive.ts` and `bare-range.drive.ts`
-  of the local branch `trials-2026-12-23`). Once seen in Firefox and Chrome as users have them, each is worth a report.
-  The bridge rests on neither.
+- **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
+  focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
+  159 a range that the user drags stops following the mouse, as it does with `insertBefore`
+  (`bridges/hunt2/bare.drive.ts` and `bare-range.drive.ts` of the local branch `trials-2026-12-23`). To be seen in an
+  ordinary browser first. The bridge rests on neither.
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
   and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Writing a
