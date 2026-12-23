@@ -1,5 +1,5 @@
 // What the guide says of a block of its code, checked on the module that holds it: each test names the page. No test
-// runs the `main.ts` of an example.
+// of `bun run test` runs the `main.ts` of an example.
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"

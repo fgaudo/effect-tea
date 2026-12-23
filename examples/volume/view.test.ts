@@ -4,15 +4,23 @@ import { type App, start } from "@fgaudo/effect-tea"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { view } from "./view.ts"
 import { type Message, type Model, volume } from "./volume.ts"
 
 let app: App<Model, Message>
-let stop: () => void
+let stop: () => Promise<void>
 /** The pointers that the media's track has captured. */
 let captured: Array<number>
 
-const media = () => ({ level: app.model().media.level, hears: app.model().media.hears._tag })
+// The level that the page shows, by its number and by how much of the track it fills, and what the track listens for,
+// which no page shows.
+const media = () => {
+  const level = document.querySelector("output.media")?.textContent
+  expect(track().querySelector<HTMLElement>(".fill")?.style.width).toBe(`${level}%`)
+  return { level: Number(level), hears: app.model().media.hears._tag }
+}
 
 const track = () => {
   const found = document.querySelector<HTMLElement>(".track.media")
@@ -40,9 +48,14 @@ beforeEach(() => {
   document.body.innerHTML = "<div id=\"app\"></div>"
   const root = document.querySelector<HTMLElement>("#app")
   if (root === null) throw new Error("no #app")
-  // The program has no effect: its run has nothing to do, and is left out.
-  app = start(volume).app
-  stop = drawInto(root, { app, view })
+  const started = start(volume)
+  app = started.app
+  const stopDrawing = drawInto(root, { app, view })
+  const fiber = Effect.runFork(started.run)
+  stop = () => {
+    stopDrawing()
+    return Effect.runPromise(Fiber.interrupt(fiber))
+  }
   captured = []
   // A track that lies from 0 to 100 across the page: a DOM without a layout gives it no width.
   track().getBoundingClientRect = () => new DOMRect(0, 0, 100, 10)

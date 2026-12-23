@@ -1196,6 +1196,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 
 ## The documentation
 
+- **The scanner of `stocktake` bound to the `App`**, or named by the advice of "Subscriptions" as a source that a moment
+  late harms. A lead of the reading of the examples before 0.13.0, 23 December 2026: a scan given to the stream, and a
+  click on Submit in the same task, leave the scan rejected, since the counts are locked by then. The click submits the
+  counts that the page shows, and the scan that is lost is not among them: the page and the server agree, where a drag
+  or a back that comes late leaves two things that do not. And the subscription is what starts the scanner, says that
+  it is gone and starts it again, all from the state. _Reopen if_ a user loses a scan so.
 - **Naming Foldkit in the README**, for a reader who weighs the two, as the adoption record
   ([`adoption.md`](records/adoption.md)) and step 67 asked. Written in step 67, in Foldkit's own words and with no
   comparison, since none may decide what this library does (`AGENTS.md`, "What belongs here"), and taken out by the

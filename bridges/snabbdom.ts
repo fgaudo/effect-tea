@@ -100,8 +100,7 @@ const reports = (type: string): boolean => type === "input" || type === "change"
 type Under = {
   readonly event: Event
   // The events, of `input` and `change`, by which the event's own target may still report what it holds to a handler of
-  // its own: not one that has come since, as this event or inside it, and neither once such a handler has heard this
-  // event.
+  // its own: not one that has come since, as this event or inside it, and neither once such a handler has run.
   readonly awaited: Set<string>
   // The vnode that each element changed by a draw since had as that draw began, none for one that had no handler.
   readonly before: Map<Element, VNode | undefined>
@@ -147,7 +146,7 @@ const hearing = (): Readonly<{
     const vnode = heard.before.has(element) ? heard.before.get(element) : drawn.get(element)
     const listeners: Listener | ReadonlyArray<Listener> | undefined = vnode?.data?.on?.[event.type]
     if (vnode === undefined || listeners === undefined) return
-    if (reports(event.type) && event.target === element) heard.awaited.clear()
+    for (const each of under) if (reports(event.type) && each.event.target === element) each.awaited.clear()
     for (const listener of Array.isArray(listeners) ? listeners : [listeners]) listener.call(vnode, event, vnode)
   }
   // An element drawn anew is on the path of no event under way, and one removed stays on it, with its listeners.
@@ -201,8 +200,8 @@ const hearing = (): Readonly<{
  *   message a handler of the view sends, whether it made a new state or not: once the code that sent it returns, and
  *   before the browser handles the next event. What a task, or a listener that the browser calls, sends until it
  *   returns is drawn once.
- * - It draws in a microtask after each `input` event of an element that has no handler of `input` or of `change` too:
- *   so a checkbox that the state locks, drawn with no handler, shows the model again once the user has clicked it.
+ * - It draws in a microtask after each `input` event of an element drawn with no handler too: so a checkbox that the
+ *   state locks shows the model again once the user has clicked it.
  * - It draws each model whole, and nothing between two draws. A model that is the very one drawn last is not drawn
  *   again.
  * - After each draw, an element drawn with a `value` or a `checked` in `props` is given it back where the element

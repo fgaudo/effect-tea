@@ -3291,13 +3291,20 @@ describe("what a run that goes on keeps", () => {
 
   type Typed = Readonly<{ _tag: "Typed" }>
 
-  /** Types three hundred times, reading the model after those `reads` accepts; what of each kind is left, by its number. */
+  type Refused = Readonly<{ _tag: "Refused" }>
+
+  /** Types three hundred times, with a message rejected before and after each, reading the model after those `reads` accepts; what of each kind is left, by its number. */
   const leftOfTyping = async (reads: (typed: number) => boolean, from: "flags" | "another first step" = "flags") => {
     const held: Readonly<
-      Record<"message" | "applied" | "state" | "command" | "key" | "model", Array<WeakRef<object>>>
+      Record<
+        "message" | "applied" | "refused" | "ignored" | "state" | "command" | "key" | "model",
+        Array<WeakRef<object>>
+      >
     > = {
       message: [],
       applied: [],
+      refused: [],
+      ignored: [],
       state: [],
       command: [],
       key: [],
@@ -3313,13 +3320,14 @@ describe("what a run that goes on keeps", () => {
     const editor: Program<{
       state: Doc
       model: Readonly<{ shown: string }>
-      message: Typed
+      message: Typed | Refused
       command: Backup
       flags: string
       key: Untouched
     }> = {
       init: opened,
-      update: () => ({ text }) => {
+      update: (message) => ({ text }) => {
+        if (message._tag === "Refused") return reject
         const state: Doc = { text: `${text}.` }
         held.state.push(new WeakRef(state))
         return { state }
@@ -3338,14 +3346,22 @@ describe("what a run that goes on keeps", () => {
         return model
       }
     }
-    const onApplied = (applied: Applied<Doc, Typed, Backup>): undefined => {
+    const onApplied = (applied: Applied<Doc, Typed | Refused, Backup>): undefined => {
       held.applied.push(new WeakRef(applied))
     }
+    const onIgnored = (ignored: Ignored<Doc, Typed | Refused>): undefined => {
+      held.ignored.push(new WeakRef(ignored))
+    }
     const { app, run } = from === "flags"
-      ? start(editor, { flags: "a document", onApplied })
-      : start({ ...editor, init: opened("a document") }, { onApplied })
+      ? start(editor, { flags: "a document", onApplied, onIgnored })
+      : start({ ...editor, init: opened("a document") }, { onApplied, onIgnored })
     const fiber = Effect.runFork(run)
     // In a function of its own, whose frame is gone when collecting.
+    const refuse = () => {
+      const message: Refused = { _tag: "Refused" }
+      held.refused.push(new WeakRef(message))
+      app.dispatch(message)
+    }
     const type = (typed: number) => {
       const message: Typed = { _tag: "Typed" }
       held.message.push(new WeakRef(message))
@@ -3353,7 +3369,9 @@ describe("what a run that goes on keeps", () => {
       if (reads(typed)) app.model()
     }
     for (let typed = 1; typed <= 300; typed++) {
+      refuse()
       type(typed)
+      refuse()
       if (typed % 50 === 0) await new Promise((resolve) => setTimeout(resolve, 0))
     }
     for (let collection = 0; collection < 10; collection++) {
@@ -3365,6 +3383,8 @@ describe("what a run that goes on keeps", () => {
     const found = {
       message: left("message"),
       applied: left("applied"),
+      refused: left("refused"),
+      ignored: left("ignored"),
       state: left("state"),
       command: left("command"),
       key: left("key"),
@@ -3386,10 +3406,10 @@ describe("what a run that goes on keeps", () => {
   })
 
   // The two ends alone: a collector that scans the stack conservatively may find any one of those between.
-  test("the first message sent and the last, and what onApplied heard of each, are let go of", async () => {
-    const { applied, message } = await leftOfTyping(() => false)
-    const ends = (left: ReadonlyArray<number>) => left.filter((index) => index === 0 || index === 299)
-    expect({ message: ends(message), applied: ends(applied) }).toEqual({ message: [], applied: [] })
+  test("the first message applied and the last, the first rejected and the last, and what onApplied or onIgnored heard of each, are let go of", async () => {
+    const { applied, ignored, message, refused } = await leftOfTyping(() => false)
+    const ends = (left: ReadonlyArray<number>, last: number) => left.filter((index) => index === 0 || index === last)
+    expect([ends(message, 299), ends(applied, 299), ends(refused, 599), ends(ignored, 599)]).toEqual([[], [], [], []])
   })
 
   // As where a renderer stops, and the run goes on: `Draw` unmounted, under a program that outlives the component.

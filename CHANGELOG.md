@@ -7,9 +7,8 @@ version, and everything else, features included, the patch version.
 
 ### Added
 
-- Promised, where nothing said it: the parent of a parent handles the events that one message made it raise in the order
-  they were raised, those that a step lists, then those that its handlers raise for the answers to what its children are
-  told. It was so before.
+- Promised, where nothing said it: the parent of a parent handles the events that it raises for one message in the order
+  they were raised, as the doc comment of `make` says. It was so before.
 - The guide's "Running": a run lets go of a message that was rejected, and of what `onIgnored` heard of it, too. It did
   so before.
 
@@ -23,14 +22,15 @@ version, and everything else, features included, the patch version.
   message of its declaration first.
 - Children told by their declaration's `tell` could be told out of turn. This happened when a handler of `onEvent`, as it
   heard one of them, changed the value or started another child of their name: those still to be told were told at once,
-  before the other events of the first. Now each child is told, and its events are handled, before the next, as the doc
-  comment of `make` says.
+  before the other events of the first. Now they wait until every event of the first is handled.
 - `drawInto`, of `./snabbdom`, drew in the middle of an event, between two of its listeners. A checkbox or a radio in
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
   Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
-  only once the target's handler of `input` or of `change` has run, or in the first draw after the event.
+  only once no handler of the target's own may report it, or in the first draw after the event.
 - `drawInto`, of `./snabbdom`: a controlled element that the state locks, drawn with no handler, as a checkbox, kept
   what the user changed on the screen until the next draw. Now it shows the model again at once.
+- The guide's "Writing a bridge", "What a bridge does", asks both of a bridge of your own too: a draw in the middle of
+  an event changes nothing of it, and one follows the `input` of an element with no handler.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
   a transition of the application waited as the run died.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
@@ -62,7 +62,7 @@ version, and everything else, features included, the patch version.
 - The guide's "Subscriptions", "Advice", has one rule for what is a subscription: a source for which a moment late does
   no harm. The view hears any other where an element does, as the drag of a slider, and code bound to the `App` where
   none does, as the address bar, or a key pressed anywhere on the page. The guide made a subscription of the three,
-  whose events could be lost, or come after the user's next click.
+  whose events could be lost, or come after the user's next click. "What an element gives" says so of the key.
 - The guide's "Subscriptions", "Advice": the feed whose filter is a command says that its service waits for nothing as
   it takes a filter. A service that waited could leave an older filter in force than the one that the state shows. And
   each item now says its filter: one of the filter before could be shown under the one that the user had picked since.

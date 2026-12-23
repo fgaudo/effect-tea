@@ -135,37 +135,41 @@ describe("notes", () => {
     })
   })
 
-  const noteClicks: ReadonlyArray<Note.Message> = Object.values(
-    {
-      EditClicked: [{ _tag: "EditClicked" }],
-      DraftTyped: [{ _tag: "DraftTyped", value: "Oat milk" }],
-      SaveClicked: [{ _tag: "SaveClicked" }],
-      CancelClicked: [{ _tag: "CancelClicked" }]
-    } satisfies { [Tag in Note.Message["_tag"]]: ReadonlyArray<Extract<Note.Message, { _tag: Tag }>> }
-  ).flat()
+  const noteMessages = (text: string): ReadonlyArray<Note.Message> =>
+    Object.values(
+      {
+        EditClicked: [{ _tag: "EditClicked" }],
+        DraftTyped: [{ _tag: "DraftTyped", value: text }],
+        SaveClicked: [{ _tag: "SaveClicked" }],
+        CancelClicked: [{ _tag: "CancelClicked" }]
+      } satisfies { [Tag in Note.Message["_tag"]]: ReadonlyArray<Extract<Note.Message, { _tag: Tag }>> }
+    ).flat()
 
   // What a user could ask in a state, a place past the list's end among them. The page's messages name the instance that
-  // the model gives, and none is there where the model shows no page, which has no number.
-  const userMessages = (state: State, model: Model): ReadonlyArray<Message> =>
+  // the model gives, and none is there where the model shows no page, which has no number. What is typed is the text
+  // given, as in the reader.
+  const userMessages = (state: State, model: Model, text: string): ReadonlyArray<Message> =>
     Object.values(
       {
         NoteOpened: Arr.makeBy(state.own.notes.length + 1, opened),
         CloseClicked: [{ _tag: "CloseClicked" }],
         BackPressed: [backPressed],
         Note: model._tag === "Note"
-          ? noteClicks.map((message) => ({ _tag: "Note", instance: model.instance, message }))
+          ? noteMessages(text).map((message) => ({ _tag: "Note", instance: model.instance, message }))
           : []
       } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
     ).flat()
 
   test("the model holds what update accepts, all of it, and each but back acts once when sent twice", () => {
-    fc.assert(fc.property(state, (before) => {
+    fc.assert(fc.property(state, fc.string(), (before, typed) => {
       const model = notes.makeModel(before)
+      // The text that the draft holds already changes nothing.
+      fc.pre(!(model._tag === "Note" && model.model._tag === "Editing" && model.model.draft === typed))
       expect(dispatchViolations(notes.update, {
         state: before,
         // What the view sends, and the press of back, which `pressBack` sends from the model.
-        held: [...notesMessagesOf(model, "Oat milk"), ...(model._tag === "Note" ? [model.back] : [])],
-        candidates: userMessages(before, model),
+        held: [...notesMessagesOf(model, typed), ...(model._tag === "Note" ? [model.back] : [])],
+        candidates: userMessages(before, model, typed),
         // Each press is sent from the model of the state current at the press: a second one steps back again.
         repeatable: (message) => message._tag === "BackPressed"
       })).toEqual([])

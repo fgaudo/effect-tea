@@ -88,7 +88,7 @@ one of another.
 // The service: one connection for the whole run.
 class Feed extends Context.Service<Feed, {
   readonly items: Channel.Channel<{ filter: string; item: Item }, never, never>
-  // Waits for nothing: commands run at once, so a slow one could leave an older filter in force.
+  // Waits for nothing: commands run at the same time, so a slow one could leave an older filter in force.
   readonly filter: (filter: string) => Effect.Effect<void>
 }>()('Feed') {}
 
@@ -117,9 +117,9 @@ hear it in its own call:
 
 - In the view, where an element hears it, as the drag of a slider, whose track captures the pointer in
   [`volume`](../../examples/volume/view.ts), or a click that closes a menu, heard by the element that holds the page. In
-  a browser, a bridge draws each state before the next event, and changes nothing of the event under way (see
-  [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)). So the handlers of the moves are there before the
-  first move, and the click that opens the menu does not close it.
+  a browser, a bridge draws each state before the next event, and changes nothing of an event that the view has heard
+  (see [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)). So the handlers of the moves are there before
+  the first move, and the click that opens the menu does not close it.
 - In code bound to the `App`, where no element does, as a device's back button, or a key pressed anywhere on the page.
   The code that starts the program reads `app.model()`, and sends with `app.dispatch`, which applies the message at
   once. An event that the view has heard first finds the state that the view's handler made. Where the platform must

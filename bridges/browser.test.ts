@@ -794,6 +794,18 @@ const controlsInARow: ReadonlyArray<Control> = [
     held: (model) => model["level"]
   },
   {
+    name: "a range that reports with both its events, that a click moves",
+    reports: "LevelMoved",
+    draw: (model, dispatch) => {
+      const moved = (event: Event) => dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
+      return [h("input", { props: { type: "range", value: model.level }, on: { input: moved, change: moved } })]
+    },
+    act: () => userEvent.click(element("input")),
+    heardBy: pressed,
+    shown: () => element<HTMLInputElement>("input").value,
+    held: (model) => model["level"]
+  },
+  {
     name: "a select that a key changes",
     reports: "DrinkChosen",
     draw: (model, dispatch) => [

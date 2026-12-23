@@ -1557,10 +1557,11 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    * - The parent's functions are given its own state alone. Its state is that state, and the children that the library
    *   keeps. `makeModel` is given the children's models too, and it alone: `update`, `external`, `onEvent`, `output`
    *   and `subscriptions` are given what each child declares as its `output`.
-   * - A step of the parent's own lists in `tell` the external messages it gives its children, each by the child's
-   *   name, with its id for children by id: nothing else compiles there. Each is given once the step is taken and its
-   *   children are there, in order, to the instance that is there then: one that an earlier item of the same `tell`
-   *   dropped or started again, through what its parent did with an event, is told nothing, and it is no defect.
+   * - A step of the parent's own lists in `tell` the external messages it gives its children, each by the child's name,
+   *   with its id for children by id: another child, message or id does not compile. Each is given once the step is
+   *   taken and its children are there, in order, to the instance that is there then: one that an earlier item of the
+   *   same `tell` dropped or started again, through what its parent did with an event, is told nothing, and it is no
+   *   defect.
    * - What the `tell` of a declaration gives is told before what the step lists, in the order of the names in
    *   `withChildren`, then of the ids, each child to its end, from the parent's state as it is at the child's turn. A
    *   child that an answer to it dropped or started again is told nothing of what the step lists. A child that a

@@ -3810,6 +3810,8 @@ describe("what the types reject", () => {
           { _tag: "Page", message: { _tag: "Nudged" } },
           // @ts-expect-error: a child by id is told with its id.
           { _tag: "Row", message: { _tag: "Nudged" } },
+          // @ts-expect-error: the rows' ids are numbers.
+          { _tag: "Row", id: "one", message: { _tag: "Nudged" } },
           // @ts-expect-error: `Bumped` is the row's own message, which its view sends, not its parent.
           { _tag: "Row", id: 1, message: { _tag: "Bumped" } }
         ]

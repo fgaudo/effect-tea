@@ -39,10 +39,12 @@ None is open: the last were weighed on 23 December 2026.
 
 ## Next, in order
 
-The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
-to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
-`Host` (step 157, done: `CHANGELOG.md`). No step is left before them: they are what comes next, on Opus 5.6, `high`, as
-[`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
+The readings of the promises and the premises over steps 157 to 166 are done, in the commit "The readings of the
+promises over steps 157 to 166": the next readings start from it, and are due before the release after 0.13.0.
+
+What is left of 0.13.0 is the release itself, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders it,
+from the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on Opus 5.6, `high`. It
+is done when the tag `v0.13.0` is on `main`, for the owner to push.
 
 ## For the owner
 

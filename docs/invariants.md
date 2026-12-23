@@ -117,10 +117,13 @@ for itself, and how a check is built, in the engine and in the testing tools.
       to call.
     - The target of an event under way is not given its prop back while a handler of its own of `input` or of `change`
       may still report what it holds (`held`): an element reports with these two events. Each event under way keeps
-      which of the two it awaits (`awaited`): one that comes, as that event or inside it, is awaited no more, since the
-      target hears it first, and Firefox sends the `input` of a range inside the `mousedown` that moves it; and none is
-      once a handler of either has heard that event. So a handler of `input` that a draw gives a locked range during its
-      `input` holds nothing, and `unreported` asks for the draw. A handler of another event reports nothing: a checkbox
+      which of the two it awaits (`awaited`): one that comes, as that event or inside it, is awaited no more once an
+      element of the view hears it, since the target would have heard it first, and none is once a handler of the
+      target's own has run for either: Firefox sends the `input` of a range inside the `mousedown` that moves it. So a
+      handler of `input` that a draw gives a locked range during its `input` holds nothing, and `unreported` asks for the
+      draw; and it asks for none where a handler has run and sent nothing. That an event takes its type from those of
+      its own target alone has no mutation: no act of a user sends the `input` of one element inside an event of another
+      that has yet to report. A handler of another event reports nothing: a checkbox
       may hear its own click before its `change`. Nor is any radio given its prop
       back where the target is one: the browser has unchecked another radio for it, and Chromium and WebKit send no
       `change` for a radio that a listener of its click unchecked. A target that has neither handler is not held,

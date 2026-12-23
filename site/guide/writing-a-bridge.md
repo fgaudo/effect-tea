@@ -114,9 +114,9 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   [what an element gives](./what-an-element-gives.md#rules)). For a child that has started again since, see
   [composition](./composition.md#advice).
 - **A draw in the middle of an event changes nothing of that event**, once an element of the view has heard it. A
-  handler that the draw adds does not hear the event. The element that the event began at is not given its value back
-  before its handler of `input` or of `change` has run, or the event has ended: a checkbox reports with `change`, after
-  its row has heard the click.
+  handler that the draw adds does not hear the event. Until the event has ended, the element that it began at is not
+  given its value back while a handler of its own of `input` or of `change` may still report it: a checkbox reports with
+  `change`, after its row has heard the click.
 - **The renderer keeps an element drawn in the same place from one draw to the next**, as snabbdom and React do.
   Otherwise the element is made anew, and loses its focus, its caret and its selection.
 
@@ -149,9 +149,9 @@ the program again from `init`. For a state that outlives a component, start the 
 `Draw`.
 
 **With the bridge to React, a run that dies is reported, and thrown to the nearest error boundary.** It is reported as
-it ends: with the browser's `reportError`, where there is one. `Host` throws it too as it renders, for a boundary to
-draw its page. Both get `Cause.squash` of what the run ended with, which keeps one defect. For the whole cause, wrap
-the run in the `fork` you give `Host`.
+it ends: with the browser's `reportError`, where there is one. While that effect lasts, `Host` throws it too as it
+renders, for a boundary to draw its page. Both get `Cause.squash` of what the run ended with, which keeps one defect.
+For the whole cause, wrap the run in the `fork` you give `Host`.
 
 **With the bridge to React, `Host` and `Draw` draw the first model on a server**, where no effect runs, and nothing of
 `init` starts. `hydrateRoot` keeps the elements the server drew, where the client draws the same model. `Host` makes
@@ -206,9 +206,8 @@ the change in the manifest, or start the program outside the component that Reac
 Both bridges are tested in a DOM, with [happy-dom](https://github.com/capricorn86/happy-dom), and in Chromium, Firefox
 and WebKit, by the tests that they share, written once in
 [`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of
-[what a bridge does](#what-a-bridge-does): a click drawn once its handler returns, a value typed and kept with its
-focus, a key that the state rejects taken back, and each controlled element. A draw in the middle of an event is checked
-in [`bridges/browser.test.ts`](../../bridges/browser.test.ts).
+[what a bridge does](#what-a-bridge-does), but for a draw in the middle of an event, and one after the `input` of an
+element with no handler, which [`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
 
 A bridge of your own can start from them. To run them on it:
 
