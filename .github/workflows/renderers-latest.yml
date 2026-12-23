@@ -33,6 +33,7 @@ jobs:
       - run: bun run test
       # And in real browsers, as the CI runs them.
       - run: bunx playwright install --with-deps chromium firefox webkit
+      - run: sudo apt-get install -y pulseaudio && pulseaudio --start --exit-idle-time=-1 --load=module-null-sink
       - run: bun run test:browsers
       # And on the newest React Native, with the newest React installed above.
       - run: bun run test:react-native --react-native latest

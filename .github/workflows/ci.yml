@@ -69,6 +69,9 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium firefox webkit
+      # Firefox plays no sound to its end with no audio output, and the runner has none: this one plays to nowhere. By
+      # default it would stop once idle for 20 seconds, which may come before the bell.
+      - run: sudo apt-get install -y pulseaudio && pulseaudio --start --exit-idle-time=-1 --load=module-null-sink
       - run: bun run test:browsers
 
   # The package as a consumer outside Bun gets it (`tools/smoke/smoke.ts`): the tarball installed with npm, run with
