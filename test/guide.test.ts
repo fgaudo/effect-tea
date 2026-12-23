@@ -13,7 +13,7 @@ import * as Opt from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import { logCrash } from "../examples/crash.ts"
-import { program, reject, start, type Subscription } from "../src/index.ts"
+import { childById, program, reject, start, type Subscription } from "../src/index.ts"
 
 // "Running": the run forked through the `logCrash` of the examples, and `stop`.
 describe("a run that reports its own crash, stopped by plain code", () => {
@@ -172,5 +172,79 @@ describe("a feed whose filter is a command", () => {
     const { items } = app.model()
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(items).toEqual([{ name: "some coffee" }])
+  })
+})
+
+// "Running", "Rules": the page's `Saved` and `init`, of a state that went to disk while a save was under way.
+describe("a program started again from what it saved", () => {
+  type Saved = Readonly<{ name: string; isSaving: boolean }>
+
+  type Command = Data.TaggedEnum<{ Save: { name: string } }>
+  const Command = Data.taggedEnum<Command>()
+
+  const init = (saved: Saved) => ({
+    state: saved,
+    // The answer to the last run's command never comes here, so the save is asked again
+    commands: saved.isSaving ? [Command.Save({ name: saved.name })] : []
+  })
+
+  /** The page's `draft`, with a parent that keeps drafts by id, and the names that the runs were asked to save. */
+  const programs = () => {
+    const asked: Array<string> = []
+    const draft = program<{
+      flags: Saved
+      state: Saved
+      message: "SaveEnded"
+      command: Command
+      output: Saved
+    }>().make({
+      init,
+      update: () => (state) => state.isSaving ? { state: { ...state, isSaving: false } } : reject,
+      runCommand: ({ name }) => Effect.sync(() => (asked.push(name), Opt.some("SaveEnded" as const))),
+      makeModel: (state) => state,
+      output: (state) => state
+    })
+    const drafts = program<{ flags: ReadonlyArray<Saved>; state: ReadonlyArray<Saved> }>().withChildren({
+      Draft: childById(draft, { flags: (state) => state.map((saved, id) => [id, saved] as const) })
+    }).make({
+      init: (saved) => ({ state: saved }),
+      makeModel: (state, children) => state.map((_, id) => children.Draft.output(id))
+    })
+    return { asked, draft, drafts }
+  }
+
+  /** What JSON gives back of a value. */
+  const stored = <A>(value: A): A => JSON.parse(JSON.stringify(value))
+
+  test("the save under way is asked again, and answered", async () => {
+    const { asked, draft } = programs()
+    // The first run is left before it runs its command.
+    const left = start(draft, { flags: { name: "Ada", isSaving: true } })
+    const { app, run } = start(draft, { flags: stored(left.app.model()) })
+    const answered = new Promise<void>((resolve) => app.subscribe(resolve))
+    const fiber = Effect.runFork(run)
+    await answered
+    await Effect.runPromise(Fiber.interrupt(fiber))
+    expect(asked).toEqual(["Ada"])
+    expect(app.model()).toEqual({ name: "Ada", isSaving: false })
+  })
+
+  test("a parent gives each child its part, and the child asks again", () => {
+    const { drafts } = programs()
+    const { state } = drafts.init([{ name: "Ada", isSaving: true }, { name: "Alan", isSaving: true }])
+    const step = drafts.update({ _tag: "Draft", id: 0, message: "SaveEnded" })(state)
+    if (step === reject) throw new Error("the end of the save was rejected")
+    const saved = stored(drafts.makeModel(step.state))
+    const again = drafts.init(saved)
+    expect(drafts.makeModel(again.state)).toEqual([{ name: "Ada", isSaving: false }, { name: "Alan", isSaving: true }])
+    expect(again.commands).toEqual([
+      { _tag: "Draft", id: 1, instance: 2, command: Command.Save({ name: "Alan" }) }
+    ])
+  })
+
+  test("the whole state of a parent does not come back from JSON", () => {
+    const { drafts } = programs()
+    const { state } = drafts.init([{ name: "Ada", isSaving: false }])
+    expect(() => drafts.makeModel(stored(state))).toThrow()
   })
 })

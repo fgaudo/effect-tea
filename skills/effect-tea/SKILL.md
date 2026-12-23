@@ -282,6 +282,7 @@ does not hold.
 - The renderer gets an `App`
 - A renderer reads the model when it draws
 - A program starts elsewhere from another first step
+- A state does not say what is under way, and a parent's is not plain data
 - What is done does not pile up
 - Options
   - `flags`

@@ -42,9 +42,9 @@ the rest.
 - **Decide a condition once, from the state.** A question such as "Can the user save now?" has one answer: `update`
   rejects by it, and `makeModel` holds the message by it. A condition written twice comes to give two answers.
 - **Let a message sent twice from one model act once.** A screen can send a message twice before it is drawn again, as
-  a double click does. So name intents, not toggles: an intent sent twice does what it did once, and a toggle undoes
-  itself. And let a one-shot action move to a state that rejects it: after `SaveClicked` the form is saving, and
-  rejects a second one.
+  a double click does on React Native. So name intents, not toggles: an intent sent twice does what it did once, and a
+  toggle undoes itself. Let a one-shot action move to a state that rejects it: a form that is saving rejects a second
+  `SaveClicked`.
 
   ```ts
   // A toggle, which undoes itself when it is sent twice

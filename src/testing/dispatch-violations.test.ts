@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, test } from "bun:test"
+import * as Equal from "effect/Equal"
 import { childById, program } from "../compose.ts"
 import { defect, InvariantDefect } from "../defect.ts"
 import type { MessageOf, StateOf } from "../program.ts"
@@ -264,8 +265,9 @@ describe("dispatchViolations, of what an element gives", () => {
 })
 
 // A state shared by the tests of a program with children by id, as "Testing" writes them: the model of the state is
-// checked with `dispatchViolations`, and the step of a message by value, against a state made with `stateOf`, as
-// `examples/school/school.test.ts` does. The steps are the same whether the state was checked before or not.
+// checked with `dispatchViolations`, and the step of a message by `Equal`, against a state made with `stateOf`. Not
+// with `toEqual`: the check hashes the state, and Effect keeps the hash in the nodes of a `HashMap`, which `toEqual`
+// reads.
 describe("dispatchViolations, and the state it was given, then compared by value", () => {
   const counter = program<{ state: Readonly<{ count: number }>; message: "Clicked" }>().make({
     init: { state: { count: 0 } },
@@ -285,17 +287,12 @@ describe("dispatchViolations, and the state it was given, then compared by value
       held: counters.makeModel(state).map(({ id }) => clicked(id)),
       repeatable: () => true
     })
-  const once = () => stateOf(counters, { ids: [1, 2] }, { Counter: [[1, { count: 1 }]] })
 
-  test("a step from a state that it has not checked equals the state that stateOf makes", () => {
+  test("a step from a state that it has checked equals the state that stateOf makes", () => {
     const state = stateOf(counters, { ids: [1, 2] })
-    expect(applyAll(counters.update, [clicked(1)], state).state).toEqual(once())
-  })
-
-  // The check hashes the state, by `Equal`, and Effect keeps the hash in the nodes of a `HashMap`, which `toEqual` reads.
-  test.failing("a step from a state that it has checked equals the state that stateOf makes", () => {
-    const state = stateOf(counters, { ids: [1, 2] })
+    const once = stateOf(counters, { ids: [1, 2] }, { Counter: [[1, { count: 1 }]] })
     expect(checked(state)).toEqual([])
-    expect(applyAll(counters.update, [clicked(1)], state).state).toEqual(once())
+    expect(Equal.equals(applyAll(counters.update, [clicked(1)], state).state, once)).toBe(true)
+    expect(Equal.equals(state, once)).toBe(false)
   })
 })

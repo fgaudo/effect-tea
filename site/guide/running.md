@@ -65,6 +65,24 @@ if any. A parent's state is one that this program made, as one that `onApplied` 
 [what is left to you](./guarantees.md#what-is-left-to-you)). A test gives such a program to `drive` and `rehearse`
 the same way, and plays a session recorded with `onApplied` again with `applyAll`.
 
+**A state does not say what is under way, and a parent's is not plain data.** No state says which commands are still to
+answer. So a program started from one asks again, in the commands of its first step, for what its state waits for.
+Otherwise it waits for ever. The whole state of a parent is the library's value, and JSON does not give it back. What
+goes to disk is a value of the program's own, which its model holds, given back as flags. A parent makes it from the
+outputs of its children, and gives each child its part as flags.
+
+```ts
+type Saved = Readonly<{ name: string; isSaving: boolean }>
+
+const init = (saved: Saved) => ({
+  state: saved,
+  // The answer to the last run's command never comes here, so the save is asked again
+  commands: saved.isSaving ? [Command.Save({ name: saved.name })] : []
+})
+
+const { app, run } = start(draft, { flags: saved })
+```
+
 **What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and what
 `onApplied` or `onIgnored` heard of it, the state it replaced and that state's model, a command or a subscription that
 ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no longer

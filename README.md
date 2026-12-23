@@ -27,8 +27,9 @@ React, React Native among its renderers, and `@fgaudo/effect-tea/snabbdom` for s
 
 ## A taste
 
-A form saves a name. The user taps "Save" twice, before the screen shows the first tap: a slow draw or a frozen app is
-enough. Here is a test that the second tap does nothing, adapted from the tests of [`examples/form`](examples/form):
+A form saves a name. The user taps "Save" twice, before the screen shows the first tap, as a quick double tap does on
+React Native. Here is a test that the second tap does nothing, adapted from the tests of
+[`examples/form`](examples/form):
 
 ```ts
 test("a second tap while saving does nothing", () => {

@@ -25,7 +25,7 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-None is open: what is left of the hunt of 23 December 2026 is step 171.
+None is open.
 
 ## Leads
 
@@ -42,33 +42,7 @@ and one not taken then goes to `docs/rejected.md`.
 
 ## Next, in order
 
-Step 171 answers the second hunt of 23 December 2026, with those done before it, and comes before 0.13.0.
-The reports are the bodies of `0acb634`, `bba1962`, `ee31751`, `ba1a1ff`, `73b9ad2` and `3e9fe59`, on the local branches
-`claude/hunt2-*`; the failing test left is on `main`, marked. The step is corrected for a review by Fable 5.2.
-
-### 171. What the pages say of a state
-
-Opus 5.6, `medium`. Depends on nothing. "Testing", "Running", "Structuring a program", `examples/school/school.test.ts`,
-the item of "Any time" on saving each state.
-
-"Running" says, once, what a state is not: it does not say which commands are under way, so a program started from one
-asks again, in the commands of its first step, for what its state waits for; and the whole state of a parent is the
-library's value, not plain data, so what goes to disk is a value of the program's own, given back as flags. "Testing"
-links to it, and says that a value that holds a `HashMap` or a `HashSet`, as that state does, is compared with
-`Equal.equals`; `school` does so. The sentence stays whatever Effect does: the report sent
-([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252)) is of `@effect/vitest`, and Bun has no
-equality testers to register. A map made with `HashMap.mutate` is not `toEqual` to an equal one even before a
-comparison. "Structuring a program" says that a double click sends one message twice on React Native, the one place
-where it still does.
-
-Weighed: a comparison that does not hash (a second `Equal`, value 5); a container of the library's own for the children
-(ids compared by value again); `expect.addEqualityTesters`, which Bun has not.
-
-Done when: `bun run comments` passes, with the ceilings of "Testing" and of "Running" raised by what the sentences take,
-since both pages are full and the mistake is silent; a block of "Running" is run by `test/guide.test.ts`; the marked
-test of `dispatchViolations` goes, for one of the form that the page gives.
-
-### Then the readings, and 0.13.0
+### The readings, and 0.13.0
 
 The readings of the promises and the premises over steps 157 to 166 are done, in the commit "The readings of the
 promises over steps 157 to 166": the next ones start from it, read steps 167 to 171 alone, and are due before the
@@ -100,7 +74,7 @@ owner does it.
   interrupted as its source closes, dies of a symbol of its own, from 4.0.0 to 4.2.2
   ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251)); `addEqualityTesters` of `@effect/vitest`
   registers nothing in v4, so `toEqual` fails on equal maps
-  ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252), step 171); snabbdom does not load
+  ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252)); snabbdom does not load
   where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)); and, in
   happy-dom 21.0.4, a focused `<select>` or `<form>` is still the active element once it is removed and inserted again
   ([capricorn86/happy-dom#2693](https://github.com/capricorn86/happy-dom/issues/2693)), and `activeElement` of a shadow

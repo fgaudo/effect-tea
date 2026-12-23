@@ -301,8 +301,15 @@ describe("school", () => {
   describe("the program", () => {
     test("a course of the menu opens, and loads its work", () => {
       const from = stateOf(school, { route: Route.Courses(), saves: [], saved: 0 })
-      expect(applyAll(school.update, [followed(Route.Course({ course: "physics" }))], from)).toEqual({
-        state: stateOf(school, { route: Route.Course({ course: "physics" }), saves: [], saved: 0 }),
+      const { state, commands, events } = applyAll(
+        school.update,
+        [followed(Route.Course({ course: "physics" }))],
+        from
+      )
+      const opened = stateOf(school, { route: Route.Course({ course: "physics" }), saves: [], saved: 0 })
+      // By `Equal`: the course keeps its pieces of work in a `HashMap`.
+      expect(Equal.equals(state, opened)).toBe(true)
+      expect({ commands, events }).toEqual({
         commands: [{ _tag: "Course", instance: 1, command: Course.Command.LoadSubmissions({ course: "physics" }) }],
         events: []
       })
@@ -317,8 +324,10 @@ describe("school", () => {
     test("an address popped goes to its page; one of the page shown is rejected", () => {
       const popped = (query: string): Message => ({ _tag: "AddressPopped", query })
       const from = stateOf(school, { route: Route.Courses(), saves: [], saved: 0 })
-      expect(applyAll(school.update, [popped("?student=grace")], from)).toEqual({
-        state: stateOf(school, { route: Route.Student({ student: "grace" }), saves: [], saved: 0 }),
+      const { state, commands, events } = applyAll(school.update, [popped("?student=grace")], from)
+      const opened = stateOf(school, { route: Route.Student({ student: "grace" }), saves: [], saved: 0 })
+      expect(Equal.equals(state, opened)).toBe(true)
+      expect({ commands, events }).toEqual({
         commands: [{ _tag: "Student", instance: 1, command: Student.Command.LoadGrades({ student: "grace" }) }],
         events: []
       })

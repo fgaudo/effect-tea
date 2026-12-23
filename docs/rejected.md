@@ -1214,6 +1214,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   search found in November 2026 could not be put back, the code they were in being gone. The premise of the loop went
   with its tests. _Reopen if_ a search under a scheduler that reads the loop finds a bug that this one misses.
 
+- **States with children by id that `toEqual` compares.** Reasoned, 23 December 2026: Effect keeps a hash in the nodes
+  of a `HashMap` once `Equal` has compared it, and `toEqual` reads it. A comparison of the testing tools' own, which
+  does not hash, is a second `Equal`. A container of the library's own for the children compares ids by value again.
+  `expect.addEqualityTesters` does not exist in Bun. Taken: "Testing" says to compare such a state with `Equal.equals`.
+  _Reopen if_ Bun registers equality testers, or Effect keeps the hash where `toEqual` does not read it.
+
 ## The documentation
 
 - **The scanner of `stocktake` bound to the `App`**, or named by the advice of "Subscriptions" as a source that a moment
