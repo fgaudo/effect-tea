@@ -147,17 +147,6 @@ Steps 159 to 163 come of a reading, on 22 December 2026, of the bugs fixed since
 of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
 a mechanism out, or change a promise, and each names the bug that a test showed. None of the five holds 0.13.0 up.
 
-### Step 158: the notes of `react-native` are tested on any state
-
-Opus 5.5, `medium`. It depends on nothing. "Testing", "Rules", asks a program's test to draw its states, and to check
-for any of them that the model holds what `update` accepts and that it is data. The tests of `notes.ts` take three fixed
-states (`examples/react-native/views.test_jest.tsx`, "the model holds what update accepts"), and none checks that the
-model is data: the project in which they run (`tools/react-native/check.ts`) installs no fast-check. The program is
-pure, and needs no React Native to be tested.
-
-Done when a property over drawn states checks both, seen to fail on a model that holds a function and on one that holds
-what `update` rejects, and `bun run test:react-native` passes.
-
 ### Step 159: the rule of fixes asks for a design first
 
 Opus 5.5, `medium`. It depends on nothing.

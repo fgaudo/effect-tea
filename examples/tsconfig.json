@@ -7,7 +7,7 @@
     "jsx": "react-jsx"
   },
   "include": ["."],
-  // Typechecked against React Native's types by `bun run test:react-native` (`tools/react-native/check.ts`), which
-  // installs them in a project of its own.
-  "exclude": ["react-native"]
+  // What draws on React Native is typechecked against its types by `bun run test:react-native`
+  // (`tools/react-native/check.ts`), which installs them in a project of its own.
+  "exclude": ["react-native/*.tsx"]
 }

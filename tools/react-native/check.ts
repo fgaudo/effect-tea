@@ -80,7 +80,9 @@ run().catch((error) => {
   "tsconfig.json": JSON.stringify({
     extends: "@react-native/typescript-config",
     compilerOptions: { exactOptionalPropertyTypes: true },
-    include: ["examples/react-native"]
+    include: ["examples/react-native"],
+    // The tests of the program, which `bun test` runs in the repository.
+    exclude: ["examples/react-native/*.test.ts"]
   })
 }
 

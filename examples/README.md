@@ -36,7 +36,8 @@ do not change with the renderer. Both draw the `App` that `start` gives, snabbdo
 parent whose page comes and goes (`notes.ts`, `note.ts`): their views, an `App.tsx` that draws two with `Host` and
 starts `notes` itself, to answer the device's back button from its `App`, and their tests, in `views.test_jest.tsx`.
 `bun run test:react-native` installs React Native in a project of its own, and runs them there with jest. `bun test`,
-the typecheck and oxlint leave the folder out.
+the typecheck and oxlint leave the folder's `.tsx` files out. The program of the notes needs no React Native: its tests,
+in `notes.test.ts`, run with those of the other examples.
 
 ## The bridges
 
