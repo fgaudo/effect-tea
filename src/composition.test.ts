@@ -225,21 +225,15 @@ const grandparent = program<ParentTypes<ParentFlags<LeafFlags>>>()
   .make(pieces<ParentFlags<LeafFlags>>())
 
 /**
- * How a message is played. Two orders are said by no sentence, and the library may take any: they come up while a step
- * is telling the children what their declaration gives, and a child's answer makes the parent take another step.
+ * How a message is played. One order is said by no sentence, and the library may take any: it comes up while a step is
+ * telling the children what their declaration gives, and a child's answer makes the parent take another step that lists
+ * them in another order.
  *
- * - `siblings`: that other step gives the value that is there, so that it has nothing new for the children still to be
- *   told. Whether it tells them, or leaves them to their turn: it tells them never, or where it starts a child of
- *   their name, or where it starts any child, or always.
- * - `relisted`: that other step lists the children in another order. Whether those still to be told are told in that
- *   order, or in the one of the step that is telling them.
+ * - `relisted`: whether those still to be told are told in that order, or in the one of the step that is telling them.
  */
-type Reading = Readonly<{ siblings: typeof whens[number]; relisted: boolean }>
-const whens = ["never", "their name", "any name", "always"] as const
+type Reading = Readonly<{ relisted: boolean }>
 // What the library does comes first: another is played only where it does not agree.
-const readings: ReadonlyArray<Reading> = [false, true].flatMap((relisted) =>
-  (["their name", "never", "any name", "always"] as const).map((siblings) => ({ siblings, relisted }))
-)
+const readings: ReadonlyArray<Reading> = [{ relisted: false }, { relisted: true }]
 /** One play of a message by a reading: `unsaid` once the reading made a difference, and what the play reached. */
 type Play = { readonly reading: Reading; readonly reached: Set<string>; unsaid: boolean }
 
@@ -274,7 +268,6 @@ const leafModel: Modelled<LeafFlags, LeafMessage, Leaf> = {
 }
 
 type Name = "Row" | "Solo"
-const names: ReadonlyArray<Name> = ["Row", "Solo"]
 /** A child that is there: its place, the number of its start, its flags, its state, and what its declaration told. */
 type Slot<Flags, State> = Readonly<{
   name: Name
@@ -296,6 +289,9 @@ type ParentMessage<Flags, Message> =
 
 /** What the model throws where the library throws a `CompositionDefect`: an event raised as the program starts. */
 const raisedAsItStarts = new Error("raised as it starts")
+
+/** What the model throws where it breaks a promise itself: a child was last told what its parent's state gives. */
+const untold = new Error("the model left a child that does not wait without what its declaration gives")
 
 const parentModel = <Flags extends LeafFlags, Message, State>(
   child: Modelled<Flags, Message, State>
@@ -340,6 +336,8 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
     let { own, slots, starts } = began
     const commands: Array<unknown> = []
     const events: Array<Raised> = []
+    // The instances whose turn to be told what their declaration gives is still to come.
+    const waiting = new Set<number>()
     const reach = (what: string) => play.reached.add(what)
     const at = (instance: number) => slots.find((slot) => slot.instance === instance)
     const put = (slot: Kept) => {
@@ -381,33 +379,35 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
       if (before.some(({ id, name }) => find(slots, name, id) === undefined)) reach("a child dropped")
       return started
     }
-    // The children of a name that a step tells what their declaration gives, each to its end: all of them where the
-    // step gives another value, and those that it starts.
-    const declareAll = (name: Name, changed: boolean, started: ReadonlySet<number>) => {
-      const named = slots.filter((slot) => slot.name === name)
-      const when = named.some(({ instance }) => started.has(instance))
-        ? "their name"
-        : started.size > 0
-        ? "any name"
-        : "always"
-      const turns = named.flatMap((slot) => {
-        if (changed || started.has(slot.instance)) return [slot.instance]
-        if (!isDue(slot)) return []
-        play.unsaid = true
-        reach(`siblings still to be told, by a step that would tell them ${when}`)
-        return whens.indexOf(when) <= whens.indexOf(play.reading.siblings) ? [slot.instance] : []
-      })
-      const due = () => slots.filter((slot) => turns.includes(slot.instance) && isDue(slot))
-      for (let waiting = due(); waiting.length > 0; waiting = due()) {
-        const [relisted] = waiting
-        const [next] = [...waiting].sort((a, b) => turns.indexOf(a.instance) - turns.indexOf(b.instance))
+    // The children that a step tells what their declaration gives, each to its end: those of a name whose value it
+    // changes, and those that it starts, but for those that wait for their turn in a step that this one is taken in.
+    // "Each to its end" is read of one step: the step of a handler is a part of the end of the child that it answers.
+    const declareAll = (changed: (name: Name) => boolean, started: ReadonlySet<number>) => {
+      const mine = slots.filter(({ instance, name }) => changed(name) || started.has(instance))
+        .map(({ instance }) => instance).filter((instance) => {
+          if (!waiting.has(instance)) return true
+          reach("a child left to its turn, by a step that gives another value")
+          return false
+        })
+      if (started.size > 0 && slots.some((slot) => waiting.has(slot.instance) && isDue(slot))) {
+        reach("a child left to its turn, by a step that starts another")
+      }
+      for (const instance of mine) waiting.add(instance)
+      for (;;) {
+        const left = slots.filter(({ instance }) => mine.includes(instance) && waiting.has(instance))
+        const [relisted] = left
+        const [next] = [...left].sort((a, b) => mine.indexOf(a.instance) - mine.indexOf(b.instance))
         if (relisted === undefined || next === undefined) return
         if (relisted !== next) {
           play.unsaid = true
           reach("siblings still to be told, in another order")
         }
-        declare(play.reading.relisted ? relisted : next)
+        takeTurn(play.reading.relisted ? relisted : next)
       }
+    }
+    const takeTurn = (slot: Kept) => {
+      waiting.delete(slot.instance)
+      if (isDue(slot)) declare(slot)
     }
     const take = (step: OwnStep<Flags>, by: "init" | "update" | "external" | "onEvent") => {
       const before = own
@@ -426,15 +426,14 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
         if (slot === undefined) throw new Error("a step of the test tells a child that is not there")
         return { ...slot, message: tell.message }
       })
-      for (const name of names) {
-        const changed = by === "init" || !Equal.equals(valueOf(name, before), valueOf(name, own))
-        declareAll(name, changed, started)
-      }
+      const now = own
+      declareAll((name) => by === "init" || !Equal.equals(valueOf(name, before), valueOf(name, now)), started)
       for (const { id, instance, message, name } of listed) {
         const slot = at(instance)
-        if (slot !== undefined && isDue(slot)) {
+        if (slot !== undefined && !waiting.has(instance) && isDue(slot)) throw untold
+        if (slot !== undefined && waiting.has(instance)) {
           reach(`a ${name} that a handler tells before its turn`)
-          declare(slot)
+          takeTurn(slot)
         }
         const told = at(instance)
         if (told === undefined) {
@@ -444,7 +443,11 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
         answer(told, child.external(message, play)(told.state))
       }
     }
-    return { answer, take, end: (): Played<Whole> => ({ state: { own, starts, slots }, commands, events }) }
+    const end = (): Played<Whole> => {
+      if (slots.some(isDue)) throw untold
+      return { state: { own, starts, slots }, commands, events }
+    }
+    return { answer, take, end }
   }
   return {
     start: (flags, play) => {
@@ -698,7 +701,7 @@ test(
   "the histories reach each part of a step from each place that makes one, and each case that the model tells apart",
   () => {
     const reached = new Set<string>()
-    // The rarest case, siblings told in another order, comes in some 17 histories of 2000. `external` is called
+    // The rarest case, siblings told in another order, comes in some 30 histories of 2000. `external` is called
     // only on a parent that is a child, and its rarest part comes in one history in eight.
     fc.assert(
       fc.property(ofParent, ([flags, messages]) => agree(parent, parentModelled, flags, messages, reached)),
@@ -722,9 +725,8 @@ test(
       "a child to tell that an answer started again",
       "a child dropped",
       "a child started again",
-      ...["their name", "any name", "always"].map((when) =>
-        `siblings still to be told, by a step that would tell them ${when}`
-      ),
+      "a child left to its turn, by a step that gives another value",
+      "a child left to its turn, by a step that starts another",
       "siblings still to be told, in another order",
       "a message for a child that is not there",
       "a message that names no instance",

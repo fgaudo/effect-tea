@@ -1810,12 +1810,12 @@ describe("what a declaration tells its children", () => {
       const { state } = accepted(app.update(message)(app.init.state))
       return { calls, reads, others: HashMap.size(state.children.Other) }
     }
-    const touched = cost("Touched")
-    expect(touched).toEqual({ calls: 2, reads: touched.reads, others: 0 })
-    expect(cost("OtherAdded")).toEqual({ ...touched, others: 1 })
+    // The two reads of the ids are of the reconciliation.
+    expect(cost("Touched")).toEqual({ calls: 2, reads: 2, others: 0 })
+    expect(cost("OtherAdded")).toEqual({ calls: 2, reads: 2, others: 1 })
   })
 
-  test("a tell of a step reads no declaration outside a sync, and once for each own state in one, however many handlers list one", () => {
+  test("a tell of a step reads no declaration of a child that does not wait to be told, and the turns of a name share what they read", () => {
     type Many = Readonly<{ condition: string; ids: ReadonlyArray<number> }>
     const Many = program<{ state: Many; message: "Poked" | "TouchedAndPoked" | "Changed" }>()
     // Each child, told "b", bounces, and its handler pokes the one child of a name whose turn comes last. The handlers
@@ -1826,10 +1826,14 @@ describe("what a declaration tells its children", () => {
       anew: ReadonlyArray<number> = []
     ) => {
       let calls = 0
+      let kids = 0
       const app = Many.withChildren({
         Kid: childById(hearing, {
           ids: (state) => state.ids,
-          tell: (state) => ({ _tag: "Cond", value: state.condition })
+          tell: (state) => {
+            kids += 1
+            return { _tag: "Cond", value: state.condition }
+          }
         }),
         Last: child(hearing, {
           tell: () => {
@@ -1856,17 +1860,39 @@ describe("what a declaration tells its children", () => {
         makeModel: () => null
       })
       calls = 0
+      kids = 0
       accepted(app.update(message)(app.init.state))
-      return calls
+      return { calls, kids }
     }
-    expect(cost(3, "Poked")).toBe(0)
+    expect(cost(3, "Poked")).toEqual({ calls: 0, kids: 0 })
     // The two that compare the values of the own state before the step and after it.
-    expect(cost(3, "TouchedAndPoked")).toBe(2)
-    expect(cost(30, "Changed")).toBe(cost(3, "Changed"))
-    // Each own state that a handler makes costs those two, and the one read that all the handlers after it share.
-    expect(cost(3, "Changed", [2])).toBe(cost(3, "Changed") + 3)
-    expect(cost(30, "Changed", [2])).toBe(cost(3, "Changed", [2]))
-    expect(cost(30, "Changed", [2, 15])).toBe(cost(3, "Changed") + 6)
+    expect(cost(3, "TouchedAndPoked")).toEqual({ calls: 2, kids: 2 })
+    expect(cost(3, "Changed")).toEqual({ calls: 2, kids: 2 })
+    expect(cost(30, "Changed")).toEqual(cost(3, "Changed"))
+    // Each own state that a handler makes costs those that compare, and one that the turns after it share.
+    expect(cost(3, "Changed", [2])).toEqual({ calls: 4, kids: 5 })
+    expect(cost(30, "Changed", [2])).toEqual(cost(3, "Changed", [2]))
+    expect(cost(30, "Changed", [2, 15])).toEqual({ calls: 6, kids: 8 })
+  })
+
+  test("a child that waits for its turn, started again by a handler, is told as it starts, and once", () => {
+    type Two = Readonly<{ condition: string; generation: number }>
+    const app = program<{ state: Two; message: "Set" }>().withChildren({
+      First: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) }),
+      Second: child(hearing, {
+        key: (state) => state.generation,
+        tell: (state) => ({ _tag: "Cond", value: state.condition })
+      })
+    }).make({
+      init: { state: { condition: "a", generation: 1 } },
+      update: () => (state) => ({ state: { ...state, condition: "b" } }),
+      onEvent: {
+        First: () => (state) => ({ state: { ...state, generation: state.generation + 1 } }),
+        Second: () => (state) => ({ state })
+      },
+      makeModel: (_, children) => [children.First().heard, children.Second().heard]
+    })
+    expect(app.makeModel(accepted(app.update("Set")(app.init.state)).state)).toEqual([["a", "b"], ["b"]])
   })
 
   test("what a handler lists in tell for children of names still to come comes after what each one's declaration gives", () => {
@@ -3040,9 +3066,7 @@ describe("steps that add up", () => {
     expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 3, 2])
   })
 
-  // An open problem (`ROADMAP.md`): where a handler's step starts a child of their name, the siblings still to be told
-  // are told in that step, before the events of the child told first are handled to their end.
-  test.failing("what a declaration tells reaches the children in order, each to its end, where a handler starts another child of their name", () => {
+  test("what a declaration tells reaches the children in order, each to its end, where a handler starts another child of their name", () => {
     type Locked = Readonly<{ _tag: "Locked"; locked: boolean }>
     const row = program<{ state: null; event: "first" | "second"; external: Locked }>().make({
       init: { state: null },
@@ -3074,6 +3098,72 @@ describe("steps that add up", () => {
       })
     const { heard } = accepted(list.update({ _tag: "Locked", locked: true })(list.init.state)).state.own
     expect(heard.filter((said) => !said.startsWith("3"))).toEqual(["1 first", "1 second", "2 first", "2 second"])
+  })
+
+  // Each child answers what it is told with two events, which the parent writes down.
+  type Valued = Readonly<{ _tag: "Valued"; value: number }>
+  type Said = Readonly<{ id: number; value: number; at: "first" | "second" }>
+  const saying = program<{ state: number; event: Said; external: Valued; flags: number }>().make({
+    init: (id) => ({ state: id }),
+    external: ({ value }) => (id) => ({
+      state: id,
+      events: [{ id, value, at: "first" }, { id, value, at: "second" }]
+    }),
+    makeModel: () => null
+  })
+  type Heard = Readonly<{
+    ids: ReadonlyArray<number>
+    value: number
+    // The value that the handler of the next event declares.
+    next: number | undefined
+    heard: ReadonlyArray<string>
+  }>
+  const heardBy = program<{ state: Heard; message: Partial<Heard> }>()
+    .withChildren({
+      Row: childById(saying, {
+        flags: (state) => state.ids.map((id) => [id, id] as const),
+        tell: (state) => ({ _tag: "Valued", value: state.value })
+      })
+    })
+    .make({
+      init: { state: { ids: [], value: 0, next: undefined, heard: [] } },
+      update: (change) => (state) => ({ state: { ...state, ...change, heard: [] } }),
+      onEvent: {
+        Row: (_, { at, id, value }) => (state) => ({
+          state: {
+            ...state,
+            value: state.next ?? state.value,
+            next: undefined,
+            heard: [...state.heard, `${id} ${at} of ${value}`]
+          }
+        })
+      },
+      makeModel: (state) => state.heard
+    })
+  const heardAfter = (messages: ReadonlyArray<Partial<Heard>>) =>
+    messages.reduce((state, message) => accepted(heardBy.update(message)(state)).state, heardBy.init.state).own.heard
+
+  test("a handler that gives another value tells it to the child in its turn, and leaves those that wait to theirs", () => {
+    expect(heardAfter([{ ids: [1, 2] }, { value: 1, next: 2 }])).toEqual([
+      "1 first of 1",
+      "1 first of 2",
+      "1 second of 2",
+      "1 second of 1",
+      "2 first of 2",
+      "2 second of 2"
+    ])
+  })
+
+  test("a child that a step has nothing to tell does not wait: a handler that gives another value tells it at once", () => {
+    // The step starts row 2, which it tells, and row 1 was told the same value before.
+    expect(heardAfter([{ ids: [1] }, { ids: [2, 1], next: 2 }])).toEqual([
+      "2 first of 0",
+      "2 first of 2",
+      "2 second of 2",
+      "1 first of 2",
+      "1 second of 2",
+      "2 second of 0"
+    ])
   })
 
   test("a parent's own step, then one that tells a child, keeps the parent's state and both steps' effects", () => {

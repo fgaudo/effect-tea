@@ -42,10 +42,9 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   one that the handler's step gives them. The doc comment of `make` does not say which, and a promise would fix how the
   engine nests its steps, for a program that no page shows. The order can show, in what the handlers store, and so in
   what a declaration that gives what they stored tells a child in the end. In either, each child was last told the
-  value of its parent's last state ("Guarantees"). Whether the siblings that wait are told in the handler's step at
-  all, before the child told first is taken "to its end", is another question. That doc comment answers it, and the
-  library does otherwise where the step gives another value, or starts a child of their name: an open problem of
-  `ROADMAP.md`. _Reopen if_ a user's program rests on one of the two.
+  value of its parent's last state ("Guarantees"). That the siblings that wait are left to their turn, whatever the
+  handler's step changes, is another question, and the doc comment answers it: "each child to its end". _Reopen if_
+  a user's program rests on one of the two.
 - **Asking every `listen` to make its channel anew**, so that the library rests on no channel run twice. Reasoned, 24
   November 2026, in step 57: a rule nothing could check, where a value run again is how Effect's descriptions are
   written. The premise is listed instead ([`premises.md`](premises.md), "One channel runs afresh each time it is run").

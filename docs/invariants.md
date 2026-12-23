@@ -52,17 +52,17 @@ for itself, and how a check is built, in the engine and in the testing tools.
     told nothing.
   - What the `tell` of a declaration gives is told to a child as it starts, and again where it is another, by `Equal`,
     than the last the child was told (`sync`), once the step is reconciled and what it lists is bound, and before that
-    is told. No field of the state keeps what a child was told: between two calls every child was last told what the own
-    state gives, for a state that the program made, and for one of `stateOf`, which tells each child once it is in the
-    state given for it (`placer`); within a call `told` keeps it, by the instance's number, with the own state and the
-    count of starts as the call began. So a name whose value is the one of the own state before the step, and that
-    started no child, is skipped for two calls of `tell`: a child that an enclosing step of the call has not reached yet
-    is told at its turn, or just before the first thing that a handler's step lists for it (`declaring`, in `ownStep`),
-    and one that it has reached was told by the step whose change it followed. So what a step lists reaches a child
-    only once its declaration has told it the value of the own state. Only while a `sync` is under way is a child still
-    to be told: `telling` is there then alone, and a step outside one reads no declaration for what it lists. A handler
-    that raises an event of the parent's own in a start, `init` or `stateOf`, where no step takes events, is a
-    `CompositionDefect`.
+    is told. No field of the state keeps what a child was told: as a step is taken, every child was last told what the
+    own state before it gives, for a state that the program made, and for one of `stateOf`, which tells each child once
+    it is in the state given for it (`placer`), but for a child whose turn in an enclosing step of the call is still to
+    come. So a name whose value is the one of the own state before the step, and that started no child, is skipped for
+    two calls of `tell`. A step marks the children that it is to tell as waiting (`waiting`), with the value of before:
+    all of a name whose value it changed, and else those that it started. Those that wait already are left to their turn
+    in the enclosing step, so that each child is taken to its end before the next. A turn comes once (`takeTurn`): in
+    the order, or just before the first thing that a handler's step lists for the child. So what a step lists reaches a
+    child only once its declaration has told it the value of the own state, and a step reads no declaration for what it
+    lists for a child that does not wait. A handler that raises an event of the parent's own in a start, `init` or
+    `stateOf`, where no step takes events, is a `CompositionDefect`.
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
     when a child has events, `external` exactly when it names external messages, a `tell`, of a step or of a
     declaration, only with what the child's `external` takes, own subscriptions and commands that send only the

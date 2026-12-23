@@ -507,17 +507,24 @@ type Gathered = {
   children: Slots
   readonly commands: Array<unknown>
   readonly events: Array<unknown>
-  // The own state and the count of starts as the call began, `None` for a start, `init` or `stateOf`, and what the call
-  // has told each instance from the declared `tell`, by the instance's number: see `sync`.
-  readonly first: Opt.Option<unknown>
-  readonly began: number
-  readonly told: Map<number, unknown>
-  // There while a `sync` is under way, the only time when a child may not have been told what the own state gives: what
-  // tells the children of each name, made once for all the steps taken in it.
-  telling: DeclaredTells | undefined
+  // Whether it is a start, `init` or `stateOf`, where no step takes events.
+  readonly starting: boolean
+  // The instances whose turn, in a `sync` under way, is still to come, each with what its step tells it: the only
+  // children that may not have been told what the own state gives.
+  readonly waiting: Map<number, Turn>
 }
 
-type DeclaredTells = Map<string, (place: Place) => void>
+// What a step tells the children of one name from its declared `tell`: `was` is the value of the own state before the
+// step, `None` for a start, and `starts` the count of starts before it. `value` is the one of `own`, the own state read
+// last, and `same` says whether it is equal to `was`.
+type Turn = {
+  readonly tell: (own: unknown) => unknown
+  readonly was: Opt.Option<unknown>
+  readonly starts: number
+  own: unknown
+  value: unknown
+  same: boolean
+}
 
 type UntypedStep = Step<unknown, unknown, unknown, unknown>
 
@@ -632,23 +639,19 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       children: whole.children,
       commands: [],
       events: [],
-      first: Opt.some(whole.own),
-      began: whole.starts,
-      told: new Map(),
-      telling: undefined
+      starting: false,
+      waiting: new Map()
     }
   }
-  // What a start gathers: no child is there yet, and no child was told anything.
+  // What a start gathers: no child is there yet.
   const opening = (own: unknown, commands: Array<unknown>): Gathered => ({
     own,
     starts: 0,
     children: empty,
     commands,
     events: [],
-    first: Opt.none(),
-    began: 0,
-    told: new Map(),
-    telling: undefined
+    starting: true,
+    waiting: new Map()
   })
   // The very same state where nothing of it was replaced, so that it makes no new model.
   const close = (gathered: Gathered, before: unknown): Step<unknown, unknown, unknown> => {
@@ -748,7 +751,7 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     for (const event of result.events ?? []) {
       const handled = onEventAt(place, event, gathered.children)(gathered.own)
       // A start has no events: one that a handler raises there, in answer to what a child was told, has nowhere to go.
-      if (Opt.isNone(gathered.first) && handled.events !== undefined && handled.events.length > 0) {
+      if (gathered.starting && handled.events !== undefined && handled.events.length > 0) {
         const on = describeByTag(handled.events[0])
         throw defectAt(
           place,
@@ -772,6 +775,7 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     for (const command of step.commands ?? []) gathered.commands.push(command)
     for (const event of step.events ?? []) gathered.events.push(event)
     const changed = !Object.is(step.state, before)
+    const starts = gathered.starts
     const started = changed ? reconcile(gathered, Opt.some(before)) : nothing
     const tells = step.tell ?? none
     const bound = tells.map((tell) => {
@@ -786,13 +790,11 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       }
       return [place, entry.value.instance, message] as const
     })
-    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started)
+    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started, starts)
     for (const [place, instance, message] of bound) {
-      // A handler's step may tell a child that an enclosing step of the call has not reached yet: what the declaration
-      // gives it comes first there too.
-      if (gathered.telling !== undefined && childOf(place.name).tell !== undefined) {
-        declaring(gathered, gathered.telling, place.name)(place)
-      }
+      // A handler's step may tell a child that waits for its turn in an enclosing one: its turn comes now, so that what
+      // the declaration gives it comes first there too.
+      takeTurn(gathered, place, instance)
       const entry = entryAt(gathered.children, place)
       if (Opt.isNone(entry) || entry.value.instance !== instance) continue
       tellAt(gathered, place, entry.value, message)
@@ -812,65 +814,63 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // What the declared `tell` gives the children: a child is told it as it starts, and again where it is another, by
   // `Equal`, than the last it was told, in the order of the names, then of the ids as the own state lists them, each to
   // its end, the value read from the own state as it is at the child's turn. No field of the state says what a child
-  // was told. Between two calls every child was told what the own state gives, where this program made the state, and
-  // `tell` is pure; within a call, `told` keeps it, and a child there as the call began was told what its first own
-  // state gives. So a name whose value is equal to the one of the own state before the step, and that started no child,
-  // is skipped, for two calls of `tell`: a child that an enclosing step of the call has not reached yet is told by it,
-  // or just before the first thing that a step lists for it (`ownStep`).
+  // was told: as a step is taken, every child was told what the own state before it gives, where this program made the
+  // state, and `tell` is pure, but for those that wait for their turn in a step that this one is taken in. These are
+  // left to it, so that each child is taken to its end before the next. So a step tells the children that it started,
+  // and the others of a name only where the value changes: any other name is skipped, for two calls of `tell`.
   const tellers = Arr.filter(names, (name) => childOf(name).tell !== undefined)
-  const sync = (gathered: Gathered, before: Opt.Option<unknown>, started: ReadonlySet<string>) => {
-    const enclosing = gathered.telling
-    const telling: DeclaredTells = enclosing ?? new Map()
-    gathered.telling = telling
+  // `started` are the names that the step started a child of.
+  const sync = (
+    gathered: Gathered,
+    before: Opt.Option<unknown>,
+    started: ReadonlySet<string>,
+    starts: number
+  ) => {
+    const turns: Array<readonly [Place, number]> = []
     for (const name of tellers) {
+      // A start reads nothing of a name that it lists no child of.
+      if (Opt.isNone(before) && !started.has(name)) continue
       const child = childOf(name)
       const tell = child.tell as (own: unknown) => unknown
-      if (!started.has(name) && Opt.isSome(before) && Equal.equals(tell(before.value), tell(gathered.own))) continue
+      // Not `Opt.map`: `tell` may throw, and no callback given to Effect may (`docs/premises.md`, "Open").
+      const was = Opt.isSome(before) ? Opt.some(tell(before.value)) : Opt.none()
+      const turn: Turn = { tell, was, starts, own: gathered.own, value: tell(gathered.own), same: false }
+      turn.same = Opt.isSome(was) && Equal.equals(was.value, turn.value)
+      if (turn.same && !started.has(name)) continue
       const ids: ReadonlyArray<unknown> = child._tag === "Child"
         ? [undefined]
         : Array.from(
           (child.listed as (own: unknown) => Iterable<unknown>)(gathered.own),
           (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
         )
-      const declare = declaring(gathered, telling, name)
-      for (const id of ids) declare({ name, id })
-    }
-    gathered.telling = enclosing
-  }
-  // Tells a child of `name` what its declared `tell` gives, where it is another than the last it was told, or where it
-  // was told nothing yet. One is made for each name in a `sync` and the steps taken in it: a thousand handlers that each
-  // tell one child read its `tell` once for each own state, not once each.
-  const declaring = (gathered: Gathered, telling: DeclaredTells, name: string): (place: Place) => void => {
-    const made = telling.get(name)
-    if (made !== undefined) return made
-    const tell = childOf(name).tell as (own: unknown) => unknown
-    const held = Opt.isSome(gathered.first) ? Opt.some(tell(gathered.first.value)) : Opt.none()
-    // The last pair compared: the children of one name are most often told one value after one other.
-    let compared: readonly [unknown, unknown, boolean] | undefined
-    // The value of the own state as it is: read again only once a child's answer made the parent take a step.
-    let read: readonly [unknown, unknown] | undefined
-    const declare = (place: Place) => {
-      const entry = entryAt(gathered.children, place)
-      if (Opt.isNone(entry)) return
-      const { instance } = entry.value
-      if (read === undefined || !Object.is(read[0], gathered.own)) read = [gathered.own, tell(gathered.own)]
-      const message = read[1]
-      const last = gathered.told.has(instance)
-        ? Opt.some(gathered.told.get(instance))
-        : instance > gathered.began
-        ? Opt.none()
-        : held
-      if (Opt.isSome(last)) {
-        if (compared === undefined || compared[0] !== last.value || compared[1] !== message) {
-          compared = [last.value, message, Equal.equals(last.value, message)]
-        }
-        if (compared[2]) return
+      for (const id of ids) {
+        const place = { name, id }
+        const entry = entryAt(gathered.children, place)
+        if (Opt.isNone(entry)) continue
+        const { instance } = entry.value
+        if ((turn.same && instance <= starts) || gathered.waiting.has(instance)) continue
+        gathered.waiting.set(instance, turn)
+        turns.push([place, instance])
       }
-      gathered.told.set(instance, message)
-      tellAt(gathered, place, entry.value, message)
     }
-    telling.set(name, declare)
-    return declare
+    for (const [place, instance] of turns) takeTurn(gathered, place, instance)
+  }
+  // A turn comes once, here or just before the first thing that a handler's step lists for the child (`ownStep`), and
+  // the child waits no more before it is told: a step that its answer makes the parent take tells it again, where that
+  // step gives another value. The children of a name share what is read of an own state.
+  const takeTurn = (gathered: Gathered, place: Place, instance: number) => {
+    const turn = gathered.waiting.get(instance)
+    if (turn === undefined) return
+    gathered.waiting.delete(instance)
+    const entry = entryAt(gathered.children, place)
+    if (Opt.isNone(entry) || entry.value.instance !== instance) return
+    if (!Object.is(turn.own, gathered.own)) {
+      turn.own = gathered.own
+      turn.value = turn.tell(gathered.own)
+      turn.same = Opt.isSome(turn.was) && Equal.equals(turn.was.value, turn.value)
+    }
+    if (turn.same && instance <= turn.starts) return
+    tellAt(gathered, place, entry.value, turn.value)
   }
   const update = (message: unknown) => (state: unknown) => {
     const place = placeOf(message)
@@ -902,8 +902,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // A start tells each child it starts, once every child of the first state has its first commands.
   const begin = (step: Step<unknown, unknown>): Step<unknown, unknown> => {
     const gathered = opening(step.state, [...(step.commands ?? [])])
-    reconcile(gathered, Opt.none())
-    if (tellers.length > 0) sync(gathered, Opt.none(), nothing)
+    const started = reconcile(gathered, Opt.none())
+    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)
     return {
       state: { own: gathered.own, starts: gathered.starts, children: gathered.children },
       commands: gathered.commands
@@ -977,7 +977,7 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // made.
   const placer: Placer = (own, states) => {
     const gathered = opening(own, [])
-    reconcile(gathered, Opt.none())
+    const started = reconcile(gathered, Opt.none())
     for (const name of Object.keys(states)) {
       if (!Object.hasOwn(programs, name)) throw new Error(`stateOf: "${name}" is no child`)
       const given = states[name]
@@ -995,7 +995,7 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
         putAt(gathered, place, { ...entry, state: childState })
       }
     }
-    if (tellers.length > 0) sync(gathered, Opt.none(), nothing)
+    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)
     if (!Object.is(gathered.own, own)) {
       throw new Error("stateOf: a handler of onEvent gives another own state, in answer to what a child is told")
     }

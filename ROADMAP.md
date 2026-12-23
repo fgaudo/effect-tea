@@ -25,22 +25,8 @@ A lead of the search (`bun run interleavings`) goes here with its seed and path,
 test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
 problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
 
-The two below are of the review of the decisions of a187bd1, on 22 December 2026, by three reviewers apart.
+The one below is of the review of the decisions of a187bd1, on 22 December 2026, by three reviewers apart.
 
-- **What a declaration tells does not reach the children "each to its end" where a handler starts another child of their
-  name.** The doc comment of `make` says "in the order of the names in `withChildren`, then of the ids, each child to
-  its end". Rows 1 and 2 are told a new value, and each answers with two events. The handler of row 1's first event adds
-  row 3, and leaves the value as it is: row 2 is told in that handler's step, before row 1's second event is handled.
-  Test, marked: `src/compose.test.ts`, "what a declaration tells reaches the children in order, each to its end, where a
-  handler starts another child of their name". So it is where the handler leaves the rows as they are and changes the
-  value, for which no test is marked: the rows that wait hear the new value before row 1's second event is handled. The
-  order shows in what a child is told in the end: one told by its declaration which row answered last ends told row 1,
-  and row 2 under the other order (`src/review-decisions.test.ts` of the local branch
-  `worktree-agent-a24d79c2711b1cdf6`, 8756da0, "the badge is told row 2 in the end"). To decide: the sentence takes both
-  exceptions, or the siblings that wait are left to their turn, which the reviewer says, of the first case, passes the
-  tests of `compose.test.ts` and of `composition.test.ts`, not checked since. `src/composition.test.ts` takes any of the
-  readings, so it does not see this order. What holds, over 20,000 histories on three levels: each child was last told
-  the value of its parent's last state, none twice, and none a value that no state declared.
 - **`timer`: the bell does not ring in WebKit, and leaves an `AudioContext` open at each ring.**
   `examples/timer/main.ts` opens an `AudioContext` as a timer ends, a minute or more after the user's last click. WebKit
   leaves it suspended, as its rule for audio with no gesture says: no tone, `onended` never comes, and `close` is never

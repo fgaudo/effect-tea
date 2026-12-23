@@ -21,6 +21,10 @@ version, and everything else, features included, the patch version.
 - A child could get its messages in the wrong order. This happened when a handler of `onEvent` listed a `tell` for a
   child whose declaration has a `tell` too. The child could get the handler's message first. Now it always gets the
   message of its declaration first.
+- Children told by their declaration's `tell` could be told out of turn. This happened when a handler of `onEvent`, as it
+  heard one of them, changed the value or started another child of their name: those still to be told were told at once,
+  before the other events of the first. Now each child is told, and its events are handled, before the next, as the doc
+  comment of `make` says.
 - `drawInto`, of `./snabbdom`, drew in the middle of an event, between two of its listeners. A checkbox or a radio in
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
   Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
