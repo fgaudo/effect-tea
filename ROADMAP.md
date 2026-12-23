@@ -80,6 +80,14 @@ the order in which the others move has a mutation, killed on happy-dom, and `doc
 `moveBefore` has none, since happy-dom lacks it, and that the browser tests hold it; "Writing a bridge" says in its last
 rule that an element keeps its focus where it moves among its siblings too.
 
+Then an agent that wrote none of it, on Opus 5.6 at `high`, tries to break it, as "How the steps run" asks of the
+engine: this file has had most of the bugs of the last days, and the fixes tried for this very fault were each seen
+right on the case at hand and wrong beside it. It reads the diff, and compares the bridge with the one before the step
+over random sequences of lists: rows with and without keys, `null` children, keys given twice, thunks, rows that fade,
+controlled fields, a draw in the middle of an event. The order on the page is held to what snabbdom gives alone, and not
+to the list asked for, since snabbdom 3.6.4 places some rows wrong beside a `null` ("For the owner"). The step ends once
+it finds nothing, or stops the chain after two rounds.
+
 ### 168. A program that measures time asks how long it waited
 
 Opus 5.6, `medium`. Depends on nothing. `examples/timer`, `examples/list`, steps 2 and 5 of the tutorial,
