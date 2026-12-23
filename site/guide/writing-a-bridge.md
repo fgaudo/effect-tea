@@ -178,8 +178,9 @@ The package's bridges promise nothing of what follows:
 - **With React, a select in an element that hears its `input`**, as a form with `onInput`. In Chromium and in WebKit,
   React gives the select the value it was drawn with before its `change`, and `onChange` sends that value. React does
   so with no program of the library.
-- **In WebKit, a select whose same choice is rejected twice in a row.** The browser sends no second `change`, so the
-  choice stays on the screen, as it does with no program of the library.
+- **In WebKit, a choice made with the keys in a drop-down select, where it is what the select last sent**, or what it
+  held as it last got focus or its list was last opened, if later. The browser sends no `change`, though the program
+  has rejected that choice or set another since, and the choice stays on the screen.
 - **An event that the program's own code dispatches before a new state is drawn**: a call of `element.click()`,
   `dispatchEvent` or `focus()` in the task that made the new state. Its handler runs on the view of before that state.
   With snabbdom, the message it sends carries what the element held, and `update` stores it over what the program put

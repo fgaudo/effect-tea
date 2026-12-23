@@ -608,38 +608,6 @@ test(`React by itself ${server.browser === "firefox" ? "keeps" : "loses"} what t
   expect(seen).toEqual([[chosen], chosen])
 })
 
-// The same choice, rejected twice in a row. WebKit sends no second `change`, to a page of its own as to a bridge: what
-// "Writing a bridge" leaves out. Once it sends one, the first expectation fails, and the sentence goes.
-test("a select whose same choice is rejected twice shows the choice in WebKit alone, by plain code and with snabbdom", async () => {
-  const chosenTwice = async () => {
-    const select = element<HTMLSelectElement>("select")
-    select.focus()
-    for (let time = 0; time < 2; time++) {
-      await userEvent.keyboard("{ArrowDown}")
-      await task()
-    }
-    return select.value
-  }
-  const root = element("#app")
-  const select = document.createElement("select")
-  select.append(...drinks.map((drink) => new Option(drink, drink)))
-  select.addEventListener("change", () => queueMicrotask(() => void (select.value = "tea")))
-  root.append(select)
-  const plain = await chosenTwice()
-  select.remove()
-  mount(
-    drawWithSnabbdom,
-    (model: ModelOf<typeof sealed>, dispatch) =>
-      h("select", {
-        props: { value: model.drink },
-        on: { change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
-      }, drinks.map((drink) => h("option", { props: { value: drink } }, drink))),
-    start(sealed)
-  )
-  settle()
-  expect([plain, await chosenTwice()]).toEqual(server.browser === "webkit" ? ["coffee", "coffee"] : ["tea", "tea"])
-})
-
 // Each control in a row that hears one of the events of the act that changes it, with what the control reports
 // stored or rejected: what the rule of fixes asks for the moment between two listeners of an event
 // (`docs/invariants.md`, "Who may act, and when"). A browser orders the events of an act, sends one inside another or
@@ -872,6 +840,124 @@ describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of 
       )
     }
   }
+})
+
+// A choice made with the keys, once the program has set the select. WebKit sends no `change` for one that is the last
+// it sent, or what the select held as it last got the focus or its list was last opened, to a page of its own as to a
+// bridge: what "Writing a bridge" leaves out. Once it sends one, these tests fail in WebKit, and the sentence goes.
+// They are the killer of no mutation.
+type Chooser = Readonly<{
+  /** The program sets the drink, by something else than the select. */
+  put: (drink: string) => void
+  /** The drink that the program holds. */
+  held: () => string
+}>
+
+const drinkSelect = (model: RowModel, dispatch: (message: MessageOf<typeof row>) => void) =>
+  h("select", {
+    props: { value: model.drink },
+    on: { change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
+  }, drinks.map((drink) => h("option", { props: { value: drink } }, drink)))
+
+const chooserOf =
+  <Node>(drawInto: DrawInto<Node>, view: View<Node, RowModel, MessageOf<typeof row>>) =>
+  (program: typeof row): Chooser => {
+    const { app } = mount(drawInto, view, start(program))
+    settle()
+    return {
+      put: (drink) => app.dispatch({ ...app.model().drinkChosen, value: drink }),
+      held: () => app.model().drink
+    }
+  }
+
+const choosers: ReadonlyArray<Readonly<{ by: string; draw: (program: typeof row) => Chooser }>> = [
+  {
+    by: "plain code",
+    draw: (program) => {
+      document.body.innerHTML = "<select></select>"
+      const select = element<HTMLSelectElement>("select")
+      select.append(...drinks.map((drink) => new Option(drink, drink)))
+      let held = "tea"
+      const put = (drink: string) => {
+        held = drink
+        queueMicrotask(() => void (select.value = held))
+      }
+      select.addEventListener("change", () => put(program === sealed ? held : select.value))
+      return { put, held: () => held }
+    }
+  },
+  { by: "snabbdom", draw: chooserOf(drawWithSnabbdom, drinkSelect) },
+  { by: "React", draw: chooserOf(drawWithReact, (model, dispatch) => asReact(drinkSelect(model, dispatch), 0)) }
+]
+
+const presses = (key: string) => () => userEvent.keyboard(key)
+const refocused = () => {
+  element<HTMLSelectElement>("select").blur()
+  element<HTMLSelectElement>("select").focus()
+}
+
+/** What the select shows and what the program holds, once all is done: where the choice is sent, and where it is not. */
+type Choice = Readonly<{
+  choice: string
+  program: typeof row
+  acts: ReadonlyArray<(chooser: Chooser) => unknown>
+  sent: readonly [shown: string, held: string]
+  lost: readonly [shown: string, held: string]
+}>
+const choices: ReadonlyArray<Choice> = [
+  {
+    choice: "rejected, and made again",
+    program: sealed,
+    acts: [presses("{ArrowDown}"), presses("{ArrowDown}")],
+    sent: ["tea", "tea"],
+    lost: ["coffee", "tea"]
+  },
+  {
+    choice: "stored, taken back by the program, and made again",
+    program: row,
+    acts: [presses("{ArrowDown}"), ({ put }) => put("tea"), presses("{ArrowDown}")],
+    sent: ["coffee", "coffee"],
+    lost: ["coffee", "tea"]
+  },
+  {
+    choice: "of what the select held as it got the focus, once the program has set another",
+    program: row,
+    acts: [({ put }) => put("coffee"), presses("{ArrowUp}")],
+    sent: ["tea", "tea"],
+    lost: ["tea", "coffee"]
+  }
+]
+
+describe.each(choosers)("$by, a choice made with the keys in a select that the program has set", ({ draw }) => {
+  const played = async (program: typeof row, acts: Choice["acts"]) => {
+    const chooser = draw(program)
+    await task()
+    const select = element<HTMLSelectElement>("select")
+    select.focus()
+    for (const act of acts) {
+      await act(chooser)
+      await task()
+    }
+    return [select.value, chooser.held()]
+  }
+
+  test.each(choices)("$choice, is lost in WebKit alone", async ({ program, acts, sent, lost }) => {
+    expect(await played(program, acts)).toEqual(server.browser === "webkit" ? lost : sent)
+  })
+
+  test("rejected, and made again after a new focus, is sent, and the model is shown again", async () => {
+    const acts = [presses("{ArrowDown}"), refocused, presses("{ArrowDown}")]
+    expect(await played(sealed, acts)).toEqual(["tea", "tea"])
+  })
+
+  // The other browsers have no such limit, and each has keys of its own to open a list.
+  test.runIf(server.browser === "webkit")(
+    "rejected, and made again after the list was opened and closed, is sent, and the model is shown again",
+    async () => {
+      const acts = [presses("{ArrowDown}"), presses(" "), frame, presses("{Escape}"), frame, presses("{ArrowDown}")]
+      expect(await played(sealed, acts)).toEqual(["tea", "tea"])
+    }
+  )
 })
 
 // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports.

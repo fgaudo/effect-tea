@@ -2936,10 +2936,35 @@ describe("steps that add up", () => {
     expect(accepted(top.update({ _tag: "Leave" })(top.init.state)).state.own).toEqual(["own", "last", "one", "two"])
   })
 
-  // An open problem (`ROADMAP.md`): the doc comment of `make` says "in the order they were raised" of every event of a
-  // parent. The events of a step are handled each to its end, so an event that a handler of its own parent makes it
-  // raise is heard before those that its step raised earlier.
-  test.failing("a parent's events are heard in the order raised, where a handler of its own parent tells it what it answers with an event", () => {
+  test("the events raised for a child's own message are heard in the order raised, with those for the answers to what a handler tells", () => {
+    type Said = "one" | "two" | "nudged"
+    const page = program<{ state: null; message: Leave; event: Said; external: "Nudge" }>().make({
+      init: { state: null },
+      update: () => (state) => ({ state, events: ["one", "two"] }),
+      external: () => (state) => ({ state, events: ["nudged"] }),
+      makeModel: () => null
+    })
+    const middle = program<{ state: null; event: Said }>().withChildren({ Page: child(page) }).make({
+      init: { state: null },
+      onEvent: {
+        Page: (event) => (state) => ({
+          state,
+          events: [event],
+          tell: event === "one" ? [{ _tag: "Page", message: "Nudge" }] : []
+        })
+      },
+      makeModel: () => null
+    })
+    const top = program<{ state: ReadonlyArray<string> }>().withChildren({ Middle: child(middle) }).make({
+      init: { state: [] },
+      onEvent: { Middle: (event) => (state) => ({ state: [...state, event] }) },
+      makeModel: (state) => state
+    })
+    const left = { _tag: "Middle", message: { _tag: "Page", message: { _tag: "Leave" } } } as const
+    expect(accepted(top.update(left)(top.init.state)).state.own).toEqual(["one", "nudged", "two"])
+  })
+
+  test("an event that a parent raises in answer to a handler of its own parent is heard before those that still wait", () => {
     type Halted = Readonly<{ _tag: "Halted" }>
     type Locked = Readonly<{ _tag: "Locked" }>
     const row = program<{ state: null; event: Halted; external: Halted }>().make({
@@ -2973,8 +2998,8 @@ describe("steps that add up", () => {
       },
       makeModel: (state) => state
     })
-    // The list raised 1 and 2 as its rows stopped, then 3 as it heard the lock.
-    expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 2, 3])
+    // The list raised 1 and 2 as its rows stopped, then 3 as it heard the lock, which the handler of 1 told it.
+    expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 3, 2])
   })
 
   // An open problem (`ROADMAP.md`): where a handler's step starts a child of their name, the siblings still to be told

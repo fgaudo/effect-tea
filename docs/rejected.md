@@ -37,15 +37,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   the library owes, and to whom"). The run dies of the error in plain sight. The stack would hold what is left of each
   step, of its events, of its tells and of what the declared `tell` gives, each resumed where it stopped: more code for
   every step (value 5). _Reopen if_ a user's program meets it, or a page comes to show such a chain.
-- **Promising in what order the children still to be told hear their declared value, where a handler makes the parent
-  take a step meanwhile.** Reasoned, in the reading of the promises of 22 December 2026. Two orders are unsaid: whether
-  a step that gives the same value tells the siblings that wait, or leaves them to their turn (the library tells them
-  only where the step starts a child of their name), and in which of two orders they are told where the step lists them
-  anew. What each child is told in the end is the same. To see a difference, a handler must answer a declared value
-  while others wait, and read their outputs, or start or reorder them, in that same answer. A promise would fix how the
-  engine nests its steps, for a program that no page shows. The third order that no sentence gave, of the events that a
-  parent raises, is promised since: the doc comment of `make` says it. _Reopen if_ a user's program rests on one of the
-  two.
+- **Promising in which of two orders the children still to be told hear their declared value, where the step of a
+  handler lists them anew.** Reasoned, in the reading of the promises of 22 December 2026: the order they had, or the
+  one that the handler's step gives them. The doc comment of `make` does not say which, and a promise would fix how the
+  engine nests its steps, for a program that no page shows. The order can show, in what the handlers store, and so in
+  what a declaration that gives what they stored tells a child in the end. In either, each child was last told the
+  value of its parent's last state ("Guarantees"). Whether the siblings that wait are told in the handler's step at
+  all, before the child told first is taken "to its end", is another question. That doc comment answers it, and the
+  library does otherwise where the step gives another value, or starts a child of their name: an open problem of
+  `ROADMAP.md`. _Reopen if_ a user's program rests on one of the two.
 - **Asking every `listen` to make its channel anew**, so that the library rests on no channel run twice. Reasoned, 24
   November 2026, in step 57: a rule nothing could check, where a value run again is how Effect's descriptions are
   written. The premise is listed instead ([`premises.md`](premises.md), "One channel runs afresh each time it is run").

@@ -32,15 +32,15 @@ The three below are of the review of the decisions of a187bd1, on 22 December 20
   its end". Rows 1 and 2 are told a new value, and each answers with two events. The handler of row 1's first event adds
   row 3, and leaves the value as it is: row 2 is told in that handler's step, before row 1's second event is handled.
   Test, marked: `src/compose.test.ts`, "what a declaration tells reaches the children in order, each to its end, where a
-  handler starts another child of their name". `docs/rejected.md`, "Promising in what order the children still to be
-  told hear their declared value", says that no sentence gives this order, and that "what each child is told in the end
-  is the same": a child told by its declaration which row answered last ends told row 1, and row 2 under the other order
-  (`src/review-decisions.test.ts` of the local branch `worktree-agent-a24d79c2711b1cdf6`, 8756da0, "the badge is told
-  row 2 in the end"). To decide: the sentence takes the exception, or the siblings that wait are left to their turn,
-  which the reviewer says passes the tests of `compose.test.ts` and of `composition.test.ts`, not checked since.
-  `src/composition.test.ts` takes any of the readings, so it does not see this order. What holds, over 20,000 histories
-  on three levels: each child was last told the value of its parent's last state, none twice, and none a value that no
-  state declared.
+  handler starts another child of their name". So it is where the handler leaves the rows as they are and changes the
+  value, for which no test is marked: the rows that wait hear the new value before row 1's second event is handled. The
+  order shows in what a child is told in the end: one told by its declaration which row answered last ends told row 1,
+  and row 2 under the other order (`src/review-decisions.test.ts` of the local branch
+  `worktree-agent-a24d79c2711b1cdf6`, 8756da0, "the badge is told row 2 in the end"). To decide: the sentence takes both
+  exceptions, or the siblings that wait are left to their turn, which the reviewer says, of the first case, passes the
+  tests of `compose.test.ts` and of `composition.test.ts`, not checked since. `src/composition.test.ts` takes any of the
+  readings, so it does not see this order. What holds, over 20,000 histories on three levels: each child was last told
+  the value of its parent's last state, none twice, and none a value that no state declared.
 - **`volume`: a mouse pressed twice before the drag of its first press listens drags the slider to the second press.**
   Pressed on the track, released, and pressed again beside it, in one task: the slider goes to where the second press
   is, and the drag stays open and follows the mouse. `Pointer.moves` names a pointer, and not a press, and a mouse is
@@ -143,46 +143,9 @@ The readings over steps 143 to 156 are done, in the commit "The readings of the 
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
 `Host` (step 157, done: `CHANGELOG.md`).
 
-Step 164 comes of a review of the decisions of a187bd1, and is due before 0.13.0. Steps 159 to 163 come of a reading,
-on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2 of the composition, 5 of the
-bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take a mechanism out, or change
-a promise, and each names the bug that a test showed. None of the five holds 0.13.0 up.
-
-### Step 164: the sentences that 0.13.0 adds say what holds
-
-Opus 5.5, `high`: promises, each changed one sentence at a time. It depends on nothing, and comes before 0.13.0, which
-would publish them.
-
-The review of the decisions of a187bd1 found three sentences of that commit false, each by a test run again on `main` on
-22 December 2026.
-
-- **The order of a parent's events**, in the doc comment of `make` (`src/compose.ts`): "Its own parent handles its
-  events in the order they were raised". It holds of the events of one step. Where a handler of its own parent makes the
-  parent act again, the event of that answer is heard before those that the first step raised earlier: 1, 3, 2. The code
-  does what "Events and external messages" says, "the events of a step are handled in order, each to its end". Test,
-  marked: `src/compose.test.ts`, "a parent's events are heard in the order raised, where a handler of its own parent
-  tells it what it answers with an event"; the same by a declared value that the handler changes is in
-  `src/review-decisions.test.ts` of the local branch `worktree-agent-a24d79c2711b1cdf6` (8756da0). The sentence says
-  less too: it names the handlers run for the answers to what the children are told, and not those run for a child's own
-  message, where the order holds as well.
-- **The select of WebKit**, in "Writing a bridge", "What is left out", and its line of `CHANGELOG.md`: "a select whose
-  same choice is rejected twice in a row". It is too weak: a choice that was stored is lost too, where the program puts
-  the old value back and the user makes it again, as after a save that fails, and so is the first choice after the
-  program set a value; React loses them as snabbdom does. And it is too strong: only a choice made with the keys is
-  lost, a press of the mouse on the select or a new focus ends it, and a list box is not touched. The programs, of plain
-  DOM code and of both bridges, are in `bridges/review-decisions/` of the local branch
-  `worktree-agent-ac1dc767d0ef6613a` (29b5a2b). What they measured: WebKit reports a choice made with the keys only
-  where it differs from the last that it reported, or from what the select held as it got the focus or was last pressed
-  with the mouse, and a value set by a script does not count. The test of `bridges/browser.test.ts` that holds the limit
-  relies on the page that the test before it left, so it fails run alone, and it draws neither React nor the stored
-  choice.
-- **The entry of `docs/rejected.md`** "Promising in what order the children still to be told hear their declared value":
-  two of its reasons are false, by the open problem above. It is written again with what that problem decides, or with
-  the facts alone where it is still open.
-
-Done when each sentence is true of the tests named and no stronger, the marked test of `src/compose.test.ts` gives way
-to one of what holds, unmarked, the test of the select runs alone and draws the stored choice with both bridges, and
-`bun run comments`, `bun run test` and `bun run test:browsers` pass.
+Steps 159 to 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
+of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
+a mechanism out, or change a promise, and each names the bug that a test showed. None of the five holds 0.13.0 up.
 
 ### Step 158: the notes of `react-native` are tested on any state
 
@@ -336,16 +299,17 @@ owner does it.
   input"). The test passes again, with `keeps` true, once React keeps the select.
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
-  and then taken back, and made again is lost (step 164 has the facts). It is reported, as
-  [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316) of WebKit: a fix there would leave the workaround with
-  nothing to do. A prototype of the bridge sends the `change` itself as a key is released, where the select shows
-  neither the value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local
-  branch `worktree-agent-ac1dc767d0ef6613a`). It passes the reviewer's five cases in the three browsers, run again on 22
-  December 2026, and the reviewer says it passes every test of `bun run test:browsers` but the one that holds the limit.
-  It costs a mechanism for the bug of one browser, events whose `isTrusted` is false, and a wrong value shown while a
-  key is held; nothing is tried for React, whose bridge does not reach the element. It rests on what WebKit sends as a
-  key is released: a premise, so the owner's (`docs/premises.md`, "Reviews and fixes"). Until it is decided, the guide
-  names the limit.
+  and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Writing a
+  bridge", "What is left out"; `bridges/browser.test.ts`, "a choice made with the keys in a select that the program has
+  set"). It is reported, as [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316) of WebKit: a fix there would
+  leave the workaround with nothing to do. A prototype of the bridge sends the `change` itself as a key is released,
+  where the select shows neither the value drawn last nor the one reported last
+  (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch `worktree-agent-ac1dc767d0ef6613a`). It passes
+  the reviewer's five cases in the three browsers, run again on 22 December 2026, and the reviewer says it passes every
+  test of `bun run test:browsers` of before step 164 but the one that held the limit. It costs a mechanism for the bug
+  of one browser, events whose `isTrusted` is false, and a wrong value shown while a key is held; nothing is tried for
+  React, whose bridge does not reach the element. It rests on what WebKit sends as a key is released: a premise, so the
+  owner's (`docs/premises.md`, "Reviews and fixes"). Until it is decided, the guide names the limit.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.

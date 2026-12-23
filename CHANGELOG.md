@@ -7,8 +7,9 @@ version, and everything else, features included, the patch version.
 
 ### Added
 
-- Promised, where nothing said it: the parent of a parent handles its events in the order they were raised, those that a
-  step lists, then those that its handlers raise for the answers to what its children are told. It was so before.
+- Promised, where nothing said it: the parent of a parent handles the events that one message made it raise in the order
+  they were raised, those that a step lists, then those that its handlers raise for the answers to what its children are
+  told. It was so before.
 - The guide's "Running": a run lets go of a message that was rejected, and of what `onIgnored` heard of it, too. It did
   so before.
 
@@ -33,8 +34,9 @@ version, and everything else, features included, the patch version.
 - A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` loses
-  what the user chose, in Chromium and in WebKit; and, in WebKit, a choice that the program rejects twice in a row stays
-  on the screen.
+  what the user chose, in Chromium and in WebKit; and, in WebKit, a drop-down select sends no `change` where the user
+  makes, with the keys, the choice that it last sent, though the program has rejected it or taken it back since, until
+  the select gets a new focus or its list is opened.
 - The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
   one, and a link followed right after a back could leave the page and the address bar at two addresses.
 - The example `volume`: a second finger on the page moved the slider that the first one dragged, and ended its drag when
