@@ -5,7 +5,7 @@ import * as Data from "effect/Data"
 import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
-import fc from "fast-check"
+import * as fc from "fast-check"
 import {
   type Active,
   arrive,
@@ -273,9 +273,9 @@ describe("the keys of a new state, against those before", () => {
     expect(reconcile(second.active, listing("a", "a", "a")).active).toBe(second.active)
   })
 
-  test("under any history of listings, starts follow the keys", () => {
+  test("under any history of listings, starts follow the keys", async () => {
     const keys = fc.array(fc.constantFrom<string>("a", "b", "c", "d", "e"), { maxLength: 7 })
-    fc.assert(fc.property(fc.array(keys, { maxLength: 20 }), (history) => {
+    await fc.assert(fc.property(fc.array(keys, { maxLength: 20 }), (history) => {
       let active: Active<string> = noneActive
       const used = new Set<number>()
       for (const listed of history) {
@@ -378,7 +378,7 @@ describe("a message against the state", () => {
     expect(arrive(update, current, back, now, "Bump")._tag).toBe("Applied")
   })
 
-  test("under any history of listings and arrivals, update is called exactly when it applies", () => {
+  test("under any history of listings and arrivals, update is called exactly when it applies", async () => {
     type Event =
       | Readonly<{ _tag: "List"; keys: ReadonlyArray<string> }>
       | Readonly<{ _tag: "Arrive"; from: number }>
@@ -390,7 +390,7 @@ describe("a message against the state", () => {
       // A start among those made so far, by its index, or the view (-1).
       fc.record({ _tag: fc.constant("Arrive" as const), from: fc.integer({ min: -1, max: 12 }) })
     )
-    fc.assert(fc.property(fc.array(event, { maxLength: 40 }), (history: ReadonlyArray<Event>) => {
+    await fc.assert(fc.property(fc.array(event, { maxLength: 40 }), (history: ReadonlyArray<Event>) => {
       const { calls, update } = counting()
       let active: Active<string> = noneActive
       let state: Counted = { n: 0 }

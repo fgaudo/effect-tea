@@ -237,8 +237,8 @@ describe("volume", () => {
   // The model, for any state and whatever a pointer reports: every message it holds is accepted, each acts once when
   // sent twice, and nothing `update` accepts is missing. What the tracks of a drag hear of another finger does nothing,
   // nor does a move to where the pointer is.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(state, reported, (before, at) => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, reported, (before, at) => {
       // A tag at a time, so that a new message does not compile here until the test says what a user could ask with
       // it. Each message of a pointer is filled as the reader fills it.
       const { buttons, clientX, left, pointerId, width } = at
@@ -271,8 +271,8 @@ describe("volume", () => {
   // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
   // sends without a DOM, each control once, each message filled with what the event and the track report, here the
   // values given to the reader, with which the test compares it.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, reported, (before, at) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, reported, (before, at) => {
       const model = volume.makeModel(before)
       const reports = () => ({
         element: {
@@ -291,13 +291,10 @@ describe("volume", () => {
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(volume.makeModel(one), volume.makeModel(other))).toBe(true)
     }))

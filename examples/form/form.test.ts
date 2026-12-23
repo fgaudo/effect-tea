@@ -23,16 +23,15 @@ const trimmed = savable.map((name) => name.trim())
 
 // Any valid state, made anew on each draw, so that two states drawn alike share no object. Only a name that is not
 // blank is saved, and a save, failed or done, names it trimmed.
-const state = (): fc.Arbitrary<State> =>
-  fc.record({
-    draft: fc.oneof(
-      fc.record({ name: text, failed: fc.option(trimmed, { nil: undefined }) }).map(({ name, failed }) =>
-        Draft.Editing({ name, failed: Opt.fromUndefinedOr(failed) })
-      ),
-      fc.record({ name: savable }).map((saving) => Draft.Saving(saving))
+const state: fc.Arbitrary<State> = fc.record({
+  draft: fc.oneof(
+    fc.record({ name: text, failed: fc.option(trimmed, { nil: undefined }) }).map(({ name, failed }) =>
+      Draft.Editing({ name, failed: Opt.fromUndefinedOr(failed) })
     ),
-    saved: fc.array(trimmed, { maxLength: 3 })
-  })
+    fc.record({ name: savable }).map((saving) => Draft.Saving(saving))
+  ),
+  saved: fc.array(trimmed, { maxLength: 3 })
+})
 
 /** An editing draft with this name, and no failure. */
 const editing = (name: string): State => ({ ...empty, draft: Draft.Editing({ name, failed: Opt.none() }) })
@@ -117,8 +116,8 @@ describe("form", () => {
   // The model, for any state: every message it holds is accepted, a double click saves once, and nothing `update`
   // accepts is missing. What is typed is filled with a text drawn, other than the one the model shows: the same text
   // would change nothing.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(state(), text, (before, typed) => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, text, (before, typed) => {
       const model = form.makeModel(before)
       fc.pre(typed !== model.name)
       expect(dispatchViolations(update, {
@@ -131,8 +130,8 @@ describe("form", () => {
 
   // The view draws what its model holds, each control once: `messagesSentBy` finds what it sends without a DOM, and the
   // test compares it with the reader. The field is drawn with the name the model holds, and sends the text it holds.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state(), text, (before, typed) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, text, (before, typed) => {
       const model = form.makeModel(before)
       expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model, model.name))
       expect(messagesSentBy<Model, Message>(view, model, () => ({ element: { value: typed } })))
@@ -140,13 +139,10 @@ describe("form", () => {
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state(), { seed, numRuns: 1 })
-      const [other] = fc.sample(state(), { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(form.makeModel(one), form.makeModel(other))).toBe(true)
     }))

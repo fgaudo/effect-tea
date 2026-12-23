@@ -13,7 +13,7 @@ import * as Opt from "effect/Option"
 import * as References from "effect/References"
 import type * as Scope from "effect/Scope"
 import type * as Tracer from "effect/Tracer"
-import fc from "fast-check"
+import * as fc from "fast-check"
 import { collectGarbage } from "../test/gc.test_helper.ts"
 import { idle, prioritizedSchedules, unpreempted } from "../test/scheduled.test_scheduler.ts"
 import { childById, type Instance, type Kept, program } from "./compose.ts"
@@ -1213,12 +1213,12 @@ const chosen = {
   runs: Opt.map(Opt.fromUndefinedOr(process.env["INTERLEAVINGS_RUNS"]), Number)
 }
 
-const property = (
+const property = async (
   check: (outcome: Outcome) => void,
   { schedules = 1, numRuns = 60, seed }: Readonly<{ numRuns?: number; seed?: number; schedules?: number }> = {}
 ) => {
   let scenarios = 0
-  fc.assert(
+  await fc.assert(
     fc.property(fates, fc.array(act, { maxLength: 12 }), fc.nat(), (fates, acts, first) => {
       // A property runs in one synchronous job, and Bun leaves the garbage of its scenarios there until the job ends:
       // its heap reached 350 MB in 1500 scenarios, 11 MB once collected. So it is collected as the property goes, or
@@ -1245,13 +1245,13 @@ const sinceFirstDefect = (events: ReadonlyArray<Event>, tags: ReadonlyArray<Even
   return first === -1 ? [] : events.slice(first).filter(({ _tag }) => tags.includes(_tag)).map(({ _tag }) => _tag)
 }
 
-test("the scenarios reach every message, every way of dying, and what each property checks", () => {
+test("the scenarios reach every message, every way of dying, and what each property checks", async () => {
   const seed = Opt.getOrElse(chosen.seed, () => Math.floor(Math.random() * 2 ** 31))
   const reached = new Set<string>()
   // The two rarest cases, a defect after a stop asked in its step and a run that ends on the stack of the read whose
   // model throws, come some 3 times each in 2000 scenarios, and 2000 missed the first on a seed in 25: 6000 meet each
   // some 10 times, and miss it on a seed in some 20000.
-  property(({ events, first, made: models }) => {
+  await property(({ events, first, made: models }) => {
     events.forEach((event, index) => {
       if (Opt.isSome(answerOf(event)) && given(events.slice(0, index)).has(Opt.getOrThrow(answerOf(event)))) {
         reached.add("an answer after its release")
@@ -1411,8 +1411,8 @@ test("the scenarios reach every message, every way of dying, and what each prope
 
 describe("One message at a time, in the order they were sent", () => {
   // `update` and the option that hears it are one thunk: no other message is heard between them.
-  test("messages are applied one at a time: each update is heard before the next one is called", () => {
-    property(({ events }) => {
+  test("messages are applied one at a time: each update is heard before the next one is called", async () => {
+    await property(({ events }) => {
       const broken: Array<number> = []
       let open = false
       events.forEach((event, index) => {
@@ -1426,8 +1426,8 @@ describe("One message at a time, in the order they were sent", () => {
     })
   }, Infinity)
 
-  test("a dispatch has been applied when it returns", () => {
-    property(({ events }) => {
+  test("a dispatch has been applied when it returns", async () => {
+    await property(({ events }) => {
       const broken: Array<string> = []
       events.forEach((event, index) => {
         if (event._tag !== "Returned") return
@@ -1447,8 +1447,8 @@ describe("One message at a time, in the order they were sent", () => {
     })
   }, Infinity)
 
-  test("a message a listener sends is the next one heard, right after the step that told it", () => {
-    property(({ events }) => {
+  test("a message a listener sends is the next one heard, right after the step that told it", async () => {
+    await property(({ events }) => {
       const broken: Array<string> = []
       events.forEach((event, index) => {
         if (event._tag !== "Reentering" || firstDeath(events) < index) return
@@ -1463,36 +1463,40 @@ describe("One message at a time, in the order they were sent", () => {
 
   // `update`, the option that hears it and the listeners are one thunk: the notice of a new state comes before anything
   // else is heard, and none comes of a rejected message, of the very same state, or once the listener is stopped.
-  test("a listener is told of each new state once, in the step that made it, and of nothing once it is stopped", () => {
-    property(({ events }) => {
-      const broken: Array<string> = []
-      let owed = false
-      let listening = true
-      events.slice(0, firstDeath(events)).forEach((event, index) => {
-        switch (event._tag) {
-          case "Stopped":
-            listening = false
-            return
-          case "Noticed":
-            if (!owed) broken.push(`a notice of nothing new at ${index}`)
-            owed = false
-            return
-          case "Updated":
-          case "Applied":
-          case "Ignored":
-            if (owed) broken.push(`a new state before ${index} that no notice followed`)
-            owed = listening && event._tag === "Applied" && event.applied.before !== event.applied.after
-        }
+  test(
+    "a listener is told of each new state once, in the step that made it, and of nothing once it is stopped",
+    async () => {
+      await property(({ events }) => {
+        const broken: Array<string> = []
+        let owed = false
+        let listening = true
+        events.slice(0, firstDeath(events)).forEach((event, index) => {
+          switch (event._tag) {
+            case "Stopped":
+              listening = false
+              return
+            case "Noticed":
+              if (!owed) broken.push(`a notice of nothing new at ${index}`)
+              owed = false
+              return
+            case "Updated":
+            case "Applied":
+            case "Ignored":
+              if (owed) broken.push(`a new state before ${index} that no notice followed`)
+              owed = listening && event._tag === "Applied" && event.applied.before !== event.applied.after
+          }
+        })
+        if (owed && firstDeath(events) === events.length) broken.push("a last new state that no notice followed")
+        expect(broken).toEqual([])
       })
-      if (owed && firstDeath(events) === events.length) broken.push("a last new state that no notice followed")
-      expect(broken).toEqual([])
-    })
-  }, Infinity)
+    },
+    Infinity
+  )
 
   // What a controlled element sends is the message of the current model, which a dispatch applied at once keeps
   // current: nothing typed into it is ever for a field that is gone.
-  test("what is typed into the element is never rejected", () => {
-    property(({ events }) => {
+  test("what is typed into the element is never rejected", async () => {
+    await property(({ events }) => {
       const typed = new Set(events.flatMap((event) => event._tag === "Typed" ? [event.message] : []))
       const rejected = events.flatMap((event) =>
         event._tag === "Ignored" && isTyped(event.ignored.message) && typed.has(event.ignored.message)
@@ -1503,8 +1507,8 @@ describe("One message at a time, in the order they were sent", () => {
     })
   }, Infinity)
 
-  test("once everything has happened, no row waits for the answer of its command", () => {
-    property(({ events, first }) => {
+  test("once everything has happened, no row waits for the answer of its command", async () => {
+    await property(({ events, first }) => {
       if (firstDeath(events) < events.length || stoppedEarly(events)) return
       expect(rowsOf(finalState(first, events)).filter((row) => row.working)).toEqual([])
     })
@@ -1512,8 +1516,8 @@ describe("One message at a time, in the order they were sent", () => {
 })
 
 describe("Outdated clicks are harmless", () => {
-  test("a rejected message leaves the state as it was, and an accepted one starts from the one before", () => {
-    property(({ events }) => {
+  test("a rejected message leaves the state as it was, and an accepted one starts from the one before", async () => {
+    await property(({ events }) => {
       let state: ListState | undefined
       const broken: Array<string> = []
       for (const event of events) {
@@ -1534,8 +1538,8 @@ describe("Outdated clicks are harmless", () => {
 describe("An answer reaches the instance that asked for it, or is rejected", () => {
   // A row removed and added again at its id is another row, born of another addition: the answer of a command of the
   // row before, which names its instance, is rejected, though the row there would accept it.
-  test("an answer reaches the row that asked for it, or is rejected", () => {
-    property(({ events }) => {
+  test("an answer reaches the row that asked for it, or is rejected", async () => {
+    await property(({ events }) => {
       const astray = applied(events).flatMap(({ before, message }) => {
         if (message._tag !== "Rows" || message.message._tag !== "Done") return []
         const { attempt, born } = message.message
@@ -1549,8 +1553,8 @@ describe("An answer reaches the instance that asked for it, or is rejected", () 
   // A view may be older than the state: the user acts on the model that the renderer read last. A tap whose dispatch
   // names the instance that this model held reaches the row it was drawn for, by what the parent's own state said of
   // it then, or is rejected, though a row added again at its id would accept it.
-  test("a tap that names its instance reaches the row it was drawn for, or is rejected", () => {
-    property(({ events }) => {
+  test("a tap that names its instance reaches the row it was drawn for, or is rejected", async () => {
+    await property(({ events }) => {
       const drawn = drawnFor(events)
       const astray = applied(events).flatMap(({ before, message }) => {
         if (!isTap(message)) return []
@@ -1565,8 +1569,8 @@ describe("An answer reaches the instance that asked for it, or is rejected", () 
 })
 
 describe("Subscriptions follow their keys", () => {
-  test("a tick or the end of a subscription reaches update only while the session that sent it listens", () => {
-    property(({ events }) => {
+  test("a tick or the end of a subscription reaches update only while the session that sent it listens", async () => {
+    await property(({ events }) => {
       const late = applied(events).filter(({ message, before }) => {
         if (message._tag !== "Rows" || (message.message._tag !== "Tick" && message.message._tag !== "Finished")) {
           return false
@@ -1579,24 +1583,28 @@ describe("Subscriptions follow their keys", () => {
     })
   }, Infinity)
 
-  test("a search runs for the text of the field while it holds one, and starts once for each text it holds", () => {
-    property(({ events, first, settled }) => {
-      const broken: Array<string> = []
-      events.forEach((event, index) => {
-        if (event._tag !== "Searching") return
-        if (searches(events, index).includes(event.text)) broken.push(`${event.text} started twice`)
+  test(
+    "a search runs for the text of the field while it holds one, and starts once for each text it holds",
+    async () => {
+      await property(({ events, first, settled }) => {
+        const broken: Array<string> = []
+        events.forEach((event, index) => {
+          if (event._tag !== "Searching") return
+          if (searches(events, index).includes(event.text)) broken.push(`${event.text} started twice`)
+        })
+        expect(broken).toEqual([])
+        if (firstDeath(events) < events.length || stoppedEarly(events)) return
+        const { text } = finalState(first, events).own.field
+        expect(searches(events, settled)).toEqual(text === "" ? [] : [text])
       })
-      expect(broken).toEqual([])
-      if (firstDeath(events) < events.length || stoppedEarly(events)) return
-      const { text } = finalState(first, events).own.field
-      expect(searches(events, settled)).toEqual(text === "" ? [] : [text])
-    })
-  }, Infinity)
+    },
+    Infinity
+  )
 
   // A key that comes back is a new start of its subscription: what an earlier start of the same key sends is not heard.
   // The search meets such a message in few of its scenarios, so it draws as many as the test of what they reach.
-  test("a search's message reaches update only from the start that runs for the text the field holds", () => {
-    property(({ events }) => {
+  test("a search's message reaches update only from the start that runs for the text the field holds", async () => {
+    await property(({ events }) => {
       const late: Array<string> = []
       events.forEach((event, index) => {
         if (event._tag !== "Applied" || event.applied.message._tag !== "Found") return
@@ -1609,8 +1617,8 @@ describe("Subscriptions follow their keys", () => {
     }, { numRuns: 2000 })
   }, Infinity)
 
-  test("a subscription never starts again while its key stays", () => {
-    property(({ events }) => {
+  test("a subscription never starts again while its key stays", async () => {
+    await property(({ events }) => {
       const starts = new Map<string, number>()
       for (const event of events) {
         if (event._tag === "Acquired") starts.set(event.listener, (starts.get(event.listener) ?? 0) + 1)
@@ -1619,8 +1627,8 @@ describe("Subscriptions follow their keys", () => {
     })
   }, Infinity)
 
-  test("once everything has happened, the subscriptions holding resources are those of listening rows", () => {
-    property(({ events, first, settled }) => {
+  test("once everything has happened, the subscriptions holding resources are those of listening rows", async () => {
+    await property(({ events, first, settled }) => {
       if (firstDeath(events) < events.length || stoppedEarly(events)) return
       const ended = new Set(events.slice(0, settled).flatMap((event) => event._tag === "Ended" ? [event.listener] : []))
       expect(Array.from(holding(events, settled)).sort()).toEqual(
@@ -1631,8 +1639,8 @@ describe("Subscriptions follow their keys", () => {
 })
 
 describe("Nothing outlives what acquired it", () => {
-  test("a command has released what it acquired before its answer reaches update", () => {
-    property(({ events }) => {
+  test("a command has released what it acquired before its answer reaches update", async () => {
+    await property(({ events }) => {
       const early = events.flatMap((event, index) =>
         Opt.toArray(answerOf(event)).filter((command) => !given(events.slice(0, index)).has(command))
       )
@@ -1643,8 +1651,8 @@ describe("Nothing outlives what acquired it", () => {
   // Restated: the next message no longer waits for the releases of a state, and the effects of the next state do. A
   // start belongs to the state whose message brought its key: every subscription that state, or one before it, stopped
   // has released all before it starts, though later states may have stopped others meanwhile.
-  test("the subscriptions a state stops are released before any start of that state or a later one", () => {
-    property(({ events }) => {
+  test("the subscriptions a state stops are released before any start of that state or a later one", async () => {
+    await property(({ events }) => {
       const broken: Array<string> = []
       events.forEach((event, index) => {
         if (event._tag !== "Acquired") return
@@ -1671,8 +1679,8 @@ describe("Nothing outlives what acquired it", () => {
     })
   }, Infinity)
 
-  test("once the run has ended, the subscriptions and the commands have released all", () => {
-    property(({ events }) => {
+  test("once the run has ended, the subscriptions and the commands have released all", async () => {
+    await property(({ events }) => {
       const acquired = events.flatMap((event) => event._tag === "Acquired" ? [event.listener] : [])
       const done = released(events, events.length)
       expect(acquired.filter((key) => !done.has(key))).toEqual([])
@@ -1684,8 +1692,8 @@ describe("Nothing outlives what acquired it", () => {
 })
 
 describe("Logs do not pile up in a span", () => {
-  test("what the run logs stays out of the span of whoever runs it, the parent of the spans opened in it", () => {
-    property(({ events, caller }) => {
+  test("what the run logs stays out of the span of whoever runs it, the parent of the spans opened in it", async () => {
+    await property(({ events, caller }) => {
       expect((caller as Tracer.NativeSpan | undefined)?.events).toEqual([])
       const parents = events.flatMap((event) => event._tag === "Spanned" ? [Opt.getOrUndefined(event.parent)] : [])
       expect(parents.filter((parent) => parent !== caller?.spanId)).toEqual([])
@@ -1694,60 +1702,64 @@ describe("Logs do not pile up in a span", () => {
 })
 
 describe("Nothing ends in silence", () => {
-  test("the defects of the cause are those that happened, self-interruptions too, each where, in order", () => {
-    property(({ exit, events }) => {
+  test("the defects of the cause are those that happened, self-interruptions too, each where, in order", async () => {
+    await property(({ exit, events }) => {
       expect(withoutExcused(defects(exit), events)).toEqual(deaths(events))
     })
   }, Infinity)
 
   // Before the end, as it goes on and after it: what `makeModel` throws once the run dies or is stopped is excused from
   // the deaths above, and is held by this.
-  test("what a renderer gives die is in the cause of the run once, or is thrown back, never both nor neither", () => {
-    const reached = new Set<string>()
-    property(({ exit, events }) => {
-      const died = Exit.isFailure(exit)
-        ? exit.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
-        : []
-      const ended = events.findIndex(({ _tag }) => _tag === "RunEnded")
-      events.forEach((event, index) => {
-        if (event._tag !== "Given") return
-        const held = died.filter((defect) =>
-          defect === event.what || (defect instanceof ProgramDefect && defect.cause === event.what)
-        )
-        const what = event.what instanceof ProgramDefect ? "a model's defect" : "a draw's"
-        reached.add(`${what}, ${event.back ? "thrown back" : "held"}, ${index < ended ? "before" : "after"} the end`)
-        expect({ what, held: held.length }).toEqual({ what, held: event.back ? 0 : 1 })
-      })
-    }, { numRuns: 1500, schedules: 2 })
-    const missing = [
-      "a draw's, held, before the end",
-      "a draw's, thrown back, before the end",
-      "a draw's, thrown back, after the end",
-      "a model's defect, held, before the end",
-      "a model's defect, held, after the end",
-      "a model's defect, thrown back, after the end"
-    ].filter((which) => !reached.has(which))
-    expect(missing).toEqual([])
-  }, Infinity)
+  test(
+    "what a renderer gives die is in the cause of the run once, or is thrown back, never both nor neither",
+    async () => {
+      const reached = new Set<string>()
+      await property(({ exit, events }) => {
+        const died = Exit.isFailure(exit)
+          ? exit.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
+          : []
+        const ended = events.findIndex(({ _tag }) => _tag === "RunEnded")
+        events.forEach((event, index) => {
+          if (event._tag !== "Given") return
+          const held = died.filter((defect) =>
+            defect === event.what || (defect instanceof ProgramDefect && defect.cause === event.what)
+          )
+          const what = event.what instanceof ProgramDefect ? "a model's defect" : "a draw's"
+          reached.add(`${what}, ${event.back ? "thrown back" : "held"}, ${index < ended ? "before" : "after"} the end`)
+          expect({ what, held: held.length }).toEqual({ what, held: event.back ? 0 : 1 })
+        })
+      }, { numRuns: 1500, schedules: 2 })
+      const missing = [
+        "a draw's, held, before the end",
+        "a draw's, thrown back, before the end",
+        "a draw's, thrown back, after the end",
+        "a model's defect, held, before the end",
+        "a model's defect, held, after the end",
+        "a model's defect, thrown back, after the end"
+      ].filter((which) => !reached.has(which))
+      expect(missing).toEqual([])
+    },
+    Infinity
+  )
 
-  test("from the first defect on, the run applies no message", () => {
-    property(
+  test("from the first defect on, the run applies no message", async () => {
+    await property(
       ({ events }) => expect(sinceFirstDefect(events, ["Updated"])).toEqual([]),
       { numRuns: 1500, schedules: 4 }
     )
   }, Infinity)
 
   // Whoever runs the program sends as the run ends, on whatever stack it ends, and the user may act after.
-  test("once the run has ended, of a defect or stopped, it applies no message", () => {
-    property(({ events }) => {
+  test("once the run has ended, of a defect or stopped, it applies no message", async () => {
+    await property(({ events }) => {
       const ended = events.findIndex(({ _tag }) => _tag === "RunEnded")
       expect(ended).not.toBe(-1)
       expect(events.slice(ended).filter(({ _tag }) => _tag === "Updated")).toEqual([])
     }, { numRuns: 500 })
   }, Infinity)
 
-  test("a subscription that ends while its key stays is heard ending", () => {
-    property(({ events, first, settled }) => {
+  test("a subscription that ends while its key stays is heard ending", async () => {
+    await property(({ events, first, settled }) => {
       if (firstDeath(events) < events.length || stoppedEarly(events)) return
       const heard = new Set(
         applied(events).flatMap(({ message }) =>
@@ -1764,28 +1776,34 @@ describe("Nothing ends in silence", () => {
 })
 
 describe("A model is made only when it is read", () => {
-  test("a model read after a notice is of the latest state, and the very same state has the very same model", () => {
-    property(({ events, stateOf }) => {
-      const broken: Array<string> = []
-      let previous: Model | undefined
-      events.forEach((event, index) => {
-        // A message whose `onApplied` throws is heard, and its state never made: reads after a death are left out.
-        if (event._tag !== "Read" || firstDeath(events) < index) return
-        if (stateOf.get(event.model) !== sameStateAfter(events, stateOf, index)) {
-          broken.push(`a ${event.why} read at ${index}`)
-        }
-        if (previous !== undefined && stateOf.get(previous) === stateOf.get(event.model) && previous !== event.model) {
-          broken.push(`a new model of the same state at ${index}`)
-        }
-        previous = event.model
+  test(
+    "a model read after a notice is of the latest state, and the very same state has the very same model",
+    async () => {
+      await property(({ events, stateOf }) => {
+        const broken: Array<string> = []
+        let previous: Model | undefined
+        events.forEach((event, index) => {
+          // A message whose `onApplied` throws is heard, and its state never made: reads after a death are left out.
+          if (event._tag !== "Read" || firstDeath(events) < index) return
+          if (stateOf.get(event.model) !== sameStateAfter(events, stateOf, index)) {
+            broken.push(`a ${event.why} read at ${index}`)
+          }
+          if (
+            previous !== undefined && stateOf.get(previous) === stateOf.get(event.model) && previous !== event.model
+          ) {
+            broken.push(`a new model of the same state at ${index}`)
+          }
+          previous = event.model
+        })
+        expect(broken).toEqual([])
       })
-      expect(broken).toEqual([])
-    })
-  }, Infinity)
+    },
+    Infinity
+  )
 
   // Whoever runs the program reads the model as the run ends, on the stack of the read whose model ends it.
-  test("a model is made only when read, once for each state read, and one that throws is one defect", () => {
-    property(({ events, made, last, stateOf }) => {
+  test("a model is made only when read, once for each state read, and one that throws is one defect", async () => {
+    await property(({ events, made, last, stateOf }) => {
       const read = new Set(events.flatMap((event) => event._tag === "Read" ? [stateOf.get(event.model)] : []))
       if (last !== undefined) read.add(stateOf.get(last))
       const threw = new Map<ListState | undefined, Set<unknown>>()
@@ -1800,8 +1818,8 @@ describe("A model is made only when it is read", () => {
     }, { numRuns: 1500 })
   }, Infinity)
 
-  test("once everything has happened, a model read is of the last state", () => {
-    property(({ events, last, stateOf }) => {
+  test("once everything has happened, a model read is of the last state", async () => {
+    await property(({ events, last, stateOf }) => {
       if (firstDeath(events) < events.length || stoppedEarly(events)) return
       expect(last === undefined ? undefined : stateOf.get(last)).toBe(sameStateAfter(events, stateOf))
     })

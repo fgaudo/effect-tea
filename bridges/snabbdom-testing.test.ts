@@ -111,7 +111,7 @@ describe("messagesSentBy", () => {
     ])
   })
 
-  test("sends what its reader returns, for handlers that read their element and their event, with the values drawn", () => {
+  test("sends what its reader returns, for handlers that read their element and their event, with the values drawn", async () => {
     type Values = Readonly<{ offset: number; clientX: number; left: number; width: number }>
     type Sent =
       | Readonly<{ _tag: "ScrollEnded"; offset: number }>
@@ -139,7 +139,7 @@ describe("messagesSentBy", () => {
         }
       }, [thunk("div.track", press, [model, dispatch])])
     const values = fc.record({ offset: fc.nat(), clientX: fc.integer(), left: fc.integer(), width: fc.nat() })
-    fc.assert(fc.property(values, (drawn) => {
+    await fc.assert(fc.property(values, (drawn) => {
       const reports = (node: VNode) =>
         node.sel === "ul.list"
           ? { element: { scrollTop: drawn.offset } }
@@ -277,8 +277,8 @@ describe("snabbdom, as messagesSentBy rests on it", () => {
   beforeAll(() => GlobalRegistrator.register())
   afterAll(() => GlobalRegistrator.unregister())
 
-  test("snabbdom calls the listeners of a tree as messagesSentBy does, drawn once and drawn again", () => {
-    fc.assert(fc.property(trees, (tree) => {
+  test("snabbdom calls the listeners of a tree as messagesSentBy does, drawn once and drawn again", async () => {
+    await fc.assert(fc.property(trees, (tree) => {
       const view = viewOf(tree)
       const sent: Array<string> = []
       const dispatch: Dispatch<string> = (message) => void sent.push(message)
@@ -331,7 +331,7 @@ describe("drawInto, over models drawn one after another", () => {
   afterAll(() => GlobalRegistrator.unregister())
 
   test("after each draw, the elements call the listeners that messagesSentBy finds in the model drawn last", async () => {
-    await fc.assert(fc.asyncProperty(models, async (models) => {
+    await fc.assert(fc.property(models, async (models) => {
       const sent: Array<string | Next> = []
       const shown = program<{ state: number; message: string | Next }>().make({
         init: { state: 0 },

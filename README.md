@@ -220,8 +220,8 @@ test("rejects going below zero", () => {
 const messagesOf = (model: Model): ReadonlyArray<Message> =>
   model._tag === "Counting" ? [model.decrement, model.increment] : [model.increment]
 
-test("the model holds what update accepts, all of it", () => {
-  fc.assert(fc.property(fc.nat(1_000), (count) => {
+test("the model holds what update accepts, all of it", async () => {
+  await fc.assert(fc.property(fc.nat(1_000), (count) => {
     const state = { count }
     expect(dispatchViolations(update, {
       state,

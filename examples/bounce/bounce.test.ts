@@ -130,16 +130,16 @@ describe("bounce", () => {
     })
 
     // The part of the next step says where the ball is drawn, and nothing else: a step is the same at any part.
-    test("a step does not depend on the part of the next step, and starts the next one at 0", () => {
-      fc.assert(fc.property(inFlight, alpha, (before, other) => {
+    test("a step does not depend on the part of the next step, and starts the next one at 0", async () => {
+      await fc.assert(fc.property(inFlight, alpha, (before, other) => {
         const after = applyAll(update, [stepped], before).state
         expect(applyAll(update, [stepped], at(before, other)).state).toEqual(after)
         if (after.ball._tag === "Flying") expect(after.ball.alpha).toBe(0)
       }))
     })
 
-    test("the part of the next step changes nothing but itself", () => {
-      fc.assert(fc.property(inFlight, alpha, (before, part) => {
+    test("the part of the next step changes nothing but itself", async () => {
+      await fc.assert(fc.property(inFlight, alpha, (before, part) => {
         expect(applyAll(update, [advanced(part)], before).state).toEqual(at(before, part))
       }))
     })
@@ -177,7 +177,7 @@ describe("bounce", () => {
   // The model, for any state: the throw is accepted, it acts once when sent twice, and nothing `update` accepts is
   // missing, but the steps and their parts, which no control sends. A throw does nothing where the ball goes up to the
   // top already, as it starts and until the step after a throw: the button stays, rather than flicker for a frame.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     // A tag at a time, so that a new message does not compile here until the test says what a user could ask with
     // it: the steps and their parts are the subscription's.
     const candidates: ReadonlyArray<Message> = Object.values(
@@ -187,7 +187,7 @@ describe("bounce", () => {
         Advanced: []
       } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
     ).flat()
-    fc.assert(fc.property(state, (before) => {
+    await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(update, {
         state: before,
         held: messagesOf(bounce.makeModel(before)),
@@ -208,35 +208,32 @@ describe("bounce", () => {
 
   // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
   // sends without a DOM, which the test compares with what the reader returns.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const model = bounce.makeModel(before)
       expect(messagesSentBy(view, model)).toEqual(messagesOf(model))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(bounce.makeModel(one), bounce.makeModel(other))).toBe(true)
     }))
   })
 
-  test("listens to the screen exactly while the ball flies", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("listens to the screen exactly while the ball flies", async () => {
+    await fc.assert(fc.property(state, (before) => {
       expect(bounce.subscriptions(before)).toEqual(flying(before) ? [Key.Steps({ dt: before.dt })] : [])
     }))
   })
 
   // The keys, for any state: `update` accepts what each key the state lists sends. No control sends a step or its
   // part, so only a rejection is asked of them: they are meant to repeat, and none is a control that does nothing.
-  test("update accepts what each key it listens to sends", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("update accepts what each key it listens to sends", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const heard = Arr.flatMap(bounce.subscriptions(before), heardFrom)
       expect(dispatchViolations(update, { state: before, held: heard, repeatable: () => true, inert: () => true }))
         .toEqual([])

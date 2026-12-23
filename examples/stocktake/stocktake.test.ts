@@ -282,8 +282,8 @@ const shownTexts = (model: Model): ReadonlyArray<string> =>
 describe("the model", () => {
   // What is typed is filled with a text drawn, other than any that a count shows: typing the text that a count holds
   // changes nothing.
-  test("holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(states(), text, (state, typed) => {
+  test("holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(states(), text, (state, typed) => {
       const model = stocktake.makeModel(state)
       fc.pre(!shownTexts(model).includes(typed))
       expect(dispatchViolations(update, {
@@ -297,8 +297,8 @@ describe("the model", () => {
   // The view draws what its model holds, each control once, and each editable count with the text the model holds:
   // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader. A field filled with
   // the text drawn sends that text.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(states(), text, (state, typed) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(states(), text, (state, typed) => {
       const model = stocktake.makeModel(state)
       expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model, (shown) => shown))
       expect(messagesSentBy<Model, Message>(view, model, () => ({ element: { value: typed } })))
@@ -306,18 +306,15 @@ describe("the model", () => {
     }))
   })
 
-  test("is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(states(), { seed, numRuns: 1 })
-      const [other] = fc.sample(states(), { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(states(), 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(stocktake.makeModel(one), stocktake.makeModel(other))).toBe(true)
     }))
   })
 
-  test("the scanner is listened to exactly where the model shows it connected", () => {
-    fc.assert(fc.property(states(), (state) => {
+  test("the scanner is listened to exactly where the model shows it connected", async () => {
+    await fc.assert(fc.property(states(), (state) => {
       const model = stocktake.makeModel(state)
       const connected = model._tag === "Counting" && model.scanner._tag === "Listening"
       expect(stocktake.subscriptions(state)).toEqual(connected ? ["scanner"] : [])

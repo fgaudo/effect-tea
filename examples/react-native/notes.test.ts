@@ -160,8 +160,8 @@ describe("notes", () => {
       } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
     ).flat()
 
-  test("the model holds what update accepts, all of it, and each but back acts once when sent twice", () => {
-    fc.assert(fc.property(state, fc.string(), (before, typed) => {
+  test("the model holds what update accepts, all of it, and each but back acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, fc.string(), (before, typed) => {
       const model = notes.makeModel(before)
       // The text that the draft holds already changes nothing.
       fc.pre(!(model._tag === "Note" && model.model._tag === "Editing" && model.model.draft === typed))
@@ -176,13 +176,10 @@ describe("notes", () => {
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(notes.makeModel(one), notes.makeModel(other))).toBe(true)
     }))

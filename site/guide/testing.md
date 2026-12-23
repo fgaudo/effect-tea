@@ -49,16 +49,15 @@ The tests of a program follow its shape, in four steps:
 `program.subscriptions(state)` lists the keys of what the program listens to in that state, and `program.listen(key)`
 gives the subscription of a key. `program.output(state)` is what a parent would read of it.
 
-**That the model is data** is checked on two equal states built apart, drawn from the same seed, as
+**That the model is data** is checked on two equal states built apart, which `fc.clone` draws, as
 [`form`](../../examples/form/form.test.ts) does. One state object used twice passes whatever its model holds, because a
 parent keeps each child's model while the child keeps its state (see
 [what the library derives](./composition.md#what-the-library-derives)):
 
 ```ts
-const [one] = fc.sample(states, { seed, numRuns: 1 })
-const [other] = fc.sample(states, { seed, numRuns: 1 })
-if (one === undefined || other === undefined) throw new Error("nothing sampled")
-expect(Equal.equals(counter.makeModel(one), counter.makeModel(other))).toBe(true)
+await fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
+  expect(Equal.equals(counter.makeModel(one), counter.makeModel(other))).toBe(true)
+}))
 ```
 
 ### The number of an instance

@@ -127,8 +127,8 @@ describe("named timers", () => {
     expect(namedTimers.update(typing(drawn, 1, "Tea"))(state)).toBe(reject)
   })
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const model = namedTimers.makeModel(before)
       expect(dispatchViolations(namedTimers.update, {
         state: before,
@@ -144,8 +144,8 @@ describe("named timers", () => {
 
   // For any state, the timers that run tick, each under its own key, and no other: the test reads the child, its id
   // and its timer, by id, and leaves the numbers of their instances, and the order of the keys, to the library.
-  test("listens to the ticks of the running timers, and of no other", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("listens to the ticks of the running timers, and of no other", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const running = before.own.ids.filter((id, i) => kept(before)[i]?.timer.phase._tag === "Running")
       const heard = namedTimers.subscriptions(before).map(({ _tag, id, key }) => ({
         _tag,
@@ -161,21 +161,18 @@ describe("named timers", () => {
   // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
   // sends without a DOM, each timer through its own dispatch, its name's field first, with the name it holds, which
   // the test compares with what the reader returns.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const model = namedTimers.makeModel(before)
       expect(messagesSentBy<Model, Message>(namedTimersView, model)).toEqual(messagesOf(model, (name) => name))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`. Each is built by `stateOf`, so that no child's model is kept
   // from the other.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(namedTimers.makeModel(one), namedTimers.makeModel(other))).toBe(true)
     }))

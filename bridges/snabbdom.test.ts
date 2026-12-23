@@ -1415,7 +1415,7 @@ describe("snabbdom, as the bridge rests on it", () => {
     expect(updated).toContain(drawn)
   })
 
-  test("snabbdom moves an element only by insertBefore of the DOM it is given, and only among its siblings", () => {
+  test("snabbdom moves an element only by insertBefore of the DOM it is given, and only among its siblings", async () => {
     const lists = fc.array(fc.option(fc.record({ id: fc.nat(8), keyed: fc.boolean(), nested: fc.nat(2) })), {
       maxLength: 8
     })
@@ -1433,7 +1433,7 @@ describe("snabbdom, as the bridge rests on it", () => {
         )
       )
     let moves = 0
-    fc.assert(fc.property(fc.array(lists, { minLength: 2, maxLength: 4 }), (listings) => {
+    await fc.assert(fc.property(fc.array(lists, { minLength: 2, maxLength: 4 }), (listings) => {
       document.body.innerHTML = "<div id=\"app\"></div>"
       const asked = new Set<Node>()
       const insertBefore: DOMAPI["insertBefore"] = (parent, node, before) => {

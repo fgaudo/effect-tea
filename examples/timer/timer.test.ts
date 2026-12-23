@@ -70,8 +70,8 @@ describe("timer", () => {
       expect(update({ _tag: "ResumeClicked" })(paused)).toEqual({ state: running })
     })
 
-    test("a reset sets the minutes again as they were, from any phase but setting", () => {
-      fc.assert(fc.property(state, (before) => {
+    test("a reset sets the minutes again as they were, from any phase but setting", async () => {
+      await fc.assert(fc.property(state, (before) => {
         fc.pre(before.phase._tag !== "Setting")
         expect(update({ _tag: "ResetClicked" })(before)).toEqual({ state: { ...before, phase: Phase.Setting() } })
       }))
@@ -85,8 +85,8 @@ describe("timer", () => {
     })
 
     // A tick outside the running phase cannot arrive: the subscription stops with it.
-    test("dies on a tick while not running", () => {
-      fc.assert(fc.property(state, (before) => {
+    test("dies on a tick while not running", async () => {
+      await fc.assert(fc.property(state, (before) => {
         fc.pre(before.phase._tag !== "Running")
         expect(() => update({ _tag: "Ticked", seconds: 1 })(before)).toThrow(InvariantDefect)
       }))
@@ -95,8 +95,8 @@ describe("timer", () => {
   // #endregion update
 
   // #region subscriptions
-  test("ticks exactly while running", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("ticks exactly while running", async () => {
+    await fc.assert(fc.property(state, (before) => {
       expect(timer.subscriptions(before)).toEqual(before.phase._tag === "Running" ? ["ticks"] : [])
     }))
   })
@@ -104,8 +104,8 @@ describe("timer", () => {
 
   // #region model
   // For any state, the model holds only what `update` accepts, and all of it. "+" and "−" are meant to repeat.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(update, {
         state: before,
         held: timerMessages(timer.makeModel(before)),
@@ -116,13 +116,10 @@ describe("timer", () => {
   })
   // #endregion model
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(timer.makeModel(one), timer.makeModel(other))).toBe(true)
     }))

@@ -103,24 +103,21 @@ const studentState = (student: StudentId): fc.Arbitrary<Student.State> =>
   })
 
 // Any valid state, made anew on each draw: a page of each route, with the page that the route names in any state.
-const states = (): fc.Arbitrary<State> =>
-  fc.oneof(
-    fc.record({ found: fc.boolean(), saved: fc.nat() }).map(({ found, saved }) =>
-      stateOf(school, { route: found ? Route.Courses() : Route.NotFound(), saves: [], saved })
-    ),
-    fc.constantFrom(...courseIds).chain((course) =>
-      fc.record({ saved: fc.nat(), course: courseState(course) }).map(({ course: { page, saves }, saved }) =>
-        stateOf(school, { route: Route.Course({ course }), saves, saved }, { Course: page })
-      )
-    ),
-    fc.constantFrom(...studentIds).chain((student) =>
-      fc.record({ saved: fc.nat(), page: studentState(student) }).map(({ page, saved }) =>
-        stateOf(school, { route: Route.Student({ student }), saves: page.saves, saved }, { Student: page })
-      )
+const state: fc.Arbitrary<State> = fc.oneof(
+  fc.record({ found: fc.boolean(), saved: fc.nat() }).map(({ found, saved }) =>
+    stateOf(school, { route: found ? Route.Courses() : Route.NotFound(), saves: [], saved })
+  ),
+  fc.constantFrom(...courseIds).chain((course) =>
+    fc.record({ saved: fc.nat(), course: courseState(course) }).map(({ course: { page, saves }, saved }) =>
+      stateOf(school, { route: Route.Course({ course }), saves, saved }, { Course: page })
+    )
+  ),
+  fc.constantFrom(...studentIds).chain((student) =>
+    fc.record({ saved: fc.nat(), page: studentState(student) }).map(({ page, saved }) =>
+      stateOf(school, { route: Route.Student({ student }), saves: page.saves, saved }, { Student: page })
     )
   )
-
-const state = states()
+)
 
 const inWork = (student: StudentId, message: Work.Message): Message => ({
   _tag: "Course",
@@ -610,8 +607,8 @@ describe("school", () => {
   })
 
   // What is typed is filled with a text drawn, other than any the model shows, as the guide's "Testing" says.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(state, text, (before, typed) => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, text, (before, typed) => {
       const model = school.makeModel(before)
       fc.pre(!textsOf(model).includes(typed))
       expect(dispatchViolations(school.update, {
@@ -624,21 +621,18 @@ describe("school", () => {
 
   // The view draws what its model holds, and leaves to the browser a click that opens a link elsewhere:
   // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, text, (before, typed) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, text, (before, typed) => {
       const model = school.makeModel(before)
       expect(messagesSentBy<Model, Message>(view, model, () => ({ event: plainClick, element: { value: typed } })))
         .toEqual(messagesOf(model, typed))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(states(), { seed, numRuns: 1 })
-      const [other] = fc.sample(states(), { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(school.makeModel(one), school.makeModel(other))).toBe(true)
     }))
@@ -699,10 +693,10 @@ describe("school", () => {
     })
 
     // Among the first addresses, one that names no page, and one that is not written as a link writes it.
-    test("after each event of the browser, in any order, the page is the one of the address", () => {
+    test("after each event of the browser, in any order, the page is the one of the address", async () => {
       const act = fc.oneof(fc.constant("back" as const), fc.constant("forward" as const), fc.constantFrom(...targets))
       const first = fc.constantFrom("", "?course=algebra", "?course=algebra&", "?course=history")
-      fc.assert(fc.property(first, fc.array(act), (query, acts) => {
+      await fc.assert(fc.property(first, fc.array(act), (query, acts) => {
         const browser = browserAt(query)
         const { app } = start(school, { flags: { query } })
         const unbind = bindAddress(app, browser.bar)
@@ -852,7 +846,7 @@ describe("school", () => {
 
   // The commands are held, each made to act on the records at one moment, and answered at another, among what the
   // teacher does: so a load may answer with what it read before a save, and a save end on any page, or fail.
-  test("whatever the order of the answers, the pages show the grades that the records hold", () => {
+  test("whatever the order of the answers, the pages show the grades that the records hold", async () => {
     const pick = fc.nat({ max: 1000 })
     // A click is on a link or on Retry: a score is typed and saved by acts of their own, or few histories would save.
     const isGrading = (message: Message) =>
@@ -867,7 +861,7 @@ describe("school", () => {
     )
     // How many saves ended on a later visit of the course's page, and how many on the student's page.
     const reached = { course: 0, student: 0 }
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(act, { maxLength: 80, size: "max" }), (acts) => {
         const held = new Map<string, number>()
         const heldOf = (course: CourseId, student: StudentId) => Opt.fromNullishOr(held.get(`${course}/${student}`))

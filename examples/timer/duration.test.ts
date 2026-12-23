@@ -25,8 +25,8 @@ describe("duration", () => {
     expect(update("Less")({ minutes: 1 })).toBe(reject)
   })
 
-  test("the model holds what update accepts, all of it", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the model holds what update accepts, all of it", async () => {
+    await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(update, {
         state: before,
         held: messagesOf(duration.makeModel(before)),
@@ -38,20 +38,17 @@ describe("duration", () => {
 
   // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
   // sends without a DOM, each control once, which the test compares with what the reader returns.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const model = duration.makeModel(before)
       expect(messagesSentBy<Model, Message>(durationView, model)).toEqual(messagesOf(model))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(state, { seed, numRuns: 1 })
-      const [other] = fc.sample(state, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(duration.makeModel(one), duration.makeModel(other))).toBe(true)
     }))

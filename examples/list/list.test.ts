@@ -20,27 +20,24 @@ const to = (id: number, message: Stopwatch.Message): Message => ({ _tag: "Stopwa
 
 // Any valid state, made anew on each draw. The ids ascend, as each is added after the last, below the next one.
 // Each stopwatch knows the lock of the list, as it was told it.
-const states = (): fc.Arbitrary<State> =>
-  fc.record({
-    lock: fc.boolean().map((locked) => locked ? Stopwatch.Lock.Locked() : Stopwatch.Lock.Unlocked()),
-    drawn: fc.uniqueArray(
-      fc.record({
-        id: fc.nat(20),
-        seconds: fc.double({ min: 0, max: 1_000_000, noNaN: true }),
-        watch: fc.boolean().map((running) => running ? Stopwatch.Watch.Running() : Stopwatch.Watch.Stopped())
-      }),
-      { selector: (entry) => entry.id, maxLength: 4 }
-    )
-  })
-    // The parent's own state lists the ids, and `stateOf` puts the stopwatch of each in the state given for it.
-    .map(({ drawn, lock }) => {
-      const entries = [...drawn].sort((one, other) => one.id - other.id)
-      return stateOf(list, { nextId: 21, ids: entries.map((entry) => entry.id), lock }, {
-        Stopwatch: entries.map(({ id, seconds, watch }) => [id, { seconds, watch, lock }] as const)
-      })
+const state: fc.Arbitrary<State> = fc.record({
+  lock: fc.boolean().map((locked) => locked ? Stopwatch.Lock.Locked() : Stopwatch.Lock.Unlocked()),
+  drawn: fc.uniqueArray(
+    fc.record({
+      id: fc.nat(20),
+      seconds: fc.double({ min: 0, max: 1_000_000, noNaN: true }),
+      watch: fc.boolean().map((running) => running ? Stopwatch.Watch.Running() : Stopwatch.Watch.Stopped())
+    }),
+    { selector: (entry) => entry.id, maxLength: 4 }
+  )
+})
+  // The parent's own state lists the ids, and `stateOf` puts the stopwatch of each in the state given for it.
+  .map(({ drawn, lock }) => {
+    const entries = [...drawn].sort((one, other) => one.id - other.id)
+    return stateOf(list, { nextId: 21, ids: entries.map((entry) => entry.id), lock }, {
+      Stopwatch: entries.map(({ id, seconds, watch }) => [id, { seconds, watch, lock }] as const)
     })
-
-const state = states()
+  })
 
 /** The stopwatches that the library keeps, in the order the list holds their ids in. */
 const stopwatches = (state: State) =>
@@ -209,8 +206,8 @@ describe("list", () => {
     })
   })
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+    await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(list.update, {
         state: before,
         held: messagesOf(list.makeModel(before)),
@@ -222,27 +219,24 @@ describe("list", () => {
 
   // The view draws what its model holds, each control once and each stopwatch through its own dispatch:
   // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const model = list.makeModel(before)
       expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(states(), { seed, numRuns: 1 })
-      const [other] = fc.sample(states(), { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(list.makeModel(one), list.makeModel(other))).toBe(true)
     }))
   })
 
-  test("the list listens to the ticks of each stopwatch that runs, and of no other", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the list listens to the ticks of each stopwatch that runs, and of no other", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const running = stopwatches(before).flatMap(({ id, stopwatch }) => stopwatch.watch._tag === "Running" ? [id] : [])
       expect(list.subscriptions(before).map((key) => [key.id, key.key])).toEqual(running.map((id) => [id, "ticks"]))
     }))

@@ -13,7 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Opt from "effect/Option"
 import * as Result from "effect/Result"
-import fc from "fast-check"
+import * as fc from "fast-check"
 import { pathToFileURL } from "node:url"
 import { ProgramDefect, reject } from "../../src/index.ts"
 import { simulate } from "../../src/testing/index.ts"
@@ -101,16 +101,25 @@ const command = Command.make(
         const drawn = played.messages.length === 0
           ? fc.constant<ReadonlyArray<unknown>>([])
           : fc.array(fc.constantFrom(...played.messages), { maxLength: 12 })
-        const details = yield* Effect.promise(() =>
-          fc.check(
-            fc.asyncProperty(drawn, (messages) => runPromise(Effect.map(bounded(played, messages), Opt.isNone))),
-            { numRuns: played.messages.length === 0 ? 1 : runs, seed }
+        // The runner of fast-check gives what it found to its plugins alone: in the place of the one that throws a
+        // failure, one keeps it.
+        let details = Opt.none<fc.RunDetails<[ReadonlyArray<unknown>]>>()
+        yield* Effect.promise(() =>
+          fc.assert(
+            fc.property(drawn, (messages) => runPromise(Effect.map(bounded(played, messages), Opt.isNone))),
+            {
+              numRuns: played.messages.length === 0 ? 1 : runs,
+              seed,
+              noDefaultPlugins: true,
+              plugins: [() => ({ onAllRunsComplete: (found) => void (details = Opt.some(found)) })]
+            }
           )
         )
-        if (!details.failed) continue
-        const [messages] = details.counterexample ?? [[]]
+        const { counterexample, errorInstance, failed } = Opt.getOrThrow(details)
+        if (!failed) continue
+        const [messages] = counterexample ?? [[]]
         const death = yield* bounded(played, messages)
-        deaths.push({ id: played.id, died: Opt.getOrElse(death, () => String(details.errorInstance)), messages })
+        deaths.push({ id: played.id, died: Opt.getOrElse(death, () => String(errorInstance)), messages })
       }
     }
     yield* Console.log(JSON.stringify({ count, deaths }))

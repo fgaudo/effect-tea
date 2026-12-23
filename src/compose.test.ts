@@ -2177,8 +2177,8 @@ describe("what a declaration tells the children of a state that stateOf makes, o
     }).map(({ kid, solo }) => ({ own, kid, solo }))
   )
 
-  test("every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows", () => {
-    fc.assert(
+  test("every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows", async () => {
+    await fc.assert(
       fc.property(placed, fc.array(message, { maxLength: 20 }), ({ kid, own, solo }, messages) => {
         const kids = Arr.flatMap(own.kids, ([id], at) => {
           const heard = kid[at]

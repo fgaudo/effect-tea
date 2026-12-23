@@ -29,25 +29,22 @@ const time = fc.nat().map((millis) => DateTime.makeUnsafe(millis))
 // is there, and from the states its pages are in: `stateOf` starts each page the own state lists, and puts it in the
 // state given. About opens at the time the Clock shows, and the Clock does not tick under it: both hold that time.
 // About's saying, once picked, is one of its own.
-const states = (): fc.Arbitrary<State> =>
-  fc
-    .record({
-      maybeNow: maybe(time),
-      format: fc.constantFrom<Clock.Format>("Iso", "Unix"),
-      about: maybe(maybe(fc.constantFrom(...About.sayings)))
+const state: fc.Arbitrary<State> = fc
+  .record({
+    maybeNow: maybe(time),
+    format: fc.constantFrom<Clock.Format>("Iso", "Unix"),
+    about: maybe(maybe(fc.constantFrom(...About.sayings)))
+  })
+  .map(({ about, format, maybeNow }) =>
+    Opt.match(about, {
+      onNone: () => stateOf(app, { about: Opt.none() }, { Clock: { maybeNow, format } }),
+      onSome: (maybeSaying) =>
+        stateOf(app, { about: Opt.some({ openedAt: maybeNow }) }, {
+          Clock: { maybeNow, format },
+          About: { openedAt: maybeNow, maybeSaying }
+        })
     })
-    .map(({ about, format, maybeNow }) =>
-      Opt.match(about, {
-        onNone: () => stateOf(app, { about: Opt.none() }, { Clock: { maybeNow, format } }),
-        onSome: (maybeSaying) =>
-          stateOf(app, { about: Opt.some({ openedAt: maybeNow }) }, {
-            Clock: { maybeNow, format },
-            About: { openedAt: maybeNow, maybeSaying }
-          })
-      })
-    )
-
-const state = states()
+  )
 
 // What the model holds: the message of the page on top, wrapped as the parent receives it, in the order the view
 // draws them, for the test of the view below.
@@ -148,10 +145,10 @@ describe("pages", () => {
     })
   })
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", () => {
+  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     // Under About, the Clock's format would change on the page hidden below it: held back on purpose. Its About
     // would do nothing there, so it is no control missing.
-    fc.assert(fc.property(state, (before) => {
+    await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(app.update, {
         state: before,
         held: messagesOf(app.makeModel(before)),
@@ -164,27 +161,24 @@ describe("pages", () => {
 
   // The view draws what its model holds, each control once and each page through its own dispatch:
   // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(state, (before) => {
       const model = app.makeModel(before)
       expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(states(), { seed, numRuns: 1 })
-      const [other] = fc.sample(states(), { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(app.makeModel(one), app.makeModel(other))).toBe(true)
     }))
   })
 
-  test("the app listens to the Clock exactly where the model shows the Clock", () => {
-    fc.assert(fc.property(state, (before) => {
+  test("the app listens to the Clock exactly where the model shows the Clock", async () => {
+    await fc.assert(fc.property(state, (before) => {
       expect(listening(before)).toEqual(app.makeModel(before).page._tag === "Clock" ? ["Clock"] : [])
     }))
   })

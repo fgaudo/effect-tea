@@ -683,15 +683,15 @@ const parentModelled = parentModel(leafModel)
 const grandparentModelled = parentModel(parentModelled)
 
 // Each runs in one call, and shrinks a failure in it: the memory guard ends one that never does.
-test("a parent of children does what its model does, over random histories", () => {
-  fc.assert(
+test("a parent of children does what its model does, over random histories", async () => {
+  await fc.assert(
     fc.property(ofParent, ([flags, messages]) => agree(parent, parentModelled, flags, messages)),
     { numRuns: 300 }
   )
 }, Infinity)
 
-test("a parent of parents does what its model does, over random histories", () => {
-  fc.assert(
+test("a parent of parents does what its model does, over random histories", async () => {
+  await fc.assert(
     fc.property(ofGrandparent, ([flags, messages]) => agree(grandparent, grandparentModelled, flags, messages)),
     { numRuns: 300 }
   )
@@ -699,15 +699,15 @@ test("a parent of parents does what its model does, over random histories", () =
 
 test(
   "the histories reach each part of a step from each place that makes one, and each case that the model tells apart",
-  () => {
+  async () => {
     const reached = new Set<string>()
     // The rarest case, siblings told in another order, comes in some 30 histories of 2000. `external` is called
     // only on a parent that is a child, and its rarest part comes in one history in eight.
-    fc.assert(
+    await fc.assert(
       fc.property(ofParent, ([flags, messages]) => agree(parent, parentModelled, flags, messages, reached)),
       { numRuns: 2000 }
     )
-    fc.assert(
+    await fc.assert(
       fc.property(
         ofGrandparent,
         ([flags, messages]) => agree(grandparent, grandparentModelled, flags, messages, reached)

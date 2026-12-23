@@ -1319,7 +1319,7 @@ const nestedTests = <Node>(name: string, drawInto: DrawInto<Node>, view: NestedV
     `${name}: a field keeps its focus and its selection wherever its row, or the row around it, moves, and gets the key typed next`,
     async () => {
       await fc.assert(
-        fc.asyncProperty(relistings, async ({ from, id, to }) => {
+        fc.property(relistings, async ({ from, id, to }) => {
           fc.pre(id !== undefined)
           const { app } = mount(drawInto, view, start(nestedOf(from)))
           settle()

@@ -32,8 +32,8 @@ describe("counter", () => {
 
   // The model, for any count: every message it holds is accepted, and nothing `update` accepts is missing from
   // it. Both buttons are meant to repeat.
-  test("the model holds what update accepts, all of it", () => {
-    fc.assert(fc.property(states, (state) => {
+  test("the model holds what update accepts, all of it", async () => {
+    await fc.assert(fc.property(states, (state) => {
       expect(dispatchViolations(update, {
         state,
         held: messagesOf(counter.makeModel(state)),
@@ -46,20 +46,17 @@ describe("counter", () => {
 
   // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
   // sends without a DOM, each control once, which the test compares with what the reader returns.
-  test("the view sends what its model holds", () => {
-    fc.assert(fc.property(states, (state) => {
+  test("the view sends what its model holds", async () => {
+    await fc.assert(fc.property(states, (state) => {
       const model = counter.makeModel(state)
       expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model))
     }))
   })
 
-  // Two equal states built apart, by the same seed drawn twice, give two equal models, which a function in a model
+  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", () => {
-    fc.assert(fc.property(fc.integer(), (seed) => {
-      const [one] = fc.sample(states, { seed, numRuns: 1 })
-      const [other] = fc.sample(states, { seed, numRuns: 1 })
-      if (one === undefined || other === undefined) throw new Error("nothing sampled")
+  test("the model is data: equal states, built apart, have equal models", async () => {
+    await fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
       expect(one).not.toBe(other)
       expect(Equal.equals(counter.makeModel(one), counter.makeModel(other))).toBe(true)
     }))
