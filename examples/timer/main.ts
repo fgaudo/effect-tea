@@ -1,7 +1,7 @@
 import { start } from "@fgaudo/effect-tea"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import { logCrash } from "../crash.ts"
 import { namedTimers } from "./named-timers.ts"
 import { Bell } from "./timer.ts"
 import { namedTimersView } from "./view.ts"
@@ -27,8 +27,7 @@ drawInto(root, { app, view: namedTimersView })
 Effect.runFork(
   run.pipe(
     Effect.provideService(Bell, bell),
-    // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    logCrash
   )
 )
 // #endregion bell

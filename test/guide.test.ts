@@ -1,14 +1,16 @@
-// What the guide says of a block of its code, checked on a copy of it: each test names the page. No test runs the
-// `main.ts` of an example, which holds the same code.
+// What the guide says of a block of its code, checked on the module that holds it: each test names the page. No test
+// runs the `main.ts` of an example.
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Logger from "effect/Logger"
+import { logCrash } from "../examples/crash.ts"
 import { program, start, type Subscription } from "../src/index.ts"
 
-// "Running": the run forked through the `onError` of the list's `main.ts`, and `stop`.
+// "Running": the run forked through the `logCrash` of the examples, and `stop`.
 describe("a run that reports its own crash, stopped by plain code", () => {
   type Message = Readonly<{ _tag: "Broken" }>
 
@@ -27,17 +29,25 @@ describe("a run that reports its own crash, stopped by plain code", () => {
       makeModel: (state) => state
     })
 
-  /** The page's `reported`, which gives `logged` what the list's `main.ts` logs, and its `stop`. */
+  /** The page's `fiber` and its `stop`, with the cause of each log in `logged`. */
   const forked = (run: Effect.Effect<never>) => {
-    const logged: Array<Cause.Cause<never>> = []
-    const reported = run.pipe(
-      Effect.onError((cause) =>
-        Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.sync(() => void logged.push(cause))
-      )
-    )
-    const fiber = Effect.runFork(reported)
+    const logged: Array<Cause.Cause<unknown>> = []
+    const logger = Logger.make(({ cause }) => void logged.push(cause))
+    const fiber = Effect.runFork(Effect.provide(logCrash(run), Logger.layer([logger])))
     return { logged, fiber, stop: () => Effect.runPromise(Fiber.interrupt(fiber)) }
   }
+
+  test("a run that is stopped, and meets no defect, reports nothing", async () => {
+    const acquired = Deferred.makeUnsafe<void>()
+    const { run } = start(listening(acquired, Effect.void))
+    const { fiber, logged, stop } = forked(run)
+    await Effect.runPromise(Deferred.await(acquired))
+    await stop()
+    const exit = await Effect.runPromise(Fiber.await(fiber))
+    if (exit._tag !== "Failure") throw new Error("the run was not stopped")
+    expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true)
+    expect(logged).toHaveLength(0)
+  })
 
   test("a defect of a release, met as the run is stopped, is reported", async () => {
     const acquired = Deferred.makeUnsafe<void>()
@@ -48,7 +58,9 @@ describe("a run that reports its own crash, stopped by plain code", () => {
     // The run did die of it: its cause holds the defect.
     const exit = await Effect.runPromise(Fiber.await(fiber))
     if (exit._tag !== "Failure" || !Cause.hasDies(exit.cause)) throw new Error("the release did not die")
-    expect(logged).toHaveLength(1)
+    expect(logged.map((cause) => cause.reasons.filter(Cause.isDieReason))).toEqual([
+      exit.cause.reasons.filter(Cause.isDieReason)
+    ])
   })
 
   test("a defect that ended the run is reported, though the run is stopped while it releases", async () => {
@@ -68,6 +80,8 @@ describe("a run that reports its own crash, stopped by plain code", () => {
     await stopped
     const exit = await Effect.runPromise(Fiber.await(fiber))
     if (exit._tag !== "Failure" || !Cause.hasDies(exit.cause)) throw new Error("the program did not die")
-    expect(logged).toHaveLength(1)
+    expect(logged.map((cause) => cause.reasons.filter(Cause.isDieReason))).toEqual([
+      exit.cause.reasons.filter(Cause.isDieReason)
+    ])
   })
 })

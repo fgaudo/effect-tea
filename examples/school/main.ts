@@ -1,8 +1,8 @@
 import { start } from "@fgaudo/effect-tea"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
+import { logCrash } from "../crash.ts"
 import { type AddressBar, bindAddress } from "./address.ts"
 import type { CourseId, StudentId } from "./route.ts"
 import { school } from "./school.ts"
@@ -59,7 +59,6 @@ Effect.runFork(
     Effect.provideService(Records, records),
     // Once the program has died, the history is the browser's alone.
     Effect.ensuring(Effect.sync(unbind)),
-    // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    logCrash
   )
 )

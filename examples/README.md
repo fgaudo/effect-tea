@@ -27,6 +27,9 @@ counter/
 └─ counter.test.ts   its tests, with the testing tools of @fgaudo/effect-tea/testing
 ```
 
+[`crash.ts`](crash.ts) is shared: each example that starts its program runs it through `logCrash`, which logs what the
+run dies of.
+
 A parent has a module for each child too (`pages/about.ts`, `pages/clock.ts`). Only `counter/` and `form/` have a view
 for each renderer. Their `main.tsx` starts the program once and draws it with both renderers: the program and its tests
 do not change with the renderer. Both draw the `App` that `start` gives, snabbdom's with `drawInto` and React's with

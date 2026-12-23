@@ -66,8 +66,8 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   it with the `bun` condition and the `DOM` lib. The examples are published, for the documents that link them, but
   nothing of the package imports them; snabbdom and React are optional peers, for the bridges alone.
 - **`main.ts`** finds `#app`, starts the program with `const { app, run } = start(program)`, draws it with
-  `drawInto(root, { app, view })`, and runs it with `Effect.runFork(run)`, through an `Effect.onError` that logs the
-  failure of a dying program, unless it is only an interruption (`list/main.ts`). Those of `counter` and `form` are
+  `drawInto(root, { app, view })`, and runs it with `Effect.runFork(logCrash(run))`: `logCrash`, of `examples/crash.ts`,
+  is the one place that says how a crash is reported (`test/guide.test.ts`). Those of `counter` and `form` are
   `main.tsx`, and draw the handle with `drawInto` and with `<Draw app={app} view={view} />` in a React root.
 - **`index.html`** has the title `<Name> · effect-tea`, the shared `../style.css`, a header with the name, one sentence
   on what it shows and a "Source" link to `https://github.com/fgaudo/effect-tea/tree/main/examples/<name>`, the `#app`

@@ -82,7 +82,8 @@ named timers in the page, with a bell that beeps. The services of every command 
 
 {@includeCode ../../examples/timer/main.ts#bell}
 
-The `onError` at the end reports a run that dies. An interruption is not a crash.
+`logCrash`, of [`examples/crash.ts`](../../examples/crash.ts), logs what a run dies of. An interruption is not a crash
+(see [running](../guide/running.md#an-example)).
 
 ## What you have
 

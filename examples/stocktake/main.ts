@@ -1,9 +1,9 @@
 import { start } from "@fgaudo/effect-tea"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
 import * as Arr from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
+import { logCrash } from "../crash.ts"
 import { Scanner, Server, ServerError, type ServerItem, stocktake } from "./stocktake.ts"
 import { view } from "./view.ts"
 
@@ -42,7 +42,6 @@ Effect.runFork(
   run.pipe(
     Effect.provideService(Server, server),
     Effect.provideService(Scanner, scanner),
-    // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    logCrash
   )
 )

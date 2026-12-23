@@ -86,8 +86,9 @@ run().catch((error) => {
   })
 }
 
-// The examples copied from the package: the one of React Native, and those whose programs it draws.
-const examples = ["react-native", "counter", "form"]
+// The examples copied from the package: the one of React Native, those whose programs it draws, and the module that
+// reports a crash.
+const examples = ["react-native", "counter", "form", "crash.ts"]
 
 const bundles = ["ios.default", "ios.hermes-stable", "android.default", "android.hermes-stable"]
 

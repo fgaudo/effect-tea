@@ -41,8 +41,9 @@ version, and everything else, features included, the patch version.
   one, and a link followed right after a back could leave the page and the address bar at two addresses.
 - The example `volume`: a second finger on the page moved the slider that the first one dragged, and ended its drag when
   lifted. The right button of a mouse started a drag.
-- The guide's "Running", the tutorial and the examples: a run that reports its own crash does so with `Effect.onError`.
-  They showed `Effect.tapCause`, which reports no defect that the run meets as it is stopped.
+- The guide's "Running", the tutorial and the examples: a run that reports its own crash does so with `logCrash`, a
+  function of the examples to copy (`examples/crash.ts`), made of `Effect.onErrorIf`. They showed `Effect.tapCause`,
+  which reports no defect that the run meets as it is stopped.
 - The example `volume`: a move that came right after the press was lost, and the slider stayed where it was pressed. The
   main button of a mouse, lifted while another was held, did not end the drag. A drag off the slider selected the text
   around, and Chromium and WebKit could take the next one for a drag of that text. Now the track that is pressed

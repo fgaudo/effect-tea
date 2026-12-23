@@ -143,34 +143,9 @@ The readings over steps 143 to 156 are done, in the commit "The readings of the 
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
 `Host` (step 157, done: `CHANGELOG.md`).
 
-Steps 162 and 163 come of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2
-of the composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. These steps take
-a mechanism out, or change a promise, and each names the bug that a test showed. Neither holds 0.13.0 up.
-
-### Step 162: the report of a crash is written once
-
-Opus 5.5, `high`: the types of an export (`change-api`). It depends on nothing.
-
-Every program that `start` starts is run with the same line: it reports the crash of the run, and takes an interruption
-for no crash. The line stands in the `main.ts`, `main.tsx` or `App.tsx` of ten examples, in "Running" and in the
-tutorial. The fact: from 12 November 2026 to a187bd1 it was written with `Effect.tapCause`, which reports nothing once
-the run is interrupted. `Host` applies the same rule itself, to the exit of the fiber (`bridges/react.ts`), so a program
-under `Host` writes none of it: since step 157 it gives each death to its `report` where the run ends, which falls
-back as React does where there is no `reportError`, and throws it too for an error boundary. The rule is the
-library's: every defect is in the cause of the run, and a cause of interruptions alone is a stop.
-
-To weigh, by "A function earns its place" of `AGENTS.md`: an export that is the one place where that rule is applied,
-which `Host` and each example go through, against a name over `Effect.onError`. It writes no log of its own: whoever
-runs the program gives what is done with the cause.
-
-Nothing ties the copy that `test/guide.test.ts` tests to the files: a reviewer put `Effect.tapCause` back in
-`examples/list/main.ts`, in `examples/timer/main.ts` and in `App.tsx`, one at a time, and the typecheck, the lint, `bun
-run comments` and the tests passed each time (the report of c78d8fe, not run again). `App.tsx` alone is loaded by a
-test, `views.test_jest.tsx`, for its `pressBack`.
-
-Done when the rule is written once, `Host`, the examples, "Running" and the tutorial go through it, and the tests of
-`test/guide.test.ts` hold it, and not a copy of the block. Or when the export is rejected, with an entry of
-`docs/rejected.md`: the copies of the examples are then one module of theirs, with those tests on it.
+Step 163 comes of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2 of the
+composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. It does not hold 0.13.0
+up.
 
 ### Step 163: the list of mutations is judged for what it misses
 

@@ -469,6 +469,15 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **`write`, `isRejected` and `raise`.** Removed in 0.8.0 by the same rule: names over the literal of a write, over
   `=== reject` and over the step `{ state, events: [event] }`, which `tsc` narrows and checks as they did. _Reopen if_
   one comes to do what the literal or the operator cannot.
+- **An export that reports the crash of a run**, as `onCrash(run, report)`, for `Host` and the examples to go through.
+  Reasoned in step 162, 23 December 2026. The fact was a bug: from 12 November 2026 the examples, "Running" and the
+  tutorial reported with `Effect.tapCause`, which does not run for a defect that the run meets as it is stopped. By "A
+  function earns its place" it is a name over `Effect.onErrorIf`, given `Cause.hasInterruptsOnly`: that a cause of
+  interruptions alone is no crash is Effect's rule, which `Runtime.makeRunMain` and `FiberSet` apply. An application
+  writes it once, where it starts its program. `Host` could not use it: it reads the exit of the fiber that `fork`
+  returns, which holds what `fork` adds around the run, and not the run. The ten copies of the examples are one
+  function, `logCrash` of `examples/crash.ts`, which "Running" shows and `test/guide.test.ts` tests. _Reopen if_ a user
+  loses a crash with a report of their own, or a run's cause comes to say a stop otherwise than Effect does.
 - **A dispatch as an `Effect` that completes synchronously.** Reasoned, refused by the owner on 20 November 2026
   ([`synchronous-dispatch.md`](records/synchronous-dispatch.md), E2): an `Effect.runSync` and a fiber for each event
   from a plain callback, and a type that reads as a step that may wait. _Reopen if_ a dispatch may wait.

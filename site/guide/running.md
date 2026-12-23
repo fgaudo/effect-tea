@@ -30,10 +30,13 @@ runs, no effect of the program runs, and no defect is reported.
 The list (`examples/list/main.ts`) starts its program in a browser, and logs the crash of its run itself, with every
 defect, where a promise rejects with one. It forks the run with `Effect.runFork`, which returns a fiber to interrupt,
 and reports nothing: a run forked so reports its own crash. An interruption of the fiber, on `pagehide` for example,
-ends the run too, and is no crash. `Effect.onError` reports a defect met as the run is stopped too, where
-`Effect.tapCause` would not run.
+ends the run too, and is no crash.
 
 {@includeCode ../../examples/list/main.ts#run}
+
+`logCrash` is a function of the examples (`examples/crash.ts`), for you to copy:
+
+{@includeCode ../../examples/crash.ts#crash}
 
 ## Rules
 
@@ -129,8 +132,7 @@ that nothing stops still draws nothing new, since no state is made after the end
 commands and its subscriptions are stopped, and what they acquired is released.
 
 ```ts
-// `reported` is `run` with the `onError` of the list, above.
-const fiber = Effect.runFork(reported)
+const fiber = Effect.runFork(logCrash(run))
 const stop = (): Promise<void> => {
   stopDrawing()
   return Effect.runPromise(Fiber.interrupt(fiber))

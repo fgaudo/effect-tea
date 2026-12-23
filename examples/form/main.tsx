@@ -1,9 +1,9 @@
 import { start } from "@fgaudo/effect-tea"
 import { Draw } from "@fgaudo/effect-tea/react"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { createRoot } from "react-dom/client"
+import { logCrash } from "../crash.ts"
 import { form } from "./form.ts"
 import { Storage, StorageError } from "./storage.ts"
 import { view as reactView } from "./view-react.tsx"
@@ -31,7 +31,6 @@ createRoot(element("react")).render(<Draw app={app} view={reactView} />)
 Effect.runFork(
   run.pipe(
     Effect.provideService(Storage, storage),
-    // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    logCrash
   )
 )

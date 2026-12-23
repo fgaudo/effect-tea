@@ -2,10 +2,10 @@
 // itself, which answers the device's back button from its `App`.
 import { type App, start } from "@fgaudo/effect-tea"
 import { Draw, type Fork, Host } from "@fgaudo/effect-tea/react"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { BackHandler } from "react-native"
 import { counter } from "../counter/counter.ts"
+import { logCrash } from "../crash.ts"
 import { form } from "../form/form.ts"
 import { Storage, StorageError } from "../form/storage.ts"
 import { type Message as NotesMessage, type Model as NotesModel, notes } from "./notes.ts"
@@ -40,8 +40,7 @@ const listener = BackHandler.addEventListener("hardwareBackPress", pressBack(not
 Effect.runFork(
   notesRun.pipe(
     Effect.ensuring(Effect.sync(() => listener.remove())),
-    // The failure of a program that dies is reported; an interruption is no crash.
-    Effect.onError((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause)))
+    logCrash
   )
 )
 // #endregion back
