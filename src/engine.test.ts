@@ -1278,6 +1278,33 @@ describe("the end of the engine", () => {
     expect(outcome).toEqual(["applied"])
   })
 
+  // As a renderer that nothing stops sends for as long as its page lasts.
+  test("a message sent once the engine applies nothing is let go of", async () => {
+    const deaths = makeDeaths(() => true)
+    const store = Engine.store<{ n: number }, { readonly _tag: "Up" }, never, never>({
+      deaths,
+      init: { state: { n: 0 } },
+      update: () => ({ n }) => ({ state: { n: n + 1 } }),
+      subscriptions: () => []
+    })
+    deaths.record(Cause.die("a defect"))
+    const sent: Array<WeakRef<object>> = []
+    const send = () => {
+      const message = { _tag: "Up" } as const
+      sent.push(new WeakRef(message))
+      store.dispatch(message)
+    }
+    for (let count = 0; count < 1_000; count++) send()
+    const left = () => sent.filter((ref) => ref.deref() !== undefined).length
+    // A collector that scans the stack conservatively may leave a few.
+    for (let collection = 0; collection < 10 && left() > 10; collection++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      collectGarbage()
+    }
+    expect(store.current()).toEqual({ n: 0 })
+    expect(left()).toBeLessThanOrEqual(10)
+  })
+
   // The fiber of effects waits, in the job of the first `Next`, for the release of the gate whose key it takes away,
   // before it starts that job's command; were the end to leave it running, it would start the commands of both jobs once
   // the release ends.
@@ -1689,6 +1716,35 @@ describe("what a testing tool, and drive, are given", () => {
       return log
     }))
     expect(lines).toEqual(["owed outside", "told 1", "told 2", "owed at 2", "returned"])
+  })
+
+  // The first thunk applies a message, whose call is done, its listeners told, before the next thunk.
+  test("a thunk owed that applies a message makes a call of its own: each thunk is called once, in the order owed", async () => {
+    const lines = await run(Effect.fnUntraced(function*(deaths: Deaths) {
+      const log: Array<string> = []
+      const engine = yield* Engine.make<Seen, Order, number, never, string>({
+        deaths,
+        init: { state: { keys: [], works: 0 } },
+        update,
+        runCommand: () => Effect.succeedNone,
+        subscriptions: ({ keys }) => keys,
+        listen: () => Channel.never
+      })
+      engine.subscribe(() => {
+        const { works } = engine.current()
+        log.push(`told ${works}`)
+        if (works !== 1) return
+        engine.owe(() => {
+          log.push("first")
+          if (engine.current().works === 1) engine.dispatch({ _tag: "Work" })
+          log.push("first done")
+        })
+        engine.owe(() => log.push("second"))
+      })
+      engine.dispatch({ _tag: "Work" })
+      return log
+    }))
+    expect(lines).toEqual(["told 1", "first", "told 2", "first done", "second"])
   })
 
   test("send applies a message at once as its source sends it, and active gives the keys of the current state, each with its start", async () => {

@@ -491,6 +491,34 @@ describe("the end of a run", () => {
     expect(app.model().asked).toBe(3)
   })
 
+  // The end goes on where the call of the step returns, on its stack: it interrupts the command there, which sends as it
+  // is stopped.
+  test("applies nothing from its first moment on, begun in a step too: not what a command sends as the end stops it", async () => {
+    const holding = starts(1)
+    let send: () => void = () => undefined
+    const { app, run } = start({
+      ...loader([], Deferred.makeUnsafe<void>()),
+      runCommand: () =>
+        Effect.sync(holding.one).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Effect.sync(() => send()))
+        )
+    })
+    const fiber = Effect.runFork(run)
+    await holding.all()
+    const sent: Array<number> = []
+    send = () => {
+      app.dispatch("More")
+      sent.push(app.model().asked)
+    }
+    const seen = Deferred.makeUnsafe<void>()
+    Effect.runFork(Effect.andThen(Deferred.await(seen), Fiber.interrupt(fiber)))
+    app.subscribe(() => Deferred.doneUnsafe(seen, Exit.void))
+    app.dispatch("More")
+    expect(wheres(await ended(fiber))).toEqual([])
+    expect(sent).toEqual([2])
+  })
+
   // The same, where `onApplied` completes what whoever runs waits for, as the guide's `onApplied` offers a step to a
   // queue: the end would begin before any listener of the step is told.
   test("never begins inside a step that whoever runs stops it in from onApplied: a listener's defect is in its cause", async () => {

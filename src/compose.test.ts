@@ -550,6 +550,29 @@ describe("children by id", () => {
     expect(list.makeModel(bumped)[0]?.model).not.toBe(list.makeModel(state)[0]?.model)
   })
 
+  test("a child's makeModel is called once for each state of the child, however many times its model is read", () => {
+    const Row = program<{ state: number; message: "Bumped" }>()
+    let calls = 0
+    const row = Row.make({
+      init: { state: 0 },
+      update: () => (count) => ({ state: count + 1 }),
+      makeModel: (count) => {
+        calls += 1
+        return { count }
+      }
+    })
+    const table = program<{ state: { readonly ids: ReadonlyArray<number> } }>()
+      .withChildren({ Row: childById(row, { ids: (state) => state.ids }) }).make({
+        init: { state: { ids: [1, 2] } },
+        makeModel: (state, children) => state.ids.map((id) => [children.Row(id), children.Row(id)])
+      })
+    table.makeModel(table.init.state)
+    table.makeModel(table.init.state)
+    expect(calls).toBe(2)
+    table.makeModel(accepted(table.update({ _tag: "Row", id: 2, message: "Bumped" })(table.init.state)).state)
+    expect(calls).toBe(3)
+  })
+
   test("a child's model is let go with its state", async () => {
     const make = () =>
       Array.from({ length: 1_000 }, (_, id) => {
@@ -1395,6 +1418,21 @@ describe("the children that the library keeps", () => {
     const quieted = accepted(rowList.update({ _tag: "Quieted" })(bare)).state
     expect(quieted.own.quiet).toBe(true)
     expect(quieted.children).toBe(bare.children)
+  })
+
+  test("children by id whose ids are the very same set are left as they are", () => {
+    type Loose = Readonly<{ ids: ReadonlySet<number>; notes: number }>
+    const Loose = program<{ state: Loose; message: "Noted" }>()
+    const loose = Loose.withChildren({ Row: childById(loader, { ids: (state) => state.ids }) }).make({
+      init: { state: { ids: new Set([1]), notes: 0 } },
+      update: () => (state) => ({ state: { ...state, notes: state.notes + 1 } }),
+      onEvent: { Row: () => (state) => ({ state }) },
+      makeModel: () => null
+    })
+    const bare: StateOf<typeof loose> = { ...loose.init.state, children: { Row: HashMap.empty() } }
+    const noted = accepted(loose.update("Noted")(bare)).state
+    expect(noted.own.notes).toBe(1)
+    expect(noted.children).toBe(bare.children)
   })
 
   test("children by id whose ids are a set made anew, of as many ids, are reconciled", () => {

@@ -141,28 +141,8 @@ The one below is of the review of step 161.
 
 The readings over steps 143 to 156 are done, in the commit "The readings of the promises and the premises over steps 143
 to 156": the next readings start from it, and are due before 0.13.0, the next release, which breaks two promises of
-`Host` (step 157, done: `CHANGELOG.md`).
-
-Step 163 comes of a reading, on 22 December 2026, of the bugs fixed since 0.12.0: of 18, 2 were of the engine, 2 of the
-composition, 5 of the bridges and 9 of the examples and the guide. Each bug had brought a check. It does not hold 0.13.0
-up.
-
-### Step 163: the list of mutations is judged for what it misses
-
-Opus 5.5, `high`: a review. It depends on nothing.
-
-Each check has a mutation, written by hand (`tools/mutations/mutations.ts`), so the list holds what its authors thought
-of. The facts, of the readings over steps 143 to 156: an engine that kept every rejected message passed the 726 tests of
-`src/`, and a parent that handled its events in the reverse order passed all 1129. It reopens "A framework of mutation
-testing (StrykerJS)" of `docs/rejected.md`, whose entry says: reopen if the list is to be judged for what it misses.
-
-One run, by a script that is not kept on `main`, as a reviewer's program is not: over `src/core.ts`, `shell.ts`,
-`engine.ts`, `run.ts`, `compose.ts` and `dispatch.ts`, each statement taken out, each pair of statements that follow
-one another swapped, and each condition negated, with `bun run test` on each mutant.
-
-Done when each survivor is read as one of three: a promise that no test holds, which gets a test seen to fail under the
-mutant; a behaviour that is unspecified, which gets nothing; or a mutant that changes nothing. The commit gives the
-count of each, and the entry of `docs/rejected.md` says what the run found, and whether one is due before a release.
+`Host` (step 157, done: `CHANGELOG.md`). No step stands before them: they come next, on Opus 5.6, `high`, as
+[`release`](.agents/skills/release/SKILL.md), "Releasing", orders them.
 
 ## For the owner
 

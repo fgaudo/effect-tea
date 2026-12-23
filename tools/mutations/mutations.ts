@@ -474,6 +474,21 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "a child's makeModel is called for a state whose model is kept",
+    guarantees: ["A model is made only when it is read"],
+    file: "src/compose.ts",
+    from: "    if (models.has(entry)) return models.get(entry)\n"
+      + "    const model = childOf(place.name).program.makeModel(entry.state)\n",
+    to: "    const model = childOf(place.name).program.makeModel(entry.state)\n"
+      + "    if (models.has(entry)) return models.get(entry)\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a child's makeModel is called once for each state of the child, however many times its model is read"
+      ]
+    ]
+  },
+  {
     name: "a tag that the children inherit is routed to a child",
     file: "src/compose.ts",
     from: "typeof tag === \"string\" && Object.hasOwn(programs, tag)",
@@ -1101,6 +1116,15 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled"
       ]
+    ]
+  },
+  {
+    name: "children by id are reconciled when their ids are the very same set",
+    file: "src/compose.ts",
+    from: "  if (Object.is(now, was)) return true\n",
+    to: "",
+    killedBy: [
+      ["src/compose.test.ts", "children by id whose ids are the very same set are left as they are"]
     ]
   },
   {
@@ -2323,6 +2347,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "forwardTo leaves the entry of a collected dispatch before the new one",
+    file: "src/dispatch.ts",
+    from: "  if (old !== undefined) drop(byId, hash, old)\n",
+    to: "",
+    killedBy: [
+      [
+        "src/dispatch.test.ts",
+        "gives the same dispatch for the id of a collected one each time, before the collected one's entry has gone"
+      ]
+    ]
+  },
+  {
     name: "forwardTo gives the dispatch of one instance for another, or for none",
     file: "src/dispatch.ts",
     from: "find((entry) => entry.instance === instance && Equal.equals(key, entry.key))",
@@ -2486,6 +2522,18 @@ export const mutations: ReadonlyArray<Mutation> = [
         "died wakes no fiber inside a step: a defect a listener throws completes it once every listener is told"
       ],
       ["src/testing/drive.test.ts", "returns once update has seen its message, as it promises"]
+    ]
+  },
+  {
+    name: "what a call owes is still owed while it is done",
+    file: "src/engine.ts",
+    from: "      owed = []\n      for (const thunk of due) thunk()\n",
+    to: "      for (const thunk of due) thunk()\n      owed = []\n",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "a thunk owed that applies a message makes a call of its own: each thunk is called once, in the order owed"
+      ]
     ]
   },
   {
@@ -2684,6 +2732,27 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/engine.test.ts",
         "send returns nothing for a message whose step a defect stopped, and applies nothing once the engine has died or ended"
       ]
+    ]
+  },
+  {
+    name: "the end of the engine goes on before it is marked",
+    file: "src/engine.ts",
+    from: "      stopped = true\n      resume(Effect.void)\n",
+    to: "      resume(Effect.void)\n      stopped = true\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "applies nothing from its first moment on, begun in a step too: not what a command sends as the end stops it"
+      ]
+    ]
+  },
+  {
+    name: "a message that nobody applies is kept",
+    file: "src/engine.ts",
+    from: "      pending.length = 0\n",
+    to: "",
+    killedBy: [
+      ["src/engine.test.ts", "a message sent once the engine applies nothing is let go of"]
     ]
   },
   {

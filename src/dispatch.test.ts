@@ -194,6 +194,22 @@ describe("forwardTo", () => {
     expect(entriesOf(dispatch, "Row")).toBe(1)
   })
 
+  // Asked for twice in the job of the collection that took the first: the entry of the first is still there, since the
+  // collector's callback cannot run before that job ends.
+  test("gives the same dispatch for the id of a collected one each time, before the collected one's entry has gone", async () => {
+    const { dispatch } = recording()
+    const first = drawnWeakly(dispatch, 1)
+    let rows: ReadonlyArray<Dispatch<"Inc">> = []
+    for (let collection = 0; collection < 10 && rows.length === 0; collection++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      collectGarbage()
+      if (first.deref() === undefined) rows = [forwardTo(dispatch, "Row", 1), forwardTo(dispatch, "Row", 1)]
+    }
+    if (rows.length === 0) throw new Error("The first dispatch was never collected")
+    expect(rows[1]).toBe(rows[0])
+    expect(entriesOf(dispatch, "Row")).toBe(1)
+  })
+
   // One bucket holds the entries of ids that collide: each is found there by its identity, in either order of
   // collection.
   test("lets go of collected dispatches whose ids collide", async () => {

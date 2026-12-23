@@ -1047,10 +1047,17 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **A tool that keeps the table of the functions a user gives** ([`given-functions.md`](records/given-functions.md)).
   Decided against in step 57, 24 November 2026: the record is history, and what it found is in the guide. _Reopen if_
   an export is found that no page of the guide says how it is called.
-- **A framework of mutation testing (StrykerJS).** Reasoned, 15 November 2026: a score is no promise that a named
-  check has a named killer, the mutants equivalent over Effect would each be read by hand, and Stryker has no runner for
-  `bun:test`. The run was made parallel instead (162 s to 44 s on 24 processors). _Reopen if_ the list is to be judged
-  for what it misses.
+- **A framework of mutation testing (StrykerJS), or a run of mutants made by a rule before each release.** Reasoned, 15
+  November 2026: a score is no promise that a named check has a named killer, the mutants equivalent over Effect would
+  each be read by hand, and Stryker has no runner for `bun:test`. The run was made parallel instead (162 s to 44 s on 24
+  processors). Reopened once, on 23 December 2026, to judge the list for what it misses, by a script that was not kept:
+  in `core.ts`, `shell.ts`, `engine.ts`, `run.ts`, `compose.ts` and `dispatch.ts`, each statement inside a function
+  taken out, each two that follow one another swapped, and each condition negated, with the tests of `bun run test`
+  under each. Of 1273 mutants 186 survived: 11 broke what the guide, a doc comment or `invariants.md` says and no test
+  held, in six places, each with a test and a mutation since; 10 changed what is unspecified; and 165 changed nothing,
+  or a cost that does not grow. It found no bug, and took eleven minutes to run and far longer to read, so none is due
+  before a release: a check gets its mutation as it is written (`change-engine`). _Reopen if_ a bug of these files is
+  met, and a mutant of one of these kinds, run on the code before its fix, would have survived where the bug was.
 - **Windows of absence awaited under the scheduler of the tests** (`idle`). Reasoned, 16 November 2026, with a second
   opinion: no test of a check runs under that scheduler, which then rested on a reading of `runLoop`, and since step
   129 reads none. The windows with a witness are awaited, and the runner runs again alone a killer that passed.

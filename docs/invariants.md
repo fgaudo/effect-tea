@@ -491,8 +491,8 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   kept as the listing that started it gave it.
 - **A child's dispatch is the same while anyone holds it** (`forwardTo` in `dispatch.ts`): kept weakly by its parent's
   dispatch, its name, its id (by `Equal`) and the instance it names, and removed by a `FinalizationRegistry` once
-  collected. Never hold them strongly: ids that are never reused, and the instances of a child that starts again,
-  would pile up for as long as the run lasts.
+  collected, or by the dispatch that takes its place before that callback has run. Never hold them strongly: ids that
+  are never reused, and the instances of a child that starts again, would pile up for as long as the run lasts.
 - **A run that goes on keeps nothing of the steps it has done**, but what waits. What lets go of each:
   - A state is replaced by the next (`current` in `engine.ts`), and the model read last goes at the next state, read
     again or not (`last` in `run.ts`). A message leaves `pending`, and a job `waiting` and then the queue. A command's
@@ -511,9 +511,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - The two tests of memory of a thousand rounds and more (`run.test.ts`), by collection and by the growth of the heap,
     hold what grows with the messages, those rejected too, and allow a few objects to stay. The ends of a run, what only
     the first step gives, what only a read replaces and the first and the last message, have a test each, by their own
-    objects, with none allowed to stay. What lets
-    go is an assignment that replaces, or a closure that does not read, not a check, so only the removal of a listener
-    and the emptying of `last` have a mutation: the tests were seen to fail under a retention of each of the others,
+    objects, with none allowed to stay. What lets go is an assignment that replaces, or a closure that does not read,
+    not a check, so only the removal of a listener, the emptying of `last`, and the emptying of `pending` after a death
+    or the end (`engine.test.ts`) have a mutation: the tests were seen to fail under a retention of each of the others,
     written by hand on 21 and 23 November 2026, and met in the code on 22 December 2026 for the first step.
   - A store, which a testing tool makes with no fiber of effects, keeps no job at all (`performed` in `engine.ts`), by a
     check with a mutation and a test of the heap (`engine.test.ts`): a job kept for each step would grow with the
