@@ -3835,6 +3835,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the snabbdom bridge has the page laid out before a fade once snabbdom has moved any row",
+    file: "bridges/snabbdom.ts",
+    from: "    if (\"moveBefore\" in parent)",
+    to: "    isReset = true\n    if (\"moveBefore\" in parent)",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "asks for two layouts at most, however many rows it moves and however many fade in them: focus nowhere"
+      ]
+    ]
+  },
+  {
     name: "the React bridge reads the model without subscribing",
     file: "bridges/react.ts",
     from: "view(useSyncExternalStore(app.subscribe, app.model, app.model), app.dispatch)",

@@ -231,11 +231,10 @@ const hearing = (): Module => {
 // removed, and stands before the style module, which starts their fade.
 const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
   const removed = new WeakSet<Node>()
-  // Whether an element has moved since the browser last laid the page out for `module`.
+  // Whether siblings have moved around the focus since the browser last laid the page out for `module`.
   let isReset = false
   // `moveBefore` keeps what `insertBefore` resets in the element moved, as its scroll. WebKit has none yet.
   const move = (parent: Node, node: Node, before: Node | null): void => {
-    isReset = true
     if ("moveBefore" in parent) (parent as Element).moveBefore(node, before)
     else htmlDomApi.insertBefore(parent, node, before)
   }
@@ -244,10 +243,12 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
       destroy: ({ elm }) => {
         if (elm !== undefined) removed.add(elm)
       },
-      // An element that this patch has moved, or that is in one, may have no style to fade from until the browser lays
-      // the page out: with no transition to end, it would never go. In WebKit it has none, and in Firefox none inside
-      // an element moved with `moveBefore`. The style module asks for the layout once in a patch, maybe before the
-      // move.
+      // An element that this patch has moved around the focus, or that is in one, may have no style to fade from until
+      // the browser lays the page out: with no transition to end, it would never go. In WebKit it has none, and in
+      // Firefox none inside an element moved with `moveBefore`. The style module asks for the layout once in a patch,
+      // maybe before the move. A move that snabbdom asks for of an element without the focus asks for no layout, or a
+      // patch would lay the page out once for each row: nothing goes from that element later in the same patch
+      // (`docs/premises.md`).
       remove: ({ data, elm }, done) => {
         if (isReset && data?.style?.["remove"] !== undefined) {
           ;(elm as Element).getBoundingClientRect()
@@ -277,6 +278,7 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
           // transition would never end, and it would never go.
           if (!removed.has(each)) {
             move(parent, each, place)
+            isReset = true
             place = each
           }
           each = next

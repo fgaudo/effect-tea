@@ -142,13 +142,16 @@ for itself, and how a check is built, in the engine and in the testing tools.
     first, since the other way costs WebKit the square of a list of `li`, from one end of it to the other. A row that a
     patch has removed, and that the style module keeps on screen while it fades, is not among them (`removed`): moved
     with `insertBefore`, it would never go. One that the same patch removes after the move, from the list or from inside
-    a row that moved, goes, since the bridge has the page laid out before its fade starts (`isReset`). Every element
-    that is moved, around the focus or not, is moved with `moveBefore` where the browser has it, which keeps what it
-    holds, as its scroll, and with `insertBefore` in WebKit, which has none. That choice, the order of the moves and the
-    layout have no mutation, since happy-dom has no `moveBefore`, no fade and no such cost: `bridges/browser.test.ts`
-    holds them. React gives the focus and the selection back itself, after it has moved an element. In WebKit a sibling
-    so moved loses the rest of what the browser keeps for it, as a drag that it has captured, or the fade of a child,
-    which then never goes: so does any element that snabbdom moves there, and the guide leaves it out.
+    a row that moved, goes, since the bridge has the page laid out before its fade starts (`isReset`). It does so only
+    after such moves around the focus, once at most for each list that the focus is in, and never for a row without the
+    focus that snabbdom asks to move: laid out after each of those, a patch would cost the square of its rows. Every
+    element that is moved, around the focus or not, is moved with `moveBefore` where the browser has it, which keeps
+    what it holds, as its scroll, and with `insertBefore` in WebKit, which has none. That choice, the order of the moves
+    and the layout itself have no mutation, since happy-dom has no `moveBefore`, no fade and no such cost:
+    `bridges/browser.test.ts` holds them. How few layouts it asks for has one. React gives the focus and the selection
+    back itself, after it has moved an element. In WebKit a sibling so moved loses the rest of what the browser keeps
+    for it, as a drag that it has captured, or the fade of a child, which then never goes: so does any element that
+    snabbdom moves there, and the guide leaves it out.
   - No check holds an event that the program's own code dispatches before a draw (`element.click()`, `focus()`), whose
     handler runs on the view of before the notice: `bridges/browser.test.ts` shows it in real browsers.
 - **A dispatch is a function, and needs no services**: it applies its message on its caller's stack, and records what

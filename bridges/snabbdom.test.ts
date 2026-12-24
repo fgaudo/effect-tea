@@ -1505,6 +1505,38 @@ describe("a draw that lists the siblings of the element that holds the focus ane
     expect((await drawnWith(app, "a", ["c", "d", "a"])).sort()).toEqual(["c", "d"])
     expect(listed()).toEqual(["c", "d", "a", "b"])
   })
+
+  // Each row has a note that fades as it goes. snabbdom takes the note of a row away, moves the row, and goes on to the
+  // next: a layout before each fade, once a row has moved, would cost the square of the rows. The style module asks for
+  // one in a patch, and the bridge for one more where it has moved the rows around the focus.
+  test.each(["nowhere", "r0", "r20", "r39"])(
+    "asks for two layouts at most, however many rows it moves and however many fade in them: focus %s",
+    async (focused) => {
+      const notedView: View<Rows, Rows> = (model) =>
+        h(
+          "ul",
+          model.map((id, at) =>
+            h("li", { key: id, attrs: { id } }, [
+              h("input"),
+              ...(model[0] === "r0"
+                ? [h("p", { key: "note", style: { transition: "opacity 1s", remove: { opacity: "0" } } }, String(at))]
+                : [])
+            ])
+          )
+        )
+      const { app } = mount(drawInto, notedView, start(rows))
+      settle()
+      const ids = Array.from({ length: 40 }, (_, at) => `r${at}`)
+      app.dispatch(ids)
+      await drawn()
+      if (focused !== "nowhere") element<HTMLInputElement>(`#${focused} input`).focus()
+      const layouts = countLayouts()
+      app.dispatch([...ids].reverse())
+      await drawn()
+      expect(layouts()).toBeLessThanOrEqual(2)
+      expect(listed()).toEqual([...ids].reverse())
+    }
+  )
 })
 
 // It holds the example's view, not the bridge: it fails once the "−" loses its key, and no mutation of the library
@@ -1609,6 +1641,23 @@ const movedOf = (records: ReadonlyArray<MutationRecord>): ReadonlyArray<Node> =>
   return [...new Set(records.flatMap(({ addedNodes }) => [...addedNodes]))].filter((node) => removed.has(node))
 }
 
+/**
+ * Counts how many times the page is laid out for a script, by the two ways that the bridge and snabbdom's style module
+ * ask for it, neither of which reads what it gets, until what this returns is called, which gives the count.
+ */
+const countLayouts = (): () => number => {
+  let layouts = 0
+  const rect = Object.getOwnPropertyDescriptor(Element.prototype, "getBoundingClientRect") ?? {}
+  const left = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetLeft") ?? {}
+  Object.defineProperty(Element.prototype, "getBoundingClientRect", { ...rect, value: () => void (layouts += 1) })
+  Object.defineProperty(HTMLElement.prototype, "offsetLeft", { ...left, get: () => void (layouts += 1) })
+  return () => {
+    Object.defineProperty(Element.prototype, "getBoundingClientRect", rect)
+    Object.defineProperty(HTMLElement.prototype, "offsetLeft", left)
+    return layouts
+  }
+}
+
 // The premises of the bridge on snabbdom (`docs/premises.md`), each checked on snabbdom alone: its README describes the
 // reuse of keyed elements only, and says that `update` runs as an element is updated, nothing of the vnodes it skips.
 describe("snabbdom, as the bridge rests on it", () => {
@@ -1643,7 +1692,7 @@ describe("snabbdom, as the bridge rests on it", () => {
     expect(updated).toContain(drawn)
   })
 
-  test("snabbdom moves an element only by insertBefore of the DOM it is given, and only among its siblings", async () => {
+  test("snabbdom moves an element only by insertBefore of the DOM it is given, only among its siblings, and takes nothing out of it after", async () => {
     const lists = fc.array(fc.option(fc.record({ id: fc.nat(8), keyed: fc.boolean(), nested: fc.nat(2) })), {
       maxLength: 8
     })
@@ -1653,6 +1702,9 @@ describe("snabbdom, as the bridge rests on it", () => {
         rows.map((row, index) =>
           row === null || rows.findIndex((each) => each?.id === row.id) < index
             ? null
+            : row.nested === 0
+            // With no children at all, which snabbdom takes away by a path of its own.
+            ? h("li", row.keyed ? { key: row.id } : {})
             : h(
               "li",
               row.keyed ? { key: row.id } : {},
@@ -1661,6 +1713,7 @@ describe("snabbdom, as the bridge rests on it", () => {
         )
       )
     let moves = 0
+    let takenFirst = 0
     await fc.assert(fc.property(fc.array(lists, { minLength: 2, maxLength: 4 }), (listings) => {
       document.body.innerHTML = "<div id=\"app\"></div>"
       const asked = new Set<Node>()
@@ -1671,7 +1724,13 @@ describe("snabbdom, as the bridge rests on it", () => {
         }
         htmlDomApi.insertBefore(parent, node, before)
       }
-      const patch = init([], { ...htmlDomApi, insertBefore })
+      const taken = new Set<Node>()
+      const removeChild: DOMAPI["removeChild"] = (parent, child) => {
+        expect([...asked].filter((node) => node.contains(child)).length).toBe(0)
+        taken.add(parent)
+        htmlDomApi.removeChild(parent, child)
+      }
+      const patch = init([], { ...htmlDomApi, insertBefore, removeChild })
       const observer = new MutationObserver(() => {})
       let drawn: VNode | Element = element("#app")
       for (const rows of listings) {
@@ -1679,11 +1738,14 @@ describe("snabbdom, as the bridge rests on it", () => {
         const moved = movedOf(observer.takeRecords())
         expect(moved.filter((node) => !asked.has(node)).length).toBe(0)
         moves += moved.length
+        takenFirst += moved.filter((node) => taken.has(node)).length
         asked.clear()
+        taken.clear()
         observer.observe(document.body, { childList: true, subtree: true })
       }
       observer.disconnect()
     }))
     expect(moves).toBeGreaterThan(0)
+    expect(takenFirst).toBeGreaterThan(0)
   })
 })

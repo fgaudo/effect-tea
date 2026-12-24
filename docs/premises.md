@@ -131,6 +131,10 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   `init` takes a DOM, and nothing says what snabbdom asks of it: that is read in its source (`updateChildren` in
   `init.js`). Its test, in `bridges/snabbdom.test.ts`, patches random lists, and fails with an element moved that
   `insertBefore` was not asked for.
+- **snabbdom moves an element only once it has patched all that is in it**: so nothing goes, in the same patch, from an
+  element that it asked to move, and the bridge has the page laid out before a fade only where it has itself moved the
+  siblings of the focus (`isReset`, in `moving`). Read in the same source. The same test fails with an element that
+  goes after the patch has moved it, or what it is in.
 - **A browser reports what the user changed in an element, with `input` or `change`, before the user's next key or press
   elsewhere begins, or never, but for the `change` of a text field, sent as the field loses the focus**: so the bridge
   to snabbdom leaves an element that has yet to report as it is until then, and no longer (`controlling`). HTML queues
