@@ -56,7 +56,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A handle of `Host`, by a `ref`, to tell a program a moment**, as a press of back; **and a prop that hears its
   `output`**, as `onEvent` hears its events. Reasoned in the same step. Whoever has a moment to tell starts the program,
   and draws it with `Draw`. What holds in a state is in the model, which the application's own `view` reads. No program
-  has asked for either, and added later they break nothing. _Reopen if_ a user's application needs one.
+  has asked for the first, and added later it breaks nothing. The second is reopened by a trial of 24 December 2026, and
+  is a lead of [`ROADMAP.md`](../../ROADMAP.md). _Reopen if_ a user's application needs the first.
 - **A death of `Host`'s run told once**, thrown to the nearest error boundary or given to `reportError`, never both. So
   it was until step 157, 23 December 2026, by a mark of what React had done with a render, and each mark lost a death,
   by a test of `bridges/react.test.ts`:

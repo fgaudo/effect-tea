@@ -14,8 +14,8 @@ for an example or a bridge; [`upgrade-effect`](.agents/skills/upgrade-effect/SKI
 dependency; [`release`](.agents/skills/release/SKILL.md) for the changelog, the version, a release or the site;
 [`premise-review`](.agents/skills/premise-review/SKILL.md) for a review of the premises;
 [`promise-reading`](.agents/skills/promise-reading/SKILL.md) for a reading of the promises against the tests, and of
-the guide's rules against the examples; and [`guide-reader`](.agents/skills/guide-reader/SKILL.md) for a reader's check
-of the documentation.
+the guide's rules against the examples; and [`guide-reader`](.agents/skills/guide-reader/SKILL.md) for a trial of
+the library by an agent that never saw it.
 
 ## Deciding
 

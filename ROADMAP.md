@@ -44,33 +44,17 @@ and one not taken then goes to `docs/rejected.md`.
   what the user typed: React runs its effects again there, and a run ends with its effect. In production it goes on.
   Shown by "a tell hidden by Suspense that waits is told as React shows that render, under StrictMode", in
   `bridges/react.test.ts`, and so before `Host` had a `tell`.
+- **A prop of `Host` that hears the program's `output`**, as `onEvent` hears its events. It reopens
+  `docs/rejected/bridges.md`, "A handle of `Host`", which waited for a program that needs one: the page of a checkout
+  must know the reservation that its part holds, and whether it is busy, to let the customer pay. The part compares its
+  state before and after each step, and raises an event for each change. Shown by `reporting`, in
+  `trials/delivery-slot/tea/program.ts` of the local branch `trials-2026-12-24`: what the prop would take away.
 
 ## Next, in order
 
 The owner asked for steps 176 to 184, in this order, on 24 December 2026, after an analysis of the whole project. Each
-step says what it found. Its programs, and two trials by agents that knew nothing of the library, are on the local
-branch `trials-2026-12-24`, whose commit says what each measured. The paths under `trials/` below are of that branch.
-
-### Step 178: a reader's check judges the library, not its pages alone
-
-(Opus 5.6, `medium`, and so each agent of a trial) It depends on no open step. Its first trial tries the `tell` and
-`onEvent` of `Host`.
-
-The two trials took five and eight minutes. They found no bug, and three gaps that the reviews, the hunts and the
-reader's checks had not brought here: a prop that changes (step 177), and the two of step 181. Of the 45 entries of
-"Fixed" since 0.8.0, none is known to come from an application in use. The reader's check of the booking panel had a
-prop that changes, and its requirement gave the answer, a new key: whoever writes a requirement knows the library.
-
-[`guide-reader`](.agents/skills/guide-reader/SKILL.md) takes what the trials had:
-
-- The requirement is written by an agent that never sees the library, from a need told in a line.
-- Where the program is a part of an application, the agent writes it without the library too, under the same tests.
-- The report opens with a verdict, adopt it or not, and the facts that decide it: what was missing, too narrow, too
-  specific or never used. The gaps of the documentation come after.
-
-[`release`](.agents/skills/release/SKILL.md) asks for a trial before each release, and the step says which check it
-takes the place of, or why of none (value 7). It is done when the skill says so in fewer lines than its 480 of today,
-one trial has run so, and what it found is weighed.
+step says what it found. Its programs, and three trials by agents that knew nothing of the library, are on the local
+branch `trials-2026-12-24`, whose commits say what each measured. The paths under `trials/` below are of that branch.
 
 ### Step 179: the tutorial and the examples are drawn with React
 
@@ -151,7 +135,7 @@ The guide teaches each concept by its rules, and has no word on a search that wa
 by itself, a change shown before its answer, or the pages of a list. The agent of the panel found how a search ends with
 one answer in Effect's declarations (`Channel.fromEffectDone`).
 
-A page has these, each a region of a file that is typechecked and tested, and two more:
+A page has these, each a region of a file that is typechecked and tested, and five more:
 
 - **A key pressed anywhere, in a program under `Host`**: a component of the view with a hook
   (`trials/react-panel/probes/HostPanel.tsx`). "Subscriptions" says today that such a program is started with `start`.
@@ -159,6 +143,14 @@ A page has these, each a region of a file that is typechecked and tested, and tw
   at once in Firefox and in WebKit.
 - **A program started again after a crash**, from the last state that `onApplied` heard
   (`trials/probes/restart.test.ts`).
+- **A subscription that is one effect, whose answer is its last message**, as a timer or a request, by
+  `Channel.fromEffectDone`. "Subscriptions" shows none, and two trials of three found it in Effect's declarations.
+- **A command that takes too long, and whose late answer still matters**, as a reservation to give up: a key of a timer
+  beside the command, with the number of the attempt, and no `Effect.timeout`
+  (`trials/delivery-slot/tea/program.ts`).
+- **What a part under `Host` holds is given up as it leaves**: the application does it as its component unmounts, and
+  `Effect.onInterrupt` for what a command was still taking (`trials/delivery-slot/tea/picker.tsx`). "Commands", which
+  says that a command must accept being interrupted, links it.
 
 In the same step, the property of `school` on the order of the answers takes the timeout `Infinity` ("Tests" in
 `AGENTS.md`): it once ran past five seconds, on a loaded machine. It is done when each recipe has its test, the skill
@@ -174,8 +166,8 @@ over the hunt of 24 December 2026", which fixes what they found. The next ones s
 are due before the release where the library, its bridges, its examples or its guide have changed since.
 
 What is left of 0.13.0 is then the release itself, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders
-it, from the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on Opus 5.6,
-`high`. It is done when the tag `v0.13.0` is on `main`, for the owner to push.
+it, from the trial and the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on
+Opus 5.6, `high`. It is done when the tag `v0.13.0` is on `main`, for the owner to push.
 
 ### Step 172: what the recorder of a run is, decided from a prototype
 

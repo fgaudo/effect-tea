@@ -57,3 +57,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   sentence names `onIgnored` or the rejection, so no reader writes a program otherwise. The glossary's row **Step** says
   the second sense instead. _Reopen if_ a reader's program (`guide-reader`) goes wrong on which step is meant. (In full:
   `98c9168`.)
+- **A reader's check of the pages alone**, as `guide-reader` had it until 24 December 2026, in three pieces. The check
+  _closed_ to the examples, which counted a rule found in an example alone as a gap: a user's agent reads them all, and
+  `promise-reading` reads the guide's rules against them. The requirement written by whoever knows the library, which
+  held the answer: the booking panel, whose site changes, was told to start again under a new key, so no check found
+  that a prop could not reach a program. And the acceptance tests that the reader never saw, by an examiner of their
+  own with a harness of 130 lines: 180 of them were run on seven programs, and failed nine times, each time by a
+  fault of the test. A trial has one agent write its tests before its versions, and run them on each. _Reopen if_ a
+  trial's own tests are found to pass a program that breaks its requirement. (In full:
+  `git show 2aa42ed:.agents/skills/guide-reader/SKILL.md`.)
