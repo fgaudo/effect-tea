@@ -29,18 +29,19 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
    forms of the guide.
 3. Fill the brief's two places: what to read, and what is already known (the open problems of
    [`ROADMAP.md`](../../../ROADMAP.md), the `test.failing` cases of `src/testing/contract.test.ts`, and the premises
-   that no test reaches yet, listed in `docs/premises.md`), so that the reviewer does not report them again, and
-   what was rejected ([`docs/rejected.md`](../../../docs/rejected.md)), so that it does not propose one again.
+   that no test reaches yet, listed in `docs/premises.md`), so that the reviewer does not report them again, and what
+   was rejected (the file of [`docs/rejected.md`](../../../docs/rejected.md) for its area), so that it does not propose
+   one again.
 
 ## The reviewer's brief
 
 Start the reviewer with this brief, with its two places filled in:
 
 ```text
-Read AGENTS.md, docs/invariants.md and docs/premises.md first: the rules, the invariants and what they rest on bind
-you. The guide's "Guarantees" (site/guide/guarantees.md), "Composition" for the composition, "Testing tools" for the
-testing tools, "Bridges" for the bridges, and the pages that send their reader to an example, say what the
-library promises a user.
+Read AGENTS.md, docs/invariants.md and docs/premises.md first, and docs/invariants/bridges.md for the bridges: the
+rules, the invariants and what they rest on bind you. The guide's "Guarantees" (site/guide/guarantees.md),
+"Composition" for the composition, "Testing tools" for the testing tools, "Bridges" for the bridges, and the pages that
+send their reader to an example, say what the library promises a user.
 
 THE KIND OF BUG: a change takes away a condition an invariant or a guarantee needs, written or unwritten, and no
 test fails until a run meets the case. It often does so where a value is taken to its end (none, the same state,
@@ -50,7 +51,8 @@ not report it again.
 Most of all it does so where a second actor comes. docs/invariants.md, "Who may act, and when", holds one table of
 the actors (the program's effects, the renderer, whoever runs the program, the scenario of a testing tool) by the
 moments they may act at (between two tasks, in an act of the user, at a yield of Effect's scheduler, in
-a job of the fiber of effects, taken or not yet, in a callback of a step, in a wake of the finally, during the end).
+a job of the fiber of effects, taken or not yet, in a callback of a step, in a wake of the finally, during the end),
+and docs/invariants/actors.md says what reaches each cell.
 Read the code that keeps a row against each cell of that table: what the actor may do there, and whether the entry it
 makes keeps the property of a step ("A step, and who may enter it"). A cell that says "none yet" has no test: look
 there first. An actor or a moment that the table lacks is a finding of its own.
@@ -87,8 +89,9 @@ WHAT TO READ: <the invariants, premises and guarantees, and the modules of src/ 
 ALREADY KNOWN, not to report again: <the open problems of ROADMAP.md, the test.failing cases of
 src/testing/contract.test.ts, and the premises that no test reaches yet of docs/premises.md, one line each>. A bug
 of the same form under another sequence is a new finding. ALREADY REJECTED, not to propose again: read
-docs/rejected.md before you propose any fix or change of design; one you propose that is listed there says what its
-entry names under "Reopen if", or what reason the entry does not answer.
+the file of docs/rejected.md for your area before you propose any fix or change of design; one you propose that is
+listed there says what its entry names under "Reopen if", or, where it was refused by reasoning alone, the argument
+that the entry does not answer.
 
 HOW:
 1. List what you read before you read any of it: each invariant, premise and guarantee, with the declarations of

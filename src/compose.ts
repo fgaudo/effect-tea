@@ -467,8 +467,8 @@ const mapOwn = <A, B>(record: Readonly<Record<string, A>>, f: (value: A, name: s
 // arrays that hold the very same ids in one order, each with the very same flags. A list made anew at each call, as
 // `state.rows.map(…)`, is then read, and no map of the children is built. Ids or flags made anew are left to the
 // reconciliation, which compares them with those it keeps: on V8, `Equal` of two structs made anew costs more than the
-// map (`docs/rejected.md`, "The last listing of children by id kept in the state"). Arrays alone are read: another
-// iterable may be one that is read once, and the reconciliation reads it.
+// map (`docs/rejected/composition.md`, "The last listing of children by id kept in the state"). Arrays alone are read:
+// another iterable may be one that is read once, and the reconciliation reads it.
 const sameListing = (now: Iterable<unknown>, was: Iterable<unknown>, flagged: boolean): boolean => {
   if (Object.is(now, was)) return true
   if (!Array.isArray(now) || !Array.isArray(was) || now.length !== was.length) return false

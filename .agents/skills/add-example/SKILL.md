@@ -40,6 +40,11 @@ bridges/
 └─ bridge.test_suite.ts      the tests every bridge passes, given each renderer's Bridge
 ```
 
+A change of a bridge reads first what the bridges keep,
+[`docs/invariants/bridges.md`](../../../docs/invariants/bridges.md), with "A step, and who may enter it" of
+[`docs/invariants.md`](../../../docs/invariants.md), and what was rejected of them,
+[`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md).
+
 What a bridge gives a user's tests (`snabbdom-testing.ts`, `snabbdom-preload.ts`) is code of the bridge, not a file of
 the repository's tests. React is used only by [`counter`](../../../examples/counter) and
 [`form`](../../../examples/form), to show that a program does not change with its renderer: each has a

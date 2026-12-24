@@ -44,7 +44,7 @@ const destructured = /\bconst \{ make\b[^}]*\}: (\w+\.)?ProgramMaker</
 // its program, three times. An equality, not a bound: an export added to `consumer.ts`
 // changes it, and its count is read from the declarations and explained here, never raised to pass. A type of the
 // library that repeats the state inside each of its own multiplies it (80 when `make` was spelled out, 25 when `Child`
-// and `Step` were, 16 with `DeclareChild<State>`, in `docs/rejected.md`).
+// and `Step` were, 16 with a `DeclareChild<State>`).
 const expectedSpellings = 12
 
 // What TypeScript prints of the errors of `misprint.ts`, at most, in bytes: about 5,700 with each supported TypeScript.

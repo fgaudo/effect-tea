@@ -95,10 +95,11 @@ functions. A change that leaves it makes another library.
 
 ### How a decision is taken and kept
 
-- Read the precedents first: `docs/rejected.md`, and the records that the change touches. A decision is not reopened
-  without a new fact: a bug that a test shows, a user's report, or a change of Effect. An argument alone is none, and
-  the proposal names the fact, as the "Reopen if" of an entry asks.
-- What a task or a review finds that is no such fact is a lead: a more elegant design, a better name, a suspect in a
+- Read the precedents first: the files of `docs/rejected.md` for what the change touches, and its records. A decision
+  that rests on what was run is reopened by a new fact alone: a bug that a test shows, a user's report, or a change of
+  Effect. One that rests on reasoning is reopened by an argument that its entry does not answer, too. The proposal names
+  the fact, as the "Reopen if" of an entry asks, or the argument.
+- What a task or a review finds that is neither is a lead: a more elegant design, a better name, a suspect in a
   program of the guide that no test reaches yet. A form that no page shows is none ("What the library owes, and to
   whom"). A lead is a line of `ROADMAP.md`, under "Leads", and no step of its own: the leads are weighed together
   before a release (`release`).
@@ -133,10 +134,10 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
   then dies. And what a program names is what its types give back. A program is made by `make`, started elsewhere as
   `{ ...program, init }`, and named `Program<…>` where a function takes one: the rules are owed to these forms. A
   check is not made wider for a form that no page shows, and one that serves only such a form is removed. A misspelled
-  name, a form that repeats another and a type empty but true are no gaps (`docs/rejected.md`, "The API").
+  name, a form that repeats another and a type empty but true are no gaps (`docs/rejected/api.md`).
 - **A function earns its place by doing what Effect alone cannot**, or by being the one place where a rule of the
   library is applied (`reject`, `program`): never a name over Effect's combinators, a documented literal or an operator
-  (`docs/rejected.md`, "The API"). A declaration that takes a standard type of Effect (the `flags` of a child, an
+  (`docs/rejected/api.md`). A declaration that takes a standard type of Effect (the `flags` of a child, an
   `Option`) may stay.
 - **Only stable APIs**: nothing `@stability unstable` of Effect, nor `unstable_` or `experimental_` of React, but what
   `tsconfig.json` lists for `tools/`, outside its files that stand for a user's code; and **nothing deprecated**, of
@@ -165,7 +166,8 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
 - **A finding of a review becomes a type, the message of a defect or a doc comment first, and a sentence of the guide
   last**, and only by the test above. It is a finding only of a program written as the guide teaches ("Deciding"),
   which its report shows. A page of the guide has a ceiling of words, which `bun run comments` holds: a change that
-  passes it cuts a sentence, or raises the ceiling and says why in its commit.
+  passes it cuts a sentence, or raises the ceiling and says why in its commit. What a change reads before its first line
+  has one too, which none raises: it cuts as much from what the same change reads.
 - **A doc comment specifies its export, in plain words**: what it is, how it is called, the mistakes it refuses and
   what it throws, in a screen at most. It names the page of the guide that teaches its concept with a line
   `@see The guide, "<page>".`, never a link to the site, and never a section. Where a comment and that page say the
@@ -217,5 +219,6 @@ without it is as good ([`docs/premises.md`](docs/premises.md)).
 `bun run typecheck`, `bun run lint` and `bun run test`; after a change of the engine or of a testing tool,
 `bun run test:node` and `bun run interleavings`; of a bridge, a view drawn with both or `examples/timer/main.ts`,
 `bun run test:browsers`; of the bridge to React or of `examples/react-native/`, `bun run test:react-native`; of the
-guide or a doc comment, `bun run comments`; of the API, `change-api`. No link checker runs on the guide: a change of a
-heading reads each `](…#…)` into its page, before and after. The README's "Development" says what each runs.
+guide, a doc comment, or what a change reads before its first line, `bun run comments`; of the API, `change-api`. No
+link checker runs on the guide: a change of a heading reads each `](…#…)` into its page, before and after. The README's
+"Development" says what each runs.

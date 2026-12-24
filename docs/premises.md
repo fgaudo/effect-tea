@@ -77,22 +77,22 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   whether a fiber that the program interrupts as the run stops it dies of a defect.
 - **`Effect.interruptible`, entered by an interrupted fiber where it is uninterruptible, fails each time with those it
   received.** No guarantee rests on it, and no code of the library: only gates of tests, by which a fiber of a test's
-  program waits, uninterruptible, until it has received an interruption, and enters `Effect.interruptible` again once
-  it caught one (`untilInterrupted` in `run.test.ts`). Should it fall, those tests fail, or wait until the test's
-  timeout, and the library stays correct. Until step 106, of 26 November 2026, the engine asked each fiber the same
-  question, and a promise rested on the answer ([`rejected.md`](rejected.md), "Asking a fiber which interruptions it
+  program waits, uninterruptible, until it has received an interruption, and enters `Effect.interruptible` again once it
+  caught one (`untilInterrupted` in `run.test.ts`). Should it fall, those tests fail, or wait until the test's timeout,
+  and the library stays correct. Until step 106, of 26 November 2026, the engine asked each fiber the same question, and
+  a promise rested on the answer ([`rejected/engine.md`](rejected/engine.md), "Asking a fiber which interruptions it
   received"). That a pending interruption takes effect as the fiber enters `Effect.interruptible` is documented; that
   one already caught makes it fail again, and with which reasons, is read in the source. Its test enters the region
   twice with one interruption. Open, and not asked.
 - **One channel runs afresh each time it is run, one run after another or several at once**: so a `listen` that gives
   the same value for every start, as `listen: () => ticks` in the guide and the examples, starts it anew each time its
   key comes back. The library's code makes no channel that runs twice: the form the guide gives rests on it. Taken in
-  step 57 over asking every `listen` for a new channel ([`rejected.md`](rejected.md)). The JSDoc does not say whether a
-  value runs more than once; that each run makes its state anew is read in the source (`toTransform`). Its tests, of
-  `Channel.fromIterator` with `Channel.concatWith`, `Channel.forever` and `Stream.toChannel` under `Channel.unwrap`,
-  fail with an iterator made once for all runs. By the model, and not asked: a value of Effect describes a
-  computation, and each run of it is another, as the JSDoc of `Channel.failSync` supposes ("computed each time the
-  channel runs").
+  step 57 over asking every `listen` for a new channel ([`rejected/engine.md`](rejected/engine.md)). The JSDoc does not
+  say whether a value runs more than once; that each run makes its state anew is read in the source (`toTransform`). Its
+  tests, of `Channel.fromIterator` with `Channel.concatWith`, `Channel.forever` and `Stream.toChannel` under
+  `Channel.unwrap`, fail with an iterator made once for all runs. By the model, and not asked: a value of Effect
+  describes a computation, and each run of it is another, as the JSDoc of `Channel.failSync` supposes ("computed each
+  time the channel runs").
 - **A collection reclaims what nobody holds, and a `FinalizationRegistry` then calls back for each target it
   reclaimed**: so the cache of `forwardTo` forgets the ids nobody shows (`forgotten` in `dispatch.ts`), and a child's
   model is let go. ECMAScript requires neither. Its test, on Bun and on Node, fails with a callback that never runs.
@@ -141,14 +141,14 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   variable, not of a store. Its test, in `bridges/react.test.ts`, fails with the store updated a microtask later.
 - **React renders a store read with `useSyncExternalStore`, updated outside its events, in a microtask**, before the
   browser's next task: so the bridge to React draws the state that an answer or a subscription made before the next
-  event, as "Bridges" says (`invariants.md`, "What a screen shows of a controlled element is the bridges'").
-  Agreed by the owner on 21 November 2026. react.dev says that React renders again, not when. Its test, in
-  `bridges/react.test.ts`, fails with the listeners told a task later.
+  event, as "Bridges" says ([`invariants/bridges.md`](invariants/bridges.md), "What a screen shows of a controlled
+  element is the bridges'"). Agreed by the owner on 21 November 2026. react.dev says that React renders again, not when.
+  Its test, in `bridges/react.test.ts`, fails with the listeners told a task later.
 - **StrictMode runs an effect's cleanup in the task of the effect, before any microtask**: so `Host` runs one program
-  under StrictMode (`invariants.md`, "`Host` starts one run under StrictMode"); should React run it later, `Host` would
-  start the program anew, which is why the guide leaves it unspecified. Agreed by the owner on 20 November 2026.
-  react.dev says that StrictMode runs one more setup and cleanup, not in which task. Its test, in
-  `bridges/react.test.ts`, fails with a cleanup run in a microtask.
+  under StrictMode ([`invariants/bridges.md`](invariants/bridges.md), "`Host` starts one run under StrictMode"); should
+  React run it later, `Host` would start the program anew, which is why the guide leaves it unspecified. Agreed by the
+  owner on 20 November 2026. react.dev says that StrictMode runs one more setup and cleanup, not in which task. Its
+  test, in `bridges/react.test.ts`, fails with a cleanup run in a microtask.
 
 ## The rule
 
@@ -232,11 +232,11 @@ out, made one with another, or its promise narrowed); for what stays, the bug is
 cell it was in, an actor at a moment, of the table of [`invariants.md`](invariants.md), "Who may act, and when", and
 adds what would have found it: the generator that the search lacked for that cell, or the row of
 `src/testing/contract.test.ts`, checked by the property of a step, and not only the test of its sequence. An actor or a
-moment that the table lacks is added to it, with every cell it opens. The fix then looks for the same entry in every
-place of the engine, of the tools and of the bridges that ends a run, applies a message, releases what a fiber holds, or
-waits for what a job or a fiber gives, and leaves a test at each place it can reach. Two kinds of bug are of no cell,
-and are fixed by their form: a cost in memory or in time that grows with the messages, and a tool that does otherwise
-than what it imitates.
+moment that the table lacks is added to it, with every cell it opens, in [`invariants/actors.md`](invariants/actors.md)
+too. The fix then looks for the same entry in every place of the engine, of the tools and of the bridges that ends a
+run, applies a message, releases what a fiber holds, or waits for what a job or a fiber gives, and leaves a test at each
+place it can reach. Two kinds of bug are of no cell, and are fixed by their form: a cost in memory or in time that grows
+with the messages, and a tool that does otherwise than what it imitates.
 
 ## Premises that no test reaches yet
 

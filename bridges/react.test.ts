@@ -1827,7 +1827,8 @@ describe("Host", () => {
   // A program started is run once, and a command interrupted is never started again: so `Host` keeps the commands of
   // `init` from starting twice by starting no run in the effect that StrictMode cleans up at once. How often they start
   // is unspecified (`Host`'s doc comment): the test holds the invariant "`Host` starts one run under StrictMode"
-  // (`docs/invariants.md`), which a run started by the effect cleaned up at once, and never interrupted, would break.
+  // (`docs/invariants/bridges.md`), which a run started by the effect cleaned up at once, and never interrupted, would
+  // break.
   test("in StrictMode, the commands of init start once", async () => {
     const loads = program<{ state: Readonly<{ loaded: number }>; message: "Loaded"; command: "Load" }>()
     const commands: Array<string> = []

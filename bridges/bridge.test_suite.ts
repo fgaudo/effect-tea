@@ -977,7 +977,7 @@ export const bridgeTests = <Node>(bridge: Bridge<Node>) => {
     })
   })
 
-  // A gap of 16 November 2026 (`docs/rejected.md`, "The bridges"), closed for both bridges.
+  // A gap of 16 November 2026 (`docs/rejected/bridges.md`), closed for both bridges.
   describe("a root in a shadow tree", () => {
     test("what is typed into a field drawn in a shadow root is stored, and shown", async () => {
       document.body.innerHTML = "<div id=\"host\"></div>"

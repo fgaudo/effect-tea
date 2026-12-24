@@ -13,15 +13,20 @@ testing tools are `src/testing/`. How the engine keeps each guarantee is
 ## Before the change
 
 1. Read `docs/invariants.md` whole, the rule of `docs/premises.md` and the premises of what the change touches (by the
-   names they cite), and [`docs/rejected.md`](../../../docs/rejected.md): a design listed there is not proposed again
-   without what its "Reopen if" names.
+   names they cite), and what was rejected of it: [`docs/rejected/engine.md`](../../../docs/rejected/engine.md) for the
+   engine, [`docs/rejected/composition.md`](../../../docs/rejected/composition.md) and
+   [`docs/rejected/parked.md`](../../../docs/rejected/parked.md) for `compose.ts`,
+   [`docs/rejected/testing-tools.md`](../../../docs/rejected/testing-tools.md) for a testing tool, and
+   [`docs/rejected/checks.md`](../../../docs/rejected/checks.md) for the search, its scheduler or the mutations. A
+   design listed there is proposed again only as `AGENTS.md` says ("How a decision is taken and kept").
 2. List the premises the change rests on. Each is checked before the change is written, as `docs/premises.md` says.
-3. List the points where another fiber can run between a check and the act it guards (`docs/invariants.md`, "A check
-   of what another fiber may change, and the act it guards, are one thunk"). Each leaves a test that fails without the
-   check, deterministic, of the core or with a gate, and a mutation that takes the check out. List the entries that
-   the change adds or alters too, each against every cell of the table of the actors (`docs/invariants.md`, "Who may
-   act, and when"): an entry made during a step keeps the property of a step, and a cell that the change opens gets a
-   generator of the search, or a row of `contract.test.ts`.
+3. List the points where another fiber can run between a check and the act it guards (`docs/invariants.md`, "A check of
+   what another fiber may change, and the act it guards, are one thunk"). Each leaves a test that fails without the
+   check, deterministic, of the core or with a gate, and a mutation that takes the check out. List the entries that the
+   change adds or alters too, each against every cell of the table of the actors (`docs/invariants.md`, "Who may act,
+   and when"; [`docs/invariants/actors.md`](../../../docs/invariants/actors.md) has the tests of each): an entry made
+   during a step keeps the property of a step, and a cell that the change opens gets a generator of the search, or a row
+   of `contract.test.ts`.
 4. A tool that plays a program runs it on the engine: it decides at most when a command runs, when a subscription's
    message is heard and what fails the test, and makes no step, no scope of a subscription or a command, and no site of
    a defect (`docs/invariants.md`, "The testing tools behave like the engine").
@@ -69,7 +74,7 @@ fails on a title the list lacks and on an item no mutation names, and `bun run g
 tripwire: an item reworded, or given a sentence, is weighed by hand, for which check holds it and which test fails
 without it.
 
-A check of the types has no mutation (`docs/rejected.md`, "The checks"): its test of the types refuses what it refuses,
+A check of the types has no mutation (`docs/rejected/checks.md`): its test of the types refuses what it refuses,
 written as a user writes, and is seen to fail without the check, once, as the test is written. What the checks refuse
 is in the doc comments of `program.ts` and `compose.ts`, and no list of the guide names it.
 
@@ -89,8 +94,8 @@ A bug that the search did not find, met by a review, a user or a test written by
 
 ## In the same commit
 
-- `docs/invariants.md` where the change alters how an invariant is kept, and `docs/premises.md` where it adds, drops or
-  moves a premise.
+- `docs/invariants.md`, or the page beside it, where the change alters how an invariant is kept, and `docs/premises.md`
+  where it adds, drops or moves a premise.
 - Where a promise changes, the place that holds it: "Guarantees", the doc comment of the export, or the rule of a page
   of the guide (`AGENTS.md`, "Three places say what the library does").
 - A changelog entry, where a consumer can notice the change ([`release`](../release/SKILL.md)).

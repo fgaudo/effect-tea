@@ -1,11 +1,11 @@
 # Roadmap
 
-What is to be done now, and nothing else. Each step names its model and effort, what it depends on, and how to tell
-that it is done, and its choices are made by "Deciding" in [`AGENTS.md`](AGENTS.md), without the owner. A step done
-is removed, with the reason in the commit, and leaves its number unused. An item rejected goes to
-[`docs/rejected.md`](docs/rejected.md), and one deferred to its "Parked, not rejected", with what would reopen it, in
-the same commit. How an item came to be is in a record of [`docs/records/`](docs/records), or in the commits, not
-here.
+What is to be done now, and nothing else. Each step names its model and effort, what it depends on, and how to tell that
+it is done, and its choices are made by "Deciding" in [`AGENTS.md`](AGENTS.md), without the owner. A step done is
+removed, with the reason in the commit, and leaves its number unused. An item rejected goes to the file of
+[`docs/rejected.md`](docs/rejected.md) for what it touches, and one deferred to
+[`docs/rejected/parked.md`](docs/rejected/parked.md), with what would reopen it, in the same commit. How an item came to
+be is in a record of [`docs/records/`](docs/records), or in the commits, not here.
 
 ## How the steps run
 
@@ -37,8 +37,8 @@ and one not taken then goes to `docs/rejected.md`.
 
 - **`onApplied` and `onIgnored` typed to return `void | undefined`**, in the place of `undefined`: a function declared
   apart, or one that calls a `void` function, is then taken with no return type written, and one that returns a value is
-  still refused, an effect or a promise among them. So `docs/rejected.md`, "`void` as the return type of `onApplied` and
-  `onIgnored`", is reopened by what it names. Shown by `trials/parent/returns.ts` of the local branch
+  still refused, an effect or a promise among them. So `docs/rejected/engine.md`, "`void` as the return type of
+  `onApplied` and `onIgnored`", is reopened by what it names. Shown by `trials/parent/returns.ts` of the local branch
   `spike/react-as-a-parent`, with TypeScript 5.9, 6.0 and 7.0.
 - **Under StrictMode, in development, a `Host` that `<Suspense>` hid starts its program anew as it is shown**, and loses
   what the user typed: React runs its effects again there, and a run ends with its effect. In production it goes on.
@@ -82,7 +82,7 @@ application already has it most often in React. The agent of the new application
 - First `timer`, and so the tutorial, then `pages` and `school`, which "Where to start" names, then the others.
   `counter` and `form` keep both views, which show that a program does not change with its renderer.
 - The step decides how a test holds that a view sends what its model holds. `messagesSentBy`, in 14 places of these
-  tests, reads a view of snabbdom alone (`docs/rejected.md`, "A `messagesSentBy` for a view of React").
+  tests, reads a view of snabbdom alone (`docs/rejected/bridges.md`, "A `messagesSentBy` for a view of React").
 - What a browser's test holds today of `volume`, of `school` and of the bell of `timer` stays held.
 
 It is done when a reader of the tutorial meets React alone, [`add-example`](.agents/skills/add-example/SKILL.md) and the
@@ -101,7 +101,7 @@ and none came from a user. It has 46 of the 302 mutations.
 - What "For the owner" holds of it alone is closed, and not done: the workaround for WebKit's select, and the two faults
   of `moveBefore`.
 
-It is done when these documents say so, with the entries of `docs/rejected.md` on the bridge.
+It is done when these documents say so, with the entries of `docs/rejected/bridges.md` on it.
 
 ### Step 181: a program in modules keeps its rows, and a tree is flat
 
@@ -123,44 +123,26 @@ The step decides whether the first is a recipe or a function of the library ("A 
 user looks for them, `stocktake` shows the first, with a test that a key draws one row, and what was refused is in
 `docs/rejected.md`.
 
-### Step 182: what is read before a change is half as long
-
-(Opus 5.6, `high`) It depends on no step.
-
-`change-engine` asks for some 43,000 words before any code: `AGENTS.md`, itself, `docs/invariants.md` whole and
-`docs/rejected.md`. The library is 3,320 lines of code. Of the 199 entries of `docs/rejected.md`, 89 rest on reasoning
-alone, and an argument may not reopen them.
-
-- `docs/rejected.md` becomes a file for each of its sections, and a change reads that of what it touches. An entry that
-  is moot goes. The others say the idea, the reason and what reopens it, in a few lines: the history has the rest.
-- `docs/invariants.md` says which part a change reads, by what it touches.
-- "How a decision is taken and kept", in `AGENTS.md`, changes: an idea refused by reasoning alone is reopened by an
-  argument that its entry does not answer, and one that was run by a new fact, as today. The section is the owner's, who
-  agreed on 24 December 2026.
-
-It is done when a change of the engine asks for less than 20,000 words before the code, one of the API for no more, and
-every link of the documents holds.
-
 ### Step 183: `simulate` leaves the API
 
 (Opus 5.6, `high`) It depends on no step, and breaks: it goes out with the other breaking changes of 0.13.0.
 
 It was kept on 21 November 2026 with no reason written, and on 2 December for one that does not hold
-(`docs/rejected.md`, "`simulate` taken out of the API"): that `send` of a rehearsal sends only what a model shows. It
-sends any message, by `send(() => Opt.some(message))`. The new facts, on the same branch:
+(`docs/rejected/testing-tools.md`, "`simulate` taken out of the API"): that `send` of a rehearsal sends only what a
+model shows. It sends any message, by `send(() => Opt.some(message))`. The new facts, on the same branch:
 
 - Written over `rehearse`, it ends as `simulate` does on 3000 random flows of `form` and `pages`: the same state, events
   and ignored messages, and a failure where the other fails (`examples/flow.test.ts`).
 - The four calls of the examples, written with `rehearse`, take 21 lines more in three files, and still fail on two bugs
   put in the form.
-- Neither trial used it, and one says that four ways to play a program take time to tell apart. Seven entries of "Fixed"
-  since 0.8.0 name it.
+- Neither trial used it, nor does either of the owner's two applications of the library, and one trial says that four
+  ways to play a program take time to tell apart. Seven entries of "Fixed" since 0.8.0 name it.
 
 With it go `Simulated`, its tests, its rows in the contracts and in the inference matrix, its places in the guide, and
 what `src/testing/stage.ts` keeps apart only for two tools to share. The changelog says what is lost, with what to write
 instead: the list of the messages applied, and a flow of a program that has no `makeModel`.
 
-It is done when only the history names it, its entries of `docs/rejected.md` are gone, `CHANGELOG.md` has its
+It is done when only the history names it, its entries of `docs/rejected/` are gone, `CHANGELOG.md` has its
 **Breaking** entry, and the checks pass, with `bun run mutations` and `bun run inference`.
 
 ### Step 184: the guide has the recipes that a user looks for
@@ -259,6 +241,19 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
+- **Four proposals on the method, of 24 December 2026, which wait for the owner's answer.** That a step stops for the
+  owner, and that step 182 went first, are answered already.
+  - A release has one round of checks, and holds nothing more once it begins: what comes later goes to the next, but a
+    bug that the release itself brings. The hunts for bugs become a part of `premise-review`: the "Reopen if" of "A hunt
+    for bugs as a procedure of its own" ([`rejected/checks.md`](docs/rejected/checks.md)) was met on 23 December 2026,
+    as the hunt of `154e21c` found older bugs of the examples that the five areas of `a187bd1` had read.
+  - The owner's two applications run on the packed `main` before each release, in the place of the projects that
+    `guide-reader` kept under `D:/`. Tried on copies that day, the application on React Native passed its 534 tests, and
+    the example `seat` of effect-tea-persistent its 19, with no change.
+  - The reports to other projects leave this file for a page of their own, a line each, written in the commit of the
+    work: some twenty of the 82 commits after 0.12.1 only say that one is ready or sent.
+  - The order: step 183, a reading of what changed since the last one, and 0.13.0; then the other steps, as 0.13.1. And
+    the skills say "owner" where some say "author".
 - **Making the library known.** 1.0 waits for its users (below), and nothing says how they come. Once 0.13.0 is out, an
   agent (Opus 5.6, `medium`) prepares what the owner sends: a page on a part of an application in React, with a program
   to try, a short text for each place, and what to ask of whoever tries it. The owner chooses the places and the day.
@@ -343,7 +338,7 @@ for Opus, `medium`, but where it says otherwise.
   vary, so what fails is a count that does not: how often `makeModel` runs, how many keys one message reconciles.
   What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md), the last
   item): a start for its cases. A tree of children costs no more than a list of as many
-  ([`rejected.md`](docs/rejected.md), "A declaration of the composition of a large program").
+  ([`rejected/api.md`](docs/rejected/api.md), "A declaration of the composition of a large program").
 - **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }` and
   replay through `applyAll`.
 - **An example of hot module reloading** that keeps the state, which the guide hints at (the view lives in a

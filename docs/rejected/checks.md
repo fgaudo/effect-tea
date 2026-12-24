@@ -1,0 +1,75 @@
+# The checks, rejected
+
+An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
+
+- **A tool that keeps the table of the functions a user gives** ([`given-functions.md`](../records/given-functions.md)).
+  Decided against in step 57, 24 November 2026: the record is history, and what it found is in the guide. _Reopen if_
+  an export is found that no page of the guide says how it is called.
+- **A framework of mutation testing (StrykerJS), or a run of mutants made by a rule before each release.** Reasoned, 15
+  November 2026: a score is no promise that a named check has a named killer, the mutants equivalent over Effect would
+  each be read by hand, and Stryker has no runner for `bun:test`. A rule was run once, on 23 December 2026, by a script
+  that was not kept, over the engine's files: each statement taken out, each two swapped, each condition negated. Of
+  1273 mutants 186 survived, of which 11 broke a promise or an invariant that no test held, each with a test and a
+  mutation since: a check gets its mutation as it is written (`change-engine`). It found no bug, and took eleven minutes
+  to run and far longer to read. _Reopen if_ a bug of these files is met, and a mutant of one of these kinds, run on the
+  code before its fix, would have survived where the bug was. (In full: `98c9168`.)
+- **Windows of absence awaited under the scheduler of the tests** (`idle`). Reasoned, 16 November 2026, with a second
+  opinion: no test of a check runs under that scheduler, which then rested on a reading of `runLoop`, and since step
+  129 reads none. The windows with a witness are awaited, and the runner runs again alone a killer that passed.
+  _Reopen if_ a window lets a mutant survive on a run alone.
+- **The guide tied to the inference matrix**, each item of "What does not compile" naming a `Violation`. Reasoned, 23
+  November 2026, with a second opinion that ran 40 mutations: about 6 of 13 items have no `Violation`, and the CI would
+  check names against a matrix it never runs. The mutations of the types named the items instead (`refuses`), until
+  the lists of "Composition" and of "Anatomy of a program" went to the doc comments, on 25 November 2026: no list of
+  the guide is left to name. _Reopen if_ the matrix runs in the CI, or the guide gathers every refusal in one list.
+- **A mutation for each check of the types** of `program.ts` and `compose.ts`, killed by a test of the types under
+  `tsc`. Kept from step 44, of 23 November 2026, and taken out by the owner on 26 November: 64 mutations in 875 lines,
+  each a text of the types to keep in step with every change of them, and a second half of the runner, to show that a
+  check has a test, which the test shows as it is written: an `@ts-expect-error` fails once nothing is refused under
+  it. What is lost is the proof, at every run, that no check has lost its test. Reasoned; the list is in the history,
+  at the commit before this entry. _Reopen if_ a check of the types is found removed with no test of the types failing.
+- **The boundary of the testing tools in other forms**: a list of the names of `core.ts` and `shell.ts` refused to
+  `src/testing/`; the two files refused whole, with what it takes of them exported again; a script that reads the uses;
+  `no-restricted-properties` on `Core.arrive`; and the same check on `effect/Inspectable` and `describeByTag` outside
+  `testing/failure.ts`. Weighed in step 54, 25 November 2026. A list of refused names holds only what it names, and let
+  pass `init`, `wrapDefects` and `record`. The others make a second door to the pure pieces, a tool to keep, a check
+  that a named import escapes, or the whole rule written again for one file. The tools take the names of an allow-list
+  (`.oxlintrc.json`), so a new name is an edit of the boundary. _Reopen if_ a tool is found to name a value by another
+  function, or oxlint merges the options of a rule across overrides. (In full: `98c9168`.)
+- **What would have kept out the bugs of the hunt of 27 November 2026, in four forms**:
+  - **An axis of names in the inference matrix**, and a rule of review for each `& string` over keys. Reasoned: names
+    cross no other axis, the matrix runs by hand and not in the CI, and the children's names have one door,
+    `withChildren`. A table of names in the test of the types was taken. _Reopen if_ a type over keys takes them through
+    another door.
+  - **oxlint's `oxc/no-accumulating-spread`**, against the lists copied at each message. Run on the three sites as they
+    were before the fix, it reports none of them. _Reopen if_ a quadratic cost is found in a form the rule sees.
+  - **A hunt for bugs as a procedure of its own, before each release.** `premise-review` is one already. Reopened on 22
+    December 2026, by eleven bugs that a hunt found and a review had missed: `premise-review` now has a reviewer for
+    each of five areas, the composition and the examples among them, and keeps the programs that they write. _Reopen if_
+    a review of the five areas misses a bug that a reader with another brief then finds.
+  - **A test of the time that `applyAll`, `simulate` and `rehearse` take**, given N and then 2N messages. Reasoned, on a
+    cost that a benchmark by hand found at one more site: such a test holds only the sites it drives, and costs tens of
+    thousands of messages at each run and a ratio that the machine's load moves (value 7), to hold what a comment at
+    each site says. _Reopen if_ a cost that grows with no need comes back at a site whose comment says why, or a user
+    meets one. (In full: `98c9168`.)
+- **More forms of the guide in the random histories**, those that `src/interleaving.test.ts`, `src/composition.test.ts`
+  and a program of the review of step 157 do not draw. Tried on 23 December 2026 (the local branch `leads-2026-12-23`):
+  the search with commands in `init`, answers at once, slow acquires, and a key that its own message takes away finds
+  nothing on four seeds, and a model of the composition that draws every form of a declaration finds nothing in some
+  80,000 histories. Each other form has a test or a mutation of its own, or was drawn by the hunt, and more to draw is
+  more to keep (value 7). _Reopen if_ a bug is found in a form that the histories do not draw, by whatever way: that
+  form is then drawn. (In full: `98c9168`.)
+- **A scheduler of the tests that reads Effect's loop**, by `currentOpCount`, as the one before step 129 did. Spiked, 2
+  December 2026: Effect 4.2.0 asks the scheduler less often (Effect-TS/effect#11051), and two of the rules it read fell.
+  The scheduler of today asks the strategy each time a fiber asks `shouldYield`, and reads nothing of a task. It found
+  each of six bugs put back by their mutations as often as the better of the two modes of the other or more, raised no
+  false alarm, and reached every case that the search counts in 20 runs of 20. A task named by the fiber that scheduled
+  it lost one of those cases in 8 runs of 8, so a task names none. _Reopen if_ a search under a scheduler that reads the
+  loop finds a bug that this one misses. (In full: `98c9168`.)
+- **States with children by id that `toEqual` compares.** Reasoned, 23 December 2026: Effect keeps a hash in the nodes
+  of a `HashMap` once `Equal` has compared it, and `toEqual` reads it. A comparison of the testing tools' own, which
+  does not hash, is a second `Equal`. A container of the library's own for the children compares ids by value again.
+  `expect.addEqualityTesters` does not exist in Bun. Taken: "Testing" says to compare such a state with `Equal.equals`,
+  and so a value that holds a `BigDecimal` or a `Chunk`, in which Effect keeps what it has computed too (the hunt of 24
+  December 2026). A comparison of the tools' own would not mend those: a declared `tell` that gives a price compares it
+  in the step. _Reopen if_ Bun registers equality testers, or Effect keeps these where `toEqual` does not read them.

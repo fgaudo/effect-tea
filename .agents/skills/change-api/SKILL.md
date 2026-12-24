@@ -8,7 +8,8 @@ description: How to add, change or remove an export of @fgaudo/effect-tea: where
 The API is what [`src/index.ts`](../../../src/index.ts), [`src/testing/index.ts`](../../../src/testing/index.ts) and the
 bridges ([`bridges/`](../../../bridges), the entries `./snabbdom`, `./snabbdom/testing` and `./react`) export. It is
 judged as "What belongs here" in `AGENTS.md` says. An export removed or refused before is in
-[`docs/rejected.md`](../../../docs/rejected.md), "The API": read it before proposing one.
+[`docs/rejected/api.md`](../../../docs/rejected/api.md), and one deferred in
+[`docs/rejected/parked.md`](../../../docs/rejected/parked.md): read both before proposing one.
 
 ## Shape it
 

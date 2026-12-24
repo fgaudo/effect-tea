@@ -19,7 +19,8 @@
 // by no item. An item may have no property there. With `--guarantees`, it prints each item with the properties of the
 // search that check it, and the mutations that name it with the tests that kill them.
 //
-// It holds a page of the guide under its ceiling of words (`ceilings`), so that the guide grows only by a choice.
+// It holds a page of the guide under its ceiling of words (`ceilings`), so that the guide grows only by a choice, and
+// what a change reads before its first line under another (`readings`), so that it does not grow at all.
 //
 // It checks that the skill the package ships (`skills/effect-tea/SKILL.md`) indexes the guide: the titles of each
 // section of "Rules", "Advice", "What you can rely on" and "What is left to you", each under the page and the section
@@ -104,15 +105,103 @@ const ceilings: Readonly<Record<string, number>> = {
   "Testing tools": 1300
 }
 
+const wordsOf = (lines: ReadonlyArray<string>) => lines.join(" ").split(/\s+/).filter((word) => word !== "").length
+
 const problemsOfCeilings = (pages: ReadonlyMap<string, ReadonlyArray<string>>) =>
   Object.entries(ceilings).flatMap(([page, ceiling]) => {
     const lines = pages.get(page)
     if (lines === undefined) {
       return [`tools/comments.ts: the guide has no page "${page}", which has a ceiling of words.`]
     }
-    const words = lines.join(" ").split(/\s+/).filter((word) => word !== "").length
+    const words = wordsOf(lines)
     return words <= ceiling ? [] : [
       `The guide, "${page}": ${words} words, over its ceiling of ${ceiling}: cut a sentence, or raise the ceiling in tools/comments.ts and say why in the commit.`
+    ]
+  })
+
+// What a change reads before its first line, by what it touches, as the skills say: each file whole, or the one section
+// named after a `#`. Before 24 December 2026 a change of the engine read more than twice as much, and the documents had
+// been cut before and had grown again: so no ceiling here is raised, and a change that passes one cuts as much from
+// what the same change reads.
+const engine = [
+  "AGENTS.md",
+  ".agents/skills/change-engine/SKILL.md",
+  "docs/invariants.md",
+  "docs/premises.md#The rule",
+  "docs/rejected.md"
+]
+const readings: Readonly<Record<string, { readonly ceiling: number; readonly reads: ReadonlyArray<string> }>> = {
+  "the engine": { ceiling: 20_000, reads: [...engine, "docs/rejected/engine.md"] },
+  "the composition": {
+    ceiling: 18_000,
+    reads: [...engine, "docs/rejected/composition.md", "docs/rejected/parked.md"]
+  },
+  "a testing tool": { ceiling: 17_500, reads: [...engine, "docs/rejected/testing-tools.md"] },
+  "the search or the mutations": { ceiling: 17_500, reads: [...engine, "docs/rejected/checks.md"] },
+  "the API": {
+    ceiling: 13_000,
+    reads: [
+      "AGENTS.md",
+      ".agents/skills/change-api/SKILL.md",
+      "docs/rejected.md",
+      "docs/rejected/api.md",
+      "docs/rejected/parked.md"
+    ]
+  },
+  "a bridge": {
+    ceiling: 13_000,
+    reads: [
+      "AGENTS.md",
+      ".agents/skills/add-example/SKILL.md",
+      "docs/invariants.md#A step, and who may enter it",
+      "docs/invariants/bridges.md",
+      "docs/rejected.md",
+      "docs/rejected/bridges.md"
+    ]
+  }
+}
+
+// The pages that a change reads in part, and that no reading counts: the cells of the actors that it touches, and what
+// was rejected of the documentation and the examples, which `add-example` reads for the entry it needs. The premises and
+// the records that a change touches come beside its reading too.
+const inPart = ["docs/invariants/actors.md", "docs/rejected/documentation.md"]
+
+// The pages that nothing counts: one of those cut from the invariants or from what was rejected, or one that the rules
+// or a skill of a reading name. So text that moves to a new page does not leave a ceiling unseen.
+const problemsOfUncounted = (texts: ReadonlyMap<string, ReadonlyArray<string>>, cut: ReadonlyArray<string>) => {
+  const counted = new Set(Object.values(readings).flatMap(({ reads }) => reads.map((read) => read.split("#")[0])))
+  const named = Array.from(texts).filter(([file]) => !file.startsWith("docs/")).flatMap(([, lines]) =>
+    Array.from(lines.join("\n").matchAll(/docs\/[\w./-]+\.md/g), ([page]) => page)
+  )
+  return Array.from(new Set([...cut, ...named])).filter((page) => !counted.has(page) && !inPart.includes(page)).map(
+    (page) => `tools/comments.ts: no reading counts "${page}": add it to those of the changes that read it.`
+  )
+}
+
+// The lines of the section of a page with the title, its own sections included, or none where the page has no such one.
+const sectionOf = (lines: ReadonlyArray<string>, title: string) => {
+  const start = lines.indexOf(`## ${title}`)
+  const end = lines.findIndex((line, at) => at > start && line.startsWith("## "))
+  return start === -1 ? [] : lines.slice(start, end === -1 ? undefined : end)
+}
+
+const problemsOfReadings = (texts: ReadonlyMap<string, ReadonlyArray<string>>) =>
+  Object.entries(readings).flatMap(([touched, { ceiling, reads }]) => {
+    const counted = reads.map((read) => {
+      const [file = "", section] = read.split("#")
+      const lines = texts.get(file) ?? []
+      return { read, words: wordsOf(section === undefined ? lines : sectionOf(lines, section)) }
+    })
+    const words = counted.reduce((sum, { words }) => sum + words, 0)
+    return [
+      ...counted.filter(({ words }) => words === 0).map(({ read }) =>
+        `tools/comments.ts: "${read}", read before a change of ${touched}, is not there.`
+      ),
+      ...(words <= ceiling ? [] : [
+        `Before a change of ${touched}: ${words} words, over the ceiling of ${ceiling}: cut as much from what it reads (${
+          counted.map(({ read, words }) => `${read}: ${words}`).join(", ")
+        }).`
+      ])
     ]
   })
 
@@ -322,6 +411,14 @@ const command = Command.make(
     const items = reliedOn(pages.get("Guarantees") ?? [])
     const groups = propertiesOf(yield* read(search))
     problems.push(...problemsOfMutations(items), ...problemsOfSearch(items, groups), ...problemsOfCeilings(pages))
+    const texts = new Map<string, ReadonlyArray<string>>()
+    for (
+      const name of new Set(Object.values(readings).flatMap(({ reads }) => reads.map((read) => read.split("#")[0])))
+    ) {
+      if (name !== undefined) texts.set(name, (yield* read(name)).split(/\r?\n/))
+    }
+    const cut = yield* fs.glob("docs/{invariants,rejected}/*.md", { root })
+    problems.push(...problemsOfReadings(texts), ...problemsOfUncounted(texts, cut))
     if (problems.length > 0) return yield* new Failed({ message: problems.join("\n") })
     if (guarantees) yield* Console.log(index(items, groups))
   })
