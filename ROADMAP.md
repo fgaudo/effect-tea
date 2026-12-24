@@ -86,6 +86,45 @@ It is done when the checks of a bridge in `AGENTS.md` and `bun run mutations` pa
 on the bridge of 3c29c06 and on the new one, differ only as said here; and when an agent that wrote none of it, on Opus
 5.6 at `high`, has tried to break it, in an act of the user above all.
 
+### Step 175: the bridges are products, and the guide's example of one is another
+
+(Opus 5.6, `high`) It depends on step 174, which changes the same pages, and comes before 0.13.0, so that one reading of
+the promises covers both.
+
+The owner decided on 24 December 2026 that the package's bridges are products to install, with a narrow contract, and no
+longer an example to start from too. "Writing a bridge" says both today: that `bridges/snabbdom.ts` is "a minimal
+example to start from", and that a user installs it. So a reader takes the entries for a start, and thinks that a bridge
+of their own must follow. And what a user of a bridge needs, what it does and what it leaves out, stands in a page for
+who writes one. The code of the bridges, their entries and their types do not change.
+
+- **A page of its own for the package's bridges**, for who uses them: which to take, what each promises, what each
+  leaves out, and what is the renderer's. "The package's bridges", "What is left out", "Advice" and the part of "A
+  controlled element" that a view needs move there. A promise that moves keeps its meaning, each sentence checked
+  against the old one.
+- **"Writing a bridge" for who writes one**: the rules of "What a bridge does", the tests that a bridge can start from,
+  and an example of some tens of lines, a file that is checked, in place of the regions of `bridges/snabbdom.ts`. It has
+  the handle, a draw in a microtask, a `dispatch` that asks for a draw, and the value given back. "In short" says first
+  that snabbdom and React have a bridge already.
+- **What that example does not do is said beside it**, by the rules that it does not keep, as that of a draw in the
+  middle of an event: a user who copies it unwarned gets the bugs of 0.12.1. The library owes everything to a form that
+  the guide shows ("What the library owes, and to whom" in `AGENTS.md`, which is the owner's to change), so the page
+  itself says that a bridge written from the example keeps the rules that it names, and a review reports nothing of the
+  others.
+- **`docs/rejected.md`, "The bridges"**: the first entry, which calls a bridge "an example to start from", is written
+  again. Two come. The bridge to snabbdom made an example, with no entry: it has taken about as many commits as that
+  to React over their whole history, and a copy gets no fix; _reopen if_ the hunts after step 174 go on finding bugs in
+  it as before. And modules of snabbdom that a user gives to `drawInto`: _reopen if_ a user asks for one.
+- **What names the page**: the `@see` lines and the opening comments of `bridges/`, the README, the guide's index and
+  glossary, the pages that link to its sections, the tutorial, the index of `skills/effect-tea/SKILL.md`, the skills of
+  `.agents/skills/`, and the ceilings of `tools/comments.ts`, where the two pages hold no more words together than the
+  one does.
+
+It is done when `bun run comments`, the lint, the typecheck and the tests pass, with each link to a section that moved
+read into its page; when the example passes the tests of `bridges/bridge.test_suite.ts`, or the page says which it does
+not; and when two readers by [`guide-reader`](.agents/skills/guide-reader/SKILL.md), with the package alone, have done
+what each page is for: one draws a program with a bridge of the package, and says what it does not do, without opening
+"Writing a bridge"; the other writes a bridge to another renderer from "Writing a bridge".
+
 ### 0.13.0, which waits for the owner
 
 The owner postponed the release on 23 December 2026: "proceed with the roadmap" does not take this step, until the owner
