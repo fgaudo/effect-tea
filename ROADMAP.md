@@ -110,11 +110,6 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-- **A sentence of `AGENTS.md`, "What the library owes, and to whom", for the example of a bridge.** The guide shows
-  `examples/bridge.ts`, and its page and its opening comment name what it does not do. A reviewer of that file alone
-  reported none of it, by those two, and said that `AGENTS.md` alone would have had it reported: a locked checkbox, for
-  one, is a form that the guide shows. The sentence, for the item "The rest is unspecified": "So is what a page says that
-  an example of its own does not do."
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
 - **A report to React of a select that loses what the user chose.** A controlled `<select>` with `onChange`, in a form
   whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React 19.3.0

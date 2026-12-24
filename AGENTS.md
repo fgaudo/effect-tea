@@ -37,8 +37,9 @@ and names in them. A sentence that says what does not compile, or what is unspec
   what it is owed.
 - **The rest is unspecified, as a cast is**: a form that no page shows, an `any`, a value that only a function of the
   library makes, written by hand, and a corner of JavaScript or of TypeScript under a form that a page shows (a key
-  that is `__proto__`, a number or a symbol, a getter, a union where the guide writes one object). It gets no check, no
-  test, no sentence and no changelog entry. A review reports nothing of it, and it is no lead.
+  that is `__proto__`, a number or a symbol, a getter, a union where the guide writes one object). So is what a page
+  says that an example of its own does not do. It gets no check, no test, no sentence and no changelog entry. A review
+  reports nothing of it, and it is no lead.
 - **A form becomes the library's business by use, never by search.** Use is a user's report, or a program that an
   agent wrote from the documentation alone and that went wrong (`guide-reader`, `add-example`). The form is then shown
   by a page and owed everything, or refused. A review searches what a program of the guide may do as it runs, its
