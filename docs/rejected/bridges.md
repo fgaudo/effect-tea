@@ -211,3 +211,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   WebKit sends neither `input` nor `change` for a choice that it reported last, though a script has changed the value
   since. Before it was sent, it was run again in Playwright's WebKit of 21 December 2026 (build 2416), and WebKit's
   source was read for the cause. It is still seen in no Safari.
+- **The bridge to snabbdom working around that select of WebKit.** Left by the owner on 24 December 2026, as the bridge
+  is kept as it is. A prototype sends the `change` itself as a key is released, where the select shows neither the value
+  drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch
+  `worktree-agent-ac1dc767d0ef6613a`), and passed the reviewer's five cases in the three browsers. It costs a mechanism
+  for the bug of one browser, events whose `isTrusted` is false, a wrong value shown while a key is held, and a premise
+  on what WebKit sends as a key is released. The guide names the limit ("Bridges", "What is left out"). _Reopen if_ a
+  user loses a choice so.

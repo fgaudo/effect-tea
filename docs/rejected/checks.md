@@ -45,8 +45,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     were before the fix, it reports none of them. _Reopen if_ a quadratic cost is found in a form the rule sees.
   - **A hunt for bugs as a procedure of its own, before each release.** `premise-review` is one already. Reopened on 22
     December 2026, by eleven bugs that a hunt found and a review had missed: `premise-review` now has a reviewer for
-    each of five areas, the composition and the examples among them, and keeps the programs that they write. _Reopen if_
-    a review of the five areas misses a bug that a reader with another brief then finds.
+    each of five areas, the composition and the examples among them, and keeps the programs that they write. Met again
+    on 23 December 2026, as the hunt of `154e21c` found older bugs of the examples that the five areas of `a187bd1` had
+    read, and left as it is by the owner the day after. _Reopen if_ a later review of the five areas misses a bug that a
+    reader with another brief then finds.
   - **A test of the time that `applyAll`, `simulate` and `rehearse` take**, given N and then 2N messages. Reasoned, on a
     cost that a benchmark by hand found at one more site: such a test holds only the sites it drives, and costs tens of
     thousands of messages at each run and a ratio that the machine's load moves (value 7), to hold what a comment at

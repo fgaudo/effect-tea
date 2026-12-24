@@ -98,7 +98,6 @@ and none came from a user. It has 46 of the 302 mutations.
 - It changes for a user's report, or for a snabbdom 3 of its range that fails its tests, and for nothing else.
 - No hunt, review of the premises or reading of the promises covers it: `premise-review`, `promise-reading` and
   `release` say so, and "With snabbdom", in "Bridges", tells whoever chooses a renderer.
-- What "For the owner" holds of it alone is closed, and not done: the workaround for WebKit's select.
 
 It is done when these documents say so, with the entries of `docs/rejected/bridges.md` on it.
 
@@ -165,10 +164,10 @@ In the same step, the property of `school` on the order of the answers takes the
 `AGENTS.md`): it once ran past five seconds, on a loaded machine. It is done when each recipe has its test, the skill
 indexes the page, and the checks pass.
 
-### 0.13.0, which waits for the owner
+### 0.13.0, once the steps above are done
 
-The owner postponed the release on 23 December 2026: "proceed with the roadmap" does not take this step, until the owner
-asks for it. It comes after steps 176 to 184, which it holds, unless the owner asks for it sooner.
+The owner decided on 24 December 2026 that every step above is done first, and the release then: "proceed with the
+roadmap" takes this step once none of them is left, and not before.
 
 The readings of the promises and the premises are done up to the commit "The readings of the promises and the premises
 over the hunt of 24 December 2026", which fixes what they found. The next ones start from it, on Opus 5.6, `high`, and
@@ -181,7 +180,7 @@ it, from the check of an upgrade that its point 2 asks for (the changelog has a 
 ### Step 172: what the recorder of a run is, decided from a prototype
 
 (Opus 5.6, `high`) It depends on no step, and changes no code of the package. It comes after the release: it serves
-whoever has a crash to send, so the library is made known first ("For the owner").
+whoever has a crash to send.
 
 The owner asked for it on 24 December 2026. A run that dies tells its `ProgramDefect`, and not how it came there. The
 recorder keeps the last messages of a run as data, which an application may send. A developer plays them again on the
@@ -240,37 +239,7 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-- **Three proposals on the method, of 24 December 2026, which wait for the owner's answer.** That a step stops for the
-  owner, and that step 182 went first, are answered already.
-  - A release has one round of checks, and holds nothing more once it begins: what comes later goes to the next, but a
-    bug that the release itself brings. The hunts for bugs become a part of `premise-review`: the "Reopen if" of "A hunt
-    for bugs as a procedure of its own" ([`rejected/checks.md`](docs/rejected/checks.md)) was met on 23 December 2026,
-    as the hunt of `154e21c` found older bugs of the examples that the five areas of `a187bd1` had read.
-  - The owner's two applications run on the packed `main` before each release, in the place of the projects that
-    `guide-reader` kept under `D:/`. Tried on copies that day, the application on React Native passed its 534 tests, and
-    the example `seat` of effect-tea-persistent its 19, with no change.
-  - The order: step 183, a reading of what changed since the last one, and 0.13.0; then the other steps, as 0.13.1. And
-    the skills say "owner" where some say "author".
-- **Making the library known.** 1.0 waits for its users (below), and nothing says how they come. Once 0.13.0 is out, an
-  agent (Opus 5.6, `medium`) prepares what the owner sends: a page on a part of an application in React, with a program
-  to try, a short text for each place, and what to ask of whoever tries it. The owner chooses the places and the day.
-- **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
-- **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
-  `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
-  and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Bridges", "What
-  is left out"; `bridges/browser.test.ts`, "a choice made with the keys in a select that the program has set"). It is
-  reported, as [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316) of WebKit: a fix there would leave the
-  workaround with nothing to do. A prototype of the bridge sends the `change` itself as a key is released, where the
-  select shows neither the value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts`
-  of the local branch `worktree-agent-ac1dc767d0ef6613a`). It passes the reviewer's five cases in the three browsers,
-  run again on 22 December 2026, and the reviewer says it passes every test of `bun run test:browsers` of before step
-  164 but the one that held the limit. It costs a mechanism for the bug of one browser, events whose `isTrusted` is
-  false, and a wrong value shown while a key is held; nothing is tried for React, whose bridge does not reach the
-  element. It rests on what WebKit sends as a key is released: a premise, so the owner's (`docs/premises.md`, "Reviews
-  and fixes"). Until it is decided, the guide names the limit.
-- **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
-  may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
-  premises over everything. Until then, releases stay at 0.x.
+Nothing waits.
 
 ## Any time
 
