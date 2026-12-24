@@ -1,22 +1,13 @@
 # Changelog
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a breaking change raises the minor
-version, and everything else, features included, the patch version.
+version, and everything else, features included, the patch version. Under "Guide" is only the
+advice that changes how to write a program: nothing there changes what the package does.
 
 ## 0.13.0 (unreleased)
 
-### Added
-
-- Promised, where nothing said it: the parent of a parent handles the events that it raises for one message in the order
-  they were raised, as the doc comment of `make` says. It was so before.
-- The guide's "Running": a run lets go of a message that was rejected, and of what `onIgnored` heard of it, too. It did
-  so before.
-
 ### Fixed
 
-- The guide's "Guarantees": each child was last told the value of its parent's state once a message is applied. It said
-  "once a step is taken", which is not so in the middle of a message, where a handler's step comes before the turn of
-  some children.
 - A child could get its messages in the wrong order. This happened when a handler of `onEvent` listed a `tell` for a
   child whose declaration has a `tell` too. The child could get the handler's message first. Now it always gets the
   message of its declaration first.
@@ -33,13 +24,8 @@ version, and everything else, features included, the patch version.
 - `drawInto`, of `./snabbdom`: a controlled element that the state locks, drawn with no handler, as a checkbox, kept
   what the user changed on the screen until the next draw. Now it shows the model again at once.
 - `drawInto`, of `./snabbdom`: a field lost its focus, and the user's next keys, as the rows of its list changed. Now it
-  keeps it. In Chromium and Firefox a row that moves keeps its scroll too; in WebKit the rows around the field lose it.
-- The guide's "Writing a bridge", "What a bridge does", asks the four of a bridge of your own too: a draw in the middle
-  of an event changes nothing of it, one leaves a change that is yet to be reported, one follows the `input` of an
-  element with no handler, and an element keeps its focus where it moves among its siblings.
-- The guide's "Writing a bridge" and the doc comment of `drawInto`: snabbdom may make a field with no `key` anew, or
-  take it for another, where siblings of it come, go or change, so a view gives it a `key`. They said that the bridge
-  always keeps it.
+  keeps it, where the view gives it a `key`. In Chromium and Firefox a row that moves keeps its scroll too; in WebKit
+  the rows around the field lose it.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
   a transition of the application waited as the run died.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
@@ -50,38 +36,6 @@ version, and everything else, features included, the patch version.
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
 - `dispatchViolations` with `candidates` compared each candidate with every message of the model, so its time and its
   memory grew as the one times the other: 13.6 s and 3.6 GB for a list of 1600 timers, and now 2.9 s and 120 MB.
-- The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` may lose
-  what the user chose, and in WebKit a field the text dragged into it; and, in WebKit, a drop-down select sends no
-  `change` where the user makes, with the keys, the choice that it last sent, though the program has rejected it or
-  taken it back since, until the select gets a new focus or its list is opened.
-- The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
-  one, and a link followed right after a back could leave the page and the address bar at two addresses.
-- The example `volume`: a second finger on the page moved the slider that the first one dragged, and ended its drag when
-  lifted. The right button of a mouse started a drag.
-- The guide's "Running", the tutorial and the examples: a run that reports its own crash does so with `logCrash`, a
-  function of the examples to copy (`examples/crash.ts`), made of `Effect.onErrorIf`. They showed `Effect.tapCause`,
-  which reports no defect that the run meets as it is stopped.
-- The example `volume`: a move that came right after the press was lost, and the slider stayed where it was pressed. The
-  main button of a mouse, lifted while another was held, did not end the drag. A drag off the slider selected the text
-  around, and Chromium and WebKit could take the next one for a drag of that text. Now the track that is pressed
-  captures the pointer and hears the whole drag, in place of a subscription.
-- The example `timer`, and the tutorial's "What the user types": in WebKit the bell did not ring, as a timer ends long
-  after the user's last click, and each ring left an `AudioContext` open. Now the page has one, which each click
-  resumes.
-- The guide's "Rejections and defects", "Advice": a scenario of `drive` may end before the command that reports a bug
-  starts, so a test in which the bug happens does not always fail.
-- The guide's "Subscriptions", "Advice", has one rule for what is a subscription: a source for which a moment late does
-  no harm. The view hears any other where an element does, as the drag of a slider, and code bound to the `App` where
-  none does, as the address bar, or a key pressed anywhere on the page. The guide made a subscription of the three,
-  whose events could be lost, or come after the user's next click. "What an element gives" says so of the key.
-- The guide's "Subscriptions", "Advice": the feed whose filter is a command says that its service waits for nothing as
-  it takes a filter. A service that waited could leave an older filter in force than the one that the state shows. And
-  each item now says its filter: one of the filter before could be shown under the one that the user had picked since.
-- The examples `timer` and `list`, the tutorial, the guide's "Subscriptions" and the doc comment of `Subscription`: a
-  timer and a stopwatch counted their ticks, and fell behind in a hidden tab, which a browser wakes late: a timer of one
-  minute could take an hour. Now each tick says how long its wait lasted, by `Effect.timed`, and `update` counts that.
-- The guide's "Running" no longer names `pagehide` as a place to interrupt the run. A page that the browser brings back
-  from its back/forward cache would be on the screen with a run that has ended, and answer nothing.
 
 ### Changed
 
@@ -89,45 +43,49 @@ version, and everything else, features included, the patch version.
   the nearest error boundary too. It reported only a death that no render had thrown.
   Upgrade: an application that sends on what its error boundary catches, and what the `error` event brings, now sends
   a death twice: send it from one of the two. With no error boundary, React reports what `Host` threw as well.
-- The guide's "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells
-  the page how it goes.
+
+### Guide
+
+- "Writing a bridge" and `drawInto`: give a `key` to a field whose siblings come, go or change. With none, snabbdom may
+  make it anew, or take it for another. They said that the bridge always keeps it.
+- "Writing a bridge" asks four things more of a bridge of your own: a draw in the middle of an event changes nothing of
+  it, one leaves a change that is yet to be reported, one follows the `input` of an element with no handler, and an
+  element keeps its focus where it moves among its siblings.
+- "Running": a run that reports its own crash does so with `Effect.onErrorIf`, as `logCrash` of `examples/crash.ts`.
+  `Effect.tapCause`, shown before, reports no defect that the run meets as it is stopped.
+- "Running" no longer names `pagehide` as a place to interrupt the run: a page that the browser brings back from its
+  back/forward cache would answer nothing.
+- "Subscriptions": a tick says how long its wait lasted, by `Effect.timed`, and `update` counts that. A timer that
+  counts its ticks, as shown before, falls behind in a hidden tab.
+- "Subscriptions", "Advice": a subscription is for a source for which a moment late does no harm. The view hears any
+  other where an element does, as the drag of a slider, and code bound to the `App` where none does, as the address bar
+  or a key pressed anywhere on the page. The guide made a subscription of the three, whose events could be lost.
+- "Subscriptions", "Advice": where a command sets the filter of a feed, its service waits for nothing as it takes one,
+  and each item says its filter. Otherwise an item may be shown under another filter than its own.
+- "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells the page how
+  it goes.
 
 ## 0.12.1 (2026-12-20)
-
-### Added
-
-- The guide's "Rejections and defects", "Advice": where a branch that finds a bug knows a state that is right whatever
-  the bug was, it takes a step to that state, with a command that reports the bug, instead of `defect`.
-- The guide's "Subscriptions", "Advice": bind to the `App` a source that asks for an answer as it calls, such as
-  Android's back button.
-
-### Changed
-
-- The guide's "What an element gives" and "Structuring a program", "Advice": do not copy into the state what an
-  element keeps by itself, as whether a list is scrolled. It was "Hold a value that an element reports in the model
-  only where the view draws by it".
-- The README, the guide's "Running" and the doc comments run a program with `Effect.runPromise(run)`, whose rejection
-  reports a run that dies. They showed `Effect.runFork(run)`, which reports nothing.
 
 ### Fixed
 
 - `Host`, of `./react`, reports what its run dies of once it has unmounted where `window` is a global with an
   `ErrorEvent` and no `dispatchEvent`, as under React Native's jest preset on Node 26, instead of losing it.
 
+### Guide
+
+- "Rejections and defects", "Advice": where a branch that finds a bug knows a state that is right whatever the bug was,
+  it takes a step to that state, with a command that reports the bug, instead of `defect`.
+- "Subscriptions", "Advice": bind to the `App` a source that asks for an answer as it calls, such as Android's back
+  button.
+- "What an element gives" and "Structuring a program", "Advice": do not copy into the state what an element keeps by
+  itself, as whether a list is scrolled.
+- "Running": run a program with `Effect.runPromise(run)`, whose rejection reports a run that dies. `Effect.runFork(run)`,
+  shown before, reports nothing.
+
 ## 0.12.0 (2026-12-02)
 
-### Added
-
-- The example `school`: a page at each address, as `routing` had, where a page that loads what it shows is a child,
-  there while the route names it, and a piece of work is a child of its course. A link two levels down reaches the
-  program by events that each level passes on, and the header counts the grades that the records save, a subscription.
-  It takes the place of `routing`.
-
 ### Changed
-
-- The examples `routing` and `cart` are gone. `school` shows routing, with pages that are children. `list` shows the
-  lesson of `cart`, a `tell` declared from the parent's state: a lock that each stopwatch is told as it starts, one
-  added while it holds too, and at each change.
 
 - **Breaking**: unspecified, and no longer promised: what a call of a rehearsal does when another fiber than its
   scenario's makes it, forked or detached, or when it is interrupted. The scenario plays a rehearsal one call after
@@ -175,18 +133,13 @@ version, and everything else, features included, the patch version.
 ### Fixed
 
 - `drawInto`: the element of a `thunk` that skipped its view, then drew it again, ran the handlers of an older draw.
-- "Running", "Give slow work to a queue", and the example of `onApplied`: the fiber that reports is run beside the run
-  with `Effect.all`, where `Effect.raceFirst` dropped a defect that the run met as it ended.
+
+### Guide
+
+- "Running", "Give slow work to a queue": the fiber that reports is run beside the run with `Effect.all`.
+  `Effect.raceFirst`, shown before, dropped a defect that the run met as it ended.
 
 ## 0.11.0 (2026-11-28)
-
-### Added
-
-- The example `react-native` draws a list of notes whose page each visit starts again, with a dispatch and a key that
-  name its instance, and the device's back button as a subscription of the parent.
-- Promised: `applyAll` takes a program's `external` as it takes `update` ("Testing"); a child that a parent's step
-  keeps, and tells before anything else changes it, is told in the state whose output the step read ("Rejections and
-  defects").
 
 ### Changed
 
@@ -216,13 +169,9 @@ version, and everything else, features included, the patch version.
   command's answer, as a fiber of the program dies fails with the defect or returns, where `run` and `runAll` failed
   with it at once. The rehearsal fails with the defect, as before.
   Upgrade: a test that expects such a call to fail with the defect expects the rehearsal to fail with it.
-- **Breaking**: unspecified, and no longer promised: that the subscriptions that one state stops release what they
-  hold together ("Guarantees"); that the end of a run never begins inside a step ("Running"); and that a program whose
-  `run` was interrupted before it began may still be run (`Started`).
-  Upgrade: nothing to change in a program; start a program again to run it again.
-- **Breaking**: unspecified, and no longer promised: whether a command or a subscription that another fiber of the
-  program interrupts while the run stops it dies of a defect, as for one that interrupts itself ("Guarantees").
-  Upgrade: nothing to change in a program.
+- **Breaking**: unspecified, and no longer promised: that a program whose `run` was interrupted before it began may
+  still be run (`Started`).
+  Upgrade: start the program again to run it again.
 - The errors of `child`, `childWhen` and `childById`, and of `make`, `start`, `drive` and `rehearse` given a piece or
   `flags` that the program does not name, are at the option, and say what to write or the type it takes, in place of
   that it takes `never` or the error of another form.
@@ -235,8 +184,6 @@ version, and everything else, features included, the patch version.
 - `rehearse` applies a subscription's end value before a `hearNext` that waited beside the one that heard it fails.
 - What the commands and subscriptions of `rehearse` log no longer piles up as events of the test's span, which stays
   the parent of the spans they open, as in the run.
-- "Composition" said that a child whose `flags` or `key` make a function anew starts again at each step: it does at
-  each step that makes the parent's own state anew, and a step that leaves that state the very same keeps the child.
 - `InvariantDefect`, `ProgramDefect` and `CompositionDefect` can be passed where a class is asked for: to jest's
   `toThrow`, as "Testing" writes it, and to Effect's `Match.instanceOf` and `Schema.instanceOf`.
 - A `run` interrupted as it began, at a yield of Effect's scheduler, could leave a program that had begun and was never
@@ -248,14 +195,9 @@ version, and everything else, features included, the patch version.
 - `messagesSentBy`, of `./snabbdom/testing`, called a listener drawn by a `thunk` with the node the thunk's function
   gave, where snabbdom calls it with the thunk's node: a handler that read the node's key or data sent one message in
   the test and another in the browser. It calls it with the thunk's node, as snabbdom does.
-- The comment of `Host`, of `./react`, said that once a `makeModel` throws it draws the model it drew last: it draws the
-  last model that did not throw, which it may not have drawn yet, as two messages in one task make two models.
 - A run that whoever runs it stopped from a listener, as a test does that awaits a `Deferred` the listener completes,
   could lose what the step still owed, against "Guarantees": a later listener's defect was reported nowhere, and a
   message an earlier listener sent in that step was not applied.
-- The comments of the `dispatch` of an `App` and of `Dispatch`, and the glossary, said first, or only, that a dispatch
-  applies its message before it returns: one sent while another is being applied, as a listener sends one, is applied
-  right after that one, as "Guarantees" says.
 - A scenario of `drive` that an option woke inside a step, as a test does that awaits a `Deferred` its `onApplied`
   completes, acted on the state of before that step: its `send` selected on the model of before, and returned before
   `update` had seen its message, against the comment of `Driver`, and `waitFor` and `model` read that model too. Each
@@ -272,10 +214,6 @@ version, and everything else, features included, the patch version.
 - `OutputsOf` and `TellOf`, read from a parent's children declared apart from `withChildren`: the `children` that its
   `update`, `external`, `onEvent`, `output` and `subscriptions` take, and the `Tell` of its `Step`, for a function
   written apart from `make`, as `examples/list/halting.ts` is.
-- Promised: a declared `tell` tells a child again only another value than it last told, by `Equal` ("Guarantees");
-  `stateOf` numbers the instances as a start does ("Testing"); a view that throws under `Draw` is for the boundaries;
-  `DefectSite` names the site of a declared `tell` and of an output read in `subscriptions`, and says that what a
-  parent's declarations run as it starts from flags is in `'init'`.
 
 ### Changed
 
@@ -327,8 +265,6 @@ version, and everything else, features included, the patch version.
   Upgrade: declare each child with `child` or `childById`, and give `withChildren` what they return; a program that
   read a member of a declaration (`_tag`, `program`, `there`, `key`, `listening`, `tell`, `listed`, `flagged`) keeps
   what it gave to `child` or `childById` instead, and a type written for a child names its own `There` and `Id`.
-- The skill for coding agents, `skills/effect-tea/SKILL.md`, is an index of the guide: the title of each rule and of
-  each piece of advice, under its page and its section, in place of a summary of the rules in its own words.
 
 ### Fixed
 
@@ -367,18 +303,9 @@ version, and everything else, features included, the patch version.
   `tell`, so that the child was last told what its parent's state gives ("Guarantees", "A child was last told what
   its parent's state gives"). So where a declaration has `tell`, a first step and `stateOf` run the child's `external`
   and its parent's `onEvent`; a handler that raises an event of the parent's own there is a `CompositionDefect`, and
-  one that gives `stateOf` another own state than the one given is an error. The example `cart` shows it.
-- The bridge to React says what it does under hydration and transitions ("Writing a bridge"): `hydrateRoot` keeps the
-  elements that a server drew, and `Host` forks its run once React has hydrated them; a new state is drawn at once, in
-  a transition too. The doc comment of `Host` says what it does under Fast Refresh: an edit keeps its run and its
-  program, or, where it remounts `Host`, starts the edited program from `init`.
-- The example `routing`: pages at addresses of their own, with the History API alone. The address the page is opened
-  at is the program's flags, a link a message whose command pushes the new address, and back and forward a
-  subscription.
-- The doc comment of `Host` says that the fiber `fork` returns is interrupted as `Host`'s effect ends, so an
-  application waits for the run to end by awaiting it.
-- The bridge to React draws with React Native, with nothing more under Metro and Hermes, and the example
-  `react-native` draws `counter` and `form` there ("Writing a bridge", "Coming from Elm or React").
+  one that gives `stateOf` another own state than the one given is an error.
+- The bridge to React draws with React Native, with nothing more under Metro and Hermes
+  ("Writing a bridge", "Coming from Elm or React").
 - `repeatable`, of `dispatchViolations`, is given the state too, `(message, state)`, as `inert` and `withheld` are.
 
 ### Changed
@@ -408,11 +335,6 @@ version, and everything else, features included, the patch version.
 - **Breaking**: the messages of a program written as an object are inferred from its `update` alone, by `start`,
   `drive`, `rehearse` and `simulate`: an answer of `runCommand` or a message of `listen` no longer narrows them.
   Upgrade: `{ ...counter, update: (message) => … }` becomes `{ ...counter, update: (message: Message) => … }`.
-- **Breaking**: unspecified, and no longer promised: whether two releases of one scope that die of defects equal by
-  `Equal` are two defects, and whether a command that interrupts itself as the run stops it is one ("Running", "The
-  defects in the cause"); and, of a parent ("Composition"), what it does with a child that only a cast lets past the
-  types, and what it does with a state written by hand that does not hold the children its own state lists.
-  Upgrade: nothing to change in a program; a test relies on none of them.
 - **Breaking**: `applyAll` and `simulate` are called in one step, as every other tool is: the messages and the state,
   or the step, to start from follow the first parameter. The types still come from `update`, or from the program,
   alone ("Testing tools").
@@ -450,48 +372,19 @@ version, and everything else, features included, the patch version.
   `{ _tag: 'NameTyped' } as const` in each case where its view draws the field to be typed into. A write sent through
   `forwardTo(dispatch, 'Name')` becomes `dispatch({ ...model.nameTyped, value })`. An input by id becomes a message
   with its `id`. A test that called `placeViolations` tests `update`.
-- The guide promises only what stands under "Rules", under "What you can rely on" and in the types; the rest explains,
-  and what it does not promise is unspecified, with no entry here when it changes ("Guide", "What a page promises").
-  "Precisely" is gone. Now promised, under the "Rules" of its page: all that a page held under "Precisely" or said it
-  described, but what only explains and what is unspecified below; and what "Guarantees" described under "What is
-  left to you", now in "Running" (what the run lets go of, and waits for as it ends) and in "Writing a bridge" (how
-  `Host` lives, draws on a server, and reports a run that dies, where there is no `reportError` too). "What you can
-  rely on" adds that the subscriptions one state stops release together. Now unspecified: the order of the defects,
-  which function refuses a program that does not compile, in which fiber a command runs, when the effects of a step
-  start, on which stack and in what order beyond its rules the run ends, when children are compared, when `listen` is
-  called, when React reads the model, whether the commands of `init` start once or twice under StrictMode, what a
-  renderer that draws after the next event leaves in the state, and whether a handler that the bridge to snabbdom drew
-  still sends its message once the bridge is stopped.
-- The doc comments of the API now hold a part of what the library promises ("Guide", "What a page promises"): what a
-  parent refuses, and its defects, left "Composition" for them, what a program refuses left "Anatomy of a program",
-  what a parent's `tell` gives a child that an earlier item of the same `tell` dropped or started again left
-  "Events and external messages", what a `ProgramDefect` names, what the `App` gives, and what each of the
-  package's bridges does left "Running" and "Writing a bridge", and what each testing tool does, fails on and ignores
-  left "Testing tools". "Structuring a program" is advice, and binds nothing, as does the section "Advice" of a page.
-- The guide's "Inputs the user types into" is now "What an element gives": a fact with a value, as a scroll's end, is
-  one message that the view fills.
-- A value that the user writes belongs to the program whose rules use it: the parent's where it changes or locks it,
-  and otherwise the child's, whose `output` gives the parent what the child concludes from it ("Structuring a
-  program").
 - `rehearse`'s `hear` takes any message of the program, as `send` does: a wrapper built by a parent's constructor, or
   a value typed as the whole message, now compiles.
 - The peer dependency on `effect` is `~4.1.5`, where it was `~4.1.4`.
 - `react-dom` is no longer a peer, and `react` is `^19.3.0`, where it was `^19.3.1`: the bridge to React imports
   `react` alone. Where there is no `reportError`, as on React Native, it reports a run that dies after `Host` unmounts
   as React reports an error itself ("Writing a bridge").
-- The package's JavaScript is ES2022, as the README now says, without the class `static {}` blocks that some
+- The package's JavaScript is ES2022, without the class `static {}` blocks that some
   toolchains, as Metro for Hermes, need a plugin for.
 - No value given to the library, or taken from it, is to be mutated: the rule of a state now holds of a message, a
   command, an event, flags, a key, a model and an output too ("Guarantees", "What is left to you").
 - **Breaking**: `program<{ … }>()` refuses `commandServices` and `subscriptionServices`, which it took and ignored:
   `make` infers the services from `runCommand` and `listen`.
   Upgrade: remove them from the types given to `program`.
-- **Breaking**: unspecified, and no longer promised: whether the commands and subscriptions that a message starts
-  start before the call that sent it returns, or after it ("View", `Dispatch`). They start in the run, after the step.
-  Upgrade: nothing to change in a program.
-- **Breaking**: no longer promised, since it was false: that `Draw` renders again for each new state. It renders at
-  once when it is told of a new state, and draws the new states of one task once, with the latest model, as it did.
-  Upgrade: nothing to change in a program.
 
 ### Fixed
 
@@ -510,6 +403,12 @@ version, and everything else, features included, the patch version.
   a defect").
 - A wait of `drive` looks at the model of each state in order, where it could skip the model of the state that woke
   it when another wait woken by that state sent first.
+
+### Guide
+
+- "Structuring a program", "Advice": a value that the user writes belongs to the program whose rules use it: the
+  parent's where it changes or locks it, and otherwise the child's, whose `output` gives the parent what the child
+  concludes from it.
 
 ## 0.8.0 (2026-11-21)
 
@@ -635,15 +534,6 @@ version, and everything else, features included, the patch version.
 - A child whose state is not an object, past the types, is a `CompositionDefect` that names it, not a `TypeError`.
 - `simulate` and `rehearse` read `subscriptions` and compare keys on each new state, and fail where the run dies of a
   defect, as a `ProgramDefect` in the run's site.
-- The guide moved from the README to the site, a page per concept, with a tutorial that builds the `timer` example, a
-  "Glossary" and "Coming from Elm or React"; a section the README had is found there on the page of its concept.
-- The guide now promises that messages are applied one at a time, in the order they were sent; that commands run
-  concurrently, and the end of the run interrupts them; and that `subscriptions` is pure. It says that nothing is
-  bounded or times out ("Guarantees", "Commands", "Running").
-- The guide tells a promise from a description of the version installed: what stands under "Precisely", and under
-  "What is left to you" in "Guarantees", describes, and may change in any release ("Guide", "What a page promises").
-- What the guide's "View" said of every renderer is now what each bridge promises. `counter` and `form` draw with
-  React too.
 
 ### Fixed
 
@@ -677,10 +567,6 @@ version, and everything else, features included, the patch version.
 - `raise(event)`, a step that raises a child's event as the parent's own: `onEvent: { Products: raise }`.
 - `defect(reason)`, the twin of `reject` for a message that cannot arrive: it throws an `InvariantDefect`.
 
-### Changed
-
-- The README's "Guide" says how a program is structured, and the `form` and `list` examples follow it.
-
 ## 0.7.0 (2026-10-26)
 
 ### Changed
@@ -703,11 +589,6 @@ version, and everything else, features included, the patch version.
 - `at`, an optic that places a child in place of `get` and `set`: `child(clock, { at: Optic.id<State>().key(…) })`.
 - `onIgnored`, an option of `run` that hears every message `update` rejects (`Ignored`, `Origin`).
 - `hearNext(key)` in `rehearse`, which runs the subscription under `key` until its first message, and applies it.
-- The README says how to start a program from another state, and that `dispatchViolations` compares by `Equal`.
-
-### Fixed
-
-- The README says why a child's view takes its dispatch from `dispatchTo`, not from a lambda.
 
 ## 0.6.0 (2026-10-23)
 
@@ -786,7 +667,6 @@ version, and everything else, features included, the patch version.
 ### Fixed
 
 - A parent keeps its state for a child's message that leaves the child's state as it was.
-- The README says what a rejection holds, and how to keep a connection open while a value it uses changes.
 
 ## 0.3.1 (2026-10-22)
 
@@ -852,7 +732,6 @@ To upgrade:
 
 ### Changed
 
-- The README clarifies immutable state, and how to choose a testing tool.
 - **Breaking**: an offer is an `Offered<Message>`, no longer an `Option`, and `offer` throws `RejectedOffer`.
   Upgrade: turn each model whose actions depend on the state into a union with a case per state, holding only the
   actions of that case, and return `Opt.some(tap(...))` from `send` in scenarios, where the case has the action.
@@ -870,7 +749,6 @@ To upgrade:
   Upgrade: put the child's initial state in the parent's state yourself, and write `liftCommands(step.commands)`
   (`liftCommands(id, step.commands)` for `embedEach`) for `init(step).commands`.
 - A renderer slower than the program gets only the latest frame, instead of every frame in turn.
-- The README says why a view should not write the model's text into an input the user types into.
 - **Breaking**: the run fails with its defects, which whoever runs it reports, and `onBug` is gone.
   Upgrade: report defects with `Effect.tapCause` around `run`, replace `{ onRejected: 'ignore', onBug }` with
   `{ onRejected: (rejection) => ... }`, and drop `onBug` where `onRejected` is `'die'`.

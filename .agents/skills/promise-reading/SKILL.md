@@ -46,7 +46,7 @@ What has changed, on each side:
 
 - **A sentence of promise** that is new, worded otherwise, or moved. A sentence that the diff removes is looked for
   where it went: a doc comment, another page, or nowhere. One that went nowhere is a promise withdrawn, and has its
-  changelog entry ([`release`](../release/SKILL.md)), or gets it.
+  changelog entry, or gets it, where [`release`](../release/SKILL.md) asks for one.
 - **A line of the API's reports** that is removed or narrowed. It is a refusal, which perhaps no sentence states: its
   test of the types is looked for as a sentence's is. The reports are read by their diff alone, in a reading of
   everything too, from the commit or the tag that the roadmap's line names: a check of the types that was there
@@ -177,10 +177,10 @@ files you read and found none in; the comments of step 4, each with its rule; an
   that has the others; a sentence that the search or the smoke test alone checks gets a test of its own. A negative
   gets the test of a case only where a user would try that case: what the library never does is otherwise held by
   the test of what it does. A promise that goes is withdrawn: its sentence is cut, or says in a few words that it is
-  unspecified, with a `**Breaking**` entry where the last release made the promise (`release`).
+  unspecified, with a `**Breaking**` entry where `release` asks for one.
 - **A sentence false of the code** is a bug of one of the two. Where it is the code's, it is an open problem of
   `ROADMAP.md`, with its `test.failing`, and is fixed as any other. Where it is the sentence's, the promise changes as
-  `AGENTS.md` says one does: one sentence at a time, checked against the old one, with its changelog entry.
+  `AGENTS.md` says one does: one sentence at a time, checked against the old one.
 - **Two places that differ**: the place where the promise stands rules, which is the doc comment for what an export
   refuses and throws, the page for a rule, and "Guarantees" for what holds of a run. The other is set to it, or cut
   for a link.

@@ -9,30 +9,33 @@ The version in `package.json` is the one the next release will have, decided by 
 
 ## The changelog entry
 
-[`CHANGELOG.md`](../../../CHANGELOG.md) holds only what a user notices on upgrading from the last release. Its
-`(unreleased)` section is the net change since that release, not a log of the work.
+[`CHANGELOG.md`](../../../CHANGELOG.md) holds only what a program that uses the package, or its tests, may
+notice on upgrading from the last release, and what its author would now write otherwise. Its `(unreleased)` section is
+the net change since that release, not a log of the work.
 
 Before a commit, answer these in order:
 
-1. **Does a user who upgrades notice it?** What they call, what compiles, what the run, the testing tools and the
-   bridges do, and what the guide now promises. Never an entry for tests, tooling, internals, the repository's documents
-   (`AGENTS.md`, `docs/`, the skills, `ROADMAP.md`), the API reports, or a rewording with the same promises. Of the
-   documentation, only a new promise, a new page, a new section of "Advice", after which a user writes their program
-   otherwise, or a section a user cites moving gets one.
+1. **Does a program that is upgraded notice it, with no page read again?** What it calls, what compiles, what is
+   installed with it, and what the run, the testing tools and the bridges do, their costs too. A promise withdrawn has
+   an entry where a program or a test may rest on it, and none where its `Upgrade:` would say that there is nothing to
+   change. Of the documentation, only a rule or a piece of advice of the guide that is new, or was wrong, and after which
+   a user writes their program otherwise, gets one. Never an entry for a rewording, a sentence made exact, a promise of
+   what was so before, a page or a section that moves, an example, tests, tooling, internals, the repository's documents
+   or the API reports: the owner found the changelog full of them.
 2. **Did it exist in the last release?** Compare with its tag (`git show v<last>:src/index.ts`). A change of what the
    unreleased section added edits that entry, or needs none.
 3. **Does the section already cover it?** Read it whole first. A change to what an entry describes edits that entry,
    which says the final result, the old spelling and the new. Changes of one kind are one entry.
 4. **Which heading?** `Added` for what is new; `Changed` for what behaves or is spelled otherwise; `Fixed` for what did
    not do what the last release promised. A program that compiled and no longer does is `**Breaking**`, under
-   `Changed`, even when the types were wrong before, and so is a promise that no longer holds, whose entry starts
-   `**Breaking**: unspecified, and no longer promised:`. What the guide does not promise has no entry.
+   `Changed`, even when the types were wrong before, and so is a promise withdrawn that has an entry (1), which
+   starts `**Breaking**: unspecified, and no longer promised:`. What the guide does not promise has no entry. `Guide`,
+   the last heading of a section, for its rules and its advice, each entry with its page.
 
 An entry is one line, two at most: what changes, in the user's words, with no why and no example. One that groups
 changes of one kind lists them, a few words each. A breaking entry starts with `**Breaking**:`, is the first under
 `Changed` where it changes what is installed with the package, as a peer range, and adds below it, indented, `Upgrade:`
 with the old and the new spelling and, where the old still compiles, how to find its places, in at most three lines.
-An entry for the guide names its pages.
 
 ## The version
 

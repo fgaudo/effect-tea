@@ -145,7 +145,8 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
 - **The peer range is a caret from the Effect the library is developed with** (`^4.1.6`), raised with
   `devDependencies` in one commit; an API of a newer Effect calls for an upgrade, not a workaround (`upgrade-effect`).
   Effect v4 is [`Effect-TS/effect`](https://github.com/Effect-TS/effect). A renderer's range is a caret too.
-- **A change a consumer can notice has a changelog entry** in the same commit (`release`).
+- **A change of what the package does for a program that uses it has a changelog entry** in the same commit, as
+  has a change of the guide after which a user writes their program otherwise (`release`).
 - **Three places say what the library does, each with one job, and a promise stands in one of them.** The guide
   teaches: a concept, an example, and under "Rules" the few rules that a user keeps or builds on. The doc comment of an
   export specifies it, with its types: what it is, how it is called, what does not compile, and the defect it throws.
@@ -157,11 +158,11 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
 - **A sentence stays in the guide only where a user who has read it would write their program otherwise.** The test is
   a judgment of each sentence, not a cut by kind: a rule that protects a user at a corner stays. The others go one of
   four ways. What the compiler, or the message of a defect, says as it happens goes to the doc comment of its export,
-  once. A behaviour at a corner that no user builds on becomes unspecified: the sentence goes, with a changelog entry,
-  and its test stays only where it holds an invariant. A rule that another page states is cut, for a link. Advice of
-  design stands in a section "Advice", which binds nothing: it gives its reason, has no absolute, and names the case
-  where it does not hold, where there is one. Advice of one program is a comment in its example's code, and an example
-  never brings the rule that allows it.
+  once. A behaviour at a corner that no user builds on becomes unspecified: the sentence goes, with a changelog entry
+  where a program may rest on it, and its test stays only where it holds an invariant. A rule that another page states
+  is cut, for a link. Advice of design stands in a section "Advice", which binds nothing: it gives its reason, has no
+  absolute, and names the case where it does not hold, where there is one. Advice of one program is a comment in its
+  example's code, and an example never brings the rule that allows it.
 - **A finding of a review becomes a type, the message of a defect or a doc comment first, and a sentence of the guide
   last**, and only by the test above. It is a finding only of a program written as the guide teaches ("Deciding"),
   which its report shows. A page of the guide has a ceiling of words, which `bun run comments` holds: a change that
