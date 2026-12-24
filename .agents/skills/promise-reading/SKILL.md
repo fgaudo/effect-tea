@@ -31,13 +31,15 @@ sentence that changed against every test, and a test that changed against every 
 both stand as they were read are still a pair, unless they were matched wrongly then. Only a reading of everything
 finds such a match: it is due before the release of 1.0, and where the last reading cannot be named. A line of
 [`ROADMAP.md`](../../../ROADMAP.md), "Next, in order", names the commit of the last reading, and the release that the
-next one is due before.
+next one is due before. No reading covers the promises of the bridge to snabbdom, "With snabbdom" in "Bridges" and
+the doc comments of `bridges/snabbdom*.ts`: it is kept as it is
+([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry).
 
 ```sh
 last=<the commit of the last reading>
 git diff $last..main -- site/guide                                   # the guide's sentences
-git diff $last..main -- src bridges ':!*.test.ts' ':!*.test_*.ts'    # the doc comments, among the code
-git diff $last..main -- api                                          # what the types accept and refuse
+git diff $last..main -- src bridges/react.ts ':!*.test.ts' ':!*.test_*.ts' # the doc comments, among the code
+git diff $last..main -- api ':!api/*snabbdom*'                       # what the types accept and refuse
 git diff $last..main -- '*.test.ts' '*.test_*.ts' tools/mutations/mutations.ts
 git diff $last..main -- examples README.md skills site/tutorial      # what a user copies, and what sums up the guide
 ```
@@ -65,10 +67,10 @@ What has changed, on each side:
    ([`premise-review`](../premise-review/SKILL.md), "Before it starts", 2): one worktree for all of them, cut from the
    commit of the reading, which each report names. Before the reports are acted on, `git status --short` shows nothing
    there. Split the first half by the pages of the guide: a reader takes a page, with the doc comments of `src/` and
-   `bridges/` that name it (`@see The guide, "<page>".`), each read whole by the reader of the page that it names first.
-   "Guarantees" has a reader of its own. A doc comment that names no page and a test that changed go to the reader of
-   the page whose words they use, and the diff of the API's reports stays with the session. The second half has one
-   reader, or one for each few examples in a reading of everything.
+   `bridges/react.ts` that name it (`@see The guide, "<page>".`), each read whole by the reader of the page that it
+   names first. "Guarantees" has a reader of its own. A doc comment that names no page and a test that changed go to the
+   reader of the page whose words they use, and the diff of the API's reports stays with the session. The second half
+   has one reader, or one for each few examples in a reading of everything.
 3. Fill the briefs' places: what to read, and what is already known, so that a reader does not report it again: the
    gaps that `ROADMAP.md` lists.
 
@@ -79,11 +81,11 @@ You read what a library promises against its tests, and you change no file. Read
 here", from "Three places say what the library does" to "A finding of a review": it says where a promise stands, and
 what is unspecified. Then site/guide/index.md, "What a page promises".
 
-WHAT TO READ: <the pages of site/guide/, and the doc comments of src/ and bridges/ that name them, by file and
-export. In a reading of changes: the diff of each, where you read whole each rule, item or comment that a changed
-line is in, and the tests removed or changed, each with the question of which sentence it held>. For step 5 alone,
-read what sums up each page too: its rows of site/guide/glossary.md, its line of site/guide/index.md, and its part
-of the tutorial (site/tutorial/).
+WHAT TO READ: <the pages of site/guide/, but for "With snabbdom" in "Bridges", and the doc comments of src/ and
+bridges/react.ts that name them, by file and export. In a reading of changes: the diff of each, where you read whole
+each rule, item or comment that a changed line is in, and the tests removed or changed, each with the question of which
+sentence it held>. For step 5 alone, read what sums up each page too: its rows of site/guide/glossary.md, its line of
+site/guide/index.md, and its part of the tutorial (site/tutorial/).
 
 A SENTENCE OF PROMISE says what the library, a testing tool or a bridge does as a program runs, or what the compiler
 refuses or infers for a program. It stands under the "Rules" of a page, under "What you can rely on" in

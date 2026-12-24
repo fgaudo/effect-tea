@@ -98,7 +98,7 @@ const ceilings: Readonly<Record<string, number>> = {
   "Events and external messages": 1500,
   "What an element gives": 1450,
   "Running": 2190,
-  "Bridges": 2110,
+  "Bridges": 2150,
   "Guarantees": 2130,
   "Writing a bridge": 1070,
   "Testing": 1440,

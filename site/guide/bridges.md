@@ -133,6 +133,9 @@ Both keep the rules of [what a bridge does](./writing-a-bridge.md#what-a-bridge-
 
 ### With snabbdom
 
+This bridge is kept as it is. It changes for a bug that a user reports, or for a newer snabbdom 3 that breaks it, and
+gets no new feature. Know it as you choose a renderer.
+
 - **snabbdom never removes a prop.** So a view gives a prop it changes in every state: `disabled: false` where a button
   is enabled, as the view of [`form`](../../examples/form/view-snabbdom.ts) does. Without it, a button once disabled
   stays disabled. A class, an attribute or a data entry that a later vnode leaves out is removed.

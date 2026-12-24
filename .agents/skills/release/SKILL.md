@@ -51,11 +51,13 @@ with the old and the new spelling and, where the old still compiles, how to find
    steps are done before the readings, which so read what they change.
 2. The readings that `ROADMAP.md`, "Next, in order", names as due before this release are done: of the premises
    ([`premise-review`](../premise-review/SKILL.md)), then of the promises against the tests, and of the guide's rules
-   against the examples ([`promise-reading`](../promise-reading/SKILL.md)), each over the changes since the commit
-   that the roadmap names for it. Then one trial of the library ([`guide-reader`](../guide-reader/SKILL.md)). Where the
-   release's section of `CHANGELOG.md` has a `**Breaking**` entry, and there is an application on an earlier version,
-   the owner's or one of a trial, a check of an upgrade, of the same skill, reads that section. What each found is
-   fixed, or is in `ROADMAP.md`, and is weighed before the release, the leads that it left too.
+   against the examples ([`promise-reading`](../promise-reading/SKILL.md)), each over the changes since the commit that
+   the roadmap names for it. None covers the bridge to snabbdom, which is kept as it is
+   ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry). Then one trial of the library
+   ([`guide-reader`](../guide-reader/SKILL.md)). Where the release's section of `CHANGELOG.md` has a `**Breaking**`
+   entry, and there is an application on an earlier version, the owner's or one of a trial, a check of an upgrade, of
+   the same skill, reads that section. What each found is fixed, or is in `ROADMAP.md`, and is weighed before the
+   release, the leads that it left too.
 3. The checks pass (`bun run typecheck`, `bun run lint`, `bun run test`, `bun run comments`), every mutation is killed
    (`bun run mutations`), and the site builds without warnings. `bun run interleavings` runs too: an order it finds
    goes in `ROADMAP.md`, and is weighed before the release.

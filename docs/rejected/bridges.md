@@ -2,6 +2,17 @@
 
 An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 
+- **Work on the bridge to snabbdom that no user asked for**: a hunt, a review of the premises, a reading of the
+  promises, a simplification, a feature. Decided by the owner on 24 December 2026: in three days it grew from 104 lines
+  of code to 249, five of its first nine fixes mended an earlier one, and none came from a user. It changes for a user's
+  report, or for a snabbdom 3 of its range that fails its tests, and for nothing else, but to follow a change of the
+  library's API. _Reopen if_ users' reports come so often that a search would cost less.
+- **The bridge to snabbdom made an example**, with no entry. Weighed by the owner the same day, and reasoned: it has
+  taken about as many commits as the bridge to React, so it is no cheaper to keep as an example, and a copy in a user's
+  project gets no fix. _Reopen if_ users' reports go on finding bugs in it.
+- **Modules of snabbdom that a user gives to `drawInto`.** Weighed the same day, and reasoned: the bridge's own modules
+  rest on their order and on what the others do to an element (`controlling`, `hearing` and `moving`), so each module of
+  a user's would widen what `drawInto` promises. _Reopen if_ a user asks for one.
 - **Bridges that support what a renderer does beyond drawing.** Decided by the owner on 16 November 2026, after a review
   found four gaps (a reset the user begins, a root in a shadow tree, Suspense in React, a field that strips line
   breaks): each fix brought more premises on the DOM and the renderer, outside the library's concern. The bridges are
@@ -10,13 +21,6 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   React's setter, and a value the element changes by itself. Reopened once, by a test of 23 December 2026 that failed
   what `drawInto` says of the focus. _Reopen if_ a user of an entry needs a feature of its renderer that it leaves out.
   (In full: `98c9168`.)
-- **The bridge to snabbdom made an example**, with no entry, as the one to start from. Weighed by the owner on 24
-  December 2026, and reasoned: over their whole history it has taken about as many commits as the bridge to React, so
-  it is no cheaper to keep as an example, and a copy in a user's project gets no fix. _Reopen if_ the hunts after 24
-  December 2026 go on finding bugs in it as before.
-- **Modules of snabbdom that a user gives to `drawInto`.** Weighed the same day, and reasoned: the bridge's own modules
-  rest on their order and on what the others do to an element (`controlling`, `hearing` and `moving`), so each module of
-  a user's would widen what `drawInto` promises. _Reopen if_ a user asks for one.
 - **The four rules that the guide's example of a bridge breaks, kept by it** (`examples/bridge.ts`): a draw in the
   middle of an event, a change yet to be reported, a locked element, and the focus of an element that moves. Decided in
   step 175, 24 December 2026: mended one by one, they make it the package's bridge again, which is not read as an
@@ -211,8 +215,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   since the tracker asks for more than the bug is worth to the library, and undone by the owner the same day: the report
   is [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), with its test case, in plain DOM code. With the keys,
   WebKit sends neither `input` nor `change` for a choice that it reported last, though a script has changed the value
-  since. Before it was sent, it was run again in Playwright's WebKit of 21 December 2026 (build 2416), and WebKit's
-  source was read for the cause. It is still seen in no Safari.
+  since. It is seen in no Safari.
 - **The bridge to snabbdom working around that select of WebKit.** Left by the owner on 24 December 2026, as the bridge
   is kept as it is. A prototype sends the `change` itself as a key is released, where the select shows neither the value
   drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch

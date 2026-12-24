@@ -77,6 +77,8 @@ rules and the advice that change how to write a program: nothing there changes w
 - "Bridges", a new page, says what the package's bridges do and leave out. "Writing a bridge" is for another renderer,
   and shows a smaller example, `examples/bridge.ts`, in the place of the code of `./snabbdom`: it names what the example does not do. A bridge that you copied from `bridges/snabbdom.ts` gets none of its fixes: with snabbdom,
   import the entry.
+- "Bridges", "With snabbdom": this bridge is kept as it is. It changes for a bug that a user reports, or for a newer
+  snabbdom 3 that breaks it, and gets no new feature.
 - "Bridges" and `drawInto`: give a `key` to a field where siblings before it come, go or change. With none,
   snabbdom may make it anew, or take it for another. They said that the bridge always keeps it.
 - "Writing a bridge" asks four things more of a bridge of your own: a draw in the middle of an event changes nothing of

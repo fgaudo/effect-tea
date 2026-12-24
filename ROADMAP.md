@@ -60,19 +60,6 @@ The owner asked for steps 176 to 184, in this order, on 24 December 2026, after 
 step says what it found. Its programs, and three trials by agents that knew nothing of the library, are on the local
 branch `trials-2026-12-24`, whose commits say what each measured. The paths under `trials/` below are of that branch.
 
-### Step 180: the bridge to snabbdom is kept as it is
-
-(Opus 5.6, `medium`) It depends on no open step.
-
-From 22 to 24 December 2026 it grew from 104 lines of code to 249. Five of its first nine fixes mended an earlier one,
-and none came from a user. It has 46 of the 302 mutations.
-
-- It changes for a user's report, or for a snabbdom 3 of its range that fails its tests, and for nothing else.
-- No hunt, review of the premises or reading of the promises covers it: `premise-review`, `promise-reading` and
-  `release` say so, and "With snabbdom", in "Bridges", tells whoever chooses a renderer.
-
-It is done when these documents say so, with the entries of `docs/rejected/bridges.md` on it.
-
 ### Step 181: a program in modules keeps its rows, and a tree is flat
 
 (Opus 5.6, `medium`) It depends on no step.

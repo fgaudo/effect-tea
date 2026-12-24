@@ -1,6 +1,6 @@
 ---
 name: premise-review
-description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridges and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
+description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridge to React and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
 ---
 
 # A review of the premises
@@ -14,7 +14,9 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
 
 1. Choose what the review reads: the invariants, premises and guarantees that the changes since the last review touch
    (`git log <the last review's commit>..main`), by the modules they changed and the names those cite, or all of them
-   before the library is made known and before 1.0. A review is due before a release, not after each change.
+   before the library is made known and before 1.0. A review is due before a release, not after each change. No review
+   or hunt covers the bridge to snabbdom, `./snabbdom` and `./snabbdom/testing`, not even one of all the code: it is
+   kept as it is ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry).
 2. The reviewer wrote none of the changes, and reads a copy that nothing else writes: a worktree of its own, cut from
    the last commit. So whoever starts the reviewers may go on with `main`, no reviewer runs a program on the code that
    another reads, and its failing tests stay off `main` until they are read. A reader that changes no file, as those of
@@ -23,10 +25,10 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
    commit than `main`, as from the remote's branch, and did for two reviewers of three on 22 December 2026. Each report
    names the commit that it read, and its copy is checked before the report is acted on ("What to do with the report").
    One reviewer reads each area that the changes touch, apart from the others: the engine and the run, the composition,
-   the testing tools, the bridges, and the examples with the code written in the guide. Reviews of three areas, with the
-   composition under the engine and no reader of the examples, passed over the bugs of both that the hunt of 22 December
-   2026 found. The types are no area of a review: the tests of the types and `bun run inference` hold them, for the
-   forms of the guide.
+   the testing tools, the bridge to React, and the examples with the code written in the guide. Reviews of three areas,
+   with the composition under the engine and no reader of the examples, passed over the bugs of both that the hunt of 22
+   December 2026 found. The types are no area of a review: the tests of the types and `bun run inference` hold them, for
+   the forms of the guide.
 3. Fill the brief's two places: what to read, and what is already known (the open problems of
    [`ROADMAP.md`](../../../ROADMAP.md), the `test.failing` cases of `src/testing/contract.test.ts`, and the premises
    that no test reaches yet, listed in `docs/premises.md`), so that the reviewer does not report them again, and what
@@ -38,10 +40,11 @@ fixed one, a defect lost as `FiberMap` closes. This review looks for the same, b
 Start the reviewer with this brief, with its two places filled in:
 
 ```text
-Read AGENTS.md, docs/invariants.md and docs/premises.md first, and docs/invariants/bridges.md for the bridges: the
-rules, the invariants and what they rest on bind you. The guide's "Guarantees" (site/guide/guarantees.md),
-"Composition" for the composition, "Testing tools" for the testing tools, "Bridges" for the bridges, and the pages that
-send their reader to an example, say what the library promises a user.
+Read AGENTS.md, docs/invariants.md and docs/premises.md first, and docs/invariants/bridges.md for the bridge to React:
+the rules, the invariants and what they rest on bind you. The bridge to snabbdom (bridges/snabbdom*.ts) is not reviewed:
+look for no bug of it, and report none, as a finding or as a lead. The guide's "Guarantees" (site/guide/guarantees.md),
+"Composition" for the composition, "Testing tools" for the testing tools, "Bridges" for the bridge to React, and the
+pages that send their reader to an example, say what the library promises a user.
 
 THE KIND OF BUG: a change takes away a condition an invariant or a guarantee needs, written or unwritten, and no
 test fails until a run meets the case. It often does so where a value is taken to its end (none, the same state,

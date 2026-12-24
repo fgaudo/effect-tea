@@ -206,10 +206,11 @@ reasoned. A new one is taken only where no design without it is as good (value 5
 
 ## Reviews and fixes
 
-A review of the premises ([`premise-review`](../.agents/skills/premise-review/SKILL.md)) is due before a release,
-over the changes of the engine, the tools and the bridges since the last one, and over all of the code before the
-library is made known and before 1.0, by a session that wrote none of them. It reports a finding only once a test
-reproduces it, or the rule rules it out: a reading of the code, or of a dependency's source, is a lead.
+A review of the premises ([`premise-review`](../.agents/skills/premise-review/SKILL.md)) is due before a release, over
+the changes of the engine, the tools and the bridge to React since the last one, and over all of the code but the bridge
+to snabbdom ([`rejected/bridges.md`](rejected/bridges.md), its first entry) before the library is made known and before
+1.0, by a session that wrote none of them. It reports a finding only once a test reproduces it, or the rule rules it
+out: a reading of the code, or of a dependency's source, is a lead.
 
 A bug is placed before it is fixed: the library's, or a dependency's (Effect, a renderer, a browser, the JavaScript
 engine). It is a dependency's only where a test that uses the dependency alone fails against what the dependency
