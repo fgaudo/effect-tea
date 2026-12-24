@@ -12,7 +12,7 @@ here.
 One after another, in the order of "Next, in order", each in a context of its own (a workflow per step, or a session per
 step), and with no question to the owner but those of "Deciding". An agent of the step's model and effort does the step.
 Where the step changes what `change-engine` covers, or the types of an export, an agent that wrote none of it, on
-Opus 5.5 at `high`, then runs the checks of its "Done when" and reads its diff against "Deciding" and the step, and the
+Opus at `high`, then runs the checks of its "Done when" and reads its diff against "Deciding" and the step, and the
 step against `docs/invariants.md`; the first agent fixes what it finds, twice at most. A step of names, of documents or
 of a tool of `tools/` is read so by the agent that did it. A step whose checks still fail stops the chain, with a
 report. A step ends in one local commit, with its decisions in the body, and takes itself out of this file. Before each
@@ -324,7 +324,7 @@ owner does it.
 ## Any time
 
 None of these waits for the steps above, nor holds them up, and "proceed with the roadmap" takes none of them. Each is
-for Opus 5.5, `medium`, but where it says otherwise.
+for Opus, `medium`, but where it says otherwise.
 
 - **The local branches and worktrees that nothing needs any more** (Sonnet 5.6, `medium`). The hunts and the reviews
   left some sixty branches on the owner's machine, and nine worktrees under `.claude/worktrees`, of 3.3 GB. The agent

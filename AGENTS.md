@@ -106,8 +106,6 @@ functions. A change that leaves it makes another library.
   entry of `docs/rejected.md` for a design weighed and rejected. A record, in `docs/records/`, is for a decision whose
   reasons do not fit the body of a commit, and is a page at most: most decisions need none.
 - A decision that the owner undoes goes in `docs/rejected.md`, with the owner's reason: it is a precedent too.
-- A question that must go to the owner is one question, with the agent's choice first, the difference said by what it
-  changes for a user of the library, and whether it can be undone.
 
 ## Language and commits
 
