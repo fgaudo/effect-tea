@@ -31,6 +31,7 @@ the rest.
 | A part of a large program that its other parts read                                        | A module of the same program: functions of the whole state           | [splitting a program](#splitting-a-program)                                                                    |
 | A part whose controls the parent enables from its own state                                | Most often not a child: the parent's own state and messages          | [splitting a program](#splitting-a-program)                                                                    |
 | A value that the user types, and a parent reads                                            | A message of the program whose rules use it                          | [splitting a program](#splitting-a-program)                                                                    |
+| A tree, as the replies of a comment                                                        | A flat list, each item with the id of its parent                     | [splitting a program](#splitting-a-program)                                                                    |
 | What holds in a child, that its parent reads                                               | The child's output                                                   | [outputs](./events-and-external-messages.md#outputs)                                                           |
 | What a child asks of its parent                                                            | An event                                                             | [events and external messages](./events-and-external-messages.md)                                              |
 | A fact that several children must see as one                                               | An external message, which the parent sends down                     | [splitting a program](#splitting-a-program), [events and external messages](./events-and-external-messages.md) |
@@ -117,6 +118,27 @@ the rest.
   It does not hold for how a value is written, or where it is laid out: those are the view's. Nor for what the
   platform does with its own event, which only the handler can decide, from the event alone: the links of
   [`school`](../../examples/school/view.tsx) call `preventDefault` on a plain click.
+- **Keep the model of a row while the row is the same, where a list is long.** The model of a child is kept by the
+  library, but `makeModel` makes the rest anew at each step. So with 1000 rows in the program's own state, each key
+  typed in one draws them all, [memoized](./glossary.md#what-the-user-sees) or not. A state is never mutated, so the
+  row itself can be the key of its model, in a `WeakMap`. Then one row is drawn:
+
+  ```ts
+  const made = new WeakMap<Row, RowModel>()
+
+  // The model of a row, made once for each row
+  const rowModel = (row: Row): RowModel => {
+    const known = made.get(row)
+    if (known !== undefined) return known
+    const model: RowModel = { text: row.text, typed: { _tag: "Typed", id: row.id } }
+    made.set(row, model)
+    return model
+  }
+  ```
+
+  It holds where the model is made of the row alone. What else it reads, as a lock, is part of the key:
+  [`stocktake`](../../examples/stocktake/stocktake.ts) has a `WeakMap` for the open counts and one for the locked. It
+  is not worth its code for a short list.
 - **Leave to the platform what it keeps by itself**: a hover, the focus, a scroll, an animation that the platform
   runs. What the program decides by is state, and so is what the platform cannot keep. For the rest, either is right
   where the view draws it from the model, as a menu that is open, and in the state a test sees it. For what the state
@@ -194,3 +216,7 @@ children (see [composition](./composition.md)).
   - A row that is a child is an instance, which starts again when its id goes away and comes back in a later step (see
     [children by id](./composition.md#children-by-id)). A row kept in the parent's state has none: the parent's
     `update` tells an old row from a new one by what its state keeps.
+- **Keep a tree flat.** A program cannot be its own child, as a comment that holds its replies: it does not compile.
+  Keep the comments in one list, or as children by id, each with the id of its parent. `makeModel` makes the tree from
+  them, and the view draws it with a component that draws itself. So a message names one id at any depth, and a comment
+  moves by a change of one field.

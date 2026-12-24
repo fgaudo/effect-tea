@@ -385,3 +385,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   wait, logs each command beside its answer, since the answer that the wrap sees is the very message that `onApplied`
   hears. The field would be a second way to that line (value 3). _Reopen if_ a user's log, or a reader's, cannot be
   written so. (In full: `98c9168`.)
+- **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
+  (`trials/probes/rows.test.tsx` of the local branch `trials-2026-12-24`): 1000 rows are drawn at a key without it, and
+  one with it. It is a `WeakMap` of JavaScript, and knows nothing of a program, so it is a recipe of the guide
+  ("Structuring a program"), which `stocktake` shows. _Reopen if_ users get its key wrong, as a lock left out of it.
+- **A child given later, `child(() => comment)`**, for a program that is its own child. Probed with `tsc` on 24 December
+  2026: a program whose types are inferred stays circular (TS7022), and one compiles only where the user writes by hand
+  the whole state, `Kept` and `Instance` included, the messages and the model that the library derives. A message would
+  be wrapped once for each level too. A flat list with the id of each parent needs none of it. _Reopen if_ TypeScript
+  comes to infer such a program, or a user's tree cannot be kept flat.

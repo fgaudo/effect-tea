@@ -1,13 +1,17 @@
-// An item is no child: a function of the sheet's view draws it, given what it shows and the sheet's dispatch.
+// An item is no child: a component of the sheet's view draws it, given what it shows and the sheet's dispatch. The model
+// of an item is kept while its line is the same, so `memo` draws again only the item that changed.
 import type { Dispatch } from "@fgaudo/effect-tea"
 import type { View } from "@fgaudo/effect-tea/react"
 import * as Opt from "effect/Option"
+import { memo } from "react"
 import type { ItemLine, ItemModel, Message, Model } from "./stocktake.ts"
+
+type ItemProps = Readonly<{ model: ItemModel; dispatch: Dispatch<Message> }>
 
 // The editable count is a controlled element: it shows the text the model holds, and sends what is typed, filled with
 // the text that it holds. Where the sheet is locked, the model holds nothing to type, and the count is read-only.
-const itemView = ({ name, expected, entry, count }: ItemModel, dispatch: Dispatch<Message>) => (
-  <>
+const Item = memo(({ model: { name, expected, entry, count }, dispatch }: ItemProps) => (
+  <li>
     <span className="name">{name}</span>
     <span className="expected">of {expected}</span>
     {entry._tag === "Editable"
@@ -20,11 +24,11 @@ const itemView = ({ name, expected, entry, count }: ItemModel, dispatch: Dispatc
       )
       : <input className="count" value={entry.text} readOnly />}
     {count._tag === "Invalid" ? <span className="invalid">not a whole number</span> : null}
-  </>
-)
+  </li>
+))
 
 const itemsView = (items: ReadonlyArray<ItemLine>, dispatch: Dispatch<Message>) => (
-  <ul>{items.map(({ id, model }) => <li key={id}>{itemView(model, dispatch)}</li>)}</ul>
+  <ul>{items.map(({ id, model }) => <Item key={id} model={model} dispatch={dispatch} />)}</ul>
 )
 
 export const view: View<Model, Message> = (model, dispatch) => {

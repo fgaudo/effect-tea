@@ -60,26 +60,6 @@ The owner asked for steps 176 to 184, in this order, on 24 December 2026, after 
 step says what it found. Its programs, and three trials by agents that knew nothing of the library, are on the local
 branch `trials-2026-12-24`, whose commits say what each measured. The paths under `trials/` below are of that branch.
 
-### Step 181: a program in modules keeps its rows, and a tree is flat
-
-(Opus 5.6, `medium`) It depends on no step.
-
-"Structuring a program" sends the parts that read each other to modules of one program. It says neither of two things
-that the agent of the new application met:
-
-- **The model of a part that is no child is new at each step.** With 1000 rows in the state, each key typed in one draws
-  them all, React's `memo` or not. With the model of a row kept in a `WeakMap` by the row, one is drawn
-  (`trials/probes/rows.test.tsx`). It holds where the model is made of the row alone: what else it reads, as a lock, is
-  part of the key. A record names this cost (`synchronous-dispatch.md`, "The case against it"), and no page does.
-- **A program cannot be its own child**, as a comment that holds its replies. It does not compile (TS7022), and throws
-  as it loads. The thread is kept flat, each comment by its id with the id of its parent, and `makeModel` makes the
-  tree.
-
-The step decides whether the first is a recipe or a function of the library ("A function earns its place", in
-`AGENTS.md`), and weighs a child given later, as `child(() => comment)`. It is done when the guide says both where a
-user looks for them, `stocktake` shows the first, with a test that a key draws one row, and what was refused is in
-`docs/rejected.md`.
-
 ### Step 183: `simulate` leaves the API
 
 (Opus 5.6, `high`) It depends on no step, and breaks: it goes out with the other breaking changes of 0.13.0.

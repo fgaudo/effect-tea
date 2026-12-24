@@ -266,6 +266,7 @@ does not hold.
 - Model and view
   - Do not reject a message by its value
   - Let the view draw, and `makeModel` decide
+  - Keep the model of a row while the row is the same, where a list is long
   - Leave to the platform what it keeps by itself
   - Move by equal steps an animation that the program decides by
 - Splitting a program
@@ -277,6 +278,7 @@ does not hold.
   - Make one child of children that read each other's state
   - Not every part is a child
   - A value that the user writes belongs to the program whose rules use it
+  - Keep a tree flat
 
 ### [Running](../../site/guide/running.md), "Rules"
 

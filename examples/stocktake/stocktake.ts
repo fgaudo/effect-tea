@@ -194,6 +194,31 @@ const withText = (id: string, text: (was: string) => string) => (counts: Open): 
   lines: Arr.map(counts.lines, (line) => line.id === id ? { ...line, text: text(line.text) } : line)
 })
 
+/** `make`, with what it made of each object kept for as long as that object is: no value is mutated once made. */
+const kept = <K extends object, V>(make: (key: K) => V): (key: K) => V => {
+  const made = new WeakMap<K, V>()
+  return (key) => {
+    const known = made.get(key)
+    if (known !== undefined) return known
+    const value = make(key)
+    made.set(key, value)
+    return value
+  }
+}
+
+const itemOf = ({ id, name, expected, text }: Line, entry: ItemModel["entry"]): ItemLine => ({
+  id,
+  model: { name, expected, count: countOf(text), entry }
+})
+
+// The model of a line is the same object while the line is, so a view made with `memo` draws again only the line that
+// changed. What else the model of a line reads is whether the counts are open: each answer keeps models of its own.
+const editable = kept((line: Line) =>
+  itemOf(line, { _tag: "Editable", text: line.text, typed: { _tag: "CountTyped", id: line.id } })
+)
+
+const readOnly = kept((line: Line) => itemOf(line, { _tag: "ReadOnly", text: line.text }))
+
 const { make } = program<{ state: State; command: Command; flags: Flags; message: Own; key: "scanner" }>()
 
 export const stocktake = make({
@@ -291,15 +316,7 @@ export const stocktake = make({
         const lines = sheet._tag === "Closed" ? sheet.lines : sheet.counts.lines
         // A count is drawn editable exactly where `update` stores what is typed into it: while the counts are open.
         const open = Opt.isSome(read(atOpen)(state))
-        const items = Arr.map(lines, ({ id, name, expected, text }): ItemLine => ({
-          id,
-          model: {
-            name,
-            expected,
-            count: countOf(text),
-            entry: open ? { _tag: "Editable", text, typed: { _tag: "CountTyped", id } } : { _tag: "ReadOnly", text }
-          }
-        }))
+        const items = Arr.map(lines, open ? editable : readOnly)
         const total = Arr.reduce(
           items,
           0,
