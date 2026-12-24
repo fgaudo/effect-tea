@@ -1,4 +1,5 @@
 import * as Equal from "effect/Equal"
+import * as HashSet from "effect/HashSet"
 import { reject, type Step, type Update } from "../update.ts"
 
 /**
@@ -81,6 +82,8 @@ export const dispatchViolations = <State, Message, Command, Event>(
   }>
 ): ReadonlyArray<DispatchViolation<Message>> => {
   const shown = Array.from(held)
+  // Looked up by `Equal`: a list read again for each candidate costs the messages held times the candidates.
+  const shownSet = HashSet.fromIterable(shown)
   const wrong = shown.flatMap((message): ReadonlyArray<DispatchViolation<Message>> => {
     const first = update(message)(state)
     if (first === reject) return [{ _tag: "Rejected", message }]
@@ -93,7 +96,7 @@ export const dispatchViolations = <State, Message, Command, Event>(
   const missing = Array.from(candidates).flatMap((message): ReadonlyArray<DispatchViolation<Message>> => {
     const step = update(message)(state)
     return step !== reject && !doesNothing(step, state) && !withheld(message, state)
-        && !shown.some((each) => Equal.equals(each, message))
+        && !HashSet.has(shownSet, message)
       ? [{ _tag: "Missing", message }]
       : []
   })

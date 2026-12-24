@@ -28,7 +28,8 @@ counter/
 ```
 
 [`crash.ts`](crash.ts) is shared: each example that starts its program runs it through `logCrash`, which logs what the
-run dies of. [`waits.test.ts`](waits.test.ts) tests the timer and the stopwatch where a wait lasts longer than it asks.
+run dies of. [`waits.test.ts`](waits.test.ts) tests the timer, the stopwatch and the clock of `pages` where a wait lasts
+longer than it asks.
 
 A parent has a module for each child too (`pages/about.ts`, `pages/clock.ts`). Only `counter/` and `form/` have a view
 for each renderer. Their `main.tsx` starts the program once and draws it with both renderers: the program and its tests

@@ -40,10 +40,10 @@ The tests of a program follow its shape, in four steps:
    would pass that test too. What a parent tells a child shows in the child's state and commands. Test `external` the
    same way: `applyAll(program.external, messages, state)`.
 
-   Compare a value that holds a `HashMap` or a `HashSet` with `expect(Equal.equals(one, other)).toBe(true)`, as
-   [`school`](../../examples/school/school.test.ts) does. The whole state of a parent with children by id is one (see
-   [running](./running.md#rules)). `toEqual` can fail on two equal ones, as it does once `Equal` or
-   `dispatchViolations` has compared one of them.
+   Compare a value that holds a `HashMap`, a `HashSet`, a `Chunk` or a `BigDecimal` with
+   `expect(Equal.equals(one, other)).toBe(true)`, as [`school`](../../examples/school/school.test.ts) does. The whole
+   state of a parent with children by id is one (see [running](./running.md#rules)). `toEqual` can fail on two equal
+   ones, as it does once `Equal` or `dispatchViolations` has compared one of them.
 4. **Check the defects apart.** The invariants rule out some pairs of state and message (see
    [rejections and defects](./rejections-and-defects.md)). The steps above skip those pairs. Check them as defects:
    `expect(() => update(message)(state)).toThrow(InvariantDefect)`.

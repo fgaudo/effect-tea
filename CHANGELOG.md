@@ -45,6 +45,8 @@ version, and everything else, features included, the patch version.
   runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect.
 - A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
+- `dispatchViolations` with `candidates` compared each candidate with every message of the model, so its time and its
+  memory grew as the one times the other: 13.6 s and 3.6 GB for a list of 1600 timers, and now 2.9 s and 120 MB.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` may lose
   what the user chose; and, in WebKit, a drop-down select sends no `change` where the user
   makes, with the keys, the choice that it last sent, though the program has rejected it or taken it back since, until

@@ -114,6 +114,18 @@ describe("list", () => {
       expect(list.update(to(1, { _tag: "Stopped" }))(state)).toBe(reject)
     })
 
+    test("a stopwatch stopped and started again goes on from its seconds, and shows whole ones", () => {
+      const { state } = applyAll(list.update, [
+        added,
+        to(1, { _tag: "Started" }),
+        to(1, { _tag: "Ticked", seconds: 3.4 }),
+        to(1, { _tag: "Stopped" }),
+        to(1, { _tag: "Started" })
+      ], list.init.state)
+      expect(stopwatches(state).map((entry) => entry.stopwatch.seconds)).toEqual([3.4])
+      expect(list.makeModel(state).stopwatches.map(({ model }) => model.seconds)).toEqual([3])
+    })
+
     test("a stopwatch that asks to be removed is removed, and its late messages are rejected", () => {
       const { state } = applyAll(list.update, [added, added, to(1, { _tag: "RemoveClicked" })], list.init.state)
       expect(state.own.ids).toEqual([2])

@@ -1228,8 +1228,10 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **States with children by id that `toEqual` compares.** Reasoned, 23 December 2026: Effect keeps a hash in the nodes
   of a `HashMap` once `Equal` has compared it, and `toEqual` reads it. A comparison of the testing tools' own, which
   does not hash, is a second `Equal`. A container of the library's own for the children compares ids by value again.
-  `expect.addEqualityTesters` does not exist in Bun. Taken: "Testing" says to compare such a state with `Equal.equals`.
-  _Reopen if_ Bun registers equality testers, or Effect keeps the hash where `toEqual` does not read it.
+  `expect.addEqualityTesters` does not exist in Bun. Taken: "Testing" says to compare such a state with `Equal.equals`,
+  and so a value that holds a `BigDecimal` or a `Chunk`, in which Effect keeps what it has computed too (the hunt of 24
+  December 2026). A comparison of the tools' own would not mend those: a declared `tell` that gives a price compares it
+  in the step. _Reopen if_ Bun registers equality testers, or Effect keeps these where `toEqual` does not read them.
 
 ## The documentation
 
@@ -1239,6 +1241,11 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   counts that the page shows, and the scan that is lost is not among them: the page and the server agree, where a drag
   or a back that comes late leaves two things that do not. And the subscription is what starts the scanner, says that
   it is gone and starts it again, all from the state. _Reopen if_ a user loses a scan so.
+- **A scheduler of the example's own, for the bell of `timer` in a hidden tab.** Found and tried in the hunt of 24
+  December 2026: with Effect 4.1.6, which resumes a fiber by `setTimeout` in a browser, the bell of a hidden tab of
+  Chromium rang at the wake after the one that showed "Done", a minute later. With Effect 4.2.2, which a user installs
+  today, it rang 38 ms after it, in one run (Effect-TS/effect#11051, #11344). No promise rests on it ("Guarantees"
+  leaves unspecified when a command starts), so the peer range stays. _Reopen if_ it is so with the newest Effect.
 - **A `timer`, or a stopwatch, that keeps the part of a second under way as it is paused.** A lead of the hunt of 23
   December 2026, tried the same day (`trial/pause.ts` of the local branch `leads-2026-12-23-2`): a timer of one minute
   paused after ten runs of 900 ms still has its 60 seconds, and after ten of 1.9 s it has 50. Each pause drops what the

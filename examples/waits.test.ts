@@ -1,22 +1,27 @@
-// The timer and the stopwatch where a wait does not last what it asks. A wait of a page ends when the browser chooses,
-// however short it is: Chromium wakes a hidden tab at most once a second, and once a minute from some five minutes on.
-// And the system clock may be set while the page waits.
+// The timer, the stopwatch and the clock of `pages` where a wait does not last what it asks. A wait of a page ends when
+// the browser chooses, however short it is: Chromium wakes a hidden tab at most once a second, and once a minute after a
+// while. And the system clock may be set while the page waits.
 import { applyAll, drive } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import { list, type Message } from "./list/list.ts"
 import type * as Stopwatch from "./list/stopwatch.ts"
+import { app, type Model } from "./pages/app.ts"
 import { Bell, Phase, timer, update } from "./timer/timer.ts"
 
 const anHour = 3_600_000
 
-/** A clock that stands still, whatever waits on it, until `wake` says that the browser wakes the page. */
+/**
+ * A clock that stands still, whatever waits on it, until `wake` says that the browser wakes the page: it then ends the
+ * waits that are due, and no other.
+ */
 const lateClock = () => {
   let wall = 10 * anHour
   let monotonic = 0
-  let waiting: ReadonlyArray<() => void> = []
+  let waiting: ReadonlyArray<Readonly<{ due: number; fire: () => void }>> = []
   const wallNanos = () => BigInt(wall) * 1_000_000n
   const monotonicNanos = () => BigInt(monotonic) * 1_000_000n
   const clock: Clock.Clock = {
@@ -26,9 +31,9 @@ const lateClock = () => {
     currentTimeNanos: Effect.sync(wallNanos),
     monotonicTimeNanosUnsafe: monotonicNanos,
     monotonicTimeNanos: Effect.sync(monotonicNanos),
-    sleep: () =>
+    sleep: (duration) =>
       Effect.callback<void>((resume) => {
-        waiting = [...waiting, () => resume(Effect.void)]
+        waiting = [...waiting, { due: monotonic + Duration.toMillis(duration), fire: () => resume(Effect.void) }]
       })
   }
   return {
@@ -42,9 +47,9 @@ const lateClock = () => {
       Effect.sync(() => {
         monotonic += millis
         wall += millis + set
-        const woken = waiting
-        waiting = []
-        for (const fire of woken) fire()
+        const woken = waiting.filter(({ due }) => due <= monotonic)
+        waiting = waiting.filter(({ due }) => due > monotonic)
+        for (const { fire } of woken) fire()
       })
   }
 }
@@ -125,7 +130,11 @@ describe("a timer of one minute", () => {
   })
 
   test("loses no part of a second of its waits, and shows whole seconds", async () => {
-    expect(await timerAfter(Phase.Setting(), [[1400], [1400], [1400]])).toBe("56 seconds left")
+    expect(await timerAfter(Phase.Setting(), Array.from({ length: 20 }, () => [1449]))).toBe("31 seconds left")
+  })
+
+  test("counts a wait of ten minutes whole", async () => {
+    expect(await timerAfter(Phase.Running({ secondsLeft: 3600 }), [[600_000]])).toBe("3000 seconds left")
   })
 
   test("goes on while the second left is not over by half", async () => {
@@ -146,10 +155,32 @@ describe("a running stopwatch", () => {
   })
 
   test("loses no part of a second of its waits, and shows whole seconds", async () => {
-    expect(await stopwatchAfter([[1400], [1400], [1400], [1400]])).toBe(6)
+    expect(await stopwatchAfter(Array.from({ length: 20 }, () => [1449]))).toBe(29)
+  })
+
+  test("counts a wait of ten minutes whole", async () => {
+    expect(await stopwatchAfter([[600_000]])).toBe(600)
   })
 
   test("goes on as it was where the system clock is set back by an hour", async () => {
     expect(await stopwatchAfter([[10_000], [1000, -anHour]])).toBe(11)
   })
+})
+
+test("the clock of a page shows the time as it starts, then a second later", async () => {
+  const { asleep, provide, wake } = lateClock()
+  const timeOf = ({ page }: Model) => page._tag === "Clock" ? page.model.time : undefined
+  const shown = await Effect.runPromise(
+    drive(
+      app,
+      Effect.fnUntraced(function*(driver) {
+        yield* asleep
+        const first = timeOf(yield* driver.model)
+        yield* wake(1000)
+        yield* asleep
+        return [first, timeOf(yield* driver.model)]
+      })
+    ).pipe(provide)
+  )
+  expect(shown).toEqual(["1970-01-01T10:00:00.000Z", "1970-01-01T10:00:01.000Z"])
 })

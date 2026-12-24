@@ -1623,8 +1623,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "dispatchViolations compares a candidate with what the model holds by reference",
     file: "src/testing/dispatch-violations.ts",
-    from: "(each) => Equal.equals(each, message)",
-    to: "(each) => each === message",
+    from: "HashSet.has(shownSet, message)",
+    to: "shown.includes(message)",
     killedBy: [
       [
         "src/testing/dispatch-violations.test.ts",

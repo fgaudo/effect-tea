@@ -63,9 +63,9 @@ describe("timer", () => {
       expect(events).toEqual([])
     })
 
-    test("pauses and resumes with the seconds left", () => {
-      const running = { ...setting, phase: Phase.Running({ secondsLeft: 90 }) }
-      const paused = { ...setting, phase: Phase.Paused({ secondsLeft: 90 }) }
+    test("pauses and resumes with the seconds left, a part of one too", () => {
+      const running = { ...setting, phase: Phase.Running({ secondsLeft: 90.4 }) }
+      const paused = { ...setting, phase: Phase.Paused({ secondsLeft: 90.4 }) }
       expect(update({ _tag: "PauseClicked" })(running)).toEqual({ state: paused })
       expect(update({ _tag: "ResumeClicked" })(paused)).toEqual({ state: running })
     })
@@ -115,6 +115,14 @@ describe("timer", () => {
     }))
   })
   // #endregion model
+
+  test("the model shows whole seconds, running or paused", () => {
+    const shown = (phase: Phase) => {
+      const model = timer.makeModel({ ...setting, phase })
+      return model._tag === "Running" || model._tag === "Paused" ? model.secondsLeft : undefined
+    }
+    expect([Phase.Running({ secondsLeft: 90.4 }), Phase.Paused({ secondsLeft: 90.4 })].map(shown)).toEqual([90, 90])
+  })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
   // would break, being made anew by each `makeModel`.
