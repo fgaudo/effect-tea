@@ -109,7 +109,9 @@ who writes one. The code of the bridges, their entries and their types do not ch
   middle of an event: a user who copies it unwarned gets the bugs of 0.12.1. The library owes everything to a form that
   the guide shows ("What the library owes, and to whom" in `AGENTS.md`, which is the owner's to change), so the page
   itself says that a bridge written from the example keeps the rules that it names, and a review reports nothing of the
-  others.
+  others. Mended one by one, they would make the example the bridge of the package again. The step weighs whether the
+  page is enough for an agent that reads `AGENTS.md` alone, as a hunt does: where it is not, it leaves the sentence that
+  `AGENTS.md` needs under "For the owner", and does not write it there.
 - **`docs/rejected.md`, "The bridges"**: the first entry, which calls a bridge "an example to start from", is written
   again. Two come. The bridge to snabbdom made an example, with no entry: it has taken about as many commits as that
   to React over their whole history, and a copy gets no fix; _reopen if_ the hunts after step 174 go on finding bugs in
