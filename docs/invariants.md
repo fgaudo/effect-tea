@@ -92,50 +92,48 @@ for itself, and how a check is built, in the engine and in the testing tools.
   state before the browser handles the next event.
   - The bridge to React reads the model with `useSyncExternalStore` (`premises.md`, of a controlled input and of a
     store updated outside its events).
-  - The bridge to snabbdom gives each element drawn with a `value` or a `checked` in `props` that prop back after each
-    draw, where the element differs (`giveBack`), since snabbdom sets a prop only where the vnode changed. It draws in a
-    microtask after each notice, and after each message its view's `dispatch` sends, whether it made a state or not
-    (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser calls. It draws so
-    after the `input` of an element that has no handler of `input` or of `change` too (`isLocked`): one that the state
-    locks sends no message that would ask for the draw. After `input` and not `change`, which a browser sends for a text
-    field only as the user leaves it. The notices of one task are drawn once; a message a listener sends during a patch
-    is drawn after it, in a microtask of its own; a draw asked for before the bridge stops is not made after it. The
-    check that asks one microtask for a task's notices (`if (queued) return`) has no mutation: a second one draws the
-    model drawn last, which patches nothing.
+  - The bridge to snabbdom gives an element drawn with a `value` or a `checked` in `props` that prop back in the draw
+    after it has reported, where the element differs (`giveBack`), since snabbdom sets a prop only where the vnode
+    changed. It draws in a microtask after each notice, and after each message its view's `dispatch` sends, whether it
+    made a state or not (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser
+    calls. It draws so after the `input` of an element that has no handler of `input` or of `change` too (`isLocked`):
+    one that the state locks sends no message that would ask for the draw. After `input` and not `change`, which a
+    browser sends for a text field only as the user leaves it. The notices of one task are drawn once; a message a
+    listener sends during a patch is drawn after it, in a microtask of its own; a draw asked for before the bridge stops
+    is not made after it. The check that asks one microtask for a task's notices (`if (queued) return`) has no mutation:
+    a second one draws the model drawn last, which patches nothing.
   - A browser changes an element for the user first, and reports it with `input` or `change` later, so a draw may come
     between the two: a click on a checkbox toggles it, is heard by its row, and only then is reported; WebKit drops a
     text dragged from a field into another in both, then reports one after the other; and Firefox reports a choice in
     the list of a select in a later task. A prop given back there would lose what the user did, whose report would then
-    carry the old value. So the bridge to snabbdom keeps what each controlled element held as the bridge left it or as
-    it last reported (`known`, of `controlling`), and a draw leaves as it is one that holds something else before its
-    patch: what the patch itself changes is no act of the user.
-    - An element has reported once a handler of its own is about to hear its `input` or its `change`, or, where it has
-      neither handler, at either: so one that hears `change` alone has not reported with its `input`, and one that the
-      state locks is given its prop back though a draw gives it a handler during that event.
-    - One that a draw has locked meanwhile is given its prop back: no handler would hear its report. So is one that the
-      patch has drawn with another prop: the program has set it since.
-    - A patch may change what such an element holds with no other prop: snabbdom makes the options of a select into
-      others, and the one that the user chose may be another drink, which the select would report. So the user's value
-      is set again after the patch, and where the element cannot hold it, as its option has gone, it is given its prop
-      back (`giveBack`).
-    - Some changes are never reported: a form's reset, a value that a script writes, and a choice of WebKit's select
-      ("Writing a bridge", "What is left out"). So as a key or a pointer is pressed in the view, before any handler of
-      the view hears it, what each element holds counts as reported (`begins`; `premises.md`, of a browser's reports),
-      but for the one pressed, which a field typed into may still report; and the next draw gives it its prop back. No
-      draw is asked for then.
-    - A radio that the browser unchecks for another is never reported either, so it alone does not count as changed. It
-      is given its prop back as any other, which unchecks the other radio, and the bridge then checks that one again.
-      The browser reports it all the same: HTML has a click on a radio send `input` and `change` once it is over.
+    carry the old value. So the bridge to snabbdom gives back only what it owes (`owed`, of `controlling`), and a draw
+    leaves any other element as it is. An element is owed its props:
+    - While it holds what it last reported (`known`), as a handler of its own is about to hear its `input` or its
+      `change`, or, where it has neither handler, at either: so one that the state locks is given its prop back though a
+      draw gives it a handler during that event, and one that the user has changed again since is left as it is, though
+      the handler that heard the first report has yet to send. One that hears `change` alone has not reported with its
+      `input`. One that hears `input` alone has with its `change`, which is all that Chromium and WebKit send for a
+      letter that chooses in a list box.
+    - Once it is drawn for the first time, or with another prop: the program has set it since.
+    - Once a draw has locked it: no handler would hear its report.
+    - Where it is a radio, as any radio reports, or once a draw has removed one that the user had checked, or drawn it
+      anew (`drop`): one that the browser unchecks for another is never reported.
+    - While it holds what it held in the place of props that it could not hold (`known` too): a select whose options a
+      command is yet to load, or a range whose bounds leave its value out.
+
+    A patch may change what any other element holds, with no other prop: snabbdom makes the options of a select into
+    others, or changes the bounds of a range, or gives a radio the name of another, or checks one of its group, and the
+    browser unchecks it. So each is given again what it held before the patch (`before`), after those that are owed
+    their props: the radio that the user has clicked stays checked until it reports. One that cannot hold that any more,
+    as a select whose option has gone, is given its prop. A change that is never reported, as that of a form's reset, a
+    value that a script writes and a choice of WebKit's select ("Writing a bridge", "What is left out"), stays until the
+    element reports or the view draws another value.
   - So may the bridge to snabbdom draw between two listeners of one event. A draw there changes nothing of an event
     under way. The bridge calls the handlers itself, by one listener of its own (`hear`, of `hearing`) in the place of
-    snabbdom's module, and knows the events under way: those that an element of the view has heard, and whose
-    `eventPhase` the browser has not set back to `NONE`. One may begin inside another, as the click of a checkbox that
-    Firefox sends inside the click of its label.
-    - An element that a draw changes during an event runs, for that event, the handlers of the vnode it had before the
-      first such draw (`before`), and none where it had none: so the click that opens a panel does not reach the
-      handler that the panel's draw gives the page. A handler that such a draw takes away listens until no event is
-      under way (`left`). That it then stops listening has no mutation: a listener left on an element finds no handler
-      to call.
+    snabbdom's module, and keeps, as an element of the view first hears an event, the vnode of each element on its path
+    (`heard`): each runs the handlers of that vnode, or none where it had none. So the click that opens a panel does not
+    reach the handler that the panel's draw gives the page. The bridge takes no listener off an element, so a handler
+    that such a draw takes away is still called: one left on an element drawn with no handler finds none to call.
     - With that listener an element runs the handlers of the vnode drawn last, through a `thunk` that skipped its view
       too: snabbdom's own module leaves such an element with the listener of an older draw.
     - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
@@ -542,9 +540,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     whose `init` may hold a first step that nothing else holds (`{ ...program, init }`).
   - A bridge reads the model again at each new state while it draws: the bridge to snabbdom in the draw that each notice
     asks for, which replaces the model and the tree of the draw before, and `Host` in each notice, for as long as its
-    run goes on (`hosted` in `bridges/react.ts`). Where a draw came in the middle of an event, the bridge to snabbdom
-    keeps the handlers of before that draw, and what they read, until the next draw or event (`under` in
-    `bridges/snabbdom.ts`). A bridge that is stopped is no listener, and the run keeps nothing of it.
+    run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event found, and
+    what they read, for as long as something holds the event (`heard` in `bridges/snabbdom.ts`). A bridge that is
+    stopped is no listener, and the run keeps nothing of it.
   - The two tests of memory of a thousand rounds and more (`run.test.ts`), by collection and by the growth of the heap,
     hold what grows with the messages, those rejected too, and allow a few objects to stay. The ends of a run, what only
     the first step gives, what only a read replaces and the first and the last message, have a test each, by their own

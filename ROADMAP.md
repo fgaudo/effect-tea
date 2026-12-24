@@ -39,57 +39,10 @@ None is open.
 
 ## Next, in order
 
-### Step 174: a smaller bridge to snabbdom
-
-(Opus 5.6, `high`) It depends on no step, and comes before 0.13.0, so that no release has the rules that it takes out.
-
-The owner asked on 24 December 2026 whether the fixes of the hunts had made the code too complex. That of
-`bridges/snabbdom.ts` went from 104 lines in 0.12.1 to 266 in four days, comments apart, and five of the nine commits
-that fixed it mended an earlier one of the nine. The rest of the boundary was read too, and stays as it is.
-
-The local branch `spike/smaller-snabbdom-bridge` holds a prototype (`88ea1f6`), whose commit says what it was compared
-with and what came out, and the programs that compared it (`f11b889`, never for `main`). In the three browsers it loses
-nothing that the bridge of `main` keeps, but for the two points under "Given up". It writes two mechanisms again:
-
-- **`controlling` gives back what is owed**, in place of comparing each element at each draw but those that have yet to
-  report. An element is owed its props once it has reported, or once it is drawn anew, with others or with no handler,
-  and every radio is once one has reported. `known`, `unreported` and `begins` go.
-- **`hearing` keeps the vnodes of the path of an event** as an element of the view first hears it, and takes no listener
-  off. `under`, `before`, `left` and the reading of `eventPhase` go.
-
-Given up, each with the tests that hold it today:
-
-- A change that no browser reports, as that of a form's reset or a choice that WebKit does not report, stays until the
-  element reports or the view draws another value. It went at the first draw after the user's next key or press
-  elsewhere. The guide leaves both out already.
-- An event object that a script sends twice runs the handlers of the first time. No page shows one.
-
-What it takes beside the code:
-
-- `docs/premises.md`: the premise on when a browser reports goes, with its test in `bridges/browser.test.ts`. One comes,
-  with a test of its own, or a design without it: snabbdom calls a module's `update` hook on an element before it
-  patches what is in it (read in `patchVnode`), so that the bridge reads what a select holds before its options change.
-- `docs/rejected.md`, "The bridges": a prop given back only after a report was refused since a select gets its first
-  value with no event, and an element drawn anew is now owed it; and the other ways to keep what the user did are of the
-  design that goes. Both are written again.
-- `docs/invariants.md`, the doc comment of `drawInto`, the opening comment of the file, "Writing a bridge" and its
-  ceiling of words, and the entries of 0.13.0 in `CHANGELOG.md` that name the user's next key or press.
-- The mutations of both mechanisms, written again for the checks that are left.
-- A test that a text typed into a field that reports with `change` alone is kept as the user presses elsewhere, which
-  the bridge of `main` loses: `bridges/check3/late.test_browser.ts` of the branch has it.
-
-`moving` stays as it is. Without what serves a fade alone (`removed`, `isReset` and its module, 24 lines), a row that
-fades may never go, in WebKit and in Firefox (`bridges/nofade.ts` of the branch). No page shows a fade, so where another
-bug is found in that part, it is taken out and not mended: `docs/rejected.md` says so once this step is done.
-
-It is done when the checks of a bridge in `AGENTS.md` and `bun run mutations` pass; when the programs of the branch, run
-on the bridge of 3c29c06 and on the new one, differ only as said here; and when an agent that wrote none of it, on Opus
-5.6 at `high`, has tried to break it, in an act of the user above all.
-
 ### Step 175: the bridges are products, and the guide's example of one is another
 
-(Opus 5.6, `high`) It depends on step 174, which changes the same pages, and comes before 0.13.0, so that one reading of
-the promises covers both.
+(Opus 5.6, `high`) It depends on no step, and comes before 0.13.0, so that one reading of the promises covers it and the
+smaller bridge to snabbdom, which "Each controlled element compared at each draw" of `docs/rejected.md` tells.
 
 The owner decided on 24 December 2026 that the package's bridges are products to install, with a narrow contract, and no
 longer an example to start from too. "Writing a bridge" says both today: that `bridges/snabbdom.ts` is "a minimal
@@ -114,8 +67,8 @@ who writes one. The code of the bridges, their entries and their types do not ch
   `AGENTS.md` needs under "For the owner", and does not write it there.
 - **`docs/rejected.md`, "The bridges"**: the first entry, which calls a bridge "an example to start from", is written
   again. Two come. The bridge to snabbdom made an example, with no entry: it has taken about as many commits as that
-  to React over their whole history, and a copy gets no fix; _reopen if_ the hunts after step 174 go on finding bugs in
-  it as before. And modules of snabbdom that a user gives to `drawInto`: _reopen if_ a user asks for one.
+  to React over their whole history, and a copy gets no fix; _reopen if_ the hunts after 24 December 2026 go on finding
+  bugs in it as before. And modules of snabbdom that a user gives to `drawInto`: _reopen if_ a user asks for one.
 - **What names the page**: the `@see` lines and the opening comments of `bridges/`, the README, the guide's index and
   glossary, the pages that link to its sections, the tutorial, the index of `skills/effect-tea/SKILL.md`, the skills of
   `.agents/skills/`, and the ceilings of `tools/comments.ts`, where the two pages hold no more words together than the

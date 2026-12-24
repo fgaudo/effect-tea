@@ -1053,36 +1053,41 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   "What a bridge does"). And nothing tells the last listener of an act of the user from inside it: the microtasks run
   after each. So the draw stays where it is, and changes nothing of an event under way (`hearing`). _Reopen if_ a
   browser gives a callback as a task ends, before the next event.
-- **Two narrower ways to that**, weighed in the same step. A prop given back only once a controlled element has
-  reported, and not after each draw: snabbdom sets the `value` of a select before it draws its options (read in its
-  source, `createElm`), so a select gets its first value by being given it back, with no event. Since 24 December 2026
-  the bridge waits so for an element that the user has changed, and for no other (the next entry). And a handler that a
-  draw takes away stopping at once, where one that it adds or changes waits for the event to end: the event would then
-  run that handler or not by when the draw comes, so a click that a script dispatches, as in a user's test, would run
-  what a user's click does not, and React would send a message that snabbdom does not. _Reopen if_ a test shows a
-  handler that must not hear the rest of an event that its own view heard.
+- **A handler that a draw takes away stopping at once**, where one that it adds or changes waits for the event to end.
+  Weighed in the same step: the event would then run that handler or not by when the draw comes, so a click that a
+  script dispatches, as in a user's test, would run what a user's click does not, and React would send a message that
+  snabbdom does not. _Reopen if_ a test shows a handler that must not hear the rest of an event that its own view heard.
+- **Each controlled element compared at each draw with what it last reported**, in the place of a prop given back to
+  those that are owed it (`owed`, of `controlling`). So the bridge did for some days before 0.13.0, and it took back a
+  change that no browser reports, as that of a form's reset or a choice of WebKit's select, at the first draw after the
+  user's next key or press elsewhere. That needed a premise on when a browser reports, which a text field with a handler
+  of `change` alone breaks: it lost what was typed as the user pressed elsewhere. Replaced on 24 December 2026, once the
+  two were compared in the three browsers (the programs are on the local branch `step-174-review`): the guide leaves
+  both of those changes out. A prop given back only after a report had been refused before, since a select gets its
+  first value with no event: an element drawn anew is now owed it. _Reopen if_ a user meets a change that stays on the
+  screen since no browser reports it.
 - **Other ways to keep what the user did until the browser reports it** (`controlling`), weighed on 24 December 2026.
-  - A second rule beside that of the target of an event under way, which leaves such an element for one draw. Spiked,
-    `bridges/hunt3/trial.patch` of the local branch `hunt3-bridge-draws`: a second draw before the report loses the
-    change, and one rule does the work of both.
-  - Waiting for the report with no end, or for a time. A form's reset, or a choice that WebKit does not report, would
-    stay on the screen for ever; and no time is right for a list box, which reports once the button is let go of.
-  - Taking a key pressed in the element itself for another act too. Tried in WebKit: a text field that reports with
-    `change` alone, in a row that hears `keydown`, lost what was typed at each key.
+  - Waiting for the report for a time: none is right for a list box, which reports once the button is let go of.
   - Asking for a draw as the user begins another act, so that what was never reported goes at once: in WebKit a choice
     rejected would go back just before the key that makes it again, which WebKit does not report.
   - No change, with the limit in "What is left out": a text or a choice would be lost in silence (value 1).
   - The prop given back to a select whose options the patch has changed, though the user's option is still there: the
     choice would be lost in silence too, by a list that an answer brings.
-  - The radios of the view all left as they are with one that has yet to report, or those of its group alone, by their
-    `name` and their form: a rule more than checking that one again, and the first left a radio of another group for
-    one that the user had changed.
+  - What a select holds read as snabbdom updates it, before it draws its options: tried, and a premise on the order of
+    the two, where the bridge reads what every element holds before it patches (`read`).
+  - What a select alone holds kept through a patch: tried, and a patch changes others too. The browser unchecks a radio
+    as a row with no key takes the names of another's, and a range loses its value as its bounds change.
+  - A prop owed from a report until the next draw, whatever the element holds by then: tried, and the `change` that
+    follows an `input` already drawn left the prop owed, so that the next click on that control was taken back before
+    its report.
 
-  With React nothing is done: it loses the change by itself, and its bridge does not reach the element. In the review of
-  that day, a draw as the user presses elsewhere took back what was typed in a text field that reports with `change`
-  alone, as the bridge did before; and a choice that `update` rejects, and that WebKit does not report, stayed on the
-  screen through the ticks of a clock, which took it back before. _Reopen if_ a user meets either, or a browser is seen
-  to report another change after the user's next key or press elsewhere has begun.
+  With React nothing is done: it loses the change by itself, and its bridge does not reach the element. _Reopen if_ a
+  user's change is lost before its report.
+- **More for a row that fades in the bridge to snabbdom** (`removed`, `isReset` and its module, in `moving`). Without
+  the 24 lines that serve a fade alone, a row that fades may never go, in WebKit and in Firefox, once rows have moved
+  around the focus: tried on 24 December 2026 (`bridges/nofade.ts` of the local branch `spike/smaller-snabbdom-bridge`).
+  They stay, but no page shows a fade: where another bug is found in that part, it is taken out, and not mended. _Reopen
+  if_ a page comes to show one, or a user meets it.
 - **Four other ways to keep the focus of an element that snabbdom moves**, in the place of moving its siblings around it
   (`moving`). The first three were tried in the three browsers on 23 December 2026, on the local branch
   `trials-2026-12-23`. The element itself moved with `moveBefore`: in Playwright's Firefox the keys typed next were

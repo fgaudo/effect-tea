@@ -81,8 +81,8 @@ h("input", {
 **The second place of the renderer** is how the bridge reaches each element drawn with a controlled prop, after each
 draw. snabbdom's props module sets `value` only where it differs from the vnode drawn before. So an element that the
 user typed into, and whose message the state rejected, would keep what was typed. A module of the bridge records each
-element drawn with a `value` or a `checked` in `props`. After each draw, the bridge gives each one its prop back, where
-the element differs from it and has nothing yet to report:
+element drawn with a `value` or a `checked` in `props`. Once one has reported a change, with `input` or `change`, the
+next draw gives it its prop back, where the element differs from it:
 
 {@includeCode ../../bridges/snabbdom.ts#controlled}
 
@@ -103,11 +103,10 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
 - **A controlled element is drawn with the value its model holds**, and its handler sends the message that its model
   holds for it, filled with what the element holds.
 - **After each draw, the element shows the value of its model.** A bridge whose renderer sets a value only where its own
-  tree changed gives each controlled element its value back after each draw, where the element differs from it. But it
+  tree changed gives each controlled element its value back after a draw, where the element differs from it. But it
   leaves one that the user has changed until the browser reports that, with `input` or `change`: a checkbox reports
-  after its row has heard the click. Some changes are never reported, so the bridge to snabbdom waits until the user's
-  next key or press elsewhere. A bridge draws after the `input` of an element with no handler of either too, as one that
-  the state locks: no message asks for that draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
+  after its row has heard the click. A bridge draws after the `input` of an element with no handler of either too, as
+  one that the state locks: no message asks for that draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
 - **Each new state is drawn before the browser handles the next event**, as React renders a store. So is each message
   that a handler sends, whether it made a new state or not. Otherwise a handler runs on a view older than the state: a
   key is typed over a value that the program has replaced since, and its message carries the old value back. A
@@ -180,7 +179,8 @@ The package's bridges promise nothing of what follows:
   so a key that the state rejects stays on the screen.
 - **What an element holds beside its focus, its caret and its selection, where it moves among its siblings**, as its
   scroll, an animation, or a drag that it has captured. A browser may reset it: WebKit does with both bridges.
-- **A form's reset**, by a reset button or `form.reset()`. A program may empty a field by leaving `''` in its state.
+- **A form's reset**, by a reset button or `form.reset()`, which no element reports. A program may empty a field by
+  leaving `''` in its state.
 - **With React, a value typed into what a server drew, before React hydrates it.** React gives the element the value
   of the first model, and sends no `onChange`.
 - **With React, a value that a script writes into a text field with `element.value = …`**, and announces with an

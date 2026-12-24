@@ -19,8 +19,8 @@ rules and the advice that change how to write a program: nothing there changes w
   Now such a draw changes no handler of the event under way.
 - `drawInto`, of `./snabbdom`, took back what the user had done to a controlled element where a draw came before the
   browser reported it: a click on that checkbox, a choice in a drop-down select in Firefox, or a text dragged from a
-  field into another in WebKit. Now the element keeps it until it is reported, or until the first draw after the
-  user's next key or press elsewhere, where it never is.
+  field into another in WebKit. Now the element keeps it until it is reported, or drawn with another value: a change
+  that is never reported, as that of a form's reset, stays until then.
 - `drawInto`, of `./snabbdom`: a controlled element that the state locks, drawn with no handler, as a checkbox, kept
   what the user changed on the screen until the next draw. Now it shows the model again at once.
 - `drawInto`, of `./snabbdom`: a field lost its focus, and the user's next keys, as the rows of its list changed. Now it

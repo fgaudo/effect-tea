@@ -135,15 +135,6 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   element that it asked to move, and the bridge has the page laid out before a fade only where it has itself moved the
   siblings of the focus (`isReset`, in `moving`). Read in the same source. The same test fails with an element that
   goes after the patch has moved it, or what it is in.
-- **A browser reports what the user changed in an element, with `input` or `change`, before the user's next key or press
-  elsewhere begins, or never, but for the `change` of a text field, sent as the field loses the focus**: so the bridge
-  to snabbdom leaves an element that has yet to report as it is until then, and no longer (`controlling`). HTML queues
-  the reports and the events of the user's keys and presses on one task source, so in their order, but does not say that
-  a change with no report by then has none. Should it fall, a draw between that key and the report would lose the
-  change, as it does today of a text field with a handler of `change` alone, which no page shows. Its test, in
-  `bridges/browser.test.ts`, uses a text field, a textarea, a checkbox, a radio, a range and a select in a page with
-  no renderer, and fails with a change that is made and not reported. No test of the suite reaches the list that a
-  drop-down select opens, which is the browser's own.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
   controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state

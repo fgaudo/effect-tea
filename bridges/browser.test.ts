@@ -1206,6 +1206,36 @@ test(
   }
 )
 
+// The draw that the click asks for gives the radios of a group with no key the names of the other's, one by one, and takes
+// away the one clicked: the browser unchecks some of them as it does.
+test("with snabbdom, groups of radios with no key show the model again, listed anew by the click that checks one", async () => {
+  const { app } = mount(
+    drawWithSnabbdom,
+    (model: RowModel, dispatch) => {
+      const groups = [["gift"], ["small", "large"]].map((values) =>
+        h(
+          "p",
+          values.map((value) =>
+            h("input", {
+              props: { type: "radio", name: values[0]!, value, checked: value !== "large" },
+              on: { change: () => undefined }
+            })
+          )
+        )
+      )
+      const listed = [groups[0]!, h("b", "and"), groups[1]!]
+      return h("main", { on: { click: () => dispatch(model.choose) } }, model.chosen ? listed.reverse() : listed)
+    },
+    start(row)
+  )
+  settle()
+  await task()
+  await userEvent.click(inputs()[2]!)
+  await task()
+  expect([app.model().chosen, ...inputs().map(({ checked, value }) => `${value} ${checked}`)])
+    .toEqual([true, "small true", "large false", "gift true"])
+})
+
 // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports.
 test.each([false, true])(
   "with snabbdom, a checkbox drawn with no handler that reports, in a row that a click chooses, shows the model again (with a handler of focus: %s)",
@@ -1229,6 +1259,59 @@ test.each([false, true])(
     await userEvent.click(box)
     await task()
     expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
+  }
+)
+
+// As a player whose length is known once it has loaded: the range cannot hold the position until then.
+test("with snabbdom, a range shows the value of its model once a draw gives it the bounds that hold it", async () => {
+  const { app } = mount(
+    drawWithSnabbdom,
+    (model: RowModel, dispatch) =>
+      h("input", {
+        props: { type: "range", max: model.note, value: "150" },
+        on: {
+          input: (event) => dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
+        }
+      }),
+    start(row)
+  )
+  settle()
+  const range = element<HTMLInputElement>("input")
+  const shown: Array<string> = []
+  for (const max of ["0", "300", "100", "200"]) {
+    app.dispatch({ _tag: "NoteTyped", value: max })
+    await task()
+    shown.push(range.value)
+  }
+  expect(shown).toEqual(["0", "150", "100", "150"])
+})
+
+// A browser sends the `change` of a text field once the press that takes its focus has begun, and so once a handler of that
+// press has sent a message. It stands before the texts dragged below: the first press after a drag has no `pointerdown` in
+// Playwright's WebKit.
+test.each(["pointerdown", "mousedown"])(
+  "with snabbdom, a text field that reports with change alone keeps what is typed, as the user presses what hears %s",
+  async (type) => {
+    const { app } = mount(
+      drawWithSnabbdom,
+      (model: RowModel, dispatch) =>
+        h("main", [
+          h("input", {
+            props: { value: model.note },
+            on: { change: (event) => dispatch({ ...model.noteTyped, value: (event.target as HTMLInputElement).value }) }
+          }),
+          h("button", { on: { [type]: () => dispatch(model.choose) } }, "Choose")
+        ]),
+      start(row)
+    )
+    settle()
+    await task()
+    const field = element<HTMLInputElement>("input")
+    field.focus()
+    await userEvent.keyboard("tea")
+    await userEvent.click(button("Choose"))
+    await task()
+    expect([app.model().chosen, app.model().note, field.value]).toEqual([true, "tea", "tea"])
   }
 )
 
@@ -1390,58 +1473,6 @@ const draggedTests = <Node>(
 draggedTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom, true)
 
 draggedTests("React", drawWithReact, linesWithReact, false)
-
-// The premise of the bridge to snabbdom on a browser (`docs/premises.md`), in a page of its own, with no renderer: as a
-// key or a pointer is pressed, each control holds what it last reported, but for a radio that another unchecked.
-test("a browser reports what the user changed in a control before the user's next key or press begins", async () => {
-  document.body.innerHTML = `<div id="app"><input type="checkbox"><input type="radio" name="size" checked>
-    <input type="radio" name="size" id="large"><input type="range"><select><option>tea<option>coffee<option>water</select>
-    <textarea></textarea><input id="from"><input id="into"></div>`
-  const controls = [...document.querySelectorAll<HTMLInputElement>("input, select, textarea")]
-  const holds = ({ checked, value }: HTMLInputElement) => `${checked} ${value}`
-  const known = new Map<EventTarget | null, string>(controls.map((control) => [control, holds(control)]))
-  const seen = { reports: 0, acts: 0 }
-  const unreported: Array<string> = []
-  const heard = new AbortController()
-  const hears = (type: string, listener: (event: Event) => void) =>
-    document.addEventListener(type, listener, { capture: true, signal: heard.signal })
-  for (const type of ["input", "change"]) {
-    hears(type, ({ target }) => {
-      seen.reports += 1
-      known.set(target, holds(target as HTMLInputElement))
-    })
-  }
-  for (const type of ["keydown", "pointerdown"]) {
-    hears(type, () => {
-      seen.acts += 1
-      for (const control of controls) {
-        if (known.get(control) === holds(control) || (control.type === "radio" && !control.checked)) continue
-        unreported.push(`${control.id || control.type}, at ${type}`)
-      }
-    })
-  }
-  try {
-    const [from, into] = [element<HTMLInputElement>("#from"), element<HTMLInputElement>("#into")]
-    from.focus()
-    await userEvent.keyboard("tea")
-    from.select()
-    await userEvent.dragAndDrop(from, into, { sourcePosition: { x: 8, y: 10 }, targetPosition: { x: 20, y: 10 } })
-    await userEvent.keyboard("{Control>}z{/Control}")
-    await userEvent.click(element("[type=checkbox]"))
-    await userEvent.click(element("#large"))
-    await userEvent.click(element("[type=range]"), { position: { x: 20, y: 5 } })
-    await userEvent.keyboard("{ArrowRight}{ArrowRight}")
-    element<HTMLElement>("select").focus()
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}")
-    element<HTMLElement>("textarea").focus()
-    await userEvent.keyboard("ab{Enter}")
-    await userEvent.click(element("[type=checkbox]"))
-    await userEvent.keyboard("a")
-  } finally {
-    heard.abort()
-  }
-  expect([unreported, seen.reports > 15, seen.acts > 15]).toEqual([[], true, true])
-})
 
 // Rows in rows, each with a text field, listed anew by an answer: up to eight rows, each with up to four of its own.
 type Nested = Readonly<{ id: string; text: string; rows: ReadonlyArray<Nested> }>

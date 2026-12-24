@@ -731,27 +731,135 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     expect([app.model().size, large!.isConnected, small!.checked]).toEqual(["small", false, true])
   })
 
-  // A script alone sends an event again: the bridge keeps nothing of one that has ended.
-  test("an event that has ended is under way no more: sent again, it runs the handler drawn last", async () => {
+  // The radio of the bag that the click's draw removes was checked by the program, and leaves no other to check again.
+  test("leaves a radio as its click checked it, where the draw removes the radios of another group", () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) => [
+        ...["small", "large"].map((size) =>
+          radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+        ),
+        ...(model.chosen ? [] : ["paper", "cloth"]).map((bag) =>
+          h("input", { props: { type: "radio", name: "bag", value: bag, checked: bag === "paper" } })
+        )
+      ]),
+      start(row, options(heard))
+    )
+    settle()
+    const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
+    asBrowser((after) => {
+      after(element("li"), "click")
+      clickedByUser(large!)
+    })
+    expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+      heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
+      shown: ["large", false, true]
+    })
+  })
+
+  // Chromium and WebKit report nothing of the radio clicked, which the draw has unchecked: nothing asks for another draw.
+  test("checks again the radio that a click unchecked, where the draw gives a locked radio its prop back", () => {
+    mount(
+      drawInto,
+      rowView((model, dispatch) => [
+        radio("small", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
+        h("input", { props: { type: "radio", name: "size", value: "sold", checked: false } })
+      ]),
+      start(row)
+    )
+    settle()
+    const [small, sold] = [...document.querySelectorAll<HTMLInputElement>("input")]
+    asBrowser((after) => {
+      after(element("li"), "click")
+      clickedByUser(sold!)
+    })
+    expect([small!.checked, sold!.checked]).toEqual([true, false])
+  })
+
+  // The checkbox had its prop back once its `input` was heard: its `change` reports nothing that the next click undoes.
+  test("leaves a checkbox as its click toggled it, where the row's click unlocks it after one that found it locked", () => {
+    const heard: Array<unknown> = []
+    const doors = program<{ state: Readonly<{ clicks: number; done: boolean }>; message: "Clicked" | boolean }>()
+      .make({
+        init: { state: { clicks: 0, done: false } },
+        update: (message) => (held) => ({
+          state: message === "Clicked" ? { ...held, clicks: held.clicks + 1 } : { ...held, done: message }
+        }),
+        makeModel: (held) => held
+      })
+    mount(
+      drawInto,
+      (model, dispatch) =>
+        h("ul", [
+          h("li", { on: { click: () => dispatch("Clicked") } }, [
+            h("input", {
+              props: { type: "checkbox", checked: model.done },
+              on: model.clicks < 2 ? {} : { change: (event) => dispatch((event.target as HTMLInputElement).checked) }
+            })
+          ])
+        ]),
+      start(doors, options(heard))
+    )
+    settle()
+    const box = element<HTMLInputElement>("input")
+    const shown: Array<boolean> = []
+    asBrowser((after) => {
+      for (const type of ["click", "input", "change"]) after(element("#app"), type)
+      for (const _ of [1, 2]) {
+        clickedByUser(box)
+        shown.push(box.checked)
+      }
+    })
+    expect({ heard, shown }).toEqual({ heard: ["Clicked", "Clicked", true], shown: [false, true] })
+  })
+
+  // Chromium sends such an event as a patch removes the element that holds the focus.
+  test("runs no handler of an element that a draw has removed, for an event that begins after", async () => {
     const heard: Array<unknown> = []
     const { app } = mount(
       drawInto,
       (model, dispatch) =>
-        h("button", { on: { click: () => dispatch(model._tag === "Open" ? model.dismiss : model.open) } }, "Turn"),
-      start(panel, options(heard))
+        h(
+          "main",
+          model._tag === "Open" ? [h("button", { on: { blur: () => dispatch(model.dismiss) } }, "Close")] : []
+        ),
+      start({ ...panel, init: { state: "Open" } }, options(heard))
     )
     settle()
-    const click = new Event("click", { bubbles: true })
+    const removed = button("Close")
+    app.dispatch("Dismissed")
+    await drawn()
+    removed.dispatchEvent(new Event("blur"))
+    expect(heard).toEqual(["Dismissed"])
+  })
+
+  // The draw checks the medium, and so unchecks the radio clicked, of which Chromium would then report nothing.
+  test("leaves a radio as its click checked it, where the draw has the program check another of its group", () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) =>
+        ["small", "large", "medium"].map((size) =>
+          radio(
+            size,
+            model.chosen && model.size === "small" ? "medium" : model.size,
+            (value) => dispatch({ ...model.sizeChosen, value })
+          )
+        )
+      ),
+      start(row, options(heard))
+    )
+    settle()
+    const sizes = [...document.querySelectorAll<HTMLInputElement>("input")]
     asBrowser((after) => {
-      after(button("Turn"), "click")
-      button("Turn").dispatchEvent(click)
+      after(element("li"), "click")
+      clickedByUser(sizes[1]!)
     })
-    for (const message of ["Dismissed", "OpenClicked"] as const) {
-      app.dispatch(message)
-      await drawn()
-    }
-    button("Turn").dispatchEvent(click)
-    expect(heard).toEqual(["OpenClicked", "Dismissed", "OpenClicked", "Dismissed"])
+    expect({ heard, shown: [app.model().size, ...sizes.map(({ checked }) => checked)] }).toEqual({
+      heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
+      shown: ["large", false, true, false]
+    })
   })
 
   // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports, and
@@ -1120,31 +1228,152 @@ describe("a draw that comes before a browser has reported what the user changed"
     expect(select.value).toBe("water")
   })
 
-  // As of a form's reset, or of a choice that WebKit does not report (`browser.test.ts`).
-  test.each(["keydown", "pointerdown"])(
-    "gives a select that never reports its prop back in the first draw after the user's next act elsewhere: %s",
-    async (type) => {
-      const { app } = mount(drawInto, selectView(() => drinks), start(row))
-      settle()
-      const select = element<HTMLSelectElement>("select")
-      select.selectedIndex = 1
-      await noted(app, "one")
-      const left = [select.value]
-      // A press outside the root of the view is none of it.
-      for (const pressed of [select, document.body, element("output")]) {
-        pressed.dispatchEvent(new Event(type, { bubbles: true }))
-        await noted(app, pressed.tagName)
-        left.push(select.value)
-      }
-      expect(left).toEqual(["coffee", "coffee", "coffee", "tea"])
-    }
-  )
-
   test("gives a select its prop back where the draw itself has changed what it holds, as it lists its options anew", async () => {
     const { app } = mount(drawInto, selectView((note) => note === "" ? drinks : ["coffee", "tea"]), start(row))
     settle()
     await noted(app, "one")
     expect(element<HTMLSelectElement>("select").value).toBe("tea")
+  })
+
+  // Chromium and WebKit send no `input` for an option that a letter chooses in a list box, and a `change` alone.
+  test("gives a select that hears input alone its prop back in the draw after its change", async () => {
+    const { app } = mount(
+      drawInto,
+      (model) =>
+        h("main", [
+          h(
+            "select",
+            { props: { value: model.drink }, on: { input: () => undefined } },
+            drinks.map((drink) => h("option", { props: { value: drink } }, drink))
+          ),
+          h("output", model.note)
+        ]),
+      start(row)
+    )
+    settle()
+    const select = element<HTMLSelectElement>("select")
+    select.selectedIndex = 1
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+    await noted(app, "one")
+    expect(select.value).toBe("tea")
+  })
+
+  // As where the handler of the first report awaits something before it sends.
+  test("leaves a text field as the user went on typing in it, after a report that sent nothing", async () => {
+    const { app } = mount(
+      drawInto,
+      (model) =>
+        h("main", [
+          h("input", { props: { value: model.level }, on: { change: () => undefined } }),
+          h("output", model.note)
+        ]),
+      start(row)
+    )
+    settle()
+    const input = element<HTMLInputElement>("input")
+    input.value = "tea"
+    input.dispatchEvent(new Event("change", { bubbles: true }))
+    input.value = "tea and milk"
+    await noted(app, "one")
+    expect(input.value).toBe("tea and milk")
+  })
+
+  test("leaves a select as the user changed it again, to the choice that a draw has taken back", async () => {
+    const { app } = mount(
+      drawInto,
+      (model) =>
+        h("main", [
+          h(
+            "select",
+            { props: { value: model.drink }, on: { change: () => undefined } },
+            drinks.map((drink) => h("option", { props: { value: drink } }, drink))
+          ),
+          h("output", model.note)
+        ]),
+      start(row)
+    )
+    settle()
+    const select = element<HTMLSelectElement>("select")
+    select.selectedIndex = 1
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+    await noted(app, "one")
+    const shown = [select.value]
+    select.selectedIndex = 1
+    await noted(app, "two")
+    expect([...shown, select.value]).toEqual(["tea", "coffee"])
+  })
+
+  test("leaves the value of a checkbox to its attribute, which a draw changes", async () => {
+    const { app } = mount(
+      drawInto,
+      (model) =>
+        h("main", [
+          h("input", {
+            props: { type: "checkbox", checked: model.done },
+            attrs: { value: `drink ${model.note}` },
+            on: { change: () => undefined }
+          }),
+          h("output", model.note)
+        ]),
+      start(row)
+    )
+    settle()
+    await noted(app, "one")
+    expect(element<HTMLInputElement>("input").value).toBe("drink one")
+  })
+
+  test("checks the radio of the size that the program has set, and unchecks the other", async () => {
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h(
+          "main",
+          ["small", "large"].map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+        ),
+      start(row)
+    )
+    settle()
+    app.dispatch({ _tag: "SizeChosen", value: "large" })
+    await drawn()
+    expect([...document.querySelectorAll("input")].map(({ checked }) => checked)).toEqual([false, true])
+  })
+
+  // As where a command loads the options. A browser then chooses the first one by itself.
+  test.each([{ first: [] }, { first: [""] }, { first: ["coffee"] }])(
+    "gives a select its prop back once a draw lists the option that has it, after $first",
+    async ({ first }) => {
+      const { app } = mount(drawInto, selectView((note) => note === "" ? first : ["", "coffee", "tea"]), start(row))
+      settle()
+      await noted(app, "one")
+      expect(element<HTMLSelectElement>("select").value).toBe("tea")
+    }
+  )
+
+  // snabbdom draws a row with no key in the place of another, and gives its radios the names of the other's one by one: a
+  // browser unchecks one of the two that have the same name meanwhile.
+  test("keeps the radios of rows with no key as the model has them, where a draw lists the rows in another order", async () => {
+    const { app } = mount(
+      drawInto,
+      (model) =>
+        h("main", [
+          ...(model.note === "" ? ["first", "second"] : ["second", "first"]).map((name) =>
+            h(
+              "p",
+              ["small", "large"].map((size) =>
+                h("input", {
+                  props: { type: "radio", name, value: size, checked: size === "small" },
+                  on: { change: () => undefined }
+                })
+              )
+            )
+          ),
+          h("output", model.note)
+        ]),
+      start(row)
+    )
+    settle()
+    await noted(app, "one")
+    expect([...document.querySelectorAll("input")].map(({ checked }) => checked)).toEqual([true, false, true, false])
   })
 
   // snabbdom sets the value of the select before it draws the option that has it.
@@ -1181,7 +1410,7 @@ describe("a draw that comes before a browser has reported what the user changed"
   )
 
   // The click chooses the row, whose bag is then large: that draw checks a radio of the bag while the one clicked has yet
-  // to report, and the bridge then waits for the bag to report too, which it never does.
+  // to report.
   test(
     "checks again the radio that a click unchecked, once the program rejected it, though the same click has the program check a radio of another group",
     () => {
