@@ -63,12 +63,6 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
-- **A report to WebKit: emptying a rendered `<ul>` or `<ol>` takes the square of its items**, 2 s for 4000 `<li>`, by
-  `innerHTML = ""` or by removing them from the first, in WebKit 27.2 of Playwright 1.66.1 on Linux. Checked by an agent
-  that did not know our conclusion; a search of Bugzilla found none. The text and its page are in
-  `scratch/webkit-list-items/`, which git ignores, on the owner's Linux machine: the owner reads them, and sends them
-  with their own account. Once sent, the bug is linked from the order of the moves in `moving` (`bridges/snabbdom.ts`),
-  which works around it.
 - **Reported already, and not to report again**: rows of snabbdom that keep their order are moved as others go, and lose
   the focus, from 0.1.0 to 3.6.4, in
   [a comment](https://github.com/snabbdom/snabbdom/issues/166#issuecomment-8007775961) on
@@ -87,7 +81,9 @@ owner does it.
   root throws where the focus is in a shadow root outside it
   ([capricorn86/happy-dom#2694](https://github.com/capricorn86/happy-dom/issues/2694)). The bridge to snabbdom reads it
   as it moves a row, so either may end the run in `'render'` in a test of a view drawn in a shadow root, which no page
-  shows; no browser does.
+  shows; no browser does. And, in WebKit, emptying a rendered `<ul>` or `<ol>`, or moving its items from the first,
+  takes the square of their number ([bug 337442](https://bugs.webkit.org/show_bug.cgi?id=337442)): once it is fixed, the
+  order of the moves in `moving` (`bridges/snabbdom.ts`) no longer matters.
 - **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
   focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
   159 a range that the user drags stops following the mouse, as it does with `insertBefore`
