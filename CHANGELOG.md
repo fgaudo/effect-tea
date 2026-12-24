@@ -66,6 +66,8 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ### Guide
 
+- The tutorial and the examples are drawn with React, and `counter` and `form` with snabbdom too. "Testing", "The view":
+  in a DOM, a test of a React view acts on every control of the page, and so misses none.
 - "Bridges" shows a part of an application in React whose props change: what holds is told by `tell`, an event asks the
   application for what is its own, and a new `key` starts the program again. "Coming from Elm or React" said that the
   application learns what the program does from a command. A save that must end is the application's: the program asks

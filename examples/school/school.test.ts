@@ -1,7 +1,6 @@
 // The messages are built by the test: the programs' constructors are not exported. A page's are
 // `{ _tag: <page>, message }`, and a piece of work's `{ _tag: 'Course', message: { _tag: 'Submission', id, message } }`.
 import { InvariantDefect, reject, start } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive, type Driver, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import type * as Arr from "effect/Array"
@@ -11,6 +10,7 @@ import * as Equal from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
+import { inPage, using } from "../page.test_dom.ts"
 import { type AddressBar, bindAddress } from "./address.ts"
 import * as Course from "./course.ts"
 import { type CourseId, courses, hrefOf, Route, routeOf, type StudentId, students, type Target } from "./route.ts"
@@ -19,7 +19,7 @@ import { Command, type Message, type Model, school, type State } from "./school.
 import { Records, RecordsError } from "./services.ts"
 import * as Student from "./student.ts"
 import * as Work from "./submission.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const courseIds = Object.keys(courses) as ReadonlyArray<CourseId>
 
@@ -227,9 +227,6 @@ const userMessages = (text: string): ReadonlyArray<Message> =>
       Student: studentMessages.map(inStudent)
     } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
   ).flat()
-
-// A plain click of the main button, as the browser reports it.
-const plainClick = { button: 0, preventDefault: () => undefined }
 
 /** What a state holds, without the numbers of the instances: the program's own, and the state of each page and work. */
 const pagesOf = (state: State) => ({
@@ -630,14 +627,18 @@ describe("school", () => {
     }))
   })
 
-  // The view draws what its model holds, and leaves to the browser a click that opens a link elsewhere:
-  // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, text, (before, typed) => {
-      const model = school.makeModel(before)
-      expect(messagesSentBy<Model, Message>(view, model, () => ({ event: plainClick, element: { value: typed } })))
-        .toEqual(messagesOf(model, typed))
-    }))
+  // The view, drawn with React in a DOM: the test uses each control of the page once, with a text other than any it shows,
+  // and compares what they sent with what the reader returns. A click that opens a link elsewhere is left to the browser.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, text, (before, typed) => {
+        const model = school.makeModel(before)
+        fc.pre(!textsOf(model).includes(typed))
+        expect(sentBy(view, model, using(() => typed))).toEqual(messagesOf(model, typed))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
@@ -649,7 +650,7 @@ describe("school", () => {
     }))
   })
 
-  // The browser's history in place of `main.ts`'s: a push drops what was forward, and a back or a forward goes to its
+  // The browser's history in place of `main.tsx`'s: a push drops what was forward, and a back or a forward goes to its
   // address first, and tells it then.
   const browserAt = (...queries: Arr.NonEmptyReadonlyArray<string>) => {
     const listeners = new Set<() => void>()

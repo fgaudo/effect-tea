@@ -15,12 +15,12 @@ the current state, and tells it of each new state. The renderer draws the model.
 
 ## An example
 
-The first view of the timer's tutorial, drawn with snabbdom (`examples/timer/view.ts`):
+The first view of the timer's tutorial, drawn with React (`examples/timer/view.tsx`):
 
-{@includeCode ../../examples/timer/view.ts#duration}
+{@includeCode ../../examples/timer/view.tsx#duration}
 
-`View` is the snabbdom bridge's type for such a function. A handler of the view calls `dispatch` itself, with a message
-the model holds: `on: { click: () => dispatch(model.more) }`.
+`View` is the React bridge's type for such a function. A handler of the view calls `dispatch` itself, with a message
+the model holds: `onClick={() => dispatch(model.more)}`.
 
 ## Rules
 

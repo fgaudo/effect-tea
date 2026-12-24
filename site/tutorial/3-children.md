@@ -58,14 +58,14 @@ Notice what the parent does not do: it is given no timer's state. It only adds a
 
 ## The view
 
-Each timer is drawn by `timerView`, the view of step 2, with a dispatch of its own. `forwardTo` makes that dispatch:
+Each timer is drawn by `TimerView`, the view of step 2, with a dispatch of its own. `forwardTo` makes that dispatch:
 it wraps the timer's messages as the parent receives them.
 
-That dispatch is the same function in every draw. So snabbdom's `thunk` draws again only the timer whose model
-changed, and ten timers ticking do not redraw each other (see
+That dispatch is the same function in every draw. So React's `memo`, which `TimerView` is made with, draws again only
+the timer whose model changed, and ten timers ticking do not redraw each other (see
 [children's views](../guide/composition.md#childrens-views)):
 
-{@includeCode ../../examples/timer/view.ts#timers}
+{@includeCode ../../examples/timer/view.tsx#timers}
 
 ## What you have
 

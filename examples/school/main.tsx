@@ -1,13 +1,14 @@
 import { start } from "@fgaudo/effect-tea"
-import { drawInto } from "@fgaudo/effect-tea/snabbdom"
+import { Draw } from "@fgaudo/effect-tea/react"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
+import { createRoot } from "react-dom/client"
 import { logCrash } from "../crash.ts"
 import { type AddressBar, bindAddress } from "./address.ts"
 import type { CourseId, StudentId } from "./route.ts"
 import { school } from "./school.ts"
 import { type Grade, Records, RecordsError } from "./services.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const root = document.getElementById("app")
 if (root === null) throw new Error("index.html has no #app element")
@@ -27,32 +28,36 @@ const bar: AddressBar = {
 const handedIn: Record<CourseId, ReadonlyArray<StudentId>> = { algebra: ["ada", "alan", "grace"], physics: ["ada"] }
 const scores = new Map<string, number>([["algebra/ada", 92]])
 let physicsFailures = 0
-const slowly = <A>(answer: () => A) => Effect.sleep("400 millis").pipe(Effect.andThen(Effect.sync(answer)))
+const slowly = Effect.delay("400 millis")
 const records = Records.of({
   submissions: (course) => {
     if (course === "physics" && physicsFailures < 3) {
       physicsFailures += 1
-      return Effect.sleep("400 millis").pipe(Effect.andThen(Effect.fail(new RecordsError({ cause: course }))))
+      return slowly(Effect.fail(new RecordsError({ cause: course })))
     }
-    return slowly(() =>
-      handedIn[course].map((student) => ({ student, score: Opt.fromNullishOr(scores.get(`${course}/${student}`)) }))
+    return slowly(
+      Effect.sync(() =>
+        handedIn[course].map((student) => ({ student, score: Opt.fromNullishOr(scores.get(`${course}/${student}`)) }))
+      )
     )
   },
   grades: (student) =>
-    slowly(() =>
-      (Object.keys(handedIn) as ReadonlyArray<CourseId>).flatMap((course): ReadonlyArray<Grade> => {
-        const score = scores.get(`${course}/${student}`)
-        return score === undefined ? [] : [{ course, score }]
-      })
+    slowly(
+      Effect.sync(() =>
+        (Object.keys(handedIn) as ReadonlyArray<CourseId>).flatMap((course): ReadonlyArray<Grade> => {
+          const score = scores.get(`${course}/${student}`)
+          return score === undefined ? [] : [{ course, score }]
+        })
+      )
     ),
   grade: (course, student, score) =>
-    slowly(() => {
+    slowly(Effect.sync(() => {
       scores.set(`${course}/${student}`, score)
-    })
+    }))
 })
 
 const { app, run } = start(school, { flags: { query: location.search } })
-drawInto(root, { app, view })
+createRoot(root).render(<Draw app={app} view={view} />)
 const unbind = bindAddress(app, bar)
 Effect.runFork(
   run.pipe(

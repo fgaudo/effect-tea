@@ -1,16 +1,16 @@
 import { reject } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Equal from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
+import { inPage, over } from "../page.test_dom.ts"
 import { type Message, type Model, namedTimers, type State } from "./named-timers.ts"
 import { namedMessages } from "./named.test_reader.ts"
 import * as Named from "./named.ts"
 import * as Timer from "./timer.ts"
-import { namedTimersView } from "./view.ts"
+import { namedTimersView } from "./view.tsx"
 
 const to = (id: number, message: Named.Message): Message => ({ _tag: "Timer", id, message })
 
@@ -30,9 +30,6 @@ const messagesOf = (model: Model, texts: (name: string) => string): ReadonlyArra
     remove
   ])
 ]
-
-// A text other than the name a timer shows: typing the name it holds changes nothing.
-const over = (name: string) => `${name}1`
 
 const state: fc.Arbitrary<State> = fc
   .uniqueArray(
@@ -160,14 +157,17 @@ describe("named timers", () => {
     }))
   })
 
-  // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
-  // sends without a DOM, each timer through its own dispatch, its name's field first, with the name it holds, which
-  // the test compares with what the reader returns.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, (before) => {
-      const model = namedTimers.makeModel(before)
-      expect(messagesSentBy<Model, Message>(namedTimersView, model)).toEqual(messagesOf(model, (name) => name))
-    }))
+  // The view, drawn with React in a DOM: the test uses each control of the page once, each timer's through its own
+  // dispatch, the field of its name first, and compares what they sent with what the reader returns.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, (before) => {
+        const model = namedTimers.makeModel(before)
+        expect(sentBy(namedTimersView, model)).toEqual(messagesOf(model, over))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

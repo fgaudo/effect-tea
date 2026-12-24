@@ -49,6 +49,10 @@ and one not taken then goes to `docs/rejected.md`.
   must know the reservation that its part holds, and whether it is busy, to let the customer pay. The part compares its
   state before and after each step, and raises an event for each change. Shown by `reporting`, in
   `trials/delivery-slot/tea/program.ts` of the local branch `trials-2026-12-24`: what the prop would take away.
+- **A message sent between React's first paint and its effects is applied at once, and drawn a task later**: `Draw` and
+  `Host` subscribe in an effect, where "Bridges" says that each new state is drawn before the next event. Seen on 24
+  December 2026 in the three browsers, by a script that clicks as soon as the button is there; nothing is lost. Shown by
+  such a click, and the page read in a microtask, in `bridges/browser.test.ts`.
 
 ## Next, in order
 
@@ -56,25 +60,9 @@ The owner asked for steps 176 to 184, in this order, on 24 December 2026, after 
 step says what it found. Its programs, and three trials by agents that knew nothing of the library, are on the local
 branch `trials-2026-12-24`, whose commits say what each measured. The paths under `trials/` below are of that branch.
 
-### Step 179: the tutorial and the examples are drawn with React
-
-(Opus 5.6, `medium`) It depends on no open step.
-
-The tutorial and seven of the ten examples are drawn with snabbdom alone, and the README says that whoever has an
-application already has it most often in React. The agent of the new application, free to choose, took React.
-
-- First `timer`, and so the tutorial, then `pages` and `school`, which "Where to start" names, then the others.
-  `counter` and `form` keep both views, which show that a program does not change with its renderer.
-- The step decides how a test holds that a view sends what its model holds. `messagesSentBy`, in 14 places of these
-  tests, reads a view of snabbdom alone (`docs/rejected/bridges.md`, "A `messagesSentBy` for a view of React").
-- What a browser's test holds today of `volume`, of `school` and of the bell of `timer` stays held.
-
-It is done when a reader of the tutorial meets React alone, [`add-example`](.agents/skills/add-example/SKILL.md) and the
-README say so, the site builds, and the checks pass, `bun run test:browsers` among them.
-
 ### Step 180: the bridge to snabbdom is kept as it is
 
-(Opus 5.6, `medium`) It depends on step 179.
+(Opus 5.6, `medium`) It depends on no open step.
 
 From 22 to 24 December 2026 it grew from 104 lines of code to 249. Five of its first nine fixes mended an earlier one,
 and none came from a user. It has 46 of the 302 mutations.

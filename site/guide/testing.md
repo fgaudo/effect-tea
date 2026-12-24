@@ -120,9 +120,10 @@ there has no number: its candidates name none, and `update` rejects them.
 renderer's tools. For snabbdom, `messagesSentBy`, of `@fgaudo/effect-tea/snabbdom/testing`, finds what a view sends
 without a DOM, and a test compares it with what its reader returns, in the order the view draws them. Where a handler
 reads what its element or its event reports, the test gives `messagesSentBy` the values that it gives its reader.
-For React, a test draws `view(model, dispatch)` with its renderer's testing library and a `dispatch` that records,
-acts on each control, and compares what was sent with what its reader returns: it finds only the controls it acts on
-([`views.test_jest.tsx`](../../examples/react-native/views.test_jest.tsx)).
+For React, a test draws `view(model, dispatch)` with a `dispatch` that records, acts on each control, and compares what
+was sent with what its reader returns. It finds only the controls it acts on: in a DOM, act on every button, field and
+link, as [`page.test_dom.ts`](../../examples/page.test_dom.ts) does. On React Native, see
+[`views.test_jest.tsx`](../../examples/react-native/views.test_jest.tsx).
 
 **A program run under its renderer, in a DOM,** is run as the app runs it. The test file registers a DOM, as happy-dom's
 `GlobalRegistrator.register()` does in a `beforeAll`. With snabbdom, which reads `window` as it loads, a file that sets

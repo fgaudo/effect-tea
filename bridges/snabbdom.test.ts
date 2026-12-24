@@ -1,8 +1,7 @@
 // The bridge to snabbdom, in a DOM (happy-dom), whose draws a test awaits: the tests every bridge passes
 // (`bridge.test_suite.ts`), drawn with controlled elements, and those of snabbdom alone: when it draws, a listener
 // called while a patch runs, what a draw after a handler throws, an element it no longer gives its prop
-// back to, what it draws of a node, and the buttons and the fields of the examples whose props snabbdom's props module
-// never removes; then the premises of the bridge on snabbdom (`docs/premises.md`).
+// back to, what it draws of a node; then the premises of the bridge on snabbdom (`docs/premises.md`).
 import {
   type App,
   type Dispatch,
@@ -17,12 +16,10 @@ import {
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
-import * as Stream from "effect/Stream"
 import * as fc from "fast-check"
 import { type DOMAPI, h, htmlDomApi, init, propsModule, thunk, type VNode } from "snabbdom"
 import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
@@ -32,10 +29,6 @@ import { Storage } from "../examples/form/storage.ts"
 import { view as formView } from "../examples/form/view-snabbdom.ts"
 import { list, type Message as ListMessage, type Model as ListModel } from "../examples/list/list.ts"
 import type * as Stopwatch from "../examples/list/stopwatch.ts"
-import { Scanner, Server, ServerError, stocktake } from "../examples/stocktake/stocktake.ts"
-import { view as stocktakeView } from "../examples/stocktake/view.ts"
-import { Bell, Phase, timer } from "../examples/timer/timer.ts"
-import { timerView } from "../examples/timer/view.ts"
 import {
   bridgeTests,
   button,
@@ -1701,62 +1694,6 @@ describe("a draw that lists the siblings of the element that holds the focus ane
       expect(listed()).toEqual([...ids].reverse())
     }
   )
-})
-
-// It holds the example's view, not the bridge: it fails once the "−" loses its key, and no mutation of the library
-// names it.
-describe("the buttons of the timer", () => {
-  const quiet = Bell.of({ ring: Effect.void })
-  const oneMinute = { ...timer, init: { state: { minutes: 1, phase: Phase.Setting() } } }
-
-  test("only the \"−\" of one minute is disabled, through a start and a reset", async () => {
-    mount(drawInto, timerView, start(oneMinute), Effect.provideService(Bell, quiet))
-    settle()
-    expect(button("−").disabled).toBe(true)
-    button("Start").click()
-    settle()
-    await drawn()
-    expect([button("Pause").disabled, button("Reset").disabled]).toEqual([false, false])
-    button("Reset").click()
-    settle()
-    await drawn()
-    expect([button("−").disabled, button("+").disabled, button("Start").disabled]).toEqual([true, false, false])
-  })
-})
-
-// snabbdom patches a count's `<input>` from read-only to editable, and its props module never removes a prop: the lock
-// of a sheet being submitted must not outlast the failure that gives the counts back.
-describe("the counts of the stocktake", () => {
-  const items = [{ id: "bolts", code: "C-BOLT", name: "Bolts", expected: 12 }]
-  const unplugged = Scanner.of({ scans: Stream.empty })
-
-  test("are read-only while submitted, and editable again once the submit has failed", async () => {
-    // The submit is refused once the test opens the gate, so that the sheet being submitted is drawn first.
-    const gate = Deferred.makeUnsafe<void>()
-    const refusing = Server.of({
-      load: () => Effect.succeed(items),
-      submit: () => Effect.andThen(Deferred.await(gate), Effect.fail(new ServerError({ message: "refused" })))
-    })
-    mount(
-      drawInto,
-      stocktakeView,
-      start(stocktake, { flags: { aisle: "A3" } }),
-      (run) => run.pipe(Effect.provideService(Server, refusing), Effect.provideService(Scanner, unplugged))
-    )
-    settle()
-    await drawn()
-    type(element<HTMLInputElement>("input.count"), "12")
-    await drawn()
-    button("Submit count").click()
-    await drawn()
-    expect(element<HTMLInputElement>("input.count").readOnly).toBe(true)
-    Deferred.doneUnsafe(gate, Exit.void)
-    settle()
-    // The failure is the answer of a command, drawn once the task that applied it is done.
-    await drawn()
-    expect(element("p.error").textContent).toBe("refused")
-    expect(element<HTMLInputElement>("input.count").readOnly).toBe(false)
-  })
 })
 
 // A view of the program of `examples/list`, each stopwatch drawn by a thunk whose own element is its one button.

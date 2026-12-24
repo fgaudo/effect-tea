@@ -8,7 +8,7 @@ example shows, with a link to try it in the browser.
 
 - [`counter/`](counter): one program and the cheapest tests. Read it first. It is started once, and drawn twice, by
   snabbdom and by React, over the same `App`. A program with one renderer is drawn by that one alone, as
-  [`timer/`](timer) is.
+  [`timer/`](timer) is by React.
 - [`pages/`](pages): a parent and its children, kept by the library, one there while its flags are, and talking through events.
 - [`school/`](school): pages at addresses of their own, the first thing a new application needs: the address as
   flags, and the address bar bound to the `App`, so that it and the page never differ. A page that loads is a child, an
@@ -29,12 +29,15 @@ counter/
 
 [`crash.ts`](crash.ts) is shared: each example that starts its program runs it through `logCrash`, which logs what the
 run dies of. [`waits.test.ts`](waits.test.ts) tests the timer, the stopwatch and the clock of `pages` where a wait lasts
-longer than it asks.
+longer than it asks. [`page.test_dom.ts`](page.test_dom.ts) serves the tests of the views: it draws one with React in a
+DOM, uses every control of the page, and gives what they sent.
 
 A parent has a module for each child too (`pages/about.ts`, `pages/clock.ts`). Only `counter/` and `form/` have a view
 for each renderer. Their `main.tsx` starts the program once and draws it with both renderers: the program and its tests
 do not change with the renderer. Both draw the `App` that `start` gives, snabbdom's with `drawInto` and React's with
-`Draw`. The other examples are drawn with snabbdom alone, by a `view.ts`, and started by a `main.ts`.
+`Draw`. The other examples are drawn with React alone, by a `view.tsx`. Their `main.tsx` gives the program to `Host`,
+which starts it and runs it, or starts it itself and draws its `App` with `Draw`, as [`list/`](list) does, and
+[`school/`](school), which binds the address bar to it.
 
 [`react-native/`](react-native) draws the programs of `counter/` and `form/` on React Native, and one of its own, a
 parent whose page comes and goes (`notes.ts`, `note.ts`): their views, an `App.tsx` that draws two with `Host` and
@@ -61,7 +64,7 @@ The other files of `bridges/` serve this repository. `snabbdom.test.ts` and `rea
 `bridge.test_suite.ts` holds the tests that every bridge passes. What the bridges do is in the guide's
 ["Bridges"](../site/guide/bridges.md). For another renderer, read [`bridge.ts`](bridge.ts), a small bridge that no
 example draws with, and those tests, with the guide's ["Writing a bridge"](../site/guide/writing-a-bridge.md). How the
-examples' tests use `messagesSentBy` is in the guide's ["Testing"](../site/guide/testing.md).
+examples' tests check a view, with `messagesSentBy` or in a DOM, is in the guide's ["Testing"](../site/guide/testing.md).
 
 ## Run one
 

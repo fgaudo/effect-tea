@@ -8,7 +8,7 @@ import * as Opt from "effect/Option"
 import { addressOf, routeOf } from "./route.ts"
 import type { Message, Model } from "./school.ts"
 
-/** The address bar and its history, which `main.ts` and the tests provide. */
+/** The address bar and its history, which `main.tsx` and the tests provide. */
 export type AddressBar = Readonly<{
   /** The query of the address that the browser is at. */
   query: () => string

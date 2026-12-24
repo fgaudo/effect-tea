@@ -1,10 +1,9 @@
-import { start } from "@fgaudo/effect-tea"
-import { drawInto } from "@fgaudo/effect-tea/snabbdom"
+import { Host } from "@fgaudo/effect-tea/react"
 import * as Effect from "effect/Effect"
-import { logCrash } from "../crash.ts"
+import { createRoot } from "react-dom/client"
 import { namedTimers } from "./named-timers.ts"
 import { Bell } from "./timer.ts"
-import { namedTimersView } from "./view.ts"
+import { namedTimersView } from "./view.tsx"
 
 const root = document.getElementById("app")
 if (root === null) throw new Error("index.html has no #app element")
@@ -25,12 +24,11 @@ const bell = Bell.of({
   })
 })
 
-const { app, run } = start(namedTimers)
-drawInto(root, { app, view: namedTimersView })
-Effect.runFork(
-  run.pipe(
-    Effect.provideService(Bell, bell),
-    logCrash
-  )
+createRoot(root).render(
+  <Host
+    program={namedTimers}
+    view={namedTimersView}
+    fork={(run) => Effect.runFork(Effect.provideService(run, Bell, bell))}
+  />
 )
 // #endregion bell

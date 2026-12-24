@@ -16,7 +16,7 @@ import * as Stream from "effect/Stream"
 export type Flags = Readonly<{ dt: number }>
 
 /**
- * The screen: the instants of its frames, in milliseconds. The program knows only this interface: `main.ts` and the
+ * The screen: the instants of its frames, in milliseconds. The program knows only this interface: `main.tsx` and the
  * tests provide it.
  */
 export class Screen extends Context.Service<Screen, { readonly frames: Stream.Stream<number> }>()(

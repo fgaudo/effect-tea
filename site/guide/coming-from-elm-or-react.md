@@ -77,6 +77,4 @@ does. [A part of an application in React](./bridges.md#a-part-of-an-application-
 lives as long as `Host`'s effect (see [with React](./bridges.md#with-react)).
 What the bridge leaves out is in [what is left out](./bridges.md#what-is-left-out). The bridge is the entry
 `@fgaudo/effect-tea/react` ([`bridges/react.ts`](../../bridges/react.ts)), with `react` installed beside the package,
-and draws with React DOM and with React Native. The examples [`counter`](../../examples/counter) and
-[`form`](../../examples/form) are drawn with it, and with the bridge to snabbdom too, and
-[`react-native`](../../examples/react-native) draws them on React Native.
+and draws with React DOM and with React Native. The [examples](../../examples) are drawn with it.

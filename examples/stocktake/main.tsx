@@ -1,11 +1,10 @@
-import { start } from "@fgaudo/effect-tea"
-import { drawInto } from "@fgaudo/effect-tea/snabbdom"
+import { Host } from "@fgaudo/effect-tea/react"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
-import { logCrash } from "../crash.ts"
+import { createRoot } from "react-dom/client"
 import { Scanner, Server, ServerError, type ServerItem, stocktake } from "./stocktake.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const root = document.getElementById("app")
 if (root === null) throw new Error("index.html has no #app element")
@@ -36,12 +35,12 @@ const scanner = Scanner.of({
   )
 })
 
-const { app, run } = start(stocktake, { flags: { aisle: "A3" } })
-drawInto(root, { app, view })
-Effect.runFork(
-  run.pipe(
-    Effect.provideService(Server, server),
-    Effect.provideService(Scanner, scanner),
-    logCrash
-  )
+createRoot(root).render(
+  <Host
+    program={stocktake}
+    options={{ flags: { aisle: "A3" } }}
+    view={view}
+    fork={(run) =>
+      Effect.runFork(run.pipe(Effect.provideService(Server, server), Effect.provideService(Scanner, scanner)))}
+  />
 )

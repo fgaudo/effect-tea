@@ -1,4 +1,4 @@
-// What the program asks of the world. It knows only this interface: `main.ts` and the tests provide it.
+// What the program asks of the world. It knows only this interface: `main.tsx` and the tests provide it.
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"

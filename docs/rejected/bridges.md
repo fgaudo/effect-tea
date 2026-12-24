@@ -180,7 +180,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   a component sends by a function it was given. A render by `test-renderer` finds what the view wrote with React DOM
   alone: on React Native a host element holds what `Pressable` made of `onPress`. A view of snabbdom returns its whole
   tree as data, and React alone calls a component. A test draws `view(model, record)` with its renderer's testing
-  library instead. _Reopen if_ React gives a stable way to read the props of the components it has rendered, or keeps a
+  library instead, or in a DOM, where it uses every control of the page (`examples/page.test_dom.ts`). _Reopen if_ React gives a stable way to read the props of the components it has rendered, or keeps a
   renderer of tests of its own. (In full: `98c9168`.)
 - **A list box, `<select size="3">`, kept while the row around it hears `pointerup` or `mouseup`.** Tried in the three
   browsers on 23 December 2026, on the local branch `leads-2026-12-23-browsers` (`bridges/leads-controls.test.ts`): the

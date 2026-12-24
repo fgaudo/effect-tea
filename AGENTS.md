@@ -217,7 +217,7 @@ without it is as good ([`docs/premises.md`](docs/premises.md)).
 ## Checks
 
 `bun run typecheck`, `bun run lint` and `bun run test`; after a change of the engine or of a testing tool,
-`bun run test:node` and `bun run interleavings`; of a bridge, a view drawn with both or `examples/timer/main.ts`,
+`bun run test:node` and `bun run interleavings`; of a bridge, a view drawn with both or `examples/timer/main.tsx`,
 `bun run test:browsers`; of the bridge to React or of `examples/react-native/`, `bun run test:react-native`; of the
 guide, a doc comment, or what a change reads before its first line, `bun run comments`; of the API, `change-api`. No
 link checker runs on the guide: a change of a heading reads each `](…#…)` into its page, before and after. The README's

@@ -1,12 +1,13 @@
 // The tracks of the view under a pointer, with the program and the bridge, in a DOM. It captures no pointer: the tests
 // send what a pointer does to the track that it pressed, as a browser does once the track has captured it.
 import { type App, start } from "@fgaudo/effect-tea"
-import { drawInto } from "@fgaudo/effect-tea/snabbdom"
+import { Draw } from "@fgaudo/effect-tea/react"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { view } from "./view.ts"
+import { createElement } from "react"
+import { view } from "./view.tsx"
 import { type Message, type Model, volume } from "./volume.ts"
 
 let app: App<Model, Message>
@@ -29,19 +30,27 @@ const track = () => {
 }
 
 // What the browser reports of one pointer: a finger has an id of its own, and events of its own. `buttons` are those
-// held once the event has come, the main one the first bit. A browser runs the microtasks after each event, and so the
-// draw of what the event sent comes before the next one.
-const pointer = async (
+// held once the event has come, the main one the first bit. A browser runs the microtasks after each event, where React
+// draws what the event sent, before the next one: `flushSync` draws it here.
+const pointer = (
   type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "lostpointercapture",
   pointerId: number,
   clientX: number,
   { button = 0, buttons = type === "pointerdown" || type === "pointermove" ? 1 : 0, on = track() as HTMLElement } = {}
 ) => {
   on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, button, buttons }))
-  await new Promise<void>((resolve) => queueMicrotask(resolve))
+  flushSync(() => {})
 }
 
-beforeAll(() => GlobalRegistrator.register())
+let createRoot: typeof import("react-dom/client").createRoot
+let flushSync: typeof import("react-dom").flushSync
+
+// React DOM reads the DOM as it loads, so it is loaded once there is one.
+beforeAll(async () => {
+  GlobalRegistrator.register()
+  flushSync = (await import("react-dom")).flushSync
+  createRoot = (await import("react-dom/client")).createRoot
+})
 afterAll(() => GlobalRegistrator.unregister())
 
 beforeEach(() => {
@@ -50,11 +59,14 @@ beforeEach(() => {
   if (root === null) throw new Error("no #app")
   const started = start(volume)
   app = started.app
-  const stopDrawing = drawInto(root, { app, view })
+  const reactRoot = createRoot(root)
+  flushSync(() => reactRoot.render(createElement(Draw<Model, Message>, { app, view })))
   const fiber = Effect.runFork(started.run)
-  stop = () => {
-    stopDrawing()
-    return Effect.runPromise(Fiber.interrupt(fiber))
+  stop = async () => {
+    reactRoot.unmount()
+    await Effect.runPromise(Fiber.interrupt(fiber))
+    // What React has left for a task of its own needs the DOM.
+    await new Promise((resolve) => setTimeout(resolve, 0))
   }
   captured = []
   // A track that lies from 0 to 100 across the page: a DOM without a layout gives it no width.
@@ -65,40 +77,40 @@ beforeEach(() => {
 afterEach(() => stop())
 
 describe("a track under a pointer", () => {
-  test("captures the pointer that presses it, whose moves drag the slider until it is let go of", async () => {
-    await pointer("pointerdown", 7, 40)
+  test("captures the pointer that presses it, whose moves drag the slider until it is let go of", () => {
+    pointer("pointerdown", 7, 40)
     expect([captured, media()]).toEqual([[7], { level: 40, hears: "Drag" }])
-    await pointer("pointermove", 7, 55)
+    pointer("pointermove", 7, 55)
     expect(media()).toEqual({ level: 55, hears: "Drag" })
-    await pointer("pointerup", 7, 60)
-    await pointer("lostpointercapture", 7, 60)
+    pointer("pointerup", 7, 60)
+    pointer("lostpointercapture", 7, 60)
     expect(media()).toEqual({ level: 60, hears: "Press" })
-    await pointer("pointermove", 7, 80, { buttons: 0 })
+    pointer("pointermove", 7, 80, { buttons: 0 })
     expect(media()).toEqual({ level: 60, hears: "Press" })
   })
 
-  test("leaves the slider where a pointer that the browser cancels was last", async () => {
-    await pointer("pointerdown", 1, 40)
-    await pointer("pointermove", 1, 60)
-    await pointer("pointercancel", 1, 0)
-    await pointer("lostpointercapture", 1, 0)
+  test("leaves the slider where a pointer that the browser cancels was last", () => {
+    pointer("pointerdown", 1, 40)
+    pointer("pointermove", 1, 60)
+    pointer("pointercancel", 1, 0)
+    pointer("lostpointercapture", 1, 0)
     expect(media()).toEqual({ level: 60, hears: "Press" })
   })
 
   // A mouse whose right button is held too sends no `pointerup` as its main one is lifted, but a move.
-  test("ends the drag where the main button is lifted while another is held", async () => {
-    await pointer("pointerdown", 1, 40)
-    await pointer("pointermove", 1, 50, { buttons: 3 })
-    await pointer("pointermove", 1, 60, { buttons: 2 })
-    await pointer("pointermove", 1, 90, { buttons: 2 })
+  test("ends the drag where the main button is lifted while another is held", () => {
+    pointer("pointerdown", 1, 40)
+    pointer("pointermove", 1, 50, { buttons: 3 })
+    pointer("pointermove", 1, 60, { buttons: 2 })
+    pointer("pointermove", 1, 90, { buttons: 2 })
     expect(media()).toEqual({ level: 60, hears: "Press" })
   })
 
   // As a menu of the browser's takes it: the next event of the mouse is a move with no button held.
-  test("leaves the slider where a pointer whose release was lost was last", async () => {
-    await pointer("pointerdown", 1, 40)
-    await pointer("pointermove", 1, 60)
-    await pointer("pointermove", 1, 5, { buttons: 0 })
+  test("leaves the slider where a pointer whose release was lost was last", () => {
+    pointer("pointerdown", 1, 40)
+    pointer("pointermove", 1, 60)
+    pointer("pointermove", 1, 5, { buttons: 0 })
     expect(media()).toEqual({ level: 60, hears: "Press" })
   })
 
@@ -110,33 +122,33 @@ describe("a track under a pointer", () => {
     expect([press.defaultPrevented, track().style.touchAction]).toEqual([true, "none"])
   })
 
-  test("starts no drag for the right button of a mouse", async () => {
-    await pointer("pointerdown", 1, 20, { button: 2, buttons: 2 })
+  test("starts no drag for the right button of a mouse", () => {
+    pointer("pointerdown", 1, 20, { button: 2, buttons: 2 })
     expect([captured, media()]).toEqual([[], { level: 50, hears: "Press" }])
   })
 
-  test("is moved by the finger that pressed it, and by no other on it", async () => {
-    await pointer("pointerdown", 1, 40)
-    await pointer("pointerdown", 2, 90)
-    await pointer("pointermove", 2, 95)
-    await pointer("pointerup", 2, 95)
-    await pointer("lostpointercapture", 2, 95)
+  test("is moved by the finger that pressed it, and by no other on it", () => {
+    pointer("pointerdown", 1, 40)
+    pointer("pointerdown", 2, 90)
+    pointer("pointermove", 2, 95)
+    pointer("pointerup", 2, 95)
+    pointer("lostpointercapture", 2, 95)
     expect([captured, media()]).toEqual([[1], { level: 40, hears: "Drag" }])
-    await pointer("pointermove", 1, 70)
+    pointer("pointermove", 1, 70)
     expect(media()).toEqual({ level: 70, hears: "Drag" })
   })
 
   // A mouse is always the same pointer, and may press twice in one task.
-  test("is dragged by each press of a mouse on it, and by none beside it, with no pause between them", async () => {
-    await pointer("pointerdown", 1, 40)
-    await pointer("pointerup", 1, 40)
-    await pointer("lostpointercapture", 1, 40)
-    await pointer("pointerdown", 1, 90, { on: document.body })
-    await pointer("pointermove", 1, 95, { on: document.body })
-    await pointer("pointerup", 1, 95, { on: document.body })
+  test("is dragged by each press of a mouse on it, and by none beside it, with no pause between them", () => {
+    pointer("pointerdown", 1, 40)
+    pointer("pointerup", 1, 40)
+    pointer("lostpointercapture", 1, 40)
+    pointer("pointerdown", 1, 90, { on: document.body })
+    pointer("pointermove", 1, 95, { on: document.body })
+    pointer("pointerup", 1, 95, { on: document.body })
     expect(media()).toEqual({ level: 40, hears: "Press" })
-    await pointer("pointerdown", 1, 20)
-    await pointer("pointermove", 1, 30)
+    pointer("pointerdown", 1, 20)
+    pointer("pointermove", 1, 30)
     expect(media()).toEqual({ level: 30, hears: "Drag" })
   })
 })

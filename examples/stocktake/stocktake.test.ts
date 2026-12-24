@@ -1,5 +1,4 @@
 import { InvariantDefect, reject } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive, rehearse, simulate } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Channel from "effect/Channel"
@@ -8,6 +7,7 @@ import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as fc from "fast-check"
+import { inPage, over } from "../page.test_dom.ts"
 import {
   Command,
   type Counted,
@@ -25,7 +25,7 @@ import {
   type State,
   stocktake
 } from "./stocktake.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const flags = { aisle: "A3" }
 
@@ -300,16 +300,17 @@ describe("the model", () => {
     }))
   })
 
-  // The view draws what its model holds, each control once, and each editable count with the text the model holds:
-  // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader. A field filled with
-  // the text drawn sends that text.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(states(), text, (state, typed) => {
-      const model = stocktake.makeModel(state)
-      expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model, (shown) => shown))
-      expect(messagesSentBy<Model, Message>(view, model, () => ({ element: { value: typed } })))
-        .toEqual(messagesOf(model, () => typed))
-    }))
+  // The view, drawn with React in a DOM: the test uses each control of the page once, types into each count a text other
+  // than the one it shows, and compares what they sent with what the reader returns.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(states(), (state) => {
+        const model = stocktake.makeModel(state)
+        expect(sentBy(view, model)).toEqual(messagesOf(model, over))
+      }))
+    })
   })
 
   test("is data: equal states, built apart, have equal models", async () => {

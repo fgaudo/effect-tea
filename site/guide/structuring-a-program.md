@@ -116,7 +116,7 @@ the rest.
 
   It does not hold for how a value is written, or where it is laid out: those are the view's. Nor for what the
   platform does with its own event, which only the handler can decide, from the event alone: the links of
-  [`school`](../../examples/school/view.ts) call `preventDefault` on a plain click.
+  [`school`](../../examples/school/view.tsx) call `preventDefault` on a plain click.
 - **Leave to the platform what it keeps by itself**: a hover, the focus, a scroll, an animation that the platform
   runs. What the program decides by is state, and so is what the platform cannot keep. For the rest, either is right
   where the view draws it from the model, as a menu that is open, and in the state a test sees it. For what the state

@@ -1,12 +1,12 @@
 import { reject } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
-import { view } from "./view.ts"
+import { inPage } from "../page.test_dom.ts"
+import { view } from "./view.tsx"
 import {
   Drag,
   Hears,
@@ -268,27 +268,25 @@ describe("volume", () => {
     }))
   })
 
-  // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
-  // sends without a DOM, each control once, each message filled with what the event and the track report, here the
-  // values given to the reader, with which the test compares it.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, reported, (before, at) => {
-      const model = volume.makeModel(before)
-      const reports = () => ({
-        element: {
-          getBoundingClientRect: () => ({ left: at.left, width: at.width }),
-          setPointerCapture: () => undefined
-        },
-        event: {
-          button: 0,
-          buttons: at.buttons,
-          pointerId: at.pointerId,
-          clientX: at.clientX,
-          preventDefault: () => undefined
+  // The view, drawn with React in a DOM: the test uses each control of the page once, and compares what they sent with what
+  // the reader returns. A track is sent each event of a pointer, which reports the values given to the reader.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, reported, (before, at) => {
+        const model = volume.makeModel(before)
+        const use = (control: HTMLElement) => {
+          if (control instanceof HTMLButtonElement) return control.click()
+          control.getBoundingClientRect = () => new DOMRect(at.left, 0, at.width, 10)
+          control.setPointerCapture = () => undefined
+          for (const type of ["pointerdown", "pointermove", "pointerup", "lostpointercapture"]) {
+            control.dispatchEvent(new PointerEvent(type, { ...at, bubbles: true, button: 0 }))
+          }
         }
-      })
-      expect(messagesSentBy<Model, Message>(view, model, reports)).toEqual(messagesOf(model, at))
-    }))
+        expect(sentBy(view, model, use, ".track, button")).toEqual(messagesOf(model, at))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

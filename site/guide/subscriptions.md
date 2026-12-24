@@ -116,7 +116,7 @@ given may reach the program after the next event. Where an event must not be los
 hear it in its own call:
 
 - In the view, where an element hears it, as the drag of a slider, whose track captures the pointer in
-  [`volume`](../../examples/volume/view.ts), or a click that closes a menu, heard by the element that holds the page. In
+  [`volume`](../../examples/volume/view.tsx), or a click that closes a menu, heard by the element that holds the page. In
   a browser, a bridge draws each state before the next event, and changes nothing of an event that the view has heard
   (see [what both bridges do](./bridges.md#what-both-do)). So the handlers of the moves are there before
   the first move, and the click that opens the menu does not close it.
@@ -173,4 +173,4 @@ const codes: Stream.Stream<string> = Stream.callback<string>((queue) =>
 )
 ```
 
-[`bounce`](../../examples/bounce/main.ts) makes its stream this way.
+[`bounce`](../../examples/bounce/main.tsx) makes its stream this way.

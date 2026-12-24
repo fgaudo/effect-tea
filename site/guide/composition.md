@@ -122,7 +122,7 @@ A parent declares each child by name, in `withChildren`, with functions of the p
   the child's view names an instance only where its dispatch is given one (see
   [children's views](#childrens-views)): otherwise it reaches the instance that is there.
 - **A child's model is kept.** `children.Clock()` is the same object while the child keeps the very same state. So a
-  renderer can skip redrawing it (see `thunk` in [`pages`](../../examples/pages/view.ts)).
+  renderer can skip redrawing it (see `memo` in [`pages`](../../examples/pages/view.tsx)).
 
 ### Children's views
 
@@ -134,17 +134,12 @@ A parent declares each child by name, in `withChildren`, with functions of the p
   changes. A lambda that wraps the message, `(message) => dispatch({ _tag: 'Clock', message })`, sends the same
   messages. But it is a new function in every draw, so a view memoized on it is drawn every time.
 
-```ts
+```tsx
+// Both made with `memo`; snabbdom has `thunk`.
 const view: View<Model, Message> = (model, dispatch) =>
   model.page._tag === "Clock"
-    ? thunk("main", "clock", clockView, [
-      model.page.model,
-      forwardTo(dispatch, "Clock")
-    ])
-    : thunk("main", "about", aboutView, [
-      model.page.model,
-      forwardTo(dispatch, "About")
-    ])
+    ? <ClockPage model={model.page.model} dispatch={forwardTo(dispatch, "Clock")} />
+    : <AboutPage model={model.page.model} dispatch={forwardTo(dispatch, "About")} />
 ```
 
 - **A dispatch may name the instance of its child.** In `makeModel`, `children.About.instance()` is the number of the

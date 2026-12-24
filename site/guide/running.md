@@ -27,12 +27,12 @@ runs, no effect of the program runs, and no defect is reported.
 
 ## An example
 
-The list (`examples/list/main.ts`) starts its program in a browser, and logs the crash of its run itself, with every
+The list (`examples/list/main.tsx`) starts its program in a browser, and logs the crash of its run itself, with every
 defect, where a promise rejects with one. It forks the run with `Effect.runFork`, which returns a fiber to interrupt,
 and reports nothing: a run forked so reports its own crash. An interruption of the fiber ends the run too, and is no
 crash.
 
-{@includeCode ../../examples/list/main.ts#run}
+{@includeCode ../../examples/list/main.tsx#run}
 
 `logCrash` is a function of the examples (`examples/crash.ts`), for you to copy:
 

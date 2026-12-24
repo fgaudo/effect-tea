@@ -1,14 +1,16 @@
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
+import type { View } from "@fgaudo/effect-tea/react"
 import { applyAll, dispatchViolations, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
+import { createElement } from "react"
+import { inPage, over } from "../page.test_dom.ts"
 import { namedMessages } from "./named.test_reader.ts"
 import { type Message, type Model, named, type State } from "./named.ts"
 import * as Timer from "./timer.ts"
-import { namedView } from "./view.ts"
+import { NamedView } from "./view.tsx"
 
 const state: fc.Arbitrary<State> = fc.record({
   name: fc.string(),
@@ -65,8 +67,8 @@ describe("named", () => {
       const model = named.makeModel(before)
       expect(dispatchViolations(named.update, {
         state: before,
-        held: namedMessages(model, `${model.name}1`),
-        candidates: candidatesOf(`${model.name}1`),
+        held: namedMessages(model, over(model.name)),
+        candidates: candidatesOf(over(model.name)),
         repeatable: (message) =>
           message._tag === "Timer"
           && (message.message._tag === "MoreClicked" || message.message._tag === "LessClicked")
@@ -85,14 +87,18 @@ describe("named", () => {
     }))
   })
 
-  // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
-  // sends without a DOM, the field's with the name the model holds, as its element is drawn with it, which the test
-  // compares with what the reader returns.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, (before) => {
-      const model = named.makeModel(before)
-      expect(messagesSentBy<Model, Message>(namedView, model)).toEqual(namedMessages(model, model.name))
-    }))
+  // The view, drawn with React in a DOM: the test uses each control of the page once, the field first, and compares what
+  // they sent with what the reader returns.
+  describe("the view", () => {
+    const sentBy = inPage()
+    const view: View<Model, Message> = (model, dispatch) => createElement(NamedView, { model, dispatch })
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, (before) => {
+        const model = named.makeModel(before)
+        expect(sentBy(view, model)).toEqual(namedMessages(model, over(model.name)))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

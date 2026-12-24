@@ -22,7 +22,7 @@ The tutorial shows how the pieces fit, and why. The [Guide](../guide/index.md) h
 links to those it uses there.
 
 1. [A first program](./1-first-program.md): how long a timer lasts, set with "+" and "−". State, `update`,
-   `reject`, the model, a view, `start`.
+   `reject`, the model, a view, `Host`.
 2. [Commands and subscriptions](./2-commands-and-subscriptions.md): the timer itself, which ticks while it runs
    and rings a bell when it finishes.
 3. [Children](./3-children.md): many timers, each the program of step 2 as it is, under a parent.
@@ -63,8 +63,8 @@ bun add @fgaudo/effect-tea effect
 ```
 
 The library draws nothing: a view is a function of its model, and a small bridge draws it with a renderer. The tutorial
-draws with [snabbdom](https://github.com/snabbdom/snabbdom). You do not need to know snabbdom: its views are a few
-lines each. They go through the package's bridge to snabbdom, `@fgaudo/effect-tea/snabbdom`
-([`bridges/snabbdom.ts`](../../bridges/snabbdom.ts)). In it, `drawInto` draws the model of the current state. A
-view's listener calls `dispatch` itself, and a field to type into is drawn as a native controlled element.
-[Bridges](../guide/bridges.md) says what it does, and what the bridge to React does.
+draws with [React](https://react.dev), and needs little of it: its views are a few lines of JSX each. They go through
+the package's bridge to React, `@fgaudo/effect-tea/react` ([`bridges/react.ts`](../../bridges/react.ts)). In it, `Host`
+runs a program and draws the model of its current state. A view's handler calls `dispatch` itself, and a field to type
+into is drawn as a native controlled element. [Bridges](../guide/bridges.md) says what the bridge does, and which other
+renderer the package has a bridge to.

@@ -47,14 +47,13 @@ What the named timer gets from the declaration:
 ## The view
 
 The view draws the name as a native `<input>`, a controlled element: its `value` is the name its model holds, and its
-`input` listener sends the message that the model holds, filled with what the element holds.
+`onChange` sends the message that the model holds, filled with what the element holds.
 
-A message is applied in its own event. So when the listener returns, the name holds what was typed, and the bridge
-draws it before the next event. This element needs no `key` of the renderer, as nothing above it changes: it stays the
-same element, with its focus, while the program changes what it shows, and keeps its caret where it keeps what was typed
-(see [with snabbdom](../guide/bridges.md#with-snabbdom)).
+A message is applied in its own event. So when the handler returns, the name holds what was typed, and the bridge
+draws it before the next event. The element keeps its focus while the program changes what it shows, and its caret where
+the program keeps what was typed (see [what both bridges do](../guide/bridges.md#what-both-do)).
 
-{@includeCode ../../examples/timer/view.ts#named}
+{@includeCode ../../examples/timer/view.tsx#named}
 
 ## The list
 
@@ -64,7 +63,7 @@ the one of step 3, with `Named.named` in place of `Timer.timer`. Nothing else ch
 
 - what is typed into a timer's name reaches it as its clicks do, `{ _tag: 'Timer', id, message }`;
 - a keystroke in the name of a timer already removed, from a model drawn before, is rejected as a click is;
-- its view, `namedTimersView`, draws each timer with `namedView`.
+- its view, `namedTimersView`, draws each timer with `NamedView`.
 
 The name belongs to the named timer: the list never reads it. A value that the parent reads is different. It belongs
 to the program whose rules use it (see [splitting a program](../guide/structuring-a-program.md#splitting-a-program)).
@@ -77,13 +76,14 @@ parent reads what the child concludes from it through the child's `output` (see
 
 ## Running it
 
-[`examples/timer/main.ts`](../../examples/timer/main.ts) runs the list of
-named timers in the page, with a bell that beeps. The services of every command are provided around `run`:
+[`examples/timer/main.tsx`](../../examples/timer/main.tsx) runs the list of
+named timers in the page, with a bell that beeps. `Host` gives its `fork` the effect that runs the program, and `fork`
+provides the services of every command around it:
 
-{@includeCode ../../examples/timer/main.ts#bell}
+{@includeCode ../../examples/timer/main.tsx#bell}
 
-`logCrash`, of [`examples/crash.ts`](../../examples/crash.ts), logs what a run dies of. An interruption is not a crash
-(see [running](../guide/running.md#an-example)).
+`Host` reports what a run dies of, as React reports an error of a component, and throws it to the nearest error
+boundary (see [with React](../guide/bridges.md#with-react)).
 
 ## What you have
 

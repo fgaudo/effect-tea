@@ -18,7 +18,7 @@ import {
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as fc from "fast-check"
-import { createElement, type PointerEvent as ReactPointerEvent, type ReactNode, useState } from "react"
+import { createElement, type ReactNode, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { h, type VNode } from "snabbdom"
@@ -29,7 +29,7 @@ import { form } from "../examples/form/form.ts"
 import { Storage } from "../examples/form/storage.ts"
 import { view as formWithReact } from "../examples/form/view-react.tsx"
 import { view as formWithSnabbdom } from "../examples/form/view-snabbdom.ts"
-import { view as volumeWithSnabbdom } from "../examples/volume/view.ts"
+import { view as volumeWithReact } from "../examples/volume/view.tsx"
 import { volume } from "../examples/volume/volume.ts"
 import {
   button,
@@ -587,37 +587,36 @@ rowTests("snabbdom", snabbdomRows)
 
 rowTests("React", reactRows)
 
-// The media's slider, with React, as the view of the example draws it with snabbdom.
-const volumeWithReact: View<ReactNode, ModelOf<typeof volume>, MessageOf<typeof volume>> = (
+// The media's slider, with snabbdom, as the view of the example draws it with React.
+const volumeWithSnabbdom: View<VNode, ModelOf<typeof volume>, MessageOf<typeof volume>> = (
   { media: { hears, level } },
   dispatch
 ) =>
-  createElement(
-    "main",
-    null,
-    createElement("div", {
-      className: "track media",
-      onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(),
-      ...(hears._tag === "Press"
-        ? {
-          onPointerDown: ({ clientX, currentTarget, pointerId }: ReactPointerEvent) => {
-            currentTarget.setPointerCapture(pointerId)
-            const { left, width } = currentTarget.getBoundingClientRect()
-            dispatch({ ...hears.press, pointerId, clientX, left, width })
+  h("main", [
+    h("div.track.media", {
+      on: {
+        mousedown: (event: MouseEvent) => event.preventDefault(),
+        ...(hears._tag === "Press"
+          ? {
+            pointerdown: ({ clientX, currentTarget, pointerId }: PointerEvent) => {
+              const element = currentTarget as Element
+              element.setPointerCapture(pointerId)
+              const { left, width } = element.getBoundingClientRect()
+              dispatch({ ...hears.press, pointerId, clientX, left, width })
+            }
           }
-        }
-        : hears._tag === "Drag"
-        ? {
-          onPointerMove: ({ buttons, clientX, pointerId }: ReactPointerEvent) =>
-            dispatch({ ...hears.move, pointerId, clientX, buttons }),
-          onPointerUp: ({ clientX, pointerId }: ReactPointerEvent) =>
-            dispatch({ ...hears.release, pointerId, clientX }),
-          onLostPointerCapture: ({ pointerId }: ReactPointerEvent) => dispatch({ ...hears.end, pointerId })
-        }
-        : {})
+          : hears._tag === "Drag"
+          ? {
+            pointermove: ({ buttons, clientX, pointerId }: PointerEvent) =>
+              dispatch({ ...hears.move, pointerId, clientX, buttons }),
+            pointerup: ({ clientX, pointerId }: PointerEvent) => dispatch({ ...hears.release, pointerId, clientX }),
+            lostpointercapture: ({ pointerId }: PointerEvent) => dispatch({ ...hears.end, pointerId })
+          }
+          : {})
+      }
     }),
-    createElement("output", { className: "media" }, String(level))
-  )
+    h("output.media", String(level))
+  ])
 
 const dragTests = <Node>(
   name: string,

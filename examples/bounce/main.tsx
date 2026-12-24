@@ -1,11 +1,10 @@
-import { start } from "@fgaudo/effect-tea"
-import { drawInto } from "@fgaudo/effect-tea/snabbdom"
+import { Host } from "@fgaudo/effect-tea/react"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
-import { logCrash } from "../crash.ts"
+import { createRoot } from "react-dom/client"
 import { bounce, Screen } from "./bounce.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const root = document.getElementById("app")
 if (root === null) throw new Error("index.html has no #app element")
@@ -28,11 +27,11 @@ const screen = Screen.of({
   )
 })
 
-const { app, run } = start(bounce, { flags: { dt: 1000 / 60 } })
-drawInto(root, { app, view })
-Effect.runFork(
-  run.pipe(
-    Effect.provideService(Screen, screen),
-    logCrash
-  )
+createRoot(root).render(
+  <Host
+    program={bounce}
+    options={{ flags: { dt: 1000 / 60 } }}
+    view={view}
+    fork={(run) => Effect.runFork(Effect.provideService(run, Screen, screen))}
+  />
 )

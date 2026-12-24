@@ -15,8 +15,8 @@ by its state and started from flags, events, `forwardTo`).
 ```
 examples/<name>/
 ├─ <name>.ts        the program; a parent's children in a module each (pages/about.ts, pages/clock.ts)
-├─ view.ts          its view, with snabbdom (view-snabbdom.ts and view-react.tsx in counter and form)
-├─ main.ts          starts it in the browser (main.tsx in counter and form)
+├─ view.tsx         its view, with React (view-react.tsx and view-snabbdom.ts in counter and form)
+├─ main.tsx         starts it in the browser
 ├─ index.html       the page that runs it
 └─ <name>.test.ts   its tests, showing the testing tools on it
 ```
@@ -46,12 +46,11 @@ A change of a bridge reads first what the bridges keep,
 [`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md).
 
 What a bridge gives a user's tests (`snabbdom-testing.ts`, `snabbdom-preload.ts`) is code of the bridge, not a file of
-the repository's tests. React is used only by [`counter`](../../../examples/counter) and
-[`form`](../../../examples/form), to show that a program does not change with its renderer: each has a
-`view-snabbdom.ts` and a `view-react.tsx`, and its `main.tsx` draws one run with both, into the `#snabbdom` and
-`#react` of its page. Its test checks the snabbdom view; the React view is checked by the bridge's tests. Only the
-bridges' tests in a DOM register one (happy-dom), and they run in Chromium, Firefox and WebKit too
-(`bun run test:browsers`).
+the repository's tests. Every example is drawn with React, and [`counter`](../../../examples/counter) and
+[`form`](../../../examples/form) alone with snabbdom too, to show that a program does not change with its renderer: each
+has a `view-snabbdom.ts` and a `view-react.tsx`, and its `main.tsx` draws one run with both, into the `#snabbdom` and
+`#react` of its page. Its test checks the snabbdom view; the React view is checked by the bridge's tests. The bridges'
+tests in a DOM (happy-dom) run in Chromium, Firefox and WebKit too (`bun run test:browsers`).
 
 [`examples/react-native`](../../../examples/react-native) draws `counter` and `form` on React Native, and `notes.ts`,
 a parent of its own whose page comes and goes, with the device's back button: `views.tsx`, an `App.tsx` that draws
@@ -61,12 +60,12 @@ a parent of its own whose page comes and goes, with the device's back button: `v
 `bun run test:react-native` (`tools/react-native/check.ts`) copies the folder, and those of `counter` and `form`, from
 the packed package into a project of its own with React Native, where it typechecks them, bundles the application with
 Metro and Hermes, and runs the tests of the views. `tsc -p examples` and oxlint leave its `.tsx` files out, each by
-one glob, and `bun test` takes no `.test_jest.tsx`. Under jest, `TextInput` is a mock that draws the props the view wrote: a test
-there checks nothing of what the native view holds, and none is written as if it did.
+one glob, and `bun test` takes no `.test_jest.tsx`. Under jest, `TextInput` is a mock that draws the props the view
+wrote: a test there checks nothing of what the native view holds, and none is written as if it did.
 
 In `examples/` itself are [`README.md`](../../../examples/README.md),
 [`bridge.ts`](../../../examples/bridge.ts), the small bridge that "Writing a bridge" shows and no example draws with,
-and the shared
+[`page.test_dom.ts`](../../../examples/page.test_dom.ts), the DOM of the tests of the views, and the shared
 [`style.css`](../../../examples/style.css) and [`tsconfig.json`](../../../examples/tsconfig.json).
 
 ## The rules
@@ -75,36 +74,39 @@ and the shared
   it with the `bun` condition and the `DOM` lib, and `bun run smoke` with `strict` alone, as a project that copies it
   may have no other option on. The examples are published, for the documents that link them, but nothing of the package
   imports them; snabbdom and React are optional peers, for the bridges alone.
-- **`main.ts`** finds `#app`, starts the program with `const { app, run } = start(program)`, draws it with
-  `drawInto(root, { app, view })`, and runs it with `Effect.runFork(logCrash(run))`: `logCrash`, of `examples/crash.ts`,
-  is the one place that says how a crash is reported (`test/guide.test.ts`). Those of `counter` and `form` are
-  `main.tsx`, and draw the handle with `drawInto` and with `<Draw app={app} view={view} />` in a React root.
+- **`main.tsx`** finds `#app`, and renders `<Host program={program} view={view} />` in a React root, with a `fork` that
+  provides the services. A program whose handle something else needs (`school`), or drawn twice (`counter`, `form`), is
+  started with `start`, drawn with `<Draw app={app} view={view} />`, and run with `Effect.runFork(logCrash(run))`:
+  `logCrash`, of `examples/crash.ts`, is the one place that says how such a crash is reported (`test/guide.test.ts`).
+  `list` does so too, for the guide's "Running".
 - **`index.html`** has the title `<Name> · effect-tea`, the shared `../style.css`, a header with the name, one sentence
   on what it shows and a "Source" link to `https://github.com/fgaudo/effect-tea/tree/main/examples/<name>`, the `#app`
-  element and `<script type="module" src="./main.ts">` (`./main.tsx` in `counter` and `form`).
+  element and `<script type="module" src="./main.tsx">`.
 - **The program** follows the guide: one state machine per concern, as a tagged union, never flags; `reject` for a
   message that may arrive and does not apply, and a thrown error for one that cannot arrive, which the test checks as
   a defect.
-- **The view** follows the guide, drawn with snabbdom (React for `counter` and `form` alone). snabbdom's props module
-  never removes a prop, so a view sets a prop such as `disabled` in every case (`counter/view-snabbdom.ts`). A value
+- **The view** follows the guide. With snabbdom, whose props module never removes a prop, it sets a prop such as
+  `disabled` in every case (`counter/view-snabbdom.ts`). A value
   that an element holds is drawn as the guide's "What an element gives" says: a native controlled element with the
-  value its model holds in `props`, no key, and a handler that sends the message that its model holds for it, filled
+  value its model holds, no key, and a handler that sends the message that its model holds for it, filled
   with what the element holds.
   What the bridges leave out ("Bridges", "What is left out") is used by no example. A control drawn by the
   program, as a slider, has its press and the moves of its drag messages of the model, heard by the element, which
-  captures the pointer (`volume`). A child's view is memoized with snabbdom's `thunk`, its dispatch among the arguments
-  (`pages/view.ts`).
+  captures the pointer (`volume`). A child's view is a component made with `memo`, given `model` and
+  `dispatch` (`pages/view.tsx`). dprint takes the comma out of `<A,>`, which a `.tsx` needs: a generic function is no
+  arrow there.
 - **An example that needs more than the guide gives is a change of design**, decided first ("Deciding" in
-  `AGENTS.md`): a renderer other than `drawInto` and `Draw`; a view that takes more than its model and its dispatch;
+  `AGENTS.md`): a renderer other than those of the bridges; a view that takes more than its model and its dispatch;
   something on screen kept outside the program's state; a rule of the guide the example needs in order to be allowed.
 - **Messages live in the model**: a test reads them with a reader of its own, `messagesOf(model)`. A parent's reader
   calls its children's and wraps what they return; a child's reader that two tests need lies in a module of its own
   (`timer/timer.test_reader.ts`).
-- **A bridge owes no `messagesSentBy`.** The snabbdom bridge has one, and each example drawn with snabbdom checks that
-  `messagesSentBy(view, model)` equals `messagesOf(model)`, so the reader lists the messages in the order the view
-  draws them, each held message filled with the value its model holds (`form/form.test.ts`). A view of React is drawn
-  alone with a dispatch that records, each control acted on, and what it sent compared with a reader of the test's file:
-  `react.test.ts` for React DOM, `views.test_jest.tsx` for React Native. A change of what both bridges draw is made to
+- **A bridge owes no `messagesSentBy`.** The snabbdom bridge has one, and `counter` and `form` check that
+  `messagesSentBy(view, model)` equals `messagesOf(model)`. The others check the same of `sentBy(view, model)`, which
+  `inPage` gives (`page.test_dom.ts`): React draws the view alone in a DOM, with a dispatch that records, and each
+  button, field and link of the page is used in turn. A control of another kind names its selector and its use
+  (`volume.test.ts`). So the reader lists the messages in the order the view draws them. On React Native, a test acts on
+  each control (`views.test_jest.tsx`). A change of what both bridges draw is made to
   both: the shared suite checks it.
 - **The test** shows the testing tools, from the cheapest that proves the point: `applyAll` and `dispatchViolations`
   always, then `simulate`, `rehearse` or `drive`. The program as it runs is tested with `drive`, which fails on a defect
@@ -116,10 +118,10 @@ and the shared
   `satisfies { [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }` and flattened, a parent's
   from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who sends it. A new check
   of this kind is seen to fail on a model that shows what `update` rejects, and
-  on a reader that forgets a field. A check that needs a DOM goes into the bridges' tests: `bridge.test_suite.ts` for
-  every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a real browser shows. A view
-  whose handlers follow several events of one act, as the tracks of `volume`, is tested in a DOM beside it
-  (`volume/view.test.ts`), and the act itself, made by a mouse, in `browser.test.ts`. What `main.ts` alone does, and
+  on a reader that forgets a field. Another check that needs a DOM goes into the bridges' tests:
+  `bridge.test_suite.ts` for every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a
+  real browser shows. A view whose handlers follow several events of one act, as the tracks of `volume`, is tested in a DOM beside it
+  (`volume/view.test.ts`), and the act itself, made by a mouse, in `browser.test.ts`. What `main.tsx` alone does, and
   only a real browser shows, is tested beside it in a `main.test_browser.ts` (`timer`), listed in
   `tools/browser/vitest.config.ts`. An element is compared with `toBe`, never inside `toEqual`, which walks what React
   puts on an element, and the program through it.

@@ -1,5 +1,4 @@
 import { type Applied, InvariantDefect, ProgramDefect, start } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Arr from "effect/Array"
@@ -13,6 +12,7 @@ import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as fc from "fast-check"
+import { inPage } from "../page.test_dom.ts"
 import {
   accumulate,
   Ball,
@@ -27,7 +27,7 @@ import {
   type State,
   update
 } from "./bounce.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const dt = 1000 / 60
 
@@ -206,13 +206,17 @@ describe("bounce", () => {
     expect(bounce.makeModel({ dt, height: 0, ball: Ball.Resting() }).height).toBe(0)
   })
 
-  // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
-  // sends without a DOM, which the test compares with what the reader returns.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, (before) => {
-      const model = bounce.makeModel(before)
-      expect(messagesSentBy(view, model)).toEqual(messagesOf(model))
-    }))
+  // The view, drawn with React in a DOM: the test uses its one control, and compares what it sent with what the reader
+  // returns.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, (before) => {
+        const model = bounce.makeModel(before)
+        expect(sentBy(view, model)).toEqual(messagesOf(model))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

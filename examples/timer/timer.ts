@@ -43,7 +43,7 @@ export type Command = Data.TaggedEnum<{ Ring: object }>
 
 export const Command = Data.taggedEnum<Command>()
 
-/** The bell the timer rings. The program knows only this interface: `main.ts` and the tests provide it. */
+/** The bell the timer rings. The program knows only this interface: `main.tsx` and the tests provide it. */
 export class Bell extends Context.Service<Bell, { readonly ring: Effect.Effect<void> }>()("examples/timer/Bell") {}
 
 // Ringing only acts on the world: there is no answer for `update`, so the execution answers `None`.

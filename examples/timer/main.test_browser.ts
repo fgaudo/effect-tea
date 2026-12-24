@@ -1,4 +1,4 @@
-// The bell of `main.ts` in a real browser, long after the user's last click, as a timer ends: a browser may let a page
+// The bell of `main.tsx` in a real browser, long after the user's last click, as a timer ends: a browser may let a page
 // play a sound only from an act of the user. Run by `bun run test:browsers` alone. Nothing here asks Playwright for
 // anything between a click and its bell: it evaluates in WebKit as if in a gesture of the user, and any bell would ring.
 import { expect, test, vi } from "vitest"
@@ -29,17 +29,14 @@ test("the bell rings as each timer ends or not at all, and leaves at most one au
     }
   )
   document.body.innerHTML = `<div id="app"></div>`
-  await import("./main.ts")
+  await import("./main.tsx")
   const buttons = (label: string, count: number) =>
     vi.waitUntil(() => {
       const found = [...document.querySelectorAll("button")].filter((button) => button.textContent === label)
       return found.length === count && found
     }, 20_000)
   const [add] = await buttons("Add a timer", 1)
-  while (document.querySelectorAll("li").length < 2) {
-    add?.click()
-    await new Promise(requestAnimationFrame)
-  }
+  add?.click()
   for (const less of await buttons("−", 2)) for (let minutes = 25; minutes > 1; minutes--) less.click()
   for (const start of await buttons("Start", 2)) await userEvent.click(start)
   await buttons("Again", 2)

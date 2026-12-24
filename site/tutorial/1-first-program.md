@@ -6,7 +6,7 @@ title: A first program
 
 Start small. You will build a control that sets how many minutes a timer lasts: "+" adds a minute, and "−" takes one
 away, never below one. In this step, you will meet the pieces of every program: the state, `update`, `reject`, the
-model, a view and `start`.
+model, a view and `Host`.
 
 The rule "never below one" is the interesting part. By the end of this page, that rule holds in one place only.
 
@@ -56,19 +56,22 @@ program starts with: its first state, and the commands it starts, none here (see
 A view is `(model, dispatch) => node`. It draws the model, and sends the messages the model holds through `dispatch`.
 It decides nothing on its own: whether "−" can be clicked is already in the model.
 
-{@includeCode ../../examples/timer/view.ts#duration}
+{@includeCode ../../examples/timer/view.tsx#duration}
 
 ## Running it
 
-`const { app, run } = start(duration)` starts the program. `app` is its handle: the model of the current state, a
-notice of each new state, the `dispatch` to send its messages with, and `die`, which a renderer gives what it threw.
-`run` runs the program's effects.
-`drawInto(root, { app, view: durationView })` draws the handle: it empties the element `root`, and draws the model into
-it. A click calls `dispatch`, and when it returns, `update` has seen the click.
+The program and its view are drawn by `Host`, a component of the package's bridge to React:
 
-This program has no effects yet, and it is run all the same: once it has some, they start with `run` alone. In a
-browser, `run` is forked with `Effect.runFork`, through a function that logs what a run dies of.
-[Step 4](./4-what-the-user-types.md) shows it for the finished application (see [running](../guide/running.md)).
+```tsx
+createRoot(root).render(<Host program={duration} view={durationView} />)
+```
+
+`Host` starts the program, runs its effects while it is mounted, and draws the model of the current state with the view.
+It is a component like any other, so an application in React may draw it anywhere. A click calls `dispatch`, and when it
+returns, `update` has seen the click.
+
+This program has no effects yet. [Step 4](./4-what-the-user-types.md) gives `Host` what the effects of the finished
+application need. A program can be started with no component too, by `start` (see [running](../guide/running.md)).
 
 ## What you have
 

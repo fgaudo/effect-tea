@@ -1,12 +1,12 @@
 import { reject } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
+import { inPage } from "../page.test_dom.ts"
 import { duration, type Message, type Model, type State, update } from "./duration.ts"
-import { durationView } from "./view.ts"
+import { durationView } from "./view.tsx"
 
 // Any valid state: one minute or more.
 const state: fc.Arbitrary<State> = fc.integer({ min: 1, max: 1_000 }).map((minutes) => ({ minutes }))
@@ -36,13 +36,17 @@ describe("duration", () => {
     }))
   })
 
-  // The view, checked with the tools of its renderer: `messagesSentBy`, of the snabbdom bridge, finds what the view
-  // sends without a DOM, each control once, which the test compares with what the reader returns.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, (before) => {
-      const model = duration.makeModel(before)
-      expect(messagesSentBy<Model, Message>(durationView, model)).toEqual(messagesOf(model))
-    }))
+  // The view, drawn with React in a DOM: the test uses each control of the page once, and compares what they sent with
+  // what the reader returns.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, (before) => {
+        const model = duration.makeModel(before)
+        expect(sentBy(durationView, model)).toEqual(messagesOf(model))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

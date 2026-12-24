@@ -88,9 +88,9 @@ is the bell.
 
 {@includeCode ../../examples/timer/timer.ts#program}
 
-Its view, `timerView` in
-[`examples/timer/view.ts`](../../examples/timer/view.ts), draws each case
-as the duration's view did, and formats the seconds left as `m:ss`.
+Its view, the component `TimerView` in
+[`examples/timer/view.tsx`](../../examples/timer/view.tsx), is given the model and `dispatch` as its props. It draws
+each case as the duration's view did, and formats the seconds left as `m:ss`.
 
 ## What you have
 

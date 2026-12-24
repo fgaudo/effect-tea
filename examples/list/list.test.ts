@@ -1,5 +1,4 @@
 import { InvariantDefect, reject } from "@fgaudo/effect-tea"
-import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import { applyAll, dispatchViolations, drive, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Effect from "effect/Effect"
@@ -8,9 +7,10 @@ import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 import * as fc from "fast-check"
+import { inPage } from "../page.test_dom.ts"
 import { list, type Message, type Model, type State } from "./list.ts"
 import * as Stopwatch from "./stopwatch.ts"
-import { view } from "./view.ts"
+import { view } from "./view.tsx"
 
 const added: Message = { _tag: "AddClicked" }
 const stoppedAll: Message = { _tag: "StopAllClicked" }
@@ -229,13 +229,17 @@ describe("list", () => {
     }))
   })
 
-  // The view draws what its model holds, each control once and each stopwatch through its own dispatch:
-  // `messagesSentBy` finds what it sends without a DOM, and the test compares it with the reader.
-  test("the view sends what its model holds", async () => {
-    await fc.assert(fc.property(state, (before) => {
-      const model = list.makeModel(before)
-      expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model))
-    }))
+  // The view, drawn with React in a DOM: the test uses each control of the page once, each stopwatch's through its own
+  // dispatch, and compares what they sent with what the reader returns.
+  describe("the view", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, (before) => {
+        const model = list.makeModel(before)
+        expect(sentBy(view, model)).toEqual(messagesOf(model))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
