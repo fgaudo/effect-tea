@@ -39,10 +39,196 @@ None is open.
 
 ## Next, in order
 
+The owner asked for steps 176 to 184, in this order, on 24 December 2026, after an analysis of the whole project. Each
+step says what it found. Its programs, and two trials by agents that knew nothing of the library, are on the local
+branch `trials-2026-12-24`, whose commit says what each measured. The paths under `trials/` below are of that branch.
+
+### Step 176: what React gives a hosted program, decided from a prototype
+
+(Opus 5.6, `xhigh`; its design is read by Fable 5.2, `high`) It depends on no step, and changes no code of the package.
+
+The README speaks to whoever has an application in React already. Once a program under `Host` has started, no page says
+how that application gives it a prop that has changed, and it hears from the program only by a command, with a service
+of its own: `Host` reads its `flags` once, nothing sends a root an external message, and `start` refuses a program with
+events. The doc comment of `Host` offers a new `key`, which loses what the user typed and interrupts a save under way.
+The agent that tried the library for such a part advised against it, and gave this reason first.
+
+React is to be a parent as any other, with the words of `child`: `flags`, `tell` and `onEvent`. The prototype,
+`trials/probes/embed.tsx`, does it over the public API alone. The design keeps what it showed:
+
+- **Another `tell` locks the panel, and keeps what the user typed.** The first is told before the first draw.
+- **Other flags start the program again, and let a save under way end**, where a new `key` interrupts it. But the answer
+  for the instance that is gone is rejected, so the application never hears of that save.
+- **An event reaches the callback of the last render.**
+
+What it decides, each with a test tried on the prototype:
+
+- Whether the program is wrapped in a parent, as in the prototype, or the engine takes the external messages of a root
+  and gives its events. A wrap shows: `onApplied` and `onIgnored` hear its messages and its states, and a defect's `on`
+  names it.
+- What `start` takes for the same, for `Draw`, React Native and any other renderer: whoever starts a program is its
+  parent. And what the compiler says of a program whose events nothing hears: today its error names the message, never
+  the event (`trials/probes/errors.ts`).
+- When a value of React's is told: after which render, under StrictMode, and as `<Activity>` shows `Host` again.
+- Where the callback runs, and what one that throws does.
+- How an application hears the end of a save whose instance is gone.
+- How the types are inferred from the props of `Host`: those of the prototype are casts (`trials/probes/typed.tsx`).
+- What an upgrade says to an application that gives `Host` other flags today, which are ignored.
+
+It is done when a record of a page, `docs/records/react-as-a-parent.md`, holds each decision with its reason and the
+answer to each finding of Fable's, step 177 is written again from it, and what was weighed and refused is in
+[`docs/rejected.md`](docs/rejected.md).
+
+### Step 177: a program hosted by React has React for its parent
+
+(Opus 5.6, `high`) It depends on step 176.
+
+It builds what the record of step 176 says, by [`change-api`](.agents/skills/change-api/SKILL.md). It is done when:
+
+- tests of `bridges/react.test.ts`, under StrictMode too, show a prop that locks a program and keeps what is typed,
+  other flags that start it again while a save under way ends, and an event that reaches the application;
+- the types of the program reach the props of `Host` with no annotation, and a test of the types refuses a `tell` or an
+  `onEvent` that the program does not have;
+- the guide teaches it with a part of an application in React whose props change, in "Bridges" and in "Coming from Elm
+  or React";
+- `CHANGELOG.md` has its entries, and the checks of `AGENTS.md` pass.
+
+### Step 178: a reader's check judges the library, not its pages alone
+
+(Opus 5.6, `medium`, and so each agent of a trial) It depends on step 177, which its first trial tries.
+
+The two trials took five and eight minutes. They found no bug, and three gaps that the reviews, the hunts and the
+reader's checks had not brought here: a prop that changes (step 176), and the two of step 181. Of the 45 entries of
+"Fixed" since 0.8.0, none is known to come from an application in use. The reader's check of the booking panel had a
+prop that changes, and its requirement gave the answer, a new key: whoever writes a requirement knows the library.
+
+[`guide-reader`](.agents/skills/guide-reader/SKILL.md) takes what the trials had:
+
+- The requirement is written by an agent that never sees the library, from a need told in a line.
+- Where the program is a part of an application, the agent writes it without the library too, under the same tests.
+- The report opens with a verdict, adopt it or not, and the facts that decide it: what was missing, too narrow, too
+  specific or never used. The gaps of the documentation come after.
+
+[`release`](.agents/skills/release/SKILL.md) asks for a trial before each release, and the step says which check it
+takes the place of, or why of none (value 7). It is done when the skill says so in fewer lines than its 480 of today,
+one trial has run so, and what it found is weighed.
+
+### Step 179: the tutorial and the examples are drawn with React
+
+(Opus 5.6, `medium`) It depends on step 177, since they show `Host` as it is then.
+
+The tutorial and seven of the ten examples are drawn with snabbdom alone, and the README says that whoever has an
+application already has it most often in React. The agent of the new application, free to choose, took React.
+
+- First `timer`, and so the tutorial, then `pages` and `school`, which "Where to start" names, then the others.
+  `counter` and `form` keep both views, which show that a program does not change with its renderer.
+- The step decides how a test holds that a view sends what its model holds. `messagesSentBy`, in 14 places of these
+  tests, reads a view of snabbdom alone (`docs/rejected.md`, "A `messagesSentBy` for a view of React").
+- What a browser's test holds today of `volume`, of `school` and of the bell of `timer` stays held.
+
+It is done when a reader of the tutorial meets React alone, [`add-example`](.agents/skills/add-example/SKILL.md) and the
+README say so, the site builds, and the checks pass, `bun run test:browsers` among them.
+
+### Step 180: the bridge to snabbdom is kept as it is
+
+(Opus 5.6, `medium`) It depends on step 179.
+
+From 22 to 24 December 2026 it grew from 104 lines of code to 249. Five of its first nine fixes mended an earlier one,
+and none came from a user. It has 46 of the 302 mutations.
+
+- It changes for a user's report, or for a snabbdom 3 of its range that fails its tests, and for nothing else.
+- No hunt, review of the premises or reading of the promises covers it: `premise-review`, `promise-reading` and
+  `release` say so, and "With snabbdom", in "Bridges", tells whoever chooses a renderer.
+- What "For the owner" holds of it alone is closed, and not done: the workaround for WebKit's select, and the two faults
+  of `moveBefore`.
+
+It is done when these documents say so, with the entries of `docs/rejected.md` on the bridge.
+
+### Step 181: a program in modules keeps its rows, and a tree is flat
+
+(Opus 5.6, `medium`) It depends on no step.
+
+"Structuring a program" sends the parts that read each other to modules of one program. It says neither of two things
+that the agent of the new application met:
+
+- **The model of a part that is no child is new at each step.** With 1000 rows in the state, each key typed in one draws
+  them all, React's `memo` or not. With the model of a row kept in a `WeakMap` by the row, one is drawn
+  (`trials/probes/rows.test.tsx`). It holds where the model is made of the row alone: what else it reads, as a lock, is
+  part of the key. A record names this cost (`synchronous-dispatch.md`, "The case against it"), and no page does.
+- **A program cannot be its own child**, as a comment that holds its replies. It does not compile (TS7022), and throws
+  as it loads. The thread is kept flat, each comment by its id with the id of its parent, and `makeModel` makes the
+  tree.
+
+The step decides whether the first is a recipe or a function of the library ("A function earns its place", in
+`AGENTS.md`), and weighs a child given later, as `child(() => comment)`. It is done when the guide says both where a
+user looks for them, `stocktake` shows the first, with a test that a key draws one row, and what was refused is in
+`docs/rejected.md`.
+
+### Step 182: what is read before a change is half as long
+
+(Opus 5.6, `high`) It depends on no step.
+
+`change-engine` asks for some 43,000 words before any code: `AGENTS.md`, itself, `docs/invariants.md` whole and
+`docs/rejected.md`. The library is 3,320 lines of code. Of the 199 entries of `docs/rejected.md`, 89 rest on reasoning
+alone, and an argument may not reopen them.
+
+- `docs/rejected.md` becomes a file for each of its sections, and a change reads that of what it touches. An entry that
+  is moot goes. The others say the idea, the reason and what reopens it, in a few lines: the history has the rest.
+- `docs/invariants.md` says which part a change reads, by what it touches.
+- "How a decision is taken and kept", in `AGENTS.md`, changes: an idea refused by reasoning alone is reopened by an
+  argument that its entry does not answer, and one that was run by a new fact, as today. The section is the owner's, who
+  agreed on 24 December 2026.
+
+It is done when a change of the engine asks for less than 20,000 words before the code, one of the API for no more, and
+every link of the documents holds.
+
+### Step 183: `simulate` leaves the API
+
+(Opus 5.6, `high`) It depends on no step, and breaks: it goes out with the other breaking changes of 0.13.0.
+
+It was kept on 21 November 2026 with no reason written, and on 2 December for one that does not hold
+(`docs/rejected.md`, "`simulate` taken out of the API"): that `send` of a rehearsal sends only what a model shows. It
+sends any message, by `send(() => Opt.some(message))`. The new facts, on the same branch:
+
+- Written over `rehearse`, it ends as `simulate` does on 3000 random flows of `form` and `pages`: the same state, events
+  and ignored messages, and a failure where the other fails (`examples/flow.test.ts`).
+- The four calls of the examples, written with `rehearse`, take 21 lines more in three files, and still fail on two bugs
+  put in the form.
+- Neither trial used it, and one says that four ways to play a program take time to tell apart. Seven entries of "Fixed"
+  since 0.8.0 name it.
+
+With it go `Simulated`, its tests, its rows in the contracts and in the inference matrix, its places in the guide, and
+what `src/testing/stage.ts` keeps apart only for two tools to share. The changelog says what is lost, with what to write
+instead: the list of the messages applied, and a flow of a program that has no `makeModel`.
+
+It is done when only the history names it, its entries of `docs/rejected.md` are gone, `CHANGELOG.md` has its
+**Breaking** entry, and the checks pass, with `bun run mutations` and `bun run inference`.
+
+### Step 184: the guide has the recipes that a user looks for
+
+(Opus 5.6, `medium`) It depends on step 177.
+
+The guide teaches each concept by its rules, and has no word on a search that waits for the last key, a notice that goes
+by itself, a change shown before its answer, or the pages of a list. The agent of the panel found how a search ends with
+one answer in Effect's declarations (`Channel.fromEffectDone`).
+
+A page has these, each a region of a file that is typechecked and tested, and two more:
+
+- **A key pressed anywhere, in a program under `Host`**: a component of the view with a hook
+  (`trials/react-panel/probes/HostPanel.tsx`). "Subscriptions" says today that such a program is started with `start`.
+  It gets the measure too: in Chromium a source is listened to some 15 ms after the click that starts it, a frame, and
+  at once in Firefox and in WebKit.
+- **A program started again after a crash**, from the last state that `onApplied` heard
+  (`trials/probes/restart.test.ts`).
+
+In the same step, the property of `school` on the order of the answers takes the timeout `Infinity` ("Tests" in
+`AGENTS.md`): it once ran past five seconds, on a loaded machine. It is done when each recipe has its test, the skill
+indexes the page, and the checks pass.
+
 ### 0.13.0, which waits for the owner
 
 The owner postponed the release on 23 December 2026: "proceed with the roadmap" does not take this step, until the owner
-asks for it.
+asks for it. It comes after steps 176 to 184, which it holds, unless the owner asks for it sooner.
 
 The readings of the promises and the premises are done up to the commit "The readings of the promises and the premises
 over the hunt of 24 December 2026", which fixes what they found. The next ones start from it, on Opus 5.6, `high`, and
@@ -54,7 +240,8 @@ it, from the check of an upgrade that its point 2 asks for (the changelog has a 
 
 ### Step 172: what the recorder of a run is, decided from a prototype
 
-(Opus 5.6, `high`) It depends on no step, and changes no code of the package, so it may come before the release.
+(Opus 5.6, `high`) It depends on no step, and changes no code of the package. It comes after the release: it serves
+whoever has a crash to send, so the library is made known first ("For the owner").
 
 The owner asked for it on 24 December 2026. A run that dies tells its `ProgramDefect`, and not how it came there. The
 recorder keeps the last messages of a run as data, which an application may send. A developer plays them again on the
@@ -110,6 +297,9 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
+- **Making the library known.** 1.0 waits for its users (below), and nothing says how they come. Once 0.13.0 is out, an
+  agent (Opus 5.6, `medium`) prepares what the owner sends: a page on a part of an application in React, with a program
+  to try, a short text for each place, and what to ask of whoever tries it. The owner chooses the places and the day.
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
 - **A report to React of a select that loses what the user chose.** A controlled `<select>` with `onChange`, in a form
   whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React 19.3.0
@@ -174,6 +364,10 @@ owner does it.
 None of these waits for the steps above, nor holds them up, and "proceed with the roadmap" takes none of them. Each is
 for Opus 5.5, `medium`, but where it says otherwise.
 
+- **The local branches and worktrees that nothing needs any more** (Sonnet 5.6, `medium`). The hunts and the reviews
+  left some sixty branches on the owner's machine, and nine worktrees under `.claude/worktrees`, of 3.3 GB. The agent
+  lists those that neither this file nor `docs/` names, with what each holds that `main` does not, and the owner says
+  which go.
 - **What a real browser has not run of the bridges.** An IME is driven in Chromium alone, through its protocol:
   Playwright drives none in Firefox or WebKit, so a composition there is not run. On the owner's Windows machine,
   Playwright's Firefox does not start ("side-by-side configuration is incorrect"): there `bun run test:browsers` runs
