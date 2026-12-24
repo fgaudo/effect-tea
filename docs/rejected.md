@@ -1007,6 +1007,27 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   second effect and a second place where `Host` begins its program, for a behaviour that is defined and that no user
   has met. _Reopen if_ a user reports a click lost, or the last state shown again, as `<Activity>` shows `Host`, or a
   test of that frame fails.
+- **`Host` wrapping its program in a parent of the library's own**, with the flags and the `tell` of `child`. Spiked in
+  step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
+  [`react-as-a-parent.md`](records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a
+  command, and a command that has not started as the run ends is not started: a click that chooses in a menu, and closes
+  it, raised an event that nobody heard. The wrapper shows in a defect's `on` and `key`, and the options hear it unless
+  the bridge takes it off. `start` tells a program and hears its events instead. _Reopen if_ `Host` needs of `child`
+  what `start` cannot give.
+- **Flags of `Host` that are live**, so that other flags start the program again, as a child's do, and a save under way
+  ends. Spiked in the same step: what the user had typed was lost as the application rendered again with a customer from
+  a list fetched again, a time read in the render, or a function made in it, since a render makes its values anew where
+  a parent's state keeps them. A new `key` of `Host` starts the program again, as React teaches. The save is lost there
+  as when `Host` is unmounted, and has one answer for both: the application saves, or the command is
+  `Effect.uninterruptible`. _Reopen if_ users leave out the `key`, and find the cause late.
+- **`Host` letting the commands under way end as its effect does**, so that no save is cut by an unmount or a new `key`.
+  Reasoned in the same step: a command that never ends would outlive its page, with nobody to stop it, and whoever
+  waits for the fiber that `fork` returned would wait for it. `Effect.uninterruptible` says which command must end, and
+  the run waits for that one alone. _Reopen if_ a user's save is cut so, where the guide says how it is not.
+- **A handle of `Host`, by a `ref`, to tell a program a moment**, as a press of back; **and a prop that hears its
+  `output`**, as `onEvent` hears its events. Reasoned in the same step. Whoever has a moment to tell starts the program,
+  and draws it with `Draw`. What holds in a state is in the model, which the application's own `view` reads. No program
+  has asked for either, and added later they break nothing. _Reopen if_ a user's application needs one.
 - **A death of `Host`'s run told once**, thrown to the nearest error boundary or given to `reportError`, never both.
   So it was until step 157, 23 December 2026, by a mark of what React had done with a render. Each mark lost a death,
   by a test of `bridges/react.test.ts`. A `told` set by the render that threw: React held that render's commit back

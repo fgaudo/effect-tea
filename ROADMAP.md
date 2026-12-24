@@ -35,70 +35,55 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-None is open.
+- **`onApplied` and `onIgnored` typed to return `void | undefined`**, in the place of `undefined`: a function declared
+  apart, or one that calls a `void` function, is then taken with no return type written, and one that returns a value is
+  still refused, an effect or a promise among them. So `docs/rejected.md`, "`void` as the return type of `onApplied` and
+  `onIgnored`", is reopened by what it names. Shown by `trials/parent/returns.ts` of the local branch
+  `spike/react-as-a-parent`, with TypeScript 5.9, 6.0 and 7.0.
 
 ## Next, in order
 
 The owner asked for steps 176 to 184, in this order, on 24 December 2026, after an analysis of the whole project. Each
 step says what it found. Its programs, and two trials by agents that knew nothing of the library, are on the local
-branch `trials-2026-12-24`, whose commit says what each measured. The paths under `trials/` below are of that branch.
-
-### Step 176: what React gives a hosted program, decided from a prototype
-
-(Opus 5.6, `xhigh`; its design is read by Fable 5.2, `high`) It depends on no step, and changes no code of the package.
-
-The README speaks to whoever has an application in React already. Once a program under `Host` has started, no page says
-how that application gives it a prop that has changed, and it hears from the program only by a command, with a service
-of its own: `Host` reads its `flags` once, nothing sends a root an external message, and `start` refuses a program with
-events. The doc comment of `Host` offers a new `key`, which loses what the user typed and interrupts a save under way.
-The agent that tried the library for such a part advised against it, and gave this reason first.
-
-React is to be a parent as any other, with the words of `child`: `flags`, `tell` and `onEvent`. The prototype,
-`trials/probes/embed.tsx`, does it over the public API alone. The design keeps what it showed:
-
-- **Another `tell` locks the panel, and keeps what the user typed.** The first is told before the first draw.
-- **Other flags start the program again, and let a save under way end**, where a new `key` interrupts it. But the answer
-  for the instance that is gone is rejected, so the application never hears of that save.
-- **An event reaches the callback of the last render.**
-
-What it decides, each with a test tried on the prototype:
-
-- Whether the program is wrapped in a parent, as in the prototype, or the engine takes the external messages of a root
-  and gives its events. A wrap shows: `onApplied` and `onIgnored` hear its messages and its states, and a defect's `on`
-  names it.
-- What `start` takes for the same, for `Draw`, React Native and any other renderer: whoever starts a program is its
-  parent. And what the compiler says of a program whose events nothing hears: today its error names the message, never
-  the event (`trials/probes/errors.ts`).
-- When a value of React's is told: after which render, under StrictMode, and as `<Activity>` shows `Host` again.
-- Where the callback runs, and what one that throws does.
-- How an application hears the end of a save whose instance is gone.
-- How the types are inferred from the props of `Host`: those of the prototype are casts (`trials/probes/typed.tsx`).
-- What an upgrade says to an application that gives `Host` other flags today, which are ignored.
-
-It is done when a record of a page, `docs/records/react-as-a-parent.md`, holds each decision with its reason and the
-answer to each finding of Fable's, step 177 is written again from it, and what was weighed and refused is in
-[`docs/rejected.md`](docs/rejected.md).
+branch `trials-2026-12-24`, whose commit says what each measured. The paths under `trials/` below are of that branch,
+but for those of step 177.
 
 ### Step 177: a program hosted by React has React for its parent
 
-(Opus 5.6, `high`) It depends on step 176.
+(Opus 5.6, `high`) It depends on no open step.
 
-It builds what the record of step 176 says, by [`change-api`](.agents/skills/change-api/SKILL.md). It is done when:
+An application in React has no way today to give a program under `Host` a prop that has changed, and hears from it only
+by a command, with a service of its own. This step builds what
+[`react-as-a-parent.md`](docs/records/react-as-a-parent.md) decides, by
+[`change-engine`](.agents/skills/change-engine/SKILL.md) and [`change-api`](.agents/skills/change-api/SKILL.md). The
+last commit of the local branch `spike/react-as-a-parent` holds all of it, with no doc comment, no mutation and casts to
+take out, and its tests are in the `trials/` of that branch. It is done when:
 
-- tests of `bridges/react.test.ts`, under StrictMode too, show a prop that locks a program and keeps what is typed,
-  other flags that start it again while a save under way ends, and an event that reaches the application;
-- the types of the program reach the props of `Host` with no annotation, and a test of the types refuses a `tell` or an
-  `onEvent` that the program does not have;
+- `start` takes `onEvent` and gives `tell`, `Origin` has `Parent` and `DefectSite` has `'onEvent'`, each with the
+  invariant, the mutations and the generator of the search that `change-engine` asks for, and "Guarantees" says when an
+  event is heard, and no more than the record's 3;
+- `rehearse` and `drive` tell a program, `drive` takes one with events, and `contract.test.ts` gives the same program to
+  each and to the run;
+- tests of `bridges/react.test.ts`, under StrictMode too, hold each point of the record's 3 and 4, among them a prop
+  that locks a program and keeps what is typed, an event raised by the click that unmounts `Host`, and a start anew that
+  dies as it begins. Three of its tests, and the mutations they kill, hold today that `<Activity>` starts a program from
+  the first props: they change;
+- the types of the program reach the props of `Host` with no annotation, a test of the types refuses each mistake of
+  the spike's `trials/parent/types.tsx`, and `bun run inference` has `tell` and `onEvent`;
 - the guide teaches it with a part of an application in React whose props change, in "Bridges" and in "Coming from Elm
-  or React";
-- `CHANGELOG.md` has its entries, and the checks of `AGENTS.md` pass.
+  or React", with its `key` and the save of the record's 6. "Running" has `tell` and `onEvent`, and says how a session
+  that holds what was told is played again, since `applyAll` folds `update` or `external` alone. "Testing tools", the
+  glossary (**Event**, **External message**, **Handler**) and the doc comment of `start`, "one without events", follow;
+- `CHANGELOG.md` has its entries: **Breaking** for a `switch` over `Origin` or `DefectSite`, for an `onApplied` typed by
+  the messages alone of a program with external ones, and for what `<Activity>` starts from; and the checks of
+  `AGENTS.md` pass, `bun run test:react-native` among them.
 
 ### Step 178: a reader's check judges the library, not its pages alone
 
 (Opus 5.6, `medium`, and so each agent of a trial) It depends on step 177, which its first trial tries.
 
 The two trials took five and eight minutes. They found no bug, and three gaps that the reviews, the hunts and the
-reader's checks had not brought here: a prop that changes (step 176), and the two of step 181. Of the 45 entries of
+reader's checks had not brought here: a prop that changes (step 177), and the two of step 181. Of the 45 entries of
 "Fixed" since 0.8.0, none is known to come from an application in use. The reader's check of the booking panel had a
 prop that changes, and its requirement gave the answer, a new key: whoever writes a requirement knows the library.
 
@@ -255,6 +240,9 @@ says what it measured. The design keeps what it showed:
 - **A replay needs the sender of each message**, and `applyAll` has none. Once a bug is mended, a message that was
   applied may be rejected, and the answer of its command then never comes: a replay passes over it. A shrinking with no
   senders ends in a history that no run can have.
+- **Whoever starts a program may tell it something**, since step 177: such a message has the origin `Parent`, is
+  answered by `external` and not by `update`, and is part of a session. The prototype is of before, and has none. What
+  the `tell` of `Host` gives at the start is in the first step, which no option hears.
 - **A sender needs no schema of a command or of a key**: the step that decided the command and its place in that step's
   list, or the place of the key in what `subscriptions` gives, are read again by the replay. So a session needs the
   schema of a message, and that of a state only where its first steps were dropped.
