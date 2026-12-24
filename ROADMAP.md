@@ -98,8 +98,7 @@ and none came from a user. It has 46 of the 302 mutations.
 - It changes for a user's report, or for a snabbdom 3 of its range that fails its tests, and for nothing else.
 - No hunt, review of the premises or reading of the promises covers it: `premise-review`, `promise-reading` and
   `release` say so, and "With snabbdom", in "Bridges", tells whoever chooses a renderer.
-- What "For the owner" holds of it alone is closed, and not done: the workaround for WebKit's select, and the two faults
-  of `moveBefore`.
+- What "For the owner" holds of it alone is closed, and not done: the workaround for WebKit's select.
 
 It is done when these documents say so, with the entries of `docs/rejected/bridges.md` on it.
 
@@ -241,7 +240,7 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-- **Four proposals on the method, of 24 December 2026, which wait for the owner's answer.** That a step stops for the
+- **Three proposals on the method, of 24 December 2026, which wait for the owner's answer.** That a step stops for the
   owner, and that step 182 went first, are answered already.
   - A release has one round of checks, and holds nothing more once it begins: what comes later goes to the next, but a
     bug that the release itself brings. The hunts for bugs become a part of `premise-review`: the "Reopen if" of "A hunt
@@ -250,8 +249,6 @@ owner does it.
   - The owner's two applications run on the packed `main` before each release, in the place of the projects that
     `guide-reader` kept under `D:/`. Tried on copies that day, the application on React Native passed its 534 tests, and
     the example `seat` of effect-tea-persistent its 19, with no change.
-  - The reports to other projects leave this file for a page of their own, a line each, written in the commit of the
-    work: some twenty of the 82 commits after 0.12.1 only say that one is ready or sent.
   - The order: step 183, a reading of what changed since the last one, and 0.13.0; then the other steps, as 0.13.1. And
     the skills say "owner" where some say "author".
 - **Making the library known.** 1.0 waits for its users (below), and nothing says how they come. Once 0.13.0 is out, an
@@ -267,38 +264,6 @@ owner does it.
   controlled field into another is lost from both, with React alone (`bridges/hunt3/react-alone.test_browser.ts` of the
   local branch `hunt3-bridge-draws`), and no report of it was found. Seen in Playwright's WebKit alone: to be seen in
   Safari, and with React 19.3.1, first. It has the cause of the select above.
-- **Not reported, by the owner, on 24 December 2026, and not to propose again**: `toEqual` and `toStrictEqual` of Vitest
-  5.1.2 take two errors that differ in their message for equal where their class is iterable, as each tagged error of
-  Effect. Vitest wants the words of an issue to be written by hand. The reproduction is in
-  `scratch/vitest-iterable-error/` on the owner's machine.
-- **Reported already, and not to report again**: rows of snabbdom that keep their order are moved as others go, and lose
-  the focus, from 0.1.0 to 3.6.4, in
-  [a comment](https://github.com/snabbdom/snabbdom/issues/166#issuecomment-8007775961) on
-  [snabbdom/snabbdom#166](https://github.com/snabbdom/snabbdom/issues/166), open since 2016; a handler of a `thunk` that
-  snabbdom skipped and then drew again is an old one
-  ([snabbdom/snabbdom#1149](https://github.com/snabbdom/snabbdom/issues/1149)); a new child that a `null` follows can go
-  to the end of its parent in snabbdom, with keys or without
-  ([snabbdom/snabbdom#1150](https://github.com/snabbdom/snabbdom/issues/1150)); `Stream.timeout` of Effect,
-  interrupted as its source closes, dies of a symbol of its own, from 4.0.0 to 4.2.2
-  ([Effect-TS/effect#12251](https://github.com/Effect-TS/effect/issues/12251)); `addEqualityTesters` of `@effect/vitest`
-  registers nothing in v4, so `toEqual` fails on equal maps
-  ([Effect-TS/effect#12252](https://github.com/Effect-TS/effect/issues/12252)); snabbdom does not load
-  where there is no `window` ([snabbdom/snabbdom#1126](https://github.com/snabbdom/snabbdom/issues/1126)); and, in
-  happy-dom 21.0.4, a focused `<select>` or `<form>` is still the active element once it is removed and inserted again
-  ([capricorn86/happy-dom#2693](https://github.com/capricorn86/happy-dom/issues/2693)), and `activeElement` of a shadow
-  root throws where the focus is in a shadow root outside it
-  ([capricorn86/happy-dom#2694](https://github.com/capricorn86/happy-dom/issues/2694)). The bridge to snabbdom reads it
-  as it moves a row, so either may end the run in `'render'` in a test of a view drawn in a shadow root, which no page
-  shows; no browser does. And, in WebKit, emptying a rendered `<ul>` or `<ol>`, or moving its items from the first,
-  takes the square of their number ([bug 337442](https://bugs.webkit.org/show_bug.cgi?id=337442)): once it is fixed, the
-  order of the moves in `moving` (`bridges/snabbdom.ts`) no longer matters.
-- **Two faults of `moveBefore`, of low weight, not reported.** In a bare page, `moveBefore` of the row that holds the
-  focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
-  159 a range that the user drags stops following the mouse, as it does with `insertBefore`
-  (`bridges/hunt2/bare.drive.ts` and `bare-range.drive.ts` of the local branch `trials-2026-12-23`). To be seen in an
-  ordinary browser first. The bridge rests on neither. The keys of that Firefox are lost with no `moveBefore` too, where
-  an inline sibling that holds a block goes just before the key (`bridges/hunt3/bare-keys.test.ts` of the local branch
-  `hunt3-bridge-moves`).
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
   and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Bridges", "What

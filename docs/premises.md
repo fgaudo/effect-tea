@@ -218,7 +218,8 @@ what it documents has no bug, and neither has one that does what it never promis
 the second case it is a premise, listed or not. For a bug of a dependency:
 
 - The agent drafts the report, and adds an item under "For the owner" of [`ROADMAP.md`](../ROADMAP.md), with the
-  sequence of the test: whether a report is sent is the owner's ("Deciding" in [`AGENTS.md`](../AGENTS.md)).
+  sequence of the test: whether a report is sent is the owner's ("Deciding" in [`AGENTS.md`](../AGENTS.md)). Once it is
+  sent, or the owner leaves it, the item goes: where code of the library rests on the bug, its comment has the link.
 - A program is owed a correct library meanwhile. The agent works around the bug itself only where the workaround adds
   no premise and changes no promise. The test is then kept with the tests of the premises, written so that it fails
   once the dependency is fixed, and a comment at the workaround names it: so the workaround goes with the bug.
