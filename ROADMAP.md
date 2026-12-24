@@ -52,6 +52,59 @@ What is left of 0.13.0 is then the release itself, as [`release`](.agents/skills
 it, from the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on Opus 5.6,
 `high`. It is done when the tag `v0.13.0` is on `main`, for the owner to push.
 
+### Step 172: what the recorder of a run is, decided from a prototype
+
+(Opus 5.6, `high`) It depends on no step, and changes no code of the package, so it may come before the release.
+
+The owner asked for it on 24 December 2026. A run that dies tells its `ProgramDefect`, and not how it came there. The
+recorder keeps the last messages of a run as data, which an application may send. A developer plays them again on the
+program with no renderer and no service, shrinks them to the few that matter, and gets the source of a test. It is an
+entry of this package, `./recorder`, since it rests on what the engine promises and adds no dependency. A panel that
+shows the states one by one is no part of it.
+
+The local branch `spike/recorder` holds a prototype over the public API alone (`recorder/recorder.ts`), and its commit
+says what it measured. The design keeps what it showed:
+
+- **A replay needs the sender of each message**, and `applyAll` has none. Once a bug is mended, a message that was
+  applied may be rejected, and the answer of its command then never comes: a replay passes over it. A shrinking with no
+  senders ends in a history that no run can have.
+- **A sender needs no schema of a command or of a key**: the step that decided the command and its place in that step's
+  list, or the place of the key in what `subscriptions` gives, are read again by the replay. So a session needs the
+  schema of a message, and that of a state only where its first steps were dropped.
+- **`onApplied` and `onIgnored` do not hear the message that `update` dies on**, so the prototype wraps `update`, and
+  `runCommand` and `listen` for the senders.
+
+What it decides, each with a test tried on the prototype:
+
+- Where the sender comes from. The prototype tells an answer by its identity, which a message that is a string has not:
+  `Origin` tells it for each message but the last.
+- What a test that the recorder wrote says once its history has become impossible for another reason than the fix. It
+  passes today.
+- How a session with children by id shrinks where a start taken out gives the others another `instance`, or whether
+  that is left as a limit.
+- Whether a session that dropped its first steps is refused for a parent, whose state holds the library's own numbers.
+- How an application hides what its users typed, and how it learns that the hidden session no longer replays alike.
+- Which version of a session's format is read, and what is said of one that is not.
+- Which exports go in `./recorder`, which runs in production, and which in `./testing`, with names from the glossary.
+- What it says of a defect that no replay meets, that of a command or of a subscription.
+
+It is done when a record of a page, `docs/records/recorder.md`, holds each decision with its reason, step 173 is written
+again from it, and what was weighed and refused is in [`docs/rejected.md`](docs/rejected.md).
+
+### Step 173: a run that died is played again, shrunk and made a test
+
+(Opus 5.6, `high`) It depends on step 172, and on the tag `v0.13.0`: the entry is not part of that release.
+
+It builds the entry as the record of step 172 says, by [`change-api`](.agents/skills/change-api/SKILL.md). It is done
+when:
+
+- a property plays random runs of a program with commands, and of one with children by id and subscriptions, through
+  JSON, and finds the state and the outcomes of each run again;
+- a recorded program runs under `start`, the `Host` of the bridge to React, `drive` and `rehearse` as the program does;
+- a test of an example records a run that dies, and its shrunk session dies on the program with the bug alone;
+- the guide teaches it, with what a session holds of a user's data, and `CHANGELOG.md` has its entry;
+- the checks of `AGENTS.md` pass, with those that `change-api` asks of a new entrypoint.
+
 ## For the owner
 
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
