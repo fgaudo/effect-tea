@@ -158,4 +158,4 @@ From here:
 - The other [examples](https://fgaudo.github.io/effect-tea/#examples) show what the timer does not: a failure as a
   message, events between a parent and its children.
 
-Next, [the bridge the timer is drawn with](../guide/writing-a-bridge.md).
+Next, [the bridge the timer is drawn with](../guide/bridges.md).

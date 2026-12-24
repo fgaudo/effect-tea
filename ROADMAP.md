@@ -39,47 +39,6 @@ None is open.
 
 ## Next, in order
 
-### Step 175: the bridges are products, and the guide's example of one is another
-
-(Opus 5.6, `high`) It depends on no step, and comes before 0.13.0, so that one reading of the promises covers it and the
-smaller bridge to snabbdom, which "Each controlled element compared at each draw" of `docs/rejected.md` tells.
-
-The owner decided on 24 December 2026 that the package's bridges are products to install, with a narrow contract, and no
-longer an example to start from too. "Writing a bridge" says both today: that `bridges/snabbdom.ts` is "a minimal
-example to start from", and that a user installs it. So a reader takes the entries for a start, and thinks that a bridge
-of their own must follow. And what a user of a bridge needs, what it does and what it leaves out, stands in a page for
-who writes one. The code of the bridges, their entries and their types do not change.
-
-- **A page of its own for the package's bridges**, for who uses them: which to take, what each promises, what each
-  leaves out, and what is the renderer's. "The package's bridges", "What is left out", "Advice" and the part of "A
-  controlled element" that a view needs move there. A promise that moves keeps its meaning, each sentence checked
-  against the old one.
-- **"Writing a bridge" for who writes one**: the rules of "What a bridge does", the tests that a bridge can start from,
-  and an example of some tens of lines, a file that is checked, in place of the regions of `bridges/snabbdom.ts`. It has
-  the handle, a draw in a microtask, a `dispatch` that asks for a draw, and the value given back. "In short" says first
-  that snabbdom and React have a bridge already.
-- **What that example does not do is said beside it**, by the rules that it does not keep, as that of a draw in the
-  middle of an event: a user who copies it unwarned gets the bugs of 0.12.1. The library owes everything to a form that
-  the guide shows ("What the library owes, and to whom" in `AGENTS.md`, which is the owner's to change), so the page
-  itself says that a bridge written from the example keeps the rules that it names, and a review reports nothing of the
-  others. Mended one by one, they would make the example the bridge of the package again. The step weighs whether the
-  page is enough for an agent that reads `AGENTS.md` alone, as a hunt does: where it is not, it leaves the sentence that
-  `AGENTS.md` needs under "For the owner", and does not write it there.
-- **`docs/rejected.md`, "The bridges"**: the first entry, which calls a bridge "an example to start from", is written
-  again. Two come. The bridge to snabbdom made an example, with no entry: it has taken about as many commits as that
-  to React over their whole history, and a copy gets no fix; _reopen if_ the hunts after 24 December 2026 go on finding
-  bugs in it as before. And modules of snabbdom that a user gives to `drawInto`: _reopen if_ a user asks for one.
-- **What names the page**: the `@see` lines and the opening comments of `bridges/`, the README, the guide's index and
-  glossary, the pages that link to its sections, the tutorial, the index of `skills/effect-tea/SKILL.md`, the skills of
-  `.agents/skills/`, and the ceilings of `tools/comments.ts`, where the two pages hold no more words together than the
-  one does.
-
-It is done when `bun run comments`, the lint, the typecheck and the tests pass, with each link to a section that moved
-read into its page; when the example passes the tests of `bridges/bridge.test_suite.ts`, or the page says which it does
-not; and when two readers by [`guide-reader`](.agents/skills/guide-reader/SKILL.md), with the package alone, have done
-what each page is for: one draws a program with a bridge of the package, and says what it does not do, without opening
-"Writing a bridge"; the other writes a bridge to another renderer from "Writing a bridge".
-
 ### 0.13.0, which waits for the owner
 
 The owner postponed the release on 23 December 2026: "proceed with the roadmap" does not take this step, until the owner
@@ -151,10 +110,15 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
+- **A sentence of `AGENTS.md`, "What the library owes, and to whom", for the example of a bridge.** The guide shows
+  `examples/bridge.ts`, and its page and its opening comment name what it does not do. A reviewer of that file alone
+  reported none of it, by those two, and said that `AGENTS.md` alone would have had it reported: a locked checkbox, for
+  one, is a form that the guide shows. The sentence, for the item "The rest is unspecified": "So is what a page says that
+  an example of its own does not do."
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
 - **A report to React of a select that loses what the user chose.** A controlled `<select>` with `onChange`, in a form
   whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React 19.3.0
-  alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
+  alone ("Bridges", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
 - **A report to React of a text dragged between two fields, not prepared yet.** In WebKit, a text dragged from a
@@ -195,17 +159,17 @@ owner does it.
   `hunt3-bridge-moves`).
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
-  and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Writing a
-  bridge", "What is left out"; `bridges/browser.test.ts`, "a choice made with the keys in a select that the program has
-  set"). It is reported, as [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316) of WebKit: a fix there would
-  leave the workaround with nothing to do. A prototype of the bridge sends the `change` itself as a key is released,
-  where the select shows neither the value drawn last nor the one reported last
-  (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch `worktree-agent-ac1dc767d0ef6613a`). It passes
-  the reviewer's five cases in the three browsers, run again on 22 December 2026, and the reviewer says it passes every
-  test of `bun run test:browsers` of before step 164 but the one that held the limit. It costs a mechanism for the bug
-  of one browser, events whose `isTrusted` is false, and a wrong value shown while a key is held; nothing is tried for
-  React, whose bridge does not reach the element. It rests on what WebKit sends as a key is released: a premise, so the
-  owner's (`docs/premises.md`, "Reviews and fixes"). Until it is decided, the guide names the limit.
+  and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Bridges", "What
+  is left out"; `bridges/browser.test.ts`, "a choice made with the keys in a select that the program has set"). It is
+  reported, as [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316) of WebKit: a fix there would leave the
+  workaround with nothing to do. A prototype of the bridge sends the `change` itself as a key is released, where the
+  select shows neither the value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts`
+  of the local branch `worktree-agent-ac1dc767d0ef6613a`). It passes the reviewer's five cases in the three browsers,
+  run again on 22 December 2026, and the reviewer says it passes every test of `bun run test:browsers` of before step
+  164 but the one that held the limit. It costs a mechanism for the bug of one browser, events whose `isTrusted` is
+  false, and a wrong value shown while a key is held; nothing is tried for React, whose bridge does not reach the
+  element. It rests on what WebKit sends as a key is released: a premise, so the owner's (`docs/premises.md`, "Reviews
+  and fixes"). Until it is decided, the guide names the limit.
 - **1.0.** Not before the library has been made known and used by others for at least one or two months: only then
   may 1.0 be decided, with what its users have asked of the API, after a reading of the promises and a review of the
   premises over everything. Until then, releases stay at 0.x.

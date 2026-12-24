@@ -177,7 +177,7 @@ For children by id, such as the rows of a list, use `childById` in place of `chi
 
 **Where the screen may show an older draw, give a child's view the number of its instance, in its dispatch and as its
 key.** A handler may then run on a view older than the state (see
-[what a bridge does](./writing-a-bridge.md#what-a-bridge-does)), and its message would reach a child that has started
+[what both bridges do](./bridges.md#what-both-do)), and its message would reach a child that has started
 again since. A dispatch that names the instance has that message rejected. But a renderer gives an element that it
 keeps the handlers of its latest draw, so a click on what the screen still shows may run a handler of the new
 instance. A key that is the number, `key` in snabbdom and in React, draws the new instance as other elements, and the

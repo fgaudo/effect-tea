@@ -23,6 +23,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      "bridges/example.test.ts",
       "bridges/snabbdom.test.ts",
       "bridges/react.test.ts",
       "bridges/browser.test.ts",

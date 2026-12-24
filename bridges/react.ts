@@ -14,7 +14,7 @@
  *
  * @module @fgaudo/effect-tea/react
  *
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  */
 import {
   type App,
@@ -60,7 +60,7 @@ export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) =
  * Effect.runPromise(run)
  * ```
  *
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  * @see The guide, "Guarantees".
  */
 export const Draw = <Model, Message>({
@@ -78,7 +78,7 @@ export const Draw = <Model, Message>({
  * them, as `(run) => Effect.runFork(Effect.provideService(run, Storage, storage))` does, or is the `runFork` of a
  * `ManagedRuntime` that gives them.
  *
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  */
 export type Fork<R> = (effect: Effect.Effect<void, never, R>) => Fiber.Fiber<void, unknown>
 
@@ -195,7 +195,7 @@ const report = (error: unknown): void => {
  * ```
  *
  * @see The guide, "View".
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  */
 export const Host = <
   State,

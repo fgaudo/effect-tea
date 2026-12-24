@@ -787,7 +787,7 @@ export const bridgeTests = <Node>(bridge: Bridge<Node>) => {
       stop()
     })
 
-    // An alarm of what the guide leaves unspecified ("Writing a bridge", "What is left out", a value the element
+    // An alarm of what the guide leaves unspecified ("Bridges", "What is left out", a value the element
     // changes by itself): an `<input>` strips the line breaks of what it is given (HTML, the value sanitization
     // algorithm of `type=text`). It shows the stripped value until the next key, which is stored. It is the killer of
     // no mutation.

@@ -1,7 +1,7 @@
 // The bridges in a real browser, Chromium, Firefox and WebKit, and nowhere else: what happy-dom cannot show. A browser
 // takes the focus from an element disabled as the screen refreshes, which happy-dom never does; an IME composes a text
 // in the element before it is sent; and an event that the program's own code dispatches before a new state is
-// drawn runs the handler of the view drawn before it (the guide's "Writing a bridge", "What is left out"); and so do a
+// drawn runs the handler of the view drawn before it (the guide's "Bridges", "What is left out"); and so do a
 // handler that awaits, and a limit that the element keeps by itself, which the browser applies to what a user types,
 // with keys that Playwright sends as a user's. Run by
 // `bun run test:browsers` (`tools/browser/vitest.config.ts`), never by `bun run test`, which leaves it out. The rest of
@@ -236,7 +236,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
     })
 
     // An alarm of the browser's: a limit the element keeps leaves out of what it holds the keys past it, so its handler
-    // sends what it holds ("Writing a bridge", "What a bridge does", a controlled element), and no value changed by the
+    // sends what it holds ("Bridges", "What both do", a controlled element), and no value changed by the
     // element itself is left to show ("What is left out"). It is the killer of no mutation.
     test("a limit that the element keeps by itself, maxlength, keeps what a user types, and the element reports what it holds", async () => {
       const { app } = mount(bridge.drawInto, bridge.note(3), start(note))
@@ -248,7 +248,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
       expect([app.model().note, input.value]).toEqual(["abc", "abc"])
     })
 
-    // An alarm of what the guide leaves unspecified ("Writing a bridge", "What is left out", an event that the
+    // An alarm of what the guide leaves unspecified ("Bridges", "What is left out", an event that the
     // program's own code dispatches before a new state is drawn). It is the killer of no mutation.
     test("a click that the program's own code makes in the task of a new state, before its draw, runs the handler of the view drawn before", async () => {
       const ignored: Array<MessageOf<typeof lock>> = []
@@ -272,7 +272,7 @@ browserTests("snabbdom", snabbdom)
 
 browserTests("React", react)
 
-// An alarm of what the guide leaves unspecified ("Writing a bridge", "What is left out", an event that the program's
+// An alarm of what the guide leaves unspecified ("Bridges", "What is left out", an event that the program's
 // own code dispatches before a new state is drawn): what each bridge does then. It is the killer of no mutation.
 describe("an input event that the program's own code dispatches in the task of a new state, before its draw", () => {
   const typeThenClear = async <Node>(bridge: Bridge<Node>) => {
@@ -548,7 +548,7 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
 
     // React gives a select the value it was drawn with as it draws the state that the form's handler made, between the
     // `input` of the select and its `change`, in Chromium and in WebKit: `onChange` then sends that value. React does
-    // so alone, with no program of the library ("Writing a bridge", "What is left out"): it is the killer of no
+    // so alone, with no program of the library ("Bridges", "What is left out"): it is the killer of no
     // mutation.
     test(`a select in a form that hears its input ${views.select.keeps() ? "stores" : "loses"} what the user chooses with a key`, async () => {
       const { app, heard } = drawnRow(views.select.view, startedRow)
@@ -670,7 +670,7 @@ dragTests("snabbdom", snabbdom, volumeWithSnabbdom)
 
 dragTests("React", react, volumeWithReact)
 
-// React alone, with no program of the library: what "Writing a bridge" leaves out of a select ("What is left out"),
+// React alone, with no program of the library: what "Bridges" leaves out of a select ("What is left out"),
 // and the roadmap keeps for a report to React. It is the killer of no mutation.
 test(`React by itself ${server.browser === "firefox" ? "keeps" : "loses"} what the user chooses in a select whose form hears its input`, async () => {
   document.body.innerHTML = "<div id=\"app\"></div>"
@@ -852,7 +852,7 @@ type RowDrawn = Readonly<{
     type: string | undefined,
     started: Started<RowModel, MessageOf<typeof row>>
   ) => { readonly app: App<RowModel, MessageOf<typeof row>> }
-  /** What the bridge leaves out (the guide's "Writing a bridge", "What is left out"). */
+  /** What the bridge leaves out (the guide's "Bridges", "What is left out"). */
   leftOut: (control: Control, type: string) => boolean
 }>
 
@@ -1007,7 +1007,7 @@ describe.each(rowsDrawn)("$bridge, each control that the state locks, drawn with
 
 // A choice made with the keys, once the program has set the select. WebKit sends no `change` for one that is the last
 // it sent, or what the select held as it last got the focus or its list was last opened, to a page of its own as to a
-// bridge: what "Writing a bridge" leaves out. Once it sends one, these tests fail in WebKit, and the sentence goes.
+// bridge: what "Bridges" leaves out. Once it sends one, these tests fail in WebKit, and the sentence goes.
 // They are the killer of no mutation.
 type Chooser = Readonly<{
   /** The program sets the drink, by something else than the select. */
@@ -1435,7 +1435,7 @@ const dragged = async <Node>(
   return { heard, held: app.model().map(({ count }) => count), shown: [from.value, into.value] }
 }
 const dropped = ["a deleteByDrag", "b insertFromDrop"]
-// React by itself gives the second field its old value back before its report, which then carries it ("Writing a bridge",
+// React by itself gives the second field its old value back before its report, which then carries it ("Bridges",
 // "What is left out"): once it keeps what the user did, its tests fail, and the sentence goes. They kill no mutation.
 const draggedTests = <Node>(
   name: string,

@@ -71,8 +71,8 @@ input: (event) => dispatch({ ...editor.typed, value: (event.target as HTMLInputE
 holds, and its handler sends the message that its model holds for it, filled with what the element holds. A message
 is applied in the call that sends it, so when the handler returns, the state holds what was typed, or has rejected it.
 
-How each bridge keeps the element so, and which elements it draws, is in
-[a controlled element](./writing-a-bridge.md#a-controlled-element): [`form`](../../examples/form) draws its field with
+How each bridge draws the element, and which elements it draws so, is in
+[a controlled element](./bridges.md#a-controlled-element): [`form`](../../examples/form) draws its field with
 snabbdom and with React.
 
 ### What an element reports
@@ -82,7 +82,7 @@ point of a press.
 
 - **A value that the program keeps is a message**, held and filled as any other. Nothing is promised of the element:
   the package's bridges give an element back its `value` and its `checked` alone (see
-  [a controlled element](./writing-a-bridge.md#a-controlled-element)).
+  [what both do](./bridges.md#what-both-do)).
 - **What is there whatever is drawn comes from no element.** A value of an element that the view draws comes from its
   handler. The size of the window comes from a subscription to a service, and a key pressed anywhere on the page from
   code bound to the `App`, so that it comes before the next click (see [subscriptions](./subscriptions.md#advice)).
@@ -132,7 +132,7 @@ that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
 
   A limit that the element keeps by itself, such as `maxlength`, needs nothing: the element reports the value that it
   holds. A mask changes the element's own value, and the bridges promise nothing of a value that an element changes by
-  itself (see [what is left out](./writing-a-bridge.md#what-is-left-out)). The package's bridges show no mask.
+  itself (see [what is left out](./bridges.md#what-is-left-out)). The package's bridges show no mask.
 
 ## More examples
 

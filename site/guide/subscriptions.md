@@ -118,7 +118,7 @@ hear it in its own call:
 - In the view, where an element hears it, as the drag of a slider, whose track captures the pointer in
   [`volume`](../../examples/volume/view.ts), or a click that closes a menu, heard by the element that holds the page. In
   a browser, a bridge draws each state before the next event, and changes nothing of an event that the view has heard
-  (see [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)). So the handlers of the moves are there before
+  (see [what both bridges do](./bridges.md#what-both-do)). So the handlers of the moves are there before
   the first move, and the click that opens the menu does not close it.
 - In code bound to the `App`, where no element does, as a device's back button, or a key pressed anywhere on the page.
   The code that starts the program reads `app.model()`, and sends with `app.dispatch`, which applies the message at

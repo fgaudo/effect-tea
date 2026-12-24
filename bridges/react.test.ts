@@ -2094,7 +2094,7 @@ describe("a view that throws under Draw", () => {
 })
 
 describe("what the bridge to React leaves out", () => {
-  // An alarm of what the guide leaves unspecified ("Writing a bridge", "What is left out", a value that a script
+  // An alarm of what the guide leaves unspecified ("Bridges", "What is left out", a value that a script
   // writes): React keeps the value it gave a controlled input, through the element's own `value`, a script's write goes
   // there too, so the input event finds no change, and React calls no `onChange`. It rests on React alone, and is the
   // killer of no mutation.

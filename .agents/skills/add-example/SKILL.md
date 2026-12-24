@@ -30,6 +30,8 @@ bridges/
 ├─ snabbdom-preload.ts       what bun test loads first (bunfig.toml), so that snabbdom loads without a DOM
 ├─ react.ts                  View, Host, HostProps, Fork, and Draw for a program started apart
 ├─ snabbdom.test.ts          the snabbdom bridge's tests, in a DOM
+├─ snabbdom.test_views.ts    the views of the shared tests, drawn with snabbdom
+├─ example.test.ts           the shared tests, on the bridge that the guide shows (examples/bridge.ts)
 ├─ snabbdom-testing.test.ts  the tests of messagesSentBy, without a DOM, and against snabbdom, in a DOM
 ├─ react.test.ts             the React bridge's tests, beside snabbdom over one run, in a DOM
 ├─ browser.test.ts           what only a real browser shows: bun run test:browsers alone
@@ -57,7 +59,9 @@ Metro and Hermes, and runs the tests of the views. `tsc -p examples` and oxlint 
 one glob, and `bun test` takes no `.test_jest.tsx`. Under jest, `TextInput` is a mock that draws the props the view wrote: a test
 there checks nothing of what the native view holds, and none is written as if it did.
 
-In `examples/` itself are [`README.md`](../../../examples/README.md), and the shared
+In `examples/` itself are [`README.md`](../../../examples/README.md),
+[`bridge.ts`](../../../examples/bridge.ts), the small bridge that "Writing a bridge" shows and no example draws with,
+and the shared
 [`style.css`](../../../examples/style.css) and [`tsconfig.json`](../../../examples/tsconfig.json).
 
 ## The rules
@@ -81,7 +85,7 @@ In `examples/` itself are [`README.md`](../../../examples/README.md), and the sh
   that an element holds is drawn as the guide's "What an element gives" says: a native controlled element with the
   value its model holds in `props`, no key, and a handler that sends the message that its model holds for it, filled
   with what the element holds.
-  What the bridges leave out ("Writing a bridge", "What is left out") is used by no example. A control drawn by the
+  What the bridges leave out ("Bridges", "What is left out") is used by no example. A control drawn by the
   program, as a slider, has its press and the moves of its drag messages of the model, heard by the element, which
   captures the pointer (`volume`). A child's view is memoized with snabbdom's `thunk`, its dispatch among the arguments
   (`pages/view.ts`).
@@ -131,7 +135,7 @@ Bun bundles the page, where the package resolves to `dist/`: hence the build fir
 - Nothing to add to the site: `site/build.ts` bundles every `examples/*/index.html`.
 
 [`examples/timer`](../../../examples/timer) is the tutorial's application, one module per step (and `named.ts` and
-`named-timers.ts` for its fourth step, "What the user types"), so that each step's code stays as its page shows it;
-its `// #region` comments are the blocks the tutorial includes, as are those of
-[`bridges/snabbdom.ts`](../../../bridges/snabbdom.ts). A change to either keeps them, and the pages' prose, true
-([`release`](../release/SKILL.md)).
+`named-timers.ts` for its fourth step, "What the user types"), so that each step's code stays as its page shows it; its
+`// #region` comments are the blocks the tutorial includes, as is that of
+[`examples/bridge.ts`](../../../examples/bridge.ts) for the guide. A change to either keeps them, and the pages' prose,
+true ([`release`](../release/SKILL.md)).

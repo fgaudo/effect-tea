@@ -36,22 +36,13 @@ import { Scanner, Server, ServerError, stocktake } from "../examples/stocktake/s
 import { view as stocktakeView } from "../examples/stocktake/view.ts"
 import { Bell, Phase, timer } from "../examples/timer/timer.ts"
 import { timerView } from "../examples/timer/view.ts"
-import type { Message as VolumeMessage, Model as VolumeModel } from "../examples/volume/volume.ts"
 import {
-  type Bridge,
   bridgeTests,
   button,
-  type controls,
-  type desk,
-  type Dictation,
-  type draft,
   drawing,
   element,
   forked,
-  type gated,
   holdFrames,
-  type lid,
-  type lock,
   mount,
   type note,
   panel,
@@ -59,10 +50,10 @@ import {
   sealed,
   setChecked,
   settle,
-  type steps,
   stop,
   type
 } from "./bridge.test_suite.ts"
+import { checkbox, field, radio, views } from "./snabbdom.test_views.ts"
 import { drawInto, type View } from "./snabbdom.ts"
 
 beforeAll(() => {
@@ -73,55 +64,6 @@ beforeAll(() => {
 afterAll(() => GlobalRegistrator.unregister())
 
 afterEach(stop)
-
-/**
- * The data of a controlled text field: its value is the model's, and `send` sends what is typed, the message its model
- * holds filled with the text that the element holds.
- */
-const field = (value: string, send: (value: string) => void) => ({
-  props: { value },
-  on: { input: (event: Event) => send((event.target as HTMLInputElement).value) }
-})
-
-const draftView = (model: ModelOf<typeof draft>, dispatch: Dispatch<MessageOf<typeof draft>>): VNode =>
-  h("form", [
-    h("input", field(model.text, (value) => dispatch({ ...model.typed, value }))),
-    h("button", { props: { type: "button" }, on: { click: () => dispatch("SendClicked") } }, "Send"),
-    h("button", { props: { type: "button" }, on: { click: () => dispatch("DiscardClicked") } }, "Discard"),
-    h("button", { props: { type: "button" }, on: { click: () => dispatch("Kept") } }, "Keep"),
-    h("button", { props: { type: "button" }, on: { click: () => dispatch("Undone") } }, "Undo"),
-    h("output", model.text)
-  ])
-
-const deskView: View<ModelOf<typeof desk>, MessageOf<typeof desk>> = (model, dispatch) =>
-  h("main", [
-    draftView(model.draft, forwardTo(dispatch, "Draft")),
-    h("ul", model.sent.map((text) => h("li", text)))
-  ])
-
-const volumeView: View<VolumeModel, VolumeMessage> = ({ ringer: { hears, level } }, dispatch) =>
-  h("main", [
-    h("div.track.ringer", {
-      on: hears._tag === "Press"
-        ? {
-          pointerdown: ({ clientX, currentTarget, pointerId }: PointerEvent) => {
-            const { left, width } = (currentTarget as Element).getBoundingClientRect()
-            dispatch({ ...hears.press, pointerId, clientX, left, width })
-          }
-        }
-        : hears._tag === "Drag"
-        ? {
-          pointermove: ({ buttons, clientX, pointerId }: PointerEvent) =>
-            dispatch({ ...hears.move, pointerId, clientX, buttons }),
-          lostpointercapture: ({ pointerId }: PointerEvent) => dispatch({ ...hears.end, pointerId })
-        }
-        : {}
-    }, [h("div.fill", { style: { width: `${level}%` } })]),
-    h("output.ringer", String(level))
-  ])
-
-const noteView: View<ModelOf<typeof note>, MessageOf<typeof note>> = (model, dispatch) =>
-  h("main", [h("input", field(model.note, (value) => dispatch({ ...model.typed, value })))])
 
 // Never called: what the compiler refuses of a message the view fills, held by the model with `as const`.
 test("the types refuse a view that leaves out a field of what an element gives, or fills one with another type", () => {
@@ -134,109 +76,10 @@ test("the types refuse a view that leaves out a field of what an element gives, 
   expect([unfilled, misfilled]).toHaveLength(2)
 })
 
-// The control listens to the source from the element's insertion: each result is put into the element on screen as a
-// key is, and sent by the element's own listener.
-const dictatedView = (source: Dictation): View<ModelOf<typeof note>, MessageOf<typeof note>> => (model, dispatch) =>
-  h("main", [
-    h("input", {
-      ...field(model.note, (value) => dispatch({ ...model.typed, value })),
-      hook: {
-        insert: (vnode) => {
-          const input = vnode.elm as HTMLInputElement
-          const stopped = source.listen((text) => type(input, text))
-          ;(vnode.data ??= {}).stop = stopped
-        },
-        destroy: (vnode) => (vnode.data?.["stop"] as (() => void) | undefined)?.()
-      }
-    })
-  ])
-
-const lidView: View<ModelOf<typeof lid>, MessageOf<typeof lid>> = (model, dispatch) =>
-  model._tag === "Opened"
-    ? h("main", [
-      h("input", {
-        ...field(model.note, (value) => dispatch({ ...model.typed, value })),
-        props: { value: model.note, readOnly: false }
-      }),
-      h("button", { on: { click: () => dispatch(model.close) } }, "Close"),
-      h("output", model.note)
-    ])
-    : h("main", [
-      h("input", { props: { value: "Closed", readOnly: true } }),
-      h("button", { on: { click: () => dispatch(model.open) } }, "Open")
-    ])
-
-const stepsView: View<ModelOf<typeof steps>, MessageOf<typeof steps>> = (model, dispatch) =>
-  h("main", [
-    h("input", field(model.text, (value) => dispatch({ ...model.typed, value }))),
-    ...(model._tag === "First" ? [h("button", { on: { click: () => dispatch(model.next) } }, "Next")] : []),
-    h("output", model.text)
-  ])
-
-const lockView: View<ModelOf<typeof lock>, MessageOf<typeof lock>> = (model, dispatch) =>
-  h("main", [
-    h("input", field(model.text, (value) => dispatch({ ...model.typed, value }))),
-    ...(model._tag === "Open" ? [h("button", { on: { click: () => dispatch(model.lock) } }, "Lock")] : []),
-    h("output", model.text)
-  ])
-
-const checkbox = (checked: boolean, send: (value: boolean) => void) =>
-  h("input", {
-    props: { type: "checkbox", checked },
-    on: { change: (event: Event) => send((event.target as HTMLInputElement).checked) }
-  })
-
-const controlsView: View<ModelOf<typeof controls>, MessageOf<typeof controls>> = (model, dispatch) =>
-  h("main", [
-    h("textarea", field(model.notes, (value) => dispatch({ ...model.notesTyped, value }))),
-    h("select", field(model.choice, (value) => dispatch({ ...model.choiceChosen, value })), [
-      h("option", { props: { value: "tea" } }, "Tea"),
-      h("option", { props: { value: "coffee" } }, "Coffee"),
-      h("option", { props: { value: "water" } }, "Water")
-    ]),
-    checkbox(model.agreed, (value) => dispatch({ ...model.agreedChecked, value })),
-    h("input", {
-      ...field(model.level, (value) => dispatch({ ...model.levelMoved, value })),
-      props: { type: "range", value: model.level }
-    })
-  ])
-
-const radio = (value: string, chosen: string, send: (value: string) => void) =>
-  h("input", {
-    props: { type: "radio", name: "size", value, checked: value === chosen },
-    on: { change: (event: Event) => send((event.target as HTMLInputElement).value) }
-  })
-
-const gatedView: View<ModelOf<typeof gated>, MessageOf<typeof gated>> = (model, dispatch) =>
-  h("main", [
-    controlsView(model, dispatch),
-    radio("small", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
-    radio("large", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
-    ...(model.freeze === undefined ? [] : [h("button", { on: { click: () => dispatch("Frozen") } }, "Freeze")])
-  ])
-
 // The bridge draws a notice in a microtask: one queued after it resolves once it has drawn.
 const drawn = () => new Promise<void>((resolve) => queueMicrotask(resolve))
 
-const snabbdom: Bridge<VNode> = {
-  drawInto,
-  drawn,
-  views: {
-    counter: counterView,
-    form: formView,
-    desk: deskView,
-    volume: volumeView,
-    note: noteView,
-    dictated: dictatedView,
-    lid: lidView,
-    steps: stepsView,
-    lock: lockView,
-    controls: controlsView,
-    gated: gatedView
-  }
-}
-
-bridgeTests(snabbdom)
+bridgeTests({ drawInto, drawn, views })
 
 describe("when the bridge to snabbdom draws", () => {
   test("a notice from a command is drawn in a microtask, once", async () => {

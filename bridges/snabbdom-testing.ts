@@ -47,7 +47,7 @@ type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
  * ```
  *
  * @see The guide, "Testing".
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  */
 export const messagesSentBy = <Model, Message>(
   view: View<Model, Message>,

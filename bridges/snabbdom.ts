@@ -34,7 +34,7 @@
  *
  * @module @fgaudo/effect-tea/snabbdom
  *
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  */
 import type { App, Dispatch } from "@fgaudo/effect-tea"
 import * as Opt from "effect/Option"
@@ -60,7 +60,6 @@ import {
  */
 export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => VNode
 
-// #region controlled
 // A controlled element: the props and the handlers of its last vnode.
 type Held = Readonly<{ value?: string | undefined; checked?: boolean | undefined }>
 type Controlled = Readonly<{ props: Held; on: On | undefined }>
@@ -182,7 +181,6 @@ const controlling = (): Readonly<{
     }
   }
 }
-// #endregion controlled
 
 type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
 
@@ -337,7 +335,7 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  * Effect.runPromise(run)
  * ```
  *
- * @see The guide, "Writing a bridge".
+ * @see The guide, "Bridges".
  * @see The guide, "What an element gives".
  */
 export const drawInto = <Model, Message>(root: Element, { app, view }: {
@@ -346,7 +344,6 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   /** Draws its model. */
   readonly view: View<Model, Message>
 }): () => void => {
-  // #region draw
   const controlled = controlling()
   const moved = moving()
   const patch = init([
@@ -375,8 +372,6 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
     }
     controlled.giveBack()
   }
-  // #endregion draw
-  // #region notice
   let queued = false
   // Once it is stopped, a draw it asked for before is not made: the root may be another program's by then.
   let stopped = false
@@ -405,16 +400,12 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
       if (!stopped) attempt()
     })
   }
-  // #endregion notice
-  // #region dispatch
   // The dispatch the view is given, the same in every draw: it applies the message, then asks for a draw, whether
   // the message made a new state or not, so that what the element shows and the state rejected is taken back.
   const dispatch: Dispatch<Message> = (message) => {
     app.dispatch(message)
     notice()
   }
-  // #endregion dispatch
-  // #region handle
   unsubscribe = app.subscribe(notice)
   const { signal } = listening
   for (const type of ["input", "change"]) root.addEventListener(type, controlled.hear, { capture: true, signal })
@@ -425,5 +416,4 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   root.addEventListener("input", locked, { signal })
   attempt()
   return stop
-  // #endregion handle
 }

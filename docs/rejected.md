@@ -966,15 +966,30 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 
 ## The bridges
 
-- **Bridges that support what a renderer does beyond drawing.** Decided by the owner on 16 November 2026, after a
-  review found four gaps (a reset the user begins, a root in a shadow tree, Suspense in React, a field that strips line
-  breaks): each fix brought more premises on the DOM and the renderer, outside the library's concern, and a bridge is
-  an example to start from. Reopened once, by a test of 23 December 2026 that failed what `drawInto` says of the focus:
-  a field lost it, and the user's next keys, as its row moved. Since 20 November 2026 the bridge to React is hosted by
-  React ([`hosted-react.md`](records/hosted-react.md)), the bridges are entries of the package
+- **Bridges that support what a renderer does beyond drawing.** Decided by the owner on 16 November 2026, after a review
+  found four gaps (a reset the user begins, a root in a shadow tree, Suspense in React, a field that strips line
+  breaks): each fix brought more premises on the DOM and the renderer, outside the library's concern. The owner decided
+  on 24 December 2026 that the bridges are products to install, each with a narrow contract (the guide's "Bridges"), and
+  no example to start from too: that is `examples/bridge.ts`, which "Writing a bridge" shows. Reopened once, by a test
+  of 23 December 2026 that failed what `drawInto` says of the focus: a field lost it, and the user's next keys, as its
+  row moved. Since 20 November 2026 the bridge to React is hosted by React
+  ([`hosted-react.md`](records/hosted-react.md)), the bridges are entries of the package
   ([`adoption.md`](records/adoption.md)), and both draw native controlled elements; what they leave out is a form's
   reset, a value written past React's setter, and a value the element changes by itself. _Reopen if_ a user of an entry
   needs a feature of its renderer that it leaves out.
+- **The bridge to snabbdom made an example**, with no entry, as the one to start from. Weighed by the owner on 24
+  December 2026, and reasoned: over their whole history it has taken about as many commits as the bridge to React, so
+  it is no cheaper to keep as an example, and a copy in a user's project gets no fix. _Reopen if_ the hunts after 24
+  December 2026 go on finding bugs in it as before.
+- **Modules of snabbdom that a user gives to `drawInto`.** Weighed the same day, and reasoned: the bridge's own modules
+  rest on their order and on what the others do to an element (`controlling`, `hearing` and `moving`), so each module of
+  a user's would widen what `drawInto` promises. _Reopen if_ a user asks for one.
+- **The four rules that the guide's example of a bridge breaks, kept by it** (`examples/bridge.ts`): a draw in the
+  middle of an event, a change yet to be reported, a locked element, and the focus of an element that moves. Decided in
+  step 175, 24 December 2026: mended one by one, they make it the package's bridge again, which is not read as an
+  example. The page names them beside it, and calls what a program meets by them unspecified,
+  with the older handler that snabbdom leaves to a `thunk`. _Reopen if_ a reader
+  writes a bridge from the page and does not learn of one of the four.
 - **`Host` running its program in its effect, with no microtask**, so that the premise of StrictMode goes
   ([`premises.md`](premises.md)). Accepted on 20 November 2026 ([`hosted-react.md`](records/hosted-react.md),
   "Decided", 6), reversed the same day ([`store-and-effects.md`](records/store-and-effects.md), "Decided", 4), and
@@ -1030,7 +1045,7 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   left the choice to the agent. Reasoned: `src/` is what is generic and only Effect, and four globs say so with no
   exception: the root `tsconfig.json`, whose `lib` has no `DOM`; oxlint's refusal of a renderer; `test:node`; and
   `files` in `package.json`, which packs no test of `src/` and every test of the bridges, for a bridge of a user's own
-  to start from. A bridge is also read as an example of one, written on the package's name. The move changes no entry
+  to start from. The move changes no entry
   and nothing that a user imports, for an exception in each of the four. _Reopen if_ a bridge needs a module that
   `src/` keeps to itself, or the package stops shipping the bridges' tests.
 - **An entry `./react-native`.** Decided against in step 82, 25 November 2026
@@ -1049,10 +1064,10 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   if_ a test can run React Native's own renderer with no device.
 - **A draw of the bridge to snabbdom after the event, in a task of its own**, so that none comes between two listeners
   of an event. Rejected in step 148, 22 December 2026. A browser may handle the next event before that task: a key is
-  then typed over a value that the program has replaced, which the draw in a microtask rules out ("Writing a bridge",
-  "What a bridge does"). And nothing tells the last listener of an act of the user from inside it: the microtasks run
-  after each. So the draw stays where it is, and changes nothing of an event under way (`hearing`). _Reopen if_ a
-  browser gives a callback as a task ends, before the next event.
+  then typed over a value that the program has replaced, which the draw in a microtask rules out ("Bridges", "What both
+  do"). And nothing tells the last listener of an act of the user from inside it: the microtasks run after each. So the
+  draw stays where it is, and changes nothing of an event under way (`hearing`). _Reopen if_ a browser gives a callback
+  as a task ends, before the next event.
 - **A handler that a draw takes away stopping at once**, where one that it adds or changes waits for the event to end.
   Weighed in the same step: the event would then run that handler or not by when the draw comes, so a click that a
   script dispatches, as in a user's test, would run what a user's click does not, and React would send a message that

@@ -67,4 +67,4 @@ draws with [snabbdom](https://github.com/snabbdom/snabbdom). You do not need to 
 lines each. They go through the package's bridge to snabbdom, `@fgaudo/effect-tea/snabbdom`
 ([`bridges/snabbdom.ts`](../../bridges/snabbdom.ts)). In it, `drawInto` draws the model of the current state. A
 view's listener calls `dispatch` itself, and a field to type into is drawn as a native controlled element.
-[Writing a bridge](../guide/writing-a-bridge.md) explains the bridge, and names what a bridge to React does instead.
+[Bridges](../guide/bridges.md) says what it does, and what the bridge to React does.

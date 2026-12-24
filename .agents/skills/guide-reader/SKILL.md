@@ -19,7 +19,8 @@ modes, which differ in what of `examples/` and `bridges/` it reads:
   reader's path shows whether the README's "For coding agents" and the declarations lead to the skill and the guide.
   It is the mode for the tutorial, whose pages are built on `examples/timer/`, and for the skill.
 - **Closed**: of `examples/` and `bridges/`, only what a user imports (`bridges/snabbdom.ts`, `bridges/react.ts`,
-  `bridges/snabbdom-testing.ts` and `bridges/snabbdom-preload.ts`). It checks what the guide teaches and the doc
+  `bridges/snabbdom-testing.ts` and `bridges/snabbdom-preload.ts`), and, where "Writing a bridge" is checked, the files
+  that this page names. It checks what the guide teaches and the doc
   comments specify: a rule a reader of the package would copy from an example shows here as a guess. It is the mode
   for pages of the guide.
 
@@ -112,6 +113,12 @@ version.
      call, the end of a slide told for another panel, and an audit of every message, in a program split into modules
      (2026-12-08, closed, for the pages changed since the readings of steps 140 to 142; no acceptance tests; 37 of 37
      of its own tests passed; not kept).
+   - a band's set list: songs given as flags, in rows sorted by a title or a length that the user changes in them, a
+     range, a checkbox in a row that hears the click, a title refused when too long, and a lock while the show is on
+     (2026-12-24, closed and without "Writing a bridge", for "Bridges"; one program, under snabbdom in a DOM; no
+     acceptance tests; 13 of 13 of its own tests passed; not kept).
+   - a bridge to Preact, and no program (2026-12-24, closed, for "Writing a bridge", with the files that it names; it
+     passed the 32 shared tests at the first run, and 26 of its own; not kept).
 4. Make the project, from the repository's root, with the versions the repository is developed with:
 
    ```bash

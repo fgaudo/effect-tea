@@ -38,9 +38,9 @@ the model holds: `on: { click: () => dispatch(model.more) }`.
     the handle that `start` gives draws it, beside the bridge: it reads `app.model()` once, then again each time
     `app.subscribe` tells it of a new state (see [running](./running.md)).
 - **Each bridge says what it draws beside the model.** The guarantees are of the program, and what a bridge adds of
-  the screen is its own promise (see [what a bridge does](./writing-a-bridge.md#what-a-bridge-does)). The bridge to
+  the screen is its own promise (see [what both do](./bridges.md#what-both-do)). The bridge to
   snabbdom draws the model, but snabbdom never removes a prop: one that a later view leaves out stays (see
-  [the package's bridges](./writing-a-bridge.md#the-packages-bridges)). With the bridge to React, the application's
+  [with snabbdom](./bridges.md#with-snabbdom)). With the bridge to React, the application's
   components may keep state of their own, which React draws beside it.
 
-How a bridge is written is in [writing a bridge](./writing-a-bridge.md).
+The package's bridges to snabbdom and to React are in [bridges](./bridges.md).

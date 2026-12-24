@@ -90,9 +90,10 @@ It probably does not when:
   model ([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html)). What the platform keeps by itself, such
   as a hover, the focus, a scroll or an animation, is fine, and so is, with React, what the application's components
   keep beside the program;
-- you need more of a renderer than the package's bridges give. The bridges to snabbdom and to React draw the model,
-  send messages from any event of a native element, and draw native controlled elements: a text field, a select, a
-  checkbox. The rest is left to a bridge of your own ([writing a bridge](https://fgaudo.github.io/effect-tea/documents/Guide.Writing_a_bridge.html) explains one);
+- you need more of a renderer than the package's bridges give. The bridges to snabbdom and to React draw the model, send
+  messages from any event of a native element, and draw native controlled elements: a text field, a select, a checkbox.
+  What they leave out is in [bridges](https://fgaudo.github.io/effect-tea/documents/Guide.Bridges.html), and is left to
+  a bridge of your own ([writing a bridge](https://fgaudo.github.io/effect-tea/documents/Guide.Writing_a_bridge.html));
 - you are not on Effect 4.
 
 It is at version 0.x, so the API still changes. [`CHANGELOG.md`](CHANGELOG.md) says how to upgrade over each breaking
@@ -283,6 +284,7 @@ says where to start.
     [what an element gives](https://fgaudo.github.io/effect-tea/documents/Guide.What_an_element_gives.html);
   - running and testing it:
     [running](https://fgaudo.github.io/effect-tea/documents/Guide.Running.html),
+    [bridges](https://fgaudo.github.io/effect-tea/documents/Guide.Bridges.html),
     [testing](https://fgaudo.github.io/effect-tea/documents/Guide.Testing.html),
     [testing tools](https://fgaudo.github.io/effect-tea/documents/Guide.Testing_tools.html),
     [guarantees](https://fgaudo.github.io/effect-tea/documents/Guide.Guarantees.html),

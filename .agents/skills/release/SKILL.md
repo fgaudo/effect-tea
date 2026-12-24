@@ -92,8 +92,8 @@ does not support TypeScript 7 yet ([`upgrade-effect`](../upgrade-effect/SKILL.md
   repository at the built commit. The one link to a file the package does not ship, the test of the guarantees, is to
   `tree/main`. The README links the guide on the published site.
 - The tutorial holds no code of its own: each block is `{@includeCode}` of a `// #region` of
-  [`examples/timer`](../../../examples/timer), and each block of "Writing a bridge" one of
-  [`bridges/snabbdom.ts`](../../../bridges/snabbdom.ts). A change of either keeps its regions, and the prose, true.
+  [`examples/timer`](../../../examples/timer), and the block of "Writing a bridge" is the one of
+  [`examples/bridge.ts`](../../../examples/bridge.ts). A change of either keeps its regions, and the prose, true.
 - The README's `` ```mermaid `` blocks are drawn by `site/mermaid.ts`, which `site/custom.ts` imports on a page that has
   one. `site/package.json` overrides `katex` for an advisory of `bun audit`, until mermaid depends on a fixed version,
   and the site's audit ignores two advisories of minimatch, fixed only in minimatch 11, which TypeDoc 0.28.20 does not

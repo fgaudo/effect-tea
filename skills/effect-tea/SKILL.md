@@ -34,8 +34,9 @@ before you rely on it.
   - `@fgaudo/effect-tea/react` ([`bridges/react.ts`](../../bridges/react.ts)), with `Host`, which starts a program and
     runs it while it is mounted, and `Draw`, which draws a program that you start yourself, with React DOM or with
     React Native.
-  - For another renderer, write a bridge. The guide, "Writing a bridge", "What a bridge does". Its tests can start
-    from those of the package, [`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts).
+  - What each does, and what it leaves out: the guide, "Bridges".
+  - For another renderer, write a bridge. The guide, "Writing a bridge", shows a small one
+    ([`examples/bridge.ts`](../../examples/bridge.ts)), the rules that it does not keep, and the tests to start from.
 
 ## Which page to read
 
@@ -51,7 +52,8 @@ before you rely on it.
 | hold what an element holds or reports       | "What an element gives"                       |
 | start the program and handle its defects    | "Running"                                     |
 | test it                                     | "Testing", "Testing tools"                    |
-| connect a renderer                          | "Writing a bridge"                            |
+| draw with snabbdom, React or React Native   | "Bridges"                                     |
+| connect another renderer                    | "Writing a bridge"                            |
 | know what is promised, and what is not      | "Guarantees"                                  |
 
 Before a design, read the table of what kind of thing each part of a program is. The guide, "Structuring a program",
@@ -302,6 +304,28 @@ does not hold.
 - Give slow work to a queue
 - Work that must wait goes to the effects of the program
 
+### [Bridges](../../site/guide/bridges.md), "Rules"
+
+- What both do
+  - Each draws with its renderer, which you install beside the package
+  - A view is a `View<Model, Message>`
+  - After each draw, a controlled element shows the value of its model
+  - Each new state is drawn before the browser handles the next event
+  - A draw in the middle of an event changes nothing of that event
+  - An element drawn in the same place from one draw to the next is kept
+- With snabbdom
+  - snabbdom never removes a prop
+  - snabbdom may make a field with no `key` anew, or take it for another
+- With React
+  - The run lives as long as the effect that starts it
+  - A run that dies is reported, and thrown to the nearest error boundary
+  - `Host` and `Draw` draw the first model on a server
+  - A new state is drawn at once, in a transition too
+
+### [Bridges](../../site/guide/bridges.md), "Advice"
+
+- On Android, start a program that must outlive a change of configuration yourself
+
 ### [Testing](../../site/guide/testing.md), "Rules"
 
 - How a program is tested
@@ -351,14 +375,3 @@ does not hold.
   - Each new state is drawn before the browser handles the next event
   - A draw in the middle of an event changes nothing of that event
   - The renderer keeps an element drawn in the same place from one draw to the next
-- The package's bridges
-  - snabbdom never removes a prop
-  - snabbdom may make a field with no `key` anew, or take it for another
-  - With the bridge to React, the run lives as long as the effect that starts it
-  - With the bridge to React, a run that dies is reported, and thrown to the nearest error boundary
-  - With the bridge to React, `Host` and `Draw` draw the first model on a server
-  - With the bridge to React, a new state is drawn at once, in a transition too
-
-### [Writing a bridge](../../site/guide/writing-a-bridge.md), "Advice"
-
-- On Android, start a program that must outlive a change of configuration yourself

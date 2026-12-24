@@ -52,7 +52,7 @@ The view draws the name as a native `<input>`, a controlled element: its `value`
 A message is applied in its own event. So when the listener returns, the name holds what was typed, and the bridge
 draws it before the next event. This element needs no `key` of the renderer, as nothing above it changes: it stays the
 same element, with its focus, while the program changes what it shows, and keeps its caret where it keeps what was typed
-(see [the package's bridges](../guide/writing-a-bridge.md#the-packages-bridges)).
+(see [with snabbdom](../guide/bridges.md#with-snabbdom)).
 
 {@includeCode ../../examples/timer/view.ts#named}
 

@@ -86,7 +86,7 @@ for itself, and how a check is built, in the engine and in the testing tools.
     (`sameListing`). `ids` is pure, so it lists for the state before the children that are there. An id listed twice
     is a `CompositionDefect`.
 - **What a screen shows of a controlled element is the bridges', and the library keeps no rule of an element.** The
-  guide promises it in "What an element gives" and "Writing a bridge", and `bridges/bridge.test_suite.ts` checks it in
+  guide promises it in "What an element gives" and "Bridges", and `bridges/bridge.test_suite.ts` checks it in
   a DOM. A message that an element fills carries the value the element holds, and names no value it replaces, so a
   key typed on a view older than the state would send that view's text over the state: so a bridge draws each new
   state before the browser handles the next event.
@@ -126,7 +126,7 @@ for itself, and how a check is built, in the engine and in the testing tools.
     browser unchecks it. So each is given again what it held before the patch (`before`), after those that are owed
     their props: the radio that the user has clicked stays checked until it reports. One that cannot hold that any more,
     as a select whose option has gone, is given its prop. A change that is never reported, as that of a form's reset, a
-    value that a script writes and a choice of WebKit's select ("Writing a bridge", "What is left out"), stays until the
+    value that a script writes and a choice of WebKit's select ("Bridges", "What is left out"), stays until the
     element reports or the view draws another value.
   - So may the bridge to snabbdom draw between two listeners of one event. A draw there changes nothing of an event
     under way. The bridge calls the handlers itself, by one listener of its own (`hear`, of `hearing`) in the place of
@@ -138,7 +138,7 @@ for itself, and how a check is built, in the engine and in the testing tools.
       too: snabbdom's own module leaves such an element with the listener of an older draw.
     - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
       renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps no other element that
-      has yet to report ("Writing a bridge", "What is left out").
+      has yet to report ("Bridges", "What is left out").
   - The bridge to snabbdom never moves an element that holds the focus, since a browser takes the focus from an element
     moved with `insertBefore`, and the user's next keys go nowhere. It gives snabbdom a DOM of its own (`moving`), whose
     `insertBefore`, asked to move such an element among its siblings, moves those between it and its new place to its

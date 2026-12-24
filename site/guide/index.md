@@ -13,6 +13,7 @@ children:
   - ./what-an-element-gives.md
   - ./structuring-a-program.md
   - ./running.md
+  - ./bridges.md
   - ./guarantees.md
   - ./testing.md
   - ./testing-tools.md
@@ -104,13 +105,13 @@ A larger program:
 Running and testing it:
 
 - [Running](./running.md): how you start a program, what your renderer reads, and what to do when the run dies.
+- [Bridges](./bridges.md): the package's bridges to snabbdom and to React: what each does, and what it leaves out.
 - [Guarantees](./guarantees.md): what the library promises about a running program, and what it leaves to you.
 - [Testing](./testing.md): how a program is tested. Most of a program is pure, so most tests need no runtime.
 - [Testing tools](./testing-tools.md): which tool of `@fgaudo/effect-tea/testing` answers which question. The doc
   comment of each tool says what fails the test.
-- [Writing a bridge](./writing-a-bridge.md): how to connect the library to your renderer. A bridge draws the model of
-  the current state, sends messages from the handlers of the view, and draws each controlled element with the value
-  its model holds.
+- [Writing a bridge](./writing-a-bridge.md): how to connect the library to another renderer than those two, with a small
+  example, and the rules that a bridge keeps.
 
 Finding your way:
 

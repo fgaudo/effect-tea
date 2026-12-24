@@ -58,9 +58,10 @@ beside it (`snabbdom`, or `react` and `react-dom`). The bridges' sources are in 
 snabbdom loads without a DOM: a test of a snabbdom view without a DOM needs the same line.
 
 The other files of `bridges/` serve this repository. `snabbdom.test.ts` and `react.test.ts` test each bridge in a DOM.
-`bridge.test_suite.ts` holds the tests that every bridge passes. Read them when you write a bridge of your own, with the
-guide's ["Writing a bridge"](../site/guide/writing-a-bridge.md). How the examples' tests use `messagesSentBy` is in the
-guide's ["Testing"](../site/guide/testing.md).
+`bridge.test_suite.ts` holds the tests that every bridge passes. What the bridges do is in the guide's
+["Bridges"](../site/guide/bridges.md). For another renderer, read [`bridge.ts`](bridge.ts), a small bridge that no
+example draws with, and those tests, with the guide's ["Writing a bridge"](../site/guide/writing-a-bridge.md). How the
+examples' tests use `messagesSentBy` is in the guide's ["Testing"](../site/guide/testing.md).
 
 ## Run one
 

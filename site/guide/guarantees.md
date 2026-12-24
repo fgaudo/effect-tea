@@ -142,6 +142,6 @@ The library's tests check each guarantee. [`src/interleaving.test.ts`][interleav
 under random orders of clicks, texts typed into a controlled element, command answers, subscription messages and ends,
 releases, defects, interruptions by the program, and stops by whoever runs it. What a screen then shows of a
 controlled element is the business of the bridges, and their tests check it in a DOM (see
-[their tests](./writing-a-bridge.md#their-tests)).
+[tests to start from](./writing-a-bridge.md#tests-to-start-from)).
 
 [interleaving]: https://github.com/fgaudo/effect-tea/tree/main/src/interleaving.test.ts
