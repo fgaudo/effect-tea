@@ -53,7 +53,7 @@ export type Origin =
  * @example
  * ```ts
  * const session: Array<Message> = []
- * const onApplied = ({ message }: Applied<State, Message, Command>): undefined => {
+ * const onApplied = ({ message }: Applied<State, Message, Command>) => {
  *   session.push(message)
  * }
  * ```
@@ -79,7 +79,7 @@ export type Applied<State, Message, Command = never> = {
  * @example
  * ```ts
  * let taps = 0
- * const onIgnored = ({ origin }: Ignored<State, Message>): undefined => {
+ * const onIgnored = ({ origin }: Ignored<State, Message>) => {
  *   if (origin._tag === 'Dispatch') taps += 1
  * }
  * ```
@@ -117,7 +117,6 @@ export interface RunOptions<State, Message, Command = unknown> {
    * `external` answers.
    *
    * - It is a function, not an effect, and returns nothing. The types refuse one that returns a value.
-   *   Declared apart, it needs the return type `undefined`: TypeScript gives it `void` otherwise, which they refuse.
    * - The run calls it in the step of each message, before the next one, before the listeners are told, and before the
    *   message's commands start. A slow one holds up the whole program, and the call that sent the message: offer what
    *   it hears to an unbounded queue, and do the slow work in a fiber run beside the run, with `Effect.all`, which keeps
@@ -142,7 +141,9 @@ export interface RunOptions<State, Message, Command = unknown> {
    *
    * @see The guide, "Running".
    */
-  readonly onApplied?: (applied: Applied<State, Message, Command>) => undefined
+  // `void | undefined`, here and in `onIgnored`: `void` alone would take a function that returns an effect, which nothing
+  // would run, and `undefined` alone would refuse one declared apart with no return type.
+  readonly onApplied?: (applied: Applied<State, Message, Command>) => void | undefined
   /**
    * Hears each message `update` rejects, which the run ignores.
    *
@@ -150,7 +151,6 @@ export interface RunOptions<State, Message, Command = unknown> {
    * - It hears the answer that the library rejects for an instance of a child that is gone. It does not hear what a
    *   subscription sent once its key is gone, which the run drops before `update`.
    * - It is a function, not an effect, and returns nothing. The types refuse one that returns a value.
-   *   Declared apart, it needs the return type `undefined`: TypeScript gives it `void` otherwise, which they refuse.
    * - The run calls it in the step of each message, before the next one. A slow one holds up the whole program, and
    *   the call that sent the message: offer what it hears to an unbounded queue, and do the slow work in a fiber run
    *   beside the run, with `Effect.all`.
@@ -158,7 +158,7 @@ export interface RunOptions<State, Message, Command = unknown> {
    *
    * @see The guide, "Running".
    */
-  readonly onIgnored?: (ignored: Ignored<State, Message>) => undefined
+  readonly onIgnored?: (ignored: Ignored<State, Message>) => void | undefined
 }
 
 const originOf = <K>(source: Core.Source<K>): Origin =>

@@ -69,6 +69,8 @@ rules and the advice that change how to write a program: nothing there changes w
   the nearest error boundary too. It reported only a death that no render had thrown.
   Upgrade: an application that sends on what its error boundary catches, and what the `error` event brings, now sends
   a death twice: send it from one of the two. With no error boundary, React reports what `Host` threw as well.
+- `onApplied` and `onIgnored` may be functions declared apart with no return type, or call one that returns nothing: the
+  types asked for the return type `undefined`. One that returns a value, an effect or a promise is refused as before.
 
 ### Guide
 

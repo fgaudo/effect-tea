@@ -602,6 +602,8 @@ assert(opened === sealed, "a program typed with other external messages is the s
 // An option of the run is a function that returns nothing: an effect it returned would never run.
 // @ts-expect-error
 export const unheard = start(app, { onApplied: () => Effect.log("heard") }).run
+// @ts-expect-error
+export const unignored = start(app, { onIgnored: () => Effect.log("ignored") }).run
 
 // Every value of the package, as a module that wraps the library would export it: its declarations name every type
 // of their signatures.
@@ -621,11 +623,11 @@ const main = Effect.gen(function*() {
   assert(countOf(reset.children.Main) === 0, "rehearse tells the children the external messages")
   const counts: Array<number> = []
   const heard: Array<unknown> = []
-  const { app: handle, run } = start(app, {
-    onApplied: ({ message }) => {
-      heard.push(message)
-    }
-  })
+  // Declared apart with no return type, so it returns `void`.
+  const hear = ({ message }: { readonly message: unknown }) => {
+    heard.push(message)
+  }
+  const { app: handle, run } = start(app, { onApplied: hear, onIgnored: hear })
   counts.push(handle.model().main.count)
   handle.subscribe(() => void counts.push(handle.model().main.count))
   for (const count of [1, 2, 3]) {

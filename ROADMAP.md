@@ -35,11 +35,6 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-- **`onApplied` and `onIgnored` typed to return `void | undefined`**, in the place of `undefined`: a function declared
-  apart, or one that calls a `void` function, is then taken with no return type written, and one that returns a value is
-  still refused, an effect or a promise among them. So `docs/rejected/engine.md`, "`void` as the return type of
-  `onApplied` and `onIgnored`", is reopened by what it names. Shown by `trials/parent/returns.ts` of the local branch
-  `spike/react-as-a-parent`, with TypeScript 5.9, 6.0 and 7.0.
 - **Under StrictMode, in development, a `Host` that `<Suspense>` hid starts its program anew as it is shown**, and loses
   what the user typed: React runs its effects again there, and a run ends with its effect. In production it goes on.
   Shown by "a tell hidden by Suspense that waits is told as React shows that render, under StrictMode", in

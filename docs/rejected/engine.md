@@ -40,9 +40,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   form: what must wait goes in a command, a subscription or the renderer. Lost: an option that waits, and an option's
   logs through the run's logger. _Reopen if_ a use needs an option that waits and cannot be a wrapped `runCommand`,
   subscription or renderer.
-- **`void` as the return type of `onApplied` and `onIgnored`.** Probed with `tsc`, 19 November 2026: a function that
-  returns an effect is assignable to one that returns `void`, so the types would take an effect the run never runs.
-  _Reopen if_ TypeScript can refuse a function that returns a value where it takes one typed `void`.
+- **`void` alone, or `undefined` alone, as the return type of `onApplied` and `onIgnored`.** Probed with `tsc`, 19
+  November 2026: a function that returns an effect is assignable to one that returns `void`, so the types would take an
+  effect the run never runs. `undefined`, theirs until 25 December 2026, refuses a function declared apart with no
+  return type. `void | undefined` does neither, with TypeScript 5.9, 6.0 and 7.0 (`tools/smoke/consumer.ts`), though a
+  function already typed `void` may hide an effect. _Reopen if_ a TypeScript takes a function that returns a value for
+  one that returns `void | undefined`.
 - **The root of a fiber the run forks as its one check of an unmarked interruption.** Spiked on the same branches: a
   root alone records the death only after the scope has released, and the run applies messages meanwhile (the search
   found it, seed `-1180227867`, path `819:0:0:0:0:4:3:5:5:5:3`); a root that takes any cause gave two defects for one

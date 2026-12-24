@@ -609,8 +609,8 @@ type RunCommandOf<OwnCommand, Message, Ran> = [OwnCommand] extends [never] ? unk
 
 // @public
 export interface RunOptions<State, Message, Command = unknown> {
-    readonly onApplied?: (applied: Applied<State, Message, Command>) => undefined;
-    readonly onIgnored?: (ignored: Ignored<State, Message>) => undefined;
+    readonly onApplied?: (applied: Applied<State, Message, Command>) => void | undefined;
+    readonly onIgnored?: (ignored: Ignored<State, Message>) => void | undefined;
 }
 
 // @public (undocumented)

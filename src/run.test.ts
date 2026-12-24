@@ -1856,31 +1856,38 @@ describe("defects", () => {
 
 describe("onApplied", () => {
   test("returns nothing, as onIgnored does: the types refuse a value, an effect or a promise", () => {
-    // @ts-expect-error: a value it returned would be lost.
-    expect(() => start(counter, { onApplied: () => 1 })).toBeDefined()
-    // @ts-expect-error: an effect it returned would never run.
-    expect(() => start(counter, { onApplied: () => Effect.void })).toBeDefined()
-    // @ts-expect-error: a promise it returned would not be awaited.
-    expect(() => start(counter, { onIgnored: async () => undefined })).toBeDefined()
+    const mistakes = [
+      // @ts-expect-error: a value it returned would be lost.
+      () => start(counter, { onApplied: () => 1 }),
+      // @ts-expect-error: an effect it returned would never run.
+      () => start(counter, { onApplied: () => Effect.void }),
+      // @ts-expect-error: a promise it returned would not be awaited.
+      () => start(counter, { onApplied: async () => undefined }),
+      // @ts-expect-error: a value onIgnored returned would be lost.
+      () => start(counter, { onIgnored: () => 1 }),
+      // @ts-expect-error: an effect onIgnored returned would never run.
+      () => start(counter, { onIgnored: () => Effect.void }),
+      // @ts-expect-error: a promise onIgnored returned would not be awaited.
+      () => start(counter, { onIgnored: async () => undefined })
+    ]
+    expect(mistakes).toHaveLength(6)
+  })
+
+  test("is declared apart with no return type, or calls a function that returns nothing, as onIgnored does", () => {
     const heard: Array<Message> = []
-    const untyped = ({ message }: Applied<Count, Message, Command>) => {
+    const record = (message: Message): void => {
       heard.push(message)
     }
-    const typed = ({ message }: Applied<Count, Message, Command>): undefined => {
+    const onApplied = ({ message }: Applied<Count, Message, Command>) => {
       heard.push(message)
     }
-    // @ts-expect-error: declared apart, it is typed `void`, which may hide an effect.
-    expect(() => start(counter, { onApplied: untyped })).toBeDefined()
-    expect(() => start(counter, { onApplied: typed, onIgnored: () => undefined })).toBeDefined()
-    // @ts-expect-error: a value onIgnored returned would be lost.
-    expect(() => start(counter, { onIgnored: () => 1 })).toBeDefined()
-    // @ts-expect-error: an effect onIgnored returned would never run.
-    expect(() => start(counter, { onIgnored: () => Effect.void })).toBeDefined()
-    const ignoredApart = ({ message }: Ignored<Count, Message>) => {
+    const onIgnored = ({ message }: Ignored<Count, Message>) => {
       heard.push(message)
     }
-    // @ts-expect-error: declared apart, onIgnored is typed `void` too.
-    expect(() => start(counter, { onIgnored: ignoredApart })).toBeDefined()
+    expect([
+      start(counter, { onApplied, onIgnored }),
+      start(counter, { onApplied: ({ message }) => record(message), onIgnored: ({ message }) => record(message) })
+    ]).toHaveLength(2)
   })
 
   test("hears every accepted message in order, with the states around it, before the dispatch returns", async () => {
