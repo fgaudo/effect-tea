@@ -255,15 +255,6 @@ owner does it.
   agent (Opus 5.6, `medium`) prepares what the owner sends: a page on a part of an application in React, with a program
   to try, a short text for each place, and what to ask of whoever tries it. The owner chooses the places and the day.
 - **0.8.0 to 0.11.0 are published with bugs that a later release fixes**, each under "Fixed" in `CHANGELOG.md`.
-- **A report to React of a select that loses what the user chose.** A controlled `<select>` with `onChange`, in a form
-  whose `onInput` sets a state, is given its old value before its `change`, in Chromium and in WebKit, with React 19.3.0
-  alone ("Bridges", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
-  In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
-  React keeps the select.
-- **A report to React of a text dragged between two fields, not prepared yet.** In WebKit, a text dragged from a
-  controlled field into another is lost from both, with React alone (`bridges/hunt3/react-alone.test_browser.ts` of the
-  local branch `hunt3-bridge-draws`), and no report of it was found. Seen in Playwright's WebKit alone: to be seen in
-  Safari, and with React 19.3.1, first. It has the cause of the select above.
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
   and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Bridges", "What
