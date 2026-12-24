@@ -1,5 +1,5 @@
 import { InvariantDefect, reject } from "@fgaudo/effect-tea"
-import { applyAll, dispatchViolations, drive, rehearse, simulate } from "@fgaudo/effect-tea/testing"
+import { applyAll, dispatchViolations, drive, rehearse } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
@@ -351,23 +351,6 @@ const serverOf = (options: Readonly<{ loadFailures?: number; submitFailures?: nu
   return { server, submitted }
 }
 
-describe("simulate", () => {
-  test("loads, takes the typed counts and submits them", async () => {
-    const { server, submitted } = serverOf()
-    const { state, ignored, commands } = await Effect.runPromise(
-      simulate(stocktake, [
-        { _tag: "CountTyped", id: "i1", value: "10" },
-        { _tag: "CountTyped", id: "i2", value: "3" },
-        { _tag: "SubmitClicked" }
-      ], start).pipe(Effect.provideService(Server, server))
-    )
-    expect(stocktake.makeModel(state)).toMatchObject({ _tag: "Closed", total: 13, differing: 1 })
-    expect(commands.map((command) => command._tag)).toEqual(["Load", "Submit"])
-    expect(submitted).toEqual([[{ id: "i1", counted: 10 }, { id: "i2", counted: 3 }]])
-    expect(ignored).toEqual([])
-  })
-})
-
 // What the scanner sends for the scans C-BOLT, nope and C-BOLT, then its end, as the scanner is unplugged.
 const fed = [
   { _tag: "Scanned", code: "C-BOLT" },
@@ -390,6 +373,27 @@ describe("the scanner", () => {
 })
 
 describe("rehearse", () => {
+  test("loads, takes the typed counts and submits them", async () => {
+    const { server, submitted } = serverOf()
+    const { model, ignored } = await Effect.runPromise(
+      rehearse(
+        stocktake,
+        Effect.fnUntraced(function*(rehearsal) {
+          yield* rehearsal.run((command) => command._tag === "Load")
+          yield* rehearsal.send((model) => typing(model, "i1", "10"))
+          yield* rehearsal.send((model) => typing(model, "i2", "3"))
+          yield* rehearsal.send(submitOf)
+          yield* rehearsal.run((command) => command._tag === "Submit")
+          return { model: yield* rehearsal.model, ignored: yield* rehearsal.ignored }
+        }),
+        { flags }
+      ).pipe(Effect.provideService(Server, server))
+    )
+    expect(model).toMatchObject({ _tag: "Closed", total: 13, differing: 1 })
+    expect(submitted).toEqual([[{ id: "i1", counted: 10 }, { id: "i2", counted: 3 }]])
+    expect(ignored).toEqual([])
+  })
+
   test("a failed load, Retry, scans heard, an unplugged scanner, a failed submit, a closed stock-take", async () => {
     const { server, submitted } = serverOf({ loadFailures: 1, submitFailures: 1 })
     const result = await Effect.runPromise(

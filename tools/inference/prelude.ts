@@ -4,7 +4,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import { type MessageOf, program, reject, type Subscription } from "../../src/index.ts"
-import type { Driver, Rehearsal, Simulated } from "../../src/testing/index.ts"
+import type { Driver, Rehearsal } from "../../src/testing/index.ts"
 
 // Unlike two `extends`, it tells `any` and `unknown` apart, and a union from one of its members.
 export type Exactly<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
@@ -82,10 +82,6 @@ export type RehearseRead<X> = X extends Effect.Effect<
     commandServices: CommandServices
     external: External
   }
-  : never
-export type SimulateRead<F> = F extends
-  Effect.Effect<Simulated<infer S, infer Message, infer C, infer E>, infer _E, infer R>
-  ? { state: S; message: Message; command: C; event: E; commandServices: R }
   : never
 
 export type KidState = Readonly<{ k: number }>

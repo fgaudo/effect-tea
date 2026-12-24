@@ -326,6 +326,34 @@ describe("rehearse", () => {
     >()
   })
 
+  test("takes a program started elsewhere with its one command, written in place, a string or an object", async () => {
+    type Count = Readonly<{ count: number }>
+    type Logging<Command> = Program<{ state: Count; model: number; message: "Logged"; command: Command }>
+    const pieces = {
+      init: { state: { count: 0 } },
+      update: () => ({ count }: Count) => ({ state: { count: count + 1 } }),
+      runCommand: () => Effect.succeedSome<"Logged">("Logged"),
+      subscriptions: () => [],
+      makeModel: ({ count }: Count) => count
+    }
+    const named: Logging<"Log"> = pieces
+    const tagged: Logging<Readonly<{ _tag: "Log"; text: string }>> = pieces
+    const counts = await Effect.runPromise(Effect.all([
+      rehearse(
+        { ...named, init: { state: { count: 5 }, commands: ["Log"] } },
+        (rehearsal) => Effect.andThen(rehearsal.runAll, rehearsal.model)
+      ),
+      rehearse(
+        { ...tagged, init: { state: { count: 7 }, commands: [{ _tag: "Log", text: "a" }] } },
+        Effect.fnUntraced(function*(rehearsal) {
+          yield* rehearsal.run((command) => command.text === "a")
+          return yield* rehearsal.model
+        })
+      )
+    ]))
+    expect(counts).toEqual([6, 8])
+  })
+
   test("runAll runs the commands that the commands it runs start", async () => {
     announced.length = 0
     const pending = await Effect.runPromise(withStorage(rehearse(

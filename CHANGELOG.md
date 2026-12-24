@@ -34,6 +34,8 @@ rules and the advice that change how to write a program: nothing there changes w
   runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect.
 - A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
+- `rehearse` did not compile on some programs started elsewhere, `{ ...program, init: { state, commands: […] } }`, whose
+  commands were written there in place. Now it does, as `drive` does.
 - `dispatchViolations` with `candidates` compared each candidate with every message of the model, so its time and its
   memory grew as the one times the other: 13.6 s and 3.6 GB for a list of 1600 timers, and now 2.9 s and 120 MB.
 
@@ -56,6 +58,10 @@ rules and the advice that change how to write a program: nothing there changes w
 - **Breaking**: `onApplied`, of a program with external messages, hears those that whoever started the program told it,
   and the messages of `onApplied` and of `onIgnored` are typed so.
   Upgrade: write `Applied<State, Message | External, Command>` where a function declared apart names the messages alone.
+- **Breaking**: `simulate`, and its type `Simulated`, are gone: `rehearse` plays the same flow.
+  Upgrade: rehearse `{ ...program, init: from }`, with `runAll` first and after each `send(() => Opt.some(message))`,
+  then read `state`, `events` and `ignored`. Nothing lists the messages applied, nor the commands started. Pieces alone
+  need `makeModel: () => null`, and with keys `listen: () => Channel.never`.
 - **Breaking**: `Host`, of `./react`, shown again by `<Activity>`, starts the program from the `program`, the `options`
   and the `fork` of the last render. It started it from those of its first render. Upgrade: give `Host` a value kept
   from its first render, with `useState`, where the program must start from that one again.

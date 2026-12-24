@@ -49,11 +49,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     on 23 December 2026, as the hunt of `154e21c` found older bugs of the examples that the five areas of `a187bd1` had
     read, and left as it is by the owner the day after. _Reopen if_ a later review of the five areas misses a bug that a
     reader with another brief then finds.
-  - **A test of the time that `applyAll`, `simulate` and `rehearse` take**, given N and then 2N messages. Reasoned, on a
-    cost that a benchmark by hand found at one more site: such a test holds only the sites it drives, and costs tens of
-    thousands of messages at each run and a ratio that the machine's load moves (value 7), to hold what a comment at
-    each site says. _Reopen if_ a cost that grows with no need comes back at a site whose comment says why, or a user
-    meets one. (In full: `98c9168`.)
+  - **A test of the time that `applyAll` and `rehearse` take**, given N and then 2N messages. Reasoned, on a cost that a
+    benchmark by hand found at one more site: such a test holds only the sites it drives, and costs tens of thousands of
+    messages at each run and a ratio that the machine's load moves (value 7), to hold what a comment at each site says.
+    _Reopen if_ a cost that grows with no need comes back at a site whose comment says why, or a user meets one. (In
+    full: `98c9168`.)
 - **More forms of the guide in the random histories**, those that `src/interleaving.test.ts`, `src/composition.test.ts`
   and a program of the review of step 157 do not draw. Tried on 23 December 2026 (the local branch `leads-2026-12-23`):
   the search with commands in `init`, answers at once, slow acquires, and a key that its own message takes away finds

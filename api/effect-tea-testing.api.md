@@ -162,7 +162,7 @@ export const rehearse: <P extends AnyProgram, State, Model, Message, Command = n
     state: State;
     model: Model;
     message: Message;
-    command: Commanded<P, Command>;
+    command: Command;
     commandServices: Commanded<P, CommandServices>;
     subscriptionServices: Listened<P, SubscriptionServices>;
     event: Event;
@@ -187,24 +187,6 @@ type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices
     readonly subscriptions: Subscriptions<State, Key>;
     readonly makeModel: (state: State) => Model;
 } & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event> & WithOutput<Output, State>;
-
-// @public
-export const simulate: <State, Message, Command = never, Event = never, R = never>(program: Readonly<{
-    init?: Step<State, Command> | ((flags: never) => Step<State, Command>);
-}> & Readonly<{
-    update: Update<State, Message, Command, Event>;
-}> & WithRunCommand<Command, NoInfer<Message>, R> & Readonly<{
-    subscriptions: Subscriptions<State, unknown>;
-}>, messages: readonly NoInfer<Message>[], from: Step<NoInfer<State>, NoInfer<Command>>) => Effect.Effect<Simulated<State, Message, Command, Event>, never, Exclude<R, Scope.Scope>>;
-
-// @public
-export type Simulated<State, Message, Command = never, Event = never> = {
-    readonly state: State;
-    readonly applied: ReadonlyArray<Message>;
-    readonly commands: ReadonlyArray<Command>;
-    readonly events: ReadonlyArray<Event>;
-    readonly ignored: ReadonlyArray<Message>;
-};
 
 // @public
 export const stateOf: <Own, Children>(program: Readonly<{

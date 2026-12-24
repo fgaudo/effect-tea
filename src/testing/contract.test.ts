@@ -24,7 +24,6 @@ import { reject, type Update } from "../update.ts"
 import { applyAll } from "./apply-all.ts"
 import { drive } from "./drive.ts"
 import { rehearse } from "./rehearse.ts"
-import { simulate } from "./simulate.ts"
 
 // The same program and the same inputs, given to each testing tool and to the run (through `drive`): where the
 // engine is deterministic, they must end in the same place.
@@ -125,13 +124,13 @@ const recorded = Effect.fnUntraced(function*<A>(
   return { result, applied, ignored }
 })
 
-// The three that play a program: the run, through `drive`, `rehearse` and `simulate`. A scenario written for one of
-// them is given to the others where they can play it, so that a scenario found in one tool reaches the others.
-type Tool = "the run" | "rehearse" | "simulate"
+// The two that play a program: the run, through `drive`, and `rehearse`. A scenario written for one of them is given to
+// the other where it can play it, so that a scenario found in one reaches the other.
+type Tool = "the run" | "rehearse"
 
 /**
- * One test for each of the run, `rehearse` and `simulate`, playing the same scenario, with one expectation of what each
- * play ended with. A tool that cannot play the scenario is given, in place of its play, why.
+ * One test for each of the run and `rehearse`, playing the same scenario, with one expectation of what each play ended
+ * with. Where `rehearse` cannot play the scenario, it is given, in place of its play, why.
  */
 const eachTool = <A>(
   name: (tool: Tool) => string,
@@ -139,7 +138,7 @@ const eachTool = <A>(
   ended: (exit: Exit.Exit<unknown, unknown>) => A,
   expected: A
 ) => {
-  for (const tool of ["the run", "rehearse", "simulate"] as const) {
+  for (const tool of ["the run", "rehearse"] as const) {
     const play = plays[tool]
     if (typeof play === "string") continue
     test(name(tool), async () => {
@@ -182,33 +181,6 @@ describe("the testing tools and the run, on the same program and inputs", () => 
     )
     expect(replayed.map(({ state }) => state)).toEqual(applied.map(({ after }) => after))
     expect(replayed.at(-1)?.commands).toEqual(applied.flatMap(({ commands }) => commands))
-  })
-
-  test("simulate ends where the run ends, when every command answers at once and nothing ticks", async () => {
-    const program = draftProgram(Effect.void, false)
-    // Each message, with what shows that the run has applied it, its command's answer included.
-    const steps: ReadonlyArray<readonly [Edit, (draft: Draft) => boolean]> = [
-      [{ _tag: "Typed", text: "a" }, (draft) => draft.text === "a"],
-      [{ _tag: "Save" }, (draft) => draft.saved.length === 1 && !draft.isSaving],
-      [{ _tag: "Typed", text: "b" }, (draft) => draft.text === "b"],
-      [{ _tag: "Save" }, (draft) => draft.saved.length === 2 && !draft.isSaving]
-    ]
-    const simulation = await Effect.runPromise(simulate(program, steps.map(([message]) => message), program.init))
-    const { result, applied } = await Effect.runPromise(recorded(
-      program,
-      Effect.fnUntraced(function*(app) {
-        let last = empty
-        for (const [message, done] of steps) {
-          yield* Effect.sync(() => app.dispatch(message))
-          last = yield* until(app, ({ draft }) => done(draft) ? Opt.some(draft) : Opt.none())
-        }
-        return last
-      })
-    ))
-    expect(result).toEqual(simulation.state)
-    expect(applied.map(({ message }) => message)).toEqual([...simulation.applied])
-    expect(applied.flatMap(({ commands }) => commands)).toEqual([...simulation.commands])
-    expect(simulation.ignored).toEqual([])
   })
 
   test("rehearse and the run end in the same state and ignore the same messages, a late answer and a tick included", async () => {
@@ -433,8 +405,7 @@ describe("what the commands log, under a span of whoever runs the program", () =
       "the run": under((program) =>
         drive(program, (driver) => driver.waitFor(({ count }) => count === times ? Opt.some(count) : Opt.none()))
       ),
-      rehearse: under((program) => rehearse(program, (rehearsal) => rehearsal.runAll)),
-      simulate: under((program) => simulate(program, [], program.init))
+      rehearse: under((program) => rehearse(program, (rehearsal) => rehearsal.runAll))
     },
     valueOf,
     { kept: 0, parents: [true, true, true] }
@@ -457,7 +428,7 @@ describe("the order of the answers of commands started together", () => {
     makeModel: (order) => order
   }
 
-  // `rehearse` runs the oldest pending command first, and `simulate` the oldest started.
+  // `rehearse` runs the oldest pending command first.
   eachTool(
     (tool) => `${tool} hears commands that answer at once as they end, before the commands their answers start`,
     {
@@ -475,8 +446,7 @@ describe("the order of the answers of commands started together", () => {
           yield* rehearsal.runAll
           return (yield* rehearsal.state).heard
         })
-      ),
-      simulate: Effect.map(simulate(ordered, [{ _tag: "Go" }], ordered.init), ({ state }) => state.heard)
+      )
     },
     valueOf,
     ["A", "B", "C"]
@@ -484,7 +454,7 @@ describe("the order of the answers of commands started together", () => {
 })
 
 describe("a subscription that sends A, then ends with B", () => {
-  // Neither `rehearse` nor `simulate` runs a subscription.
+  // `rehearse` runs no subscription.
   // Listens under `k` while `listening`; `Stop` and `Listen` make the key go away and come back.
   type Log = Readonly<{ heard: ReadonlyArray<string>; listening: boolean }>
   type Said = "A" | "B" | "Stop" | "Listen"
@@ -516,7 +486,7 @@ describe("a subscription that sends A, then ends with B", () => {
 })
 
 describe("how a stopped subscription ends", () => {
-  // Neither `rehearse` nor `simulate` runs a subscription.
+  // `rehearse` runs no subscription.
   // Listening under `ticks` until the first `Tick`, which makes the key go away; the subscription tells `ended` how
   // it ended, as a release that reads its exit sees it.
   type Listening = Readonly<{ listening: boolean }>
@@ -689,8 +659,7 @@ describe("what the run dies of, and the tools fail on", () => {
         renewing,
         (driver) => Effect.andThen(driver.send(() => Opt.some("Seen")), driver.waitFor(() => Opt.none()))
       ),
-      rehearse: rehearse(renewing, (rehearsal) => rehearsal.send(() => Opt.some("Seen"))),
-      simulate: simulate(renewing, ["Seen"], renewing.init)
+      rehearse: rehearse(renewing, (rehearsal) => rehearsal.send(() => Opt.some("Seen")))
     },
     diesInSubscriptions,
     true
@@ -725,8 +694,7 @@ describe("what the run dies of, and the tools fail on", () => {
     dies("in the subscription, with its key, of what listen throws"),
     {
       "the run": drive(unlistened, () => Effect.never),
-      rehearse: "runs no subscription",
-      simulate: "runs no subscription"
+      rehearse: "runs no subscription"
     },
     diedOfListen,
     { where: "subscription", key: { _tag: "Feed", room: "a" }, cause: true }
@@ -741,8 +709,7 @@ describe("what the run dies of, and the tools fail on", () => {
     dies("in a subscription, on a subscription interrupting itself"),
     {
       "the run": drive(leaving, () => Effect.never),
-      rehearse: "runs no subscription",
-      simulate: "runs no subscription"
+      rehearse: "runs no subscription"
     },
     diedIn,
     "subscription"
@@ -797,8 +764,7 @@ describe("what the run dies of, and the tools fail on", () => {
           // Caught: what the call fails with does not reach the scenario.
           yield* Effect.exit(rehearsal.run(() => true))
         })
-      ),
-      simulate: simulate(exploding, ["Go"], exploding.init)
+      )
     },
     diedIn,
     "command"
@@ -815,8 +781,7 @@ describe("what the run dies of, and the tools fail on", () => {
         }),
         { flags: 0 }
       ),
-      rehearse: rehearse(updating, (rehearsal) => rehearsal.send(go), { flags: 0 }),
-      simulate: simulate(updating, ["Go"], { state: { seen: 0 } })
+      rehearse: rehearse(updating, (rehearsal) => rehearsal.send(go), { flags: 0 })
     },
     said,
     ["update", "Go"]
@@ -826,8 +791,7 @@ describe("what the run dies of, and the tools fail on", () => {
     dies("in init, on an init that throws on its flags"),
     {
       "the run": drive(starting, () => Effect.never, { flags: 0 }),
-      rehearse: rehearse(starting, () => Effect.void, { flags: 0 }),
-      simulate: "calls no init: it starts from the step it is given"
+      rehearse: rehearse(starting, () => Effect.void, { flags: 0 })
     },
     said,
     ["init", undefined]
@@ -847,8 +811,7 @@ describe("what the run dies of, and the tools fail on", () => {
     dies("in a subscription, with its key, on a subscription that throws"),
     {
       "the run": drive(ticking, () => Effect.never, { flags: 0 }),
-      rehearse: "runs no subscription",
-      simulate: "runs no subscription"
+      rehearse: "runs no subscription"
     },
     keyed,
     ["subscription", "ticks"]
@@ -885,8 +848,7 @@ describe("what the run dies of, and the tools fail on", () => {
     dies("in a subscription, with the key its program listed, as it is"),
     {
       "the run": drive(listing, () => Effect.never),
-      rehearse: "runs no subscription",
-      simulate: "runs no subscription"
+      rehearse: "runs no subscription"
     },
     holdsListed,
     true
@@ -916,8 +878,7 @@ describe("what the run dies of, and the tools fail on", () => {
   // The plays of the program, `Go` sent once.
   const witnessed = (program: Witness) => ({
     "the run": drive(program, (driver) => Effect.andThen(driver.send(go), driver.waitFor(() => Opt.none()))),
-    rehearse: rehearse(program, (rehearsal) => Effect.andThen(rehearsal.send(go), rehearsal.runAll)),
-    simulate: simulate(program, ["Go"], program.init)
+    rehearse: rehearse(program, (rehearsal) => Effect.andThen(rehearsal.send(go), rehearsal.runAll))
   })
 
   // A release that fails with the cause it is given dies of the defect of its command, which is already in it: one
@@ -954,8 +915,7 @@ describe("what the run dies of, and the tools fail on", () => {
           yield* rehearsal.send(go)
           yield* rehearsal.run(() => true)
         })
-      ),
-      simulate: simulate(raising, ["Go"], raising.init)
+      )
     },
     diedIn,
     "command"
@@ -971,15 +931,14 @@ describe("what the run dies of, and the tools fail on", () => {
     dies("in subscriptions, on the subscriptions of the state it starts from"),
     {
       "the run": drive(deaf, () => Effect.never),
-      rehearse: rehearse(deaf, () => Effect.void),
-      simulate: simulate(deaf, [], deaf.init)
+      rehearse: rehearse(deaf, () => Effect.void)
     },
     diedIn,
     "subscriptions"
   )
 
   // `drive` reads the model of the first state as the run starts, before `send` could select on it. `rehearse` makes
-  // the model as a renderer does ("a defect of makeModel"), and `simulate` makes none.
+  // the model as a renderer does ("a defect of makeModel").
   test("drive fails in render on a makeModel that throws, when it sends", async () => {
     const exit = await Effect.runPromiseExit(drive(modeling, (driver) => driver.send(go), { flags: 0 }))
     expect(said(exit)).toEqual(["render", undefined])
@@ -991,7 +950,7 @@ describe("what the run dies of, and the tools fail on", () => {
 // fails "as the run dies", keeps the same order. Here `update` dies on `Boom`, the run releases a subscription until
 // the scenario has failed, and the scenario fails once that release has begun.
 describe("a defect of the program, then a failure of the scenario", () => {
-  // `rehearse` keeps the order by the test of `rehearse.test.ts` quoted above, and `simulate` runs no scenario.
+  // `rehearse` keeps the order by the test of `rehearse.test.ts` quoted above.
   type Still = Readonly<{ still: true }>
   const booming = (
     releasing: Deferred.Deferred<void>,
@@ -1095,8 +1054,7 @@ describe("a message whose tag throws as the defect of update is said", () => {
     dies("of both, the defect of update first, on a message the test sends"),
     {
       "the run": Effect.suspend(() => waiting(twice())),
-      rehearse: rehearse(saying, (rehearsal) => Effect.exit(rehearsal.send(sending(twice)))),
-      simulate: Effect.suspend(() => simulate(saying, [twice()], saying.init))
+      rehearse: rehearse(saying, (rehearsal) => Effect.exit(rehearsal.send(sending(twice))))
     },
     sites,
     both
@@ -1110,8 +1068,7 @@ describe("a message whose tag throws as the defect of update is said", () => {
         saying,
         (rehearsal) =>
           Effect.andThen(rehearsal.send(sending(() => ({ _tag: "Fetch" }))), Effect.exit(rehearsal.run(() => true)))
-      ),
-      simulate: simulate(saying, [{ _tag: "Fetch" }], saying.init)
+      )
     },
     sites,
     both
@@ -1128,8 +1085,7 @@ describe("a message whose tag throws as the defect of update is said", () => {
             rehearsal.send(sending(() => ({ _tag: "Listen" }))),
             Effect.exit(rehearsal.hear((key) => key === "k", twice()))
           )
-      ),
-      simulate: "runs no subscription"
+      )
     },
     sites,
     both
@@ -1140,7 +1096,6 @@ describe("a message whose tag throws as the defect of update is said", () => {
 // it, `drive` as it reads the model of each state, and `rehearse` as it makes the model of the state: no scenario
 // meets the defect.
 describe("a defect of makeModel", () => {
-  // `simulate` makes no model.
   type Count = Readonly<{ count: number }>
   const modeling: Program<{ state: Count; model: number; message: "Go" }> = {
     init: { state: { count: 0 } },
@@ -1311,8 +1266,8 @@ describe("a defect of makeModel", () => {
 // The end of a tool, as the end of the run: once `drive` has ended, what a fiber of the test's that the scenario did
 // not join sends reaches nothing of the program.
 describe("a fiber of the test's that sends once the tool has ended", () => {
-  // Its scenario plays a rehearsal, so a call of another fiber is unspecified, and `simulate` runs no scenario: no
-  // fiber of the test's sends to either.
+  // The scenario of `rehearse` plays its program, so a call of another fiber is unspecified, and no fiber of the test's
+  // sends to it.
   type Count = Readonly<{ count: number }>
   const counting = (applied: Array<"Go">): Program<{ state: Count; model: Count; message: "Go" }> => ({
     init: { state: { count: 0 } },
@@ -1350,8 +1305,8 @@ describe("a fiber of the test's that sends once the tool has ended", () => {
 
 // The run forks a command with `FiberSet.run`, which runs it at once, as its JSDoc says: its effect has begun once
 // `runCommand` has been called, whatever interrupts the run then, since the end stops the fiber of effects first. A
-// `run` of `rehearse` or of `simulate` forks the fiber of its command at once too, where nothing interrupts it, and
-// stops it only in its wait for it (`runFirst` in `stage.ts`). Whoever runs the tool here interrupts it on the stack of
+// `run` of `rehearse` forks the fiber of its command at once too, where nothing interrupts it, and stops it only in its
+// wait for it (`runFirst` in `rehearse.ts`). Whoever runs the tool here interrupts it on the stack of
 // `runCommand`, where a test that completes `called` resumes it, or once it has returned.
 describe("a command whose runCommand is called as whoever runs the tool interrupts it", () => {
   type Waiting = Program<{ state: { seen: number }; model: number; message: "Go"; command: "Wait" }>
@@ -1387,21 +1342,20 @@ describe("a command whose runCommand is called as whoever runs the tool interrup
           program,
           (rehearsal) => rehearsal.send(() => Opt.some("Go")).pipe(Effect.andThen(rehearsal.run(() => true)))
         )
-      ),
-      simulate: begins((program) => simulate(program, ["Go"], program.init))
+      )
     },
     valueOf,
     true
   )
 })
 
-// The fates of a command, each given to the run, to `rehearse` and to `simulate`, which end with the same reasons. A
-// command has in a tool what it has in the run: a fiber of its own, which ends with it, and which only its `run` stops
-// (`runFirst` in `stage.ts`). Found by the review of the premises of 2 December 2026: a command of `rehearse` and of
-// `simulate` ran in the fiber of the scenario, which received what the program made of the command's fiber. So the
-// tool ended with an interruption beside the defect, and the scenario could not go on after it; an interrupter of a
-// command that had ended interrupted the scenario, or killed the next command with a false defect, where the run does
-// nothing. `Go` starts `First`, `Again` starts `Second`, and `Done` is counted.
+// The fates of a command, each given to the run and to `rehearse`, which end with the same reasons. A command has in a
+// tool what it has in the run: a fiber of its own, which ends with it, and which only its `run` stops (`runFirst` in
+// `rehearse.ts`). Found by the review of the premises of 2 December 2026: a command of `rehearse` ran in the fiber of
+// the scenario, which received what the program made of the command's fiber. So the tool ended with an interruption
+// beside the defect, and the scenario could not go on after it; an interrupter of a command that had ended interrupted
+// the scenario, or killed the next command with a false defect, where the run does nothing. `Go` starts `First`,
+// `Again` starts `Second`, and `Done` is counted.
 describe("the fates of a command, in the run and in each tool", () => {
   type Fated = Program<{
     state: Readonly<{ seen: number }>
@@ -1439,8 +1393,8 @@ describe("the fates of a command, in the run and in each tool", () => {
     )
   })
   // Each fate: what one play needs, how many `Done` each play has applied as it ends where the program lives, the
-  // reasons that each play ends with, and why `simulate` cannot play it, where it cannot.
-  type Fate = Readonly<{ play: () => Play; seen?: number; reasons: ReadonlyArray<unknown>; unsimulated?: string }>
+  // reasons that each play ends with.
+  type Fate = Readonly<{ play: () => Play; seen?: number; reasons: ReadonlyArray<unknown> }>
   const fates: ReadonlyArray<readonly [string, Fate]> = [
     ["answers", { play: () => ({ runCommand: () => Effect.succeed(done) }), seen: 1, reasons: [] }],
     [
@@ -1528,8 +1482,7 @@ describe("the fates of a command, in the run and in each tool", () => {
           }
         },
         seen: 2,
-        reasons: [],
-        unsimulated: "plays no scenario, which would act between two calls"
+        reasons: []
       }
     ]
   ]
@@ -1540,7 +1493,7 @@ describe("the fates of a command, in the run and in each tool", () => {
   })
   // How many `Done` a model or a state shows, where it shows `count`.
   const showing = (count: number) => (now: number) => now === count ? Opt.some(now) : Opt.none()
-  for (const [fate, { play, seen, reasons, unsimulated }] of fates) {
+  for (const [fate, { play, seen, reasons }] of fates) {
     eachTool(
       (tool) => `${tool}, on a command that ${fate}, ends with ${reasons.length === 0 ? "no defect" : "one, its own"}`,
       {
@@ -1575,13 +1528,6 @@ describe("the fates of a command, in the run and in each tool", () => {
               }
               return (yield* rehearsal.state).seen
             })
-          )
-        }),
-        simulate: unsimulated ?? Effect.suspend(() => {
-          const { runCommand, ran } = play()
-          return simulate(fated(runCommand), ["Go"], { state: { seen: 0 } }).pipe(
-            Effect.tap(() => ran ?? Effect.void),
-            Effect.map(({ state }) => state.seen)
           )
         })
       },
@@ -1659,22 +1605,6 @@ describe("a command or a subscription that a fiber of the program interrupts", (
     }
   )
 
-  // `simulate` runs a command as `rehearse` does (`Stage`): an answer applied would die in `update`.
-  test(
-    "simulate fails with a defect, as the run dies, of a command a fiber of the program interrupts as it releases, and applies no answer",
-    async () => {
-      const throwing: typeof releasing = {
-        ...releasing,
-        update: (message) => {
-          if (message === "Done") throw new Error("The answer is applied")
-          return releasing.update(message)
-        }
-      }
-      const exit = await Effect.runPromiseExit(simulate(throwing, ["Go"], { state: { seen: 0 } }))
-      expect(diedIn(exit)).toBe("command")
-    }
-  )
-
   test("in the run, the answer of a command a fiber of the program interrupts as it releases reaches no update", async () => {
     const { app, run } = start(releasing)
     app.dispatch("Go")
@@ -1703,7 +1633,7 @@ describe("a command or a subscription that a fiber of the program interrupts", (
 
   // The same of a subscription, whose release interrupts its fiber once it has given its last message: the
   // interruption lands once the scope has closed, before the message is sent, which only the root takes for a defect.
-  // Neither `rehearse` nor `simulate` runs a subscription.
+  // `rehearse` runs no subscription.
   const ending: Program<
     { state: Row; model: number; message: "Done"; subscriptionServices: Scope.Scope; key: "once" }
   > = {
@@ -1734,7 +1664,7 @@ describe("a command or a subscription that a fiber of the program interrupts", (
 // `Swap` stops `a` and adds `b`, whose subscription sends `Tick` as it starts; `Go` counts and starts `Note`; `DropB`
 // takes `b` away.
 describe("a message applied while a release holds the effects of the step before", () => {
-  // Neither `rehearse` nor `simulate` runs a subscription, so no release holds a step of theirs.
+  // `rehearse` runs no subscription, so no release holds a step of its own.
   type Held = Readonly<{ a: boolean; b: boolean; count: number }>
   type HeldMessage = "Stop" | "Swap" | "Go" | "DropB" | "Tick"
   type Signals = Readonly<{
@@ -1815,11 +1745,19 @@ describe("a message applied while a release holds the effects of the step before
     expect(seen).toEqual({ meanwhile: { count: 1, started: [] }, after: ["Note started"] })
   })
 
-  test("simulate, given the same messages, ends in the same state", async () => {
+  test("rehearse, given the same messages, ends in the same state, with the same command", async () => {
     const given = await Effect.runPromise(signals)
-    const program = holding(given)
-    const simulation = await Effect.runPromise(simulate(program, ["Stop", "Go"], program.init))
-    expect([simulation.state, simulation.commands]).toEqual([{ a: false, b: false, count: 1 }, ["Note"]])
+    const rehearsed = await Effect.runPromise(rehearse(
+      holding(given),
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.send(() => Opt.some<HeldMessage>("Stop"))
+        yield* rehearsal.send(() => Opt.some<HeldMessage>("Go"))
+        const pending = yield* rehearsal.pending
+        yield* rehearsal.runAll
+        return { state: yield* rehearsal.state, pending }
+      })
+    ))
+    expect(rehearsed).toEqual({ state: { a: false, b: false, count: 1 }, pending: ["Note"] })
   })
 
   test("in the run, a subscription whose key appears meanwhile sends only once the release has ended", async () => {
@@ -1881,7 +1819,7 @@ const endedWithin = async (effect: Effect.Effect<unknown, unknown>) => {
 // The end of the run stops every fiber it still runs, commands and subscriptions, all at once: a release may wait for
 // what another gives, either way.
 describe("an end where the release of a fiber waits for the release of another", () => {
-  // Neither `rehearse` nor `simulate` runs a subscription.
+  // `rehearse` runs no subscription.
   type Ticks = Readonly<{ ticks: number }>
   type Holding = Program<{
     state: Ticks
@@ -1953,7 +1891,7 @@ describe("an end where the release of a fiber waits for the release of another",
 // generator of the cell that the bug was in, the scenario of a testing tool during the end (`docs/invariants.md`, "Who
 // may act, and when").
 describe("an end that comes while the job that stops a key waits for a release that only the end gives", () => {
-  // Neither `rehearse` nor `simulate` runs a subscription.
+  // `rehearse` runs no subscription.
   type Door = Readonly<{ open: boolean; ticks: number }>
   type Knock = "Go" | "Tick" | "Close"
   type Gates = Readonly<{ started: Deferred.Deferred<void>; released: Deferred.Deferred<void> }>
@@ -2033,7 +1971,7 @@ describe("an end that comes while the job that stops a key waits for a release t
 // `Heard` as it starts, which drops `c` and starts `Reply`. The job of `Swap`, which the release holds, starts `Cmd`
 // before the job of `Heard` starts `Reply`.
 describe("a message heard while the job of its own start is under way", () => {
-  // Neither `rehearse` nor `simulate` runs a subscription.
+  // `rehearse` runs no subscription.
   type Job = Readonly<{ a: boolean; b: boolean; c: boolean; applied: ReadonlyArray<"Swap" | "Heard"> }>
   type JobMessage = "Swap" | "Heard"
   type Signals = Readonly<{
@@ -2364,14 +2302,7 @@ describe("the run and each tool, interrupted by whoever runs it at any yield of 
     ],
     ["drive", (seen) => ({ effect: drive(held(seen, true), () => scenario(seen)) })],
     // The command runs inside the scenario's call, and holds what it acquired there.
-    ["rehearse", (seen) => ({ effect: rehearse(held(seen, false), (rehearsal) => rehearsal.runAll) })],
-    [
-      "simulate",
-      (seen) => {
-        const program = held(seen, false)
-        return { effect: simulate(program, [], program.init) }
-      }
-    ]
+    ["rehearse", (seen) => ({ effect: rehearse(held(seen, false), (rehearsal) => rehearsal.runAll) })]
   ]
   for (const [name, row] of rows) {
     test(

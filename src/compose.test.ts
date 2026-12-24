@@ -49,7 +49,6 @@ import type { Subscription } from "./subscription.ts"
 import { applyAll } from "./testing/apply-all.ts"
 import { drive } from "./testing/drive.ts"
 import { rehearse } from "./testing/rehearse.ts"
-import { simulate } from "./testing/simulate.ts"
 import { stateOf } from "./testing/state-of.ts"
 import { andThen, type Folded, reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
 
@@ -3730,7 +3729,6 @@ describe("a state that is any value", () => {
     expect(child(written)).toBeDefined()
     expect(childById(written, { ids: (): ReadonlyArray<number> => [] })).toBeDefined()
     expect(() => start(written)).toBeDefined()
-    expect(simulate(written, [], written.init)).toBeDefined()
     expect(rehearse(written, () => Effect.void)).toBeDefined()
     expect(drive(written, () => Effect.void)).toBeDefined()
     expect([typed, written, named]).toHaveLength(3)
@@ -3746,7 +3744,6 @@ describe("a state that is any value", () => {
     }
     const typed: Program<{ state: Empty; model: null; message: never }> = empty
     expect(() => start(empty)).toBeDefined()
-    expect(simulate(empty, [], empty.init)).toBeDefined()
     expect(rehearse(empty, () => Effect.void)).toBeDefined()
     expect(drive(empty, () => Effect.void)).toBeDefined()
     expect(program<{ state: Empty }>().make({ init: { state: {} }, makeModel: () => null })).toBeDefined()

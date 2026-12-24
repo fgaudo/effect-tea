@@ -1,18 +1,25 @@
 // `rehearse` plays the program on a store of the engine (`Engine.store`), through the handle the run makes (`partsOf`
-// in `run.ts`): `init`, the models and the thunk that applies a message are the run's. It runs no effect by itself: a
-// command waits in the ledger until a `run` runs it, in a fiber of its own, as the run's fiber of a command runs it
-// (`Stage`), and a subscription's message is one the test hears. What is left here is what the test decides.
+// in `run.ts`): `init`, the models and the thunk that applies a message are the run's. The store applies each message
+// in the call that gives it, and runs no effect: a command waits in the ledger until a `run` takes it and runs it to
+// its answer, in a fiber of its own, which that call forks, awaits and alone stops, as the run's fiber of a command is
+// (`runFirst`), and a subscription's message is one the test hears. The scenario is played in the fiber of whoever runs
+// the tool, and plays the program: every order in which messages and answers may arrive is a sequence of its calls, and
+// a call waits on no fiber but its command's. There is no fiber of effects, no job and no end of an engine, and so
+// nothing that an end, a death or an interruption must cut: a call made after a defect fails with it, and a call
+// interrupted stops the command it was running.
 import * as Arr from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
-import { fromParent, type Generation } from "../core.ts"
+import { endedWith, fromCommand, fromDispatch, fromParent, type Generation, type Source } from "../core.ts"
 import * as Engine from "../engine.ts"
 import { type AnyProgram, type FlagsOption, type Program, runCommandOf } from "../program.ts"
 import { partsOf, readEach } from "../run.ts"
-import { makeDeaths } from "../shell.ts"
+import { commandFiber, makeDeaths, stopping } from "../shell.ts"
 import { failure, type Names } from "./failure.ts"
-import * as Stage from "./stage.ts"
+import * as Ledger from "./ledger.ts"
 
 /**
  * A rehearsal of a program, which its scenario plays step by step.
@@ -157,12 +164,76 @@ const rehearsing = Effect.fnUntraced(function*<
   // `rehearse` gives the options of a program with flags alone.
   { flags }: Readonly<{ flags?: Flags }> = {}
 ): Effect.fn.Return<A, E, R> {
+  type CommandNeeds = Exclude<CommandServices, Scope.Scope>
   // The register of the run: what the thunk and the commands die of, the program's defects and what is thrown outside
   // every function of the program alike, as the run keeps them. The tool's own failures of a call (nothing to send, a
   // control that does nothing) fail the call, and are no defect. The rehearsal fails with what is recorded at its end,
   // and what the test asks for after the first defect fails with it, as nothing happens in a run that died.
   const register = makeDeaths(() => true)
-  const deadOr = Stage.deadOr(register)
+  // What a call fails with once the program has died: the defects, in the order they were recorded.
+  const failed = (): Opt.Option<Effect.Effect<never>> => {
+    const dies = register.all()
+    return Arr.isReadonlyArrayNonEmpty(dies) ? Opt.some(Effect.failCause(Cause.fromReasons<never>(dies))) : Opt.none()
+  }
+  // The check of the register and what a call does are one thunk, since the scheduler may yield at any other operation:
+  // it is the only check of the register, and after a defect `decide` is not called.
+  const call = <A, E, R>(decide: () => Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.suspend(() => Opt.getOrElse(failed(), decide))
+  // The handle the run makes, `init` called with the flags and a defect of it recorded in `'init'`, over a store. An
+  // `init` that threw leaves no store: the rehearsal fails with the register.
+  const { app, engine: store, first } = partsOf(
+    program,
+    { flags },
+    register,
+    Engine.store<State, Message | External, Command, Key, Event>
+  )
+  if (store === undefined) return yield* call(() => Effect.never)
+  // There is no renderer: the rehearsal reads the model of each state through the handle, as `drive` does, so that
+  // the model of each new state is made in the thunk that makes the state, and the first whatever the first keys did,
+  // and a defect of `makeModel` is recorded where it is read, in `'render'`, the step going on whole.
+  readEach(app, () => undefined)
+  yield* call(() => Effect.void)
+  const runCommand = runCommandOf(program)
+  // Written by the thunks of the calls alone, each in one transition (`ledger.ts`).
+  let ledger = Ledger.owe(Ledger.start<Command>(), first)
+  // Added to in place, and copied as they are read: a copy at each message would make a long test quadratic.
+  const events: Array<Event> = []
+  const ignored: Array<Message | External> = []
+  // In the thunk of a call: a message given to the store, and what the call ends with. The step is the store's, whole
+  // as `send` returns: what it came to is listed here, its commands pending from this thunk on, and the call ends with
+  // the defects where the step met one. A step that came to nothing died, of `update` or of `subscriptions`, which the
+  // store recorded where it happened, or the program had died before it, under an answer. A defect of a later model is
+  // recorded where the listener reads it, and the step goes on whole: the call that applied it fails with the defect
+  // all the same. A scenario has no way into a step, so no message waits behind another. A message that `update`
+  // rejects ends the call with `rejected`, where it is given, and is listed in `ignored` where it is not.
+  const applying = (
+    source: Source<Key>,
+    message: Message | External,
+    rejected?: () => Effect.Effect<void>
+  ): Effect.Effect<void> => {
+    const arrived = store.send(message, source)
+    if (Opt.isNone(arrived)) {
+      return Opt.getOrElse(
+        failed(),
+        () => Effect.die(new Error("A message a tool gave the store came to nothing: a bug of effect-tea"))
+      )
+    }
+    const step = arrived.value
+    switch (step._tag) {
+      // No call gives the store a message whose start is no longer active: `hear` finds its key in the current state,
+      // in the thunk that applies its message.
+      case "Dropped":
+        return Effect.void
+      case "Ignored":
+        if (rejected !== undefined) return rejected()
+        ignored.push(message)
+        break
+      case "Applied":
+        events.push(...step.events)
+        ledger = Ledger.owe(ledger, step.commands)
+    }
+    return Opt.getOrElse(failed(), () => Effect.void)
+  }
   // What the test sends fails with, where `update` rejected it.
   const doesNothing = (message: Message) => () =>
     Effect.die(
@@ -173,33 +244,13 @@ const rehearsing = Effect.fnUntraced(function*<
         + "a message applied to a later state: test it with applyAll, or with update itself."
       )
     )
-  // The handle the run makes, `init` called with the flags and a defect of it recorded in `'init'`, over a store. An
-  // `init` that threw leaves no store: the rehearsal fails with the register.
-  const { app, engine: store, first } = partsOf(
-    program,
-    { flags },
-    register,
-    Engine.store<State, Message | External, Command, Key, Event>
-  )
-  if (store === undefined) return yield* deadOr(Effect.never)
-  const stage = Stage.make<State, Message | External, Command, Event, CommandServices, Key>({
-    register,
-    store,
-    first,
-    runCommand: runCommandOf(program)
-  })
-  // There is no renderer: the rehearsal reads the model of each state through the handle, as `drive` does, so that
-  // the model of each new state is made in the thunk that makes the state, and the first whatever the first keys did,
-  // and a defect of `makeModel` is recorded where it is read, in `'render'`, the step going on whole.
-  readEach(app, () => undefined)
-  yield* deadOr(Effect.void)
   // Selected on the model of the state it applies to, in the thunk that applies it.
   const send = (select: (model: Model) => Opt.Option<Message>) =>
-    stage.call(() => {
+    call(() => {
       const model = app.model()
       return Opt.match(select(model), {
         onNone: () => Effect.die(new Error("The model does not show what the test sends", { cause: model })),
-        onSome: (message) => stage.dispatch(message, doesNothing(message))
+        onSome: (message) => applying(fromDispatch, message, doesNothing(message))
       })
     })
   // In a thunk: the one key of the current state that `select` matches, as the program listed it, with its start, or
@@ -214,36 +265,103 @@ const rehearsing = Effect.fnUntraced(function*<
   }
   // In one thunk: the key `select` matches in the current state, and the message applied as its start sends it.
   const hear = (select: (key: unknown) => boolean, message: Message): Effect.Effect<void> =>
-    stage.call(() => {
+    call(() => {
       const found = startOf(select)
       if (Effect.isEffect(found)) return found
       const [key, generation] = found
-      return stage.apply({ _tag: "Subscription", key, generation }, message)
+      return applying({ _tag: "Subscription", key, generation }, message)
     })
+  // Calls the program where the call is decided, in the thunk that checks the register: what it throws is a defect of
+  // the effect it would have returned, in the site and the scope that effect gets.
+  const calling = <A, E, R>(called: () => Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+    try {
+      return called()
+    } catch (defect) {
+      return Effect.die(defect)
+    }
+  }
+  // The answer of a command, applied in a thunk of its own once the command's scope has closed. The store checks the
+  // register as it applies: an answer that comes once the program has died is applied by nobody.
+  const answer = (message: Message) => Effect.suspend(() => applying(fromCommand, message))
+  // Runs the effect that `runCommand` returned for `command` as the run's fiber of a command runs it (`commandFiber`),
+  // in a fiber of its own: in a scope of its own, dying in `'command'`, its answer applied once the scope has closed.
+  // Only the rehearsal stops that fiber, with the run's mark (`stopping`), as only the run stops a fiber of the
+  // program: so the command tells the stop of whoever runs the tool, which is none of its own, from an interruption
+  // that the program makes, a defect, and one that the program makes of that fiber reaches no other. The fork, the wait
+  // and the stop are in the region of `runFirst`, interruptible in the wait alone: so the effect begins as `runCommand`
+  // has been called, as in the run, and an interruption as the call sets up stops the fiber too. The stop of a fiber
+  // that has ended does nothing. The fiber is never joined, as the run joins none: what it died of is in the register,
+  // and its exit would add the interruptions that it received. So the call fails with how it was interrupted, or with
+  // the defects, as every call after a defect does.
+  const inOwnFiber = Effect.fnUntraced(function*(
+    command: Command,
+    running: Effect.Effect<void, never, CommandNeeds>,
+    restore: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  ) {
+    // oxlint-disable-next-line no-restricted-properties -- the one fork of a rehearsal, a command's own fiber
+    const fiber = yield* Effect.forkChild(running, { startImmediately: true })
+    // oxlint-disable-next-line no-restricted-properties -- the one wait of a rehearsal, for its command's fiber
+    yield* Effect.ensuring(restore(Fiber.await(fiber)), stopping(fiber))
+    return yield* Opt.getOrElse(failed(), () => Effect.succeedSome(command))
+  })
+  // Checks the register, takes the oldest pending command `select` matches, or finds none (`Ledger.take`), and calls
+  // `runCommand`, all in one thunk, in a region nothing interrupts but in the wait for the command (`inOwnFiber`). It
+  // gives the command, run to its answer, or none.
+  const runFirst = (
+    select: (command: Command) => boolean
+  ): Effect.Effect<Opt.Option<Command>, never, CommandNeeds> =>
+    Effect.uninterruptibleMask((restore) =>
+      call(() => {
+        const taking = Ledger.take(ledger, select)
+        if (Opt.isNone(taking)) return Effect.succeedNone
+        const [command, taken] = taking.value
+        ledger = taken
+        return inOwnFiber(command, commandFiber(register, calling(() => runCommand(command)), answer), restore)
+      })
+    )
   const run = (select: (command: Command) => boolean) =>
-    Effect.flatMap(stage.runFirst(select), (ran) =>
-      ran._tag === "Ran"
-        ? Effect.succeed(ran.command)
-        : Effect.die(failure(({ tags }) => `No pending command matches (pending: ${describeAll(tags, ran.pending)})`)))
+    Effect.flatMap(
+      runFirst(select),
+      Opt.match({
+        onNone: () =>
+          Effect.die(
+            failure(({ tags }) =>
+              `No pending command matches (pending: ${describeAll(tags, Ledger.pendingOf(ledger))})`
+            )
+          ),
+        onSome: (command) => Effect.succeed(command)
+      })
+    )
+  // Ends on a take that finds nothing, never on a count of the commands pending made before it.
+  const runAll: Effect.Effect<void, never, CommandNeeds> = Effect.flatMap(
+    runFirst(() => true),
+    (ran) => Opt.isNone(ran) ? Effect.void : runAll
+  )
   // What the test reads of the state stays readable once the rehearsal died; what it asks of the program, its model
   // included, fails.
   const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, External> = {
     state: Effect.sync(() => store.current()),
-    model: deadOr(Effect.sync(() => app.model())),
+    model: call(() => Effect.succeed(app.model())),
     send,
-    tell: (message) => stage.call(() => stage.apply(fromParent, message)),
-    pending: Effect.sync(stage.pending),
+    tell: (message) => call(() => applying(fromParent, message)),
+    pending: Effect.sync(() => Ledger.pendingOf(ledger)),
     run,
-    runAll: stage.runAll,
+    runAll,
     hear,
-    events: Effect.sync(stage.events),
+    events: Effect.sync(() => [...events]),
     // None that the parent told: `external` answers each with a step, never with `reject`.
-    ignored: Effect.sync(stage.ignored as () => ReadonlyArray<Message>)
+    ignored: Effect.sync(() => [...ignored] as ReadonlyArray<Message>)
   }
-  // A rehearsal that died checks nothing more of its commands: the failure of `play` comes first.
-  const result = yield* stage.play(scenario(rehearsal))
+  // The scenario runs in the fiber of whoever runs the tool, and forks nothing but the fibers of its commands, which
+  // `runFirst` stops. A defect of the program comes first, as the run keeps first what ended it, then what the scenario
+  // ended with, or how it was interrupted, but for the defects already among them, by their identity: the read of the
+  // register is in a region nothing interrupts but in the scenario, so that an interruption keeps the defects too. A
+  // rehearsal that died checks nothing more of its commands.
+  const result = yield* Effect.uninterruptibleMask((restore) =>
+    Effect.flatMap(Effect.exit(restore(scenario(rehearsal))), (ended) => endedWith(register.all(), ended))
+  )
   // A command of a message applied before the end fails the rehearsal: its answer would still arrive.
-  const pending = stage.pending()
+  const pending = Ledger.pendingOf(ledger)
   if (pending.length > 0) {
     return yield* Effect.die(
       failure(({ tags }) => `Commands still pending when the scenario ended: ${describeAll(tags, pending)}`)
@@ -333,7 +451,7 @@ export const rehearse = <
       state: State
       model: Model
       message: Message
-      command: Commanded<P, Command>
+      command: Command
       commandServices: Commanded<P, CommandServices>
       subscriptionServices: Listened<P, SubscriptionServices>
       event: Event
@@ -353,7 +471,23 @@ export const rehearse = <
     >
   ) => Effect.Effect<A, E, R>,
   ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]
-): Effect.Effect<A, E, R> => rehearsing(program, scenario, ...options)
+): Effect.Effect<A, E, R> =>
+  rehearsing(
+    program,
+    // `Commanded<P, Command>` is `Command`, which is `never` too where the program has no `runCommand`.
+    scenario as (
+      rehearsal: Rehearsal<
+        State,
+        Model,
+        Message,
+        Command,
+        Event,
+        Commanded<P, CommandServices>,
+        Told<P, External>
+      >
+    ) => Effect.Effect<A, E, R>,
+    ...options
+  )
 
 // A program without commands gives `Command` and `CommandServices` nothing to be inferred from, and an alias that
 // carries one still unfixed leaves the errors and the services of a scenario written

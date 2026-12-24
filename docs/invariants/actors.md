@@ -88,16 +88,16 @@ entries that it adds or alters, and a review of the premises reads them all.
   between two tasks, at a yield, and inside a call, where whoever runs it interrupts it. The cells of a job, of a wake
   of the `finally` and of the end are `drive`'s, and no tool has an entry in a callback of a step.
   - Between two tasks, each tool's tests and `contract.test.ts` make their calls one after another.
-  - At a yield, the sweep interrupts `drive`, `rehearse` and `simulate` as they begin.
+  - At a yield, the sweep interrupts `drive` and `rehearse` as they begin.
   - In a job, a scenario of `drive` begins, in the one that the tool asks for once the jobs of the first state are done
     (`began`), and goes on as a subscription that starts completes what it waits for (`drive.test.ts`, "a wait that
     ends once a model shows a step does not wait for the step's commands, which start after it").
   - Inside a call of a tool, whoever runs it interrupts it while a command runs, and the call stops the command's fiber
-    with the run's mark and waits for what it releases: the sweep, of a rehearsal and of a simulation while a command
-    holds what it acquired, and `rehearse.test.ts` and `simulate.test.ts` ("rehearse, interrupted by whoever runs it";
-    "interrupted while a command runs, it ends interrupted, with no defect"). An interruption that comes as `runCommand`
-    is called lets the command's effect begin, as in the run (`contract.test.ts`, "a command whose runCommand is called
-    as whoever runs the tool interrupts it"). No call of the scenario's comes there: its fiber waits for the call.
+    with the run's mark and waits for what it releases: the sweep, of a rehearsal while a command holds what it
+    acquired, and `rehearse.test.ts` ("rehearse, interrupted by whoever runs it"). An interruption that comes as
+    `runCommand` is called lets the command's effect begin, as in the run (`contract.test.ts`, "a command whose
+    runCommand is called as whoever runs the tool interrupts it"). No call of the scenario's comes there: its fiber
+    waits for the call.
   - In a callback of a step it has no entry: `drive` takes no option, and its listener only reads a model. A test
     that hears each step starts the program, forks its run, and interrupts it at its end, as
     `examples/bounce/bounce.test.ts` does: that is whoever runs the program.

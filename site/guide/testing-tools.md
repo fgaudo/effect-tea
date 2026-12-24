@@ -14,14 +14,13 @@ program is tested with them.
 | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `applyAll`           | `update`'s rules: apply messages, check the state, commands and events                                              |
 | `dispatchViolations` | that the model holds what `update` accepts, all of it, that each control does something, and a double tap acts once |
-| `simulate`           | a flow with its commands answered at once, without running the program                                              |
 | `rehearse`           | a user's scenario without running the program, the test deciding when each message arrives                          |
 | `drive`              | a user's scenario on the running program, subscriptions included                                                    |
 
-`applyAll` and `dispatchViolations` call `update` alone, and fail with its defect itself. `simulate` and `rehearse` do
-not call `start`: each calls the program's functions itself, in an order that the tool or the test decides, and is an
-effect that the test runs, with the services of what it runs. A defect of the program fails `simulate`, `rehearse` and
-`drive` with the `ProgramDefect` that the run dies with.
+`applyAll` and `dispatchViolations` call `update` alone, and fail with its defect itself. `rehearse` does not call
+`start`: it calls the program's functions itself, in the order that the test decides, and is an effect that the test
+runs, with the services of the commands it runs. A defect of the program fails `rehearse` and `drive` with the
+`ProgramDefect` that the run dies with.
 
 ## An example
 
@@ -38,7 +37,6 @@ ignored, as when the program runs. In `drive`, time is real, so every rejection 
 | Rejected…                           | a message the test or the view sends | a command's answer    | a subscription's message      |
 | ----------------------------------- | ------------------------------------ | --------------------- | ----------------------------- |
 | `applyAll`                          | fails the test                       | (commands do not run) | (the test sends it: it fails) |
-| `simulate`                          | fails the test                       | ignored, in `ignored` | (the test sends it: it fails) |
 | `rehearse`                          | fails the test                       | ignored, in `ignored` | ignored, in `ignored`         |
 | `drive`, and the program as it runs | ignored                              | ignored               | ignored                       |
 
@@ -61,18 +59,6 @@ commands and no events: so keep states data. What the test gives it says what is
   in [`bounce`](../../examples/bounce/bounce.test.ts).
 - **`withheld`** marks a candidate left out on purpose, as the controls of a page that another page covers, which would
   act on the hidden state of the covered page.
-
-### simulate
-
-`simulate` plays a flow without running the program, each command answered as soon as it runs. It starts from the step
-it is given, in place of the program's `init`, which it never calls, and takes the test's messages, those that a
-subscription would send among them: the subscriptions do not run, so it asks only for the services of the commands.
-
-```ts
-const { state, commands, ignored } = yield * simulate(form, typedAndSaved, form.init).pipe(
-  Effect.provideService(Storage, working)
-)
-```
 
 ### rehearse
 

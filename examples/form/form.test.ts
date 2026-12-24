@@ -1,6 +1,6 @@
 import { InvariantDefect, reject } from "@fgaudo/effect-tea"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
-import { applyAll, dispatchViolations, drive, rehearse, simulate } from "@fgaudo/effect-tea/testing"
+import { applyAll, dispatchViolations, drive, rehearse } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -167,27 +167,36 @@ describe("form", () => {
 
   // `update` and the commands, with the storage provided: what each outcome leaves.
   describe("saving", () => {
-    const typedAndSaved: ReadonlyArray<Message> = [{ _tag: "NameTyped", value: " Ada " }, { _tag: "SaveClicked" }]
+    const save = ({ editor }: Model) => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
+
+    // A name typed and saved, and the save answered: the state it leaves, and what `update` ignored.
+    const saved = (storage: typeof Storage.Service) =>
+      Effect.runPromise(
+        rehearse(
+          form,
+          Effect.fnUntraced(function*(rehearsal) {
+            yield* rehearsal.send((model) => typing(model, " Ada "))
+            yield* rehearsal.send(save)
+            yield* rehearsal.runAll
+            return { state: yield* rehearsal.state, ignored: yield* rehearsal.ignored }
+          })
+        ).pipe(Effect.provideService(Storage, storage))
+      )
 
     test("a saved name is listed, trimmed, and the form empties its field", async () => {
-      const { state, ignored } = await Effect.runPromise(
-        simulate(form, typedAndSaved, form.init).pipe(Effect.provideService(Storage, working))
-      )
+      const { state, ignored } = await saved(working)
       expect(state).toEqual({ draft: Draft.Editing({ name: "", failed: Opt.none() }), saved: ["Ada"] })
       // The save's completion reached `update`: a rejected one would mean a form stuck saving.
       expect(ignored).toEqual([])
     })
 
     test("a failure gives the form back, as it was, and says so", async () => {
-      const { state } = await Effect.runPromise(
-        simulate(form, typedAndSaved, form.init).pipe(Effect.provideService(Storage, failing))
-      )
+      const { state } = await saved(failing)
       expect(state).toEqual({ draft: Draft.Editing({ name: " Ada ", failed: Opt.some("Ada") }), saved: [] })
     })
 
     // The save waits until the test runs it: what the user can do meanwhile, and what its answer finds.
     test("while saving, the form has nothing to do; a failure gives it back, to save again", async () => {
-      const save = ({ editor }: Model) => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
       const { whileSaving, afterFailure } = await Effect.runPromise(
         rehearse(
           form,

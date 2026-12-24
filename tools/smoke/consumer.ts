@@ -30,7 +30,7 @@ import {
   type Update
 } from "@fgaudo/effect-tea"
 import * as Library from "@fgaudo/effect-tea"
-import { applyAll, rehearse, simulate, stateOf } from "@fgaudo/effect-tea/testing"
+import { applyAll, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import * as Testing from "@fgaudo/effect-tea/testing"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"
@@ -417,9 +417,6 @@ export const ranBoth: [Ran] extends [Server | Backup] ? [Server | Backup] extend
 
 export const heardFeed: [Heard] extends [Feed] ? [Feed] extends [Heard] ? true : false : false = true
 
-// `simulate` asks only for what the commands need: the subscriptions do not run.
-export const simulated: Effect.Effect<unknown, never, Server | Backup> = simulate(served, [], served.init)
-
 // A scenario made with `Effect.fnUntraced`, of a program without commands: it keeps its errors and services, and the
 // declarations name the rehearsal it returns.
 export const rehearsed = rehearse(
@@ -430,6 +427,11 @@ export const rehearsed = rehearse(
   })
 )
 export const rehearsedChecked: Effect.Effect<unknown, never, never> = rehearsed
+// A rehearsal asks only for what the commands it runs need, a child's too: the subscriptions do not run.
+export const rehearsedServed: Effect.Effect<void, never, Server | Backup> = rehearse(
+  served,
+  (rehearsal) => rehearsal.runAll
+)
 // A program without flags is rehearsed with no options.
 // @ts-expect-error
 rehearse(quiet, () => Effect.void, {})
@@ -607,8 +609,16 @@ export const library = { ...Library }
 export const testing = { ...Testing }
 
 const main = Effect.gen(function*() {
-  const simulation = yield* simulate(app, [increment(), { _tag: "ResetAll" }], app.init)
-  assert(countOf(simulation.state.children.Main) === 0, "simulate tells the children the external messages")
+  const reset = yield* rehearse(
+    app,
+    Effect.fnUntraced(function*(rehearsal) {
+      yield* rehearsal.send(() => Opt.some(increment()))
+      yield* rehearsal.send(() => Opt.some({ _tag: "ResetAll" }))
+      yield* rehearsal.runAll
+      return yield* rehearsal.state
+    })
+  )
+  assert(countOf(reset.children.Main) === 0, "rehearse tells the children the external messages")
   const counts: Array<number> = []
   const heard: Array<unknown> = []
   const { app: handle, run } = start(app, {

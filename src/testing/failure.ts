@@ -31,7 +31,3 @@ export const failure = (text: (names: Names) => string): Error => {
     ? new Error(said)
     : new Error(said, { cause: thrown.length === 1 ? first : new AggregateError(thrown, "What the values threw") })
 }
-
-/** What fails a test when `update` rejects the message at `index` of the ones the test sends. */
-export const unexpectedRejection = (index: number, message: unknown): Error =>
-  failure(({ tags }) => `update rejected message ${index} (${tags(message)})`)

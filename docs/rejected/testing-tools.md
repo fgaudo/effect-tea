@@ -3,22 +3,23 @@
 An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 
 - **A step of any number of events or commands in the testing tools**, by a loop in place of `push(...list)` in
-  `applyAll`, `simulate` and `Stage`. Tried on 23 December 2026 (`trial/push.ts` of the local branch
-  `leads-2026-12-23`): on Node, a step of 130,000 events fails `simulate` with a `RangeError`, and one of 100,000 does
-  not; on Bun, none of 200,000 does. No page shows a step near that size, and the test fails in plain sight. _Reopen if_
-  a user's test meets it.
-- **One engine under the run and the testing tools, in other forms.** `rehearse` and `simulate` play on the engine's
-  store alone (`Engine.store`), which keeps no job, and each command runs in a fiber of its own, which its `run` forks,
-  awaits and alone stops, with the mark (`runFirst` in `testing/stage.ts`). Taken in steps 140 and 143, 2 December 2026
+  `applyAll` and `rehearse`. Tried on 23 December 2026 (`trial/push.ts` of the local branch `leads-2026-12-23`): on
+  Node, a step of 130,000 events fails the test with a `RangeError`, and one of 100,000 does not; on Bun, none of
+  200,000 does. No page shows a step near that size, and the test fails in plain sight. _Reopen if_ a user's test meets
+  it.
+- **One engine under the run and the testing tools, in other forms.** `rehearse` plays on the engine's store alone
+  (`Engine.store`), which keeps no job, and each command runs in a fiber of its own, which its `run` forks, awaits and
+  alone stops, with the mark (`runFirst` in `testing/rehearse.ts`). Taken in steps 140 and 143, 2 December 2026
   ([`one-engine.md`](../records/one-engine.md), "The form";
   [`tools-on-the-engine.md`](../records/tools-on-the-engine.md), "Alternatives"), after hangs that were each a wait for
   a fiber of the engine's, and then a command that shared the fiber of its scenario. Rejected:
   - **An engine generic in what performs a job, and one transition of `core.ts` for the pure half of a step.** Reasoned:
     the first writes the order of a job again in each tool, and the second is moot with one thunk.
-  - **A command run in the fiber of whoever runs the tool.** Spiked, and refuted by `simulate.test.ts`, "interrupted
-    while a command runs, it ends interrupted, with no defect": whoever runs a tool interrupts it with no mark, which a
-    command takes for the program's. Nor does it help to ask the fiber whether it was interrupted, which does not say by
-    whom. _Reopen if_ Effect gives a fiber a way to tell who interrupted it that the program cannot forge.
+  - **A command run in the fiber of whoever runs the tool.** Spiked, and refuted by `rehearse.test.ts`, "while a command
+    runs, it ends interrupted, with no defect, once the command has released what it held": whoever runs a tool
+    interrupts it with no mark, which a command takes for the program's. Nor does it help to ask the fiber whether it
+    was interrupted, which does not say by whom. _Reopen if_ Effect gives a fiber a way to tell who interrupted it that
+    the program cannot forge.
   - **A command run in the fiber of the scenario.** Refuted by `contract.test.ts`, "the fates of a command, in the run
     and in each tool": what the program makes of the command's fiber reaches the scenario, and no stable API takes an
     interruption off a fiber that received it. _Reopen if_ Effect gives one.
@@ -48,25 +49,19 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A mark on a model's messages, so that a tool finds a reader that forgets one.** Reasoned, 15 November 2026
   ([`boundary.md`](../records/boundary.md)): `Missing` finds such a reader, given a candidate that acts, and the mark
   costs a constructor in every model. _Reopen if_ a reader forgets a fixed message and no test with `Missing` finds it.
-- **Every tool starting from `from` or `flags`.** Reasoned, 15 November 2026: `simulate` folds pieces from a step, as
-  `applyAll` does, and `drive` and `rehearse` start as `run` does (`rehearse`'s `from` went in 0.8.0). _Reopen if_ a
-  defect of an `init` with flags goes untested under `simulate`.
-- **`rehearse` and `simulate` taking the options of `drive`** (`RunOptions`). Reasoned, 16 November 2026, with a second
-  opinion: options are how a program runs, `onApplied` and `onIgnored` cannot change what a test checks, and in
-  `rehearse` they would add points between a check and its act in the largest tool. _Reopen if_ a test of a program
-  needs what an observer is told: then as records of data (`applied`, `ignored`), not callbacks.
-- **`simulate` as a fold with no run**, as `applyAll` is. Reasoned, 24 November 2026
-  ([`tools-on-the-engine.md`](../records/tools-on-the-engine.md), "Alternatives"), and weighed again in step 61, by the
-  values: it is simpler (value 5), and it would give a defect another site than the run gives it, so that two tools
-  disagree on where a defect is (value 4). Step 140 took the engine's fibers from under `simulate` and kept what this
-  entry holds: a defect has the site that the run gives it, by the engine's thunk and by `commandFiber`. _Reopen if_
-  what the engine gives the tools comes to cost the run a guarantee.
-- **`simulate` taken out of the API**, as what a rehearsal with `runAll` after each message does. Reasoned, 2 December
-  2026, for the owner, who asked what could be dropped for fewer bugs: it would save a concept (value 3), and four
-  calls in three examples use it. But it answers a question of its own, a flow played from a step given, with the
-  test's messages and no model, where `send` of a rehearsal sends only what a model shows; and it has no mechanism of
-  its own, since it runs commands by what `rehearse` runs them by, a loop since step 140 (value 5). _Reopen if_
-  `simulate` comes to need a mechanism that `rehearse` does not have.
+- **`rehearse` and `drive` starting from a state given apart**, as `applyAll` does. Reasoned, 15 November 2026: they
+  start as `run` does (`rehearse`'s `from` went in 0.8.0), and `{ ...program, init }` starts them elsewhere. _Reopen if_
+  a test needs a start that no `init` says.
+- **`rehearse` taking the options of `drive`** (`RunOptions`). Reasoned, 16 November 2026, with a second opinion:
+  options are how a program runs, `onApplied` and `onIgnored` cannot change what a test checks, and in `rehearse` they
+  would add points between a check and its act in the largest tool. _Reopen if_ a test of a program needs what an
+  observer is told: then as records of data (`applied`, `ignored`), not callbacks.
+- **A tool that plays a flow from a list of messages, each command answered at once.** The package had one until 0.13.0,
+  `simulate`, and `rehearse` with `runAll` after each `send` does the same: tried on 24 December 2026
+  (`examples/flow.test.ts` of the local branch `trials-2026-12-24`), the two ended alike on 3000 random flows of two
+  examples. What was lost is the list of the messages applied, and a flow of a program that has no `makeModel`, or keys
+  and no `listen`. It was one of four ways to play a program, which a trial of the library took time to tell apart, and
+  neither of two trials used it (value 3). _Reopen if_ a user's test needs what a rehearsal cannot say.
 - **A list of what a step told, in what the testing tools give.** Reasoned, 26 November 2026, in step 93
   ([`application-report-0.9.md`](../records/application-report-0.9.md), point 6): a parent's `tell` is taken by the
   `update` that `make` composes, and leaves it as the child's state and commands, which a test reads where it reads the

@@ -10,7 +10,7 @@
 // each other in pairs (`crossings`). Each valid case asserts, with `Exactly`, the state, model, messages, commands,
 // events, external messages, flags, services, keys and output read back from the program, and is given to every
 // function that takes a program:
-// `Program<…>` of the expected types, `start`, `drive`, `rehearse`, `simulate`, `child`, `childWhen` and `childById`,
+// `Program<…>` of the expected types, `start`, `drive`, `rehearse`, `child`, `childWhen` and `childById`,
 // each in a part of its own, which must take it and give back the same types, or refuse it where the table of the
 // differences meant says (`checks`, `formsRefused`). A broken program of `make` must fail to compile
 // where it is made; one written as an object must be refused by each function that checks the piece it breaks, and
@@ -20,7 +20,7 @@
 // or a part that compiles where it should not, or that gives back other types. The run of a program that needs no
 // service compiles with `Effect.runFork`, the parent's of a child too. And each message a program can have, its own,
 // and a child's, is given to every function that takes one, the dispatch of a run and of a driver, `forwardTo`,
-// the `send` of a driver and of a rehearsal, `hear`, `simulate` and `applyAll`, and each external message to the `tell`
+// the `send` of a driver and of a rehearsal, `hear` and `applyAll`, and each external message to the `tell`
 // of a run, of a driver and of a rehearsal, in each form it is written: a literal,
 // built by a constructor of `Data.taggedEnum` over the program's own messages or over its whole message, and a value
 // typed `MessageOf`; each must take it, and name the program's message. A scale of parents with 1 to 64 children
@@ -29,7 +29,7 @@
 // With `--run`, the matrix writes instead the programs of its valid cases, one for each that runs differently, alone
 // and as a child, each with the messages it is given as values of its own type; checks them with `tsc`; and plays
 // them in `play.ts`, with lists of those messages drawn by fast-check from one seed. A program that dies of a defect,
-// or whose simulation never ends, is a lead: what compiles runs without a defect the types could prevent, the second
+// or whose commands answer for ever, is a lead: what compiles runs without a defect the types could prevent, the second
 // rule.
 //
 //   bun run inference [--typescript 5.9,6.0,7.0] [--exact true,false] [--unchecked true,false] [--filter <substring>]
@@ -333,13 +333,12 @@ const fieldsOf = (types: Types) => Object.entries(types).map(([key, type]) => `$
 
 // The functions that take a program (step 16, point 3), and `Program<…>`, the type a function that takes one names.
 // Each is given the program, and must take it or refuse it as the table below says, and give back its types.
-type Use = "typed" | "start" | "drive" | "rehearse" | "simulate" | "child" | "childWhen" | "childById"
+type Use = "typed" | "start" | "drive" | "rehearse" | "child" | "childWhen" | "childById"
 const uses: ReadonlyArray<Use> = [
   "typed",
   "start",
   "drive",
   "rehearse",
-  "simulate",
   "child",
   "childWhen",
   "childById"
@@ -379,16 +378,14 @@ const running: ReadonlySet<Piece> = new Set<Piece>([
   "listen"
 ])
 // The differences meant between the functions: the pieces each one checks. A program broken in a piece is refused by
-// those that check it, and taken by the others, which never call it: only a parent calls `external` and reads
-// `output`, which `start` and `drive` check all the same, as their row names them, and `rehearse` does not; and
-// `simulate` calls `update`, `subscriptions` and `runCommand` alone, reads its state from `init` where it is given one,
-// and does not read keys. And `start` refuses a program with events where no `onEvent` hears them (`unheard`).
+// those that check it, and taken by the others, which never call it: only a parent calls `external` and reads `output`,
+// which `start` and `drive` check all the same, as their row names them, and `rehearse` does not. And `start` refuses a
+// program with events where no `onEvent` hears them (`unheard`).
 const checks: Readonly<Record<Use, ReadonlySet<Piece>>> = {
   typed: new Set(pieces.filter((piece) => piece !== "onEvent")),
   start: new Set<Piece>([...running, "external", "output"]),
   drive: new Set<Piece>([...running, "external", "output"]),
   rehearse: running,
-  simulate: new Set<Piece>(["state", "init", "update", "subscriptions", "runCommand"]),
   child: new Set(pieces),
   childWhen: new Set(pieces),
   childById: new Set(pieces)
@@ -568,17 +565,6 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
           event: types.event,
           commandServices: types.commandServices,
           external: types.external
-        })
-      ]
-    case "simulate":
-      return [
-        `  const simulated = simulate(${program}, [], undefined as never)`,
-        ...read("SimulateRead", "simulated", {
-          state: types.state,
-          message: types.message,
-          command: types.command,
-          event: types.event,
-          commandServices: types.commandServices
         })
       ]
     case "child":
@@ -902,16 +888,24 @@ const generate = (c: Case): ReadonlyArray<Part> => {
   ]
 }
 
-// The program started from another state, as "Running" writes it,
-// `{ ...program, init: { state } }`, with a state saved before: given to every function but `simulate`, which takes
-// no `init` and is given a state in each call, and owed the first rule as the program it spreads is. Its flags are
-// gone with its `init`, and the rest of its types are the same.
-const restarted = (name: string, types: Types): ReadonlyArray<Part> =>
-  usesOf(
-    `{ ...${name}, init: { state: savedState<StateOf<typeof ${name}>>() } }`,
-    { ...types, flags: "never" },
-    uses.filter((use) => use !== "simulate")
-  ).map((part) => ({ ...part, label: `restart.${part.label}` }))
+// The program started from another state, as "Running" writes it, `{ ...program, init: { state } }`, with a state saved
+// before: given to every function, and owed the first rule as the program it spreads is. Its flags are gone with its
+// `init`, and the rest of its types are the same. Where it has a command of its own, one is written in place there too,
+// for the functions that start a program: no page starts a child so (`ROADMAP.md`, "Leads").
+const restarted = (name: string, types: Types): ReadonlyArray<Part> => {
+  const from = (label: string, commands: string, uses: ReadonlyArray<Use>) =>
+    usesOf(
+      `{ ...${name}, init: { state: savedState<StateOf<typeof ${name}>>()${commands} } }`,
+      { ...types, flags: "never" },
+      uses
+    ).map((part) => ({ ...part, label: `${label}.${part.label}` }))
+  return [
+    ...from("restart", "", uses),
+    ...(/\bCmd\b/.test(types.command)
+      ? from("restart.commands", ", commands: [{ _tag: 'Save' }]", ["typed", "start", "drive", "rehearse"])
+      : [])
+  ]
+}
 
 // The axes that change only how `make` is written, the order of its pieces, their annotations, and the form of
 // `update`, leave the type it returns the same, as the readers assert in every case: so the cases of one writing are
@@ -1380,15 +1374,8 @@ const generateObject = (o: ObjectCase): ReadonlyArray<Part> => {
       const lines = [`  const made = ${objectText(objectEntries(o), "  ")}`, ...readerLines("made", types)]
       return [{ label: "program", valid: true, lines }, ...usesOf("made", types, uses, options)]
     }
-    case "call": {
-      const entries = objectEntries(o)
-      // `simulate` takes the pieces it calls, and is written them alone, annotated: no `init` gives it the state.
-      const simulated = entries.filter(([piece]) => checks.simulate.has(piece) && piece !== "init")
-      return [
-        ...usesOf(objectText(entries, "    "), types, uses.filter((use) => use !== "simulate"), options),
-        ...(o.annotate ? usesOf(objectText(simulated, "    "), types, ["simulate"], options) : [])
-      ]
-    }
+    case "call":
+      return usesOf(objectText(objectEntries(o), "    "), types, uses, options)
     case "spread": {
       // The program spread from, typed, with its pieces contextual, and the `update` written again over it.
       const base = objectText(objectEntries({ ...o, annotate: false }), "  ")
@@ -1777,8 +1764,8 @@ const parentTarget = (made: Target, byId: boolean, external: boolean): Target =>
 })
 
 // The functions that take a message: the dispatch of a run, and of a driver, each child's that `forwardTo` makes of
-// them, the `send` of a driver and of a rehearsal, the `hear` of a rehearsal, and `simulate` and `applyAll`.
-type Taker = "dispatch" | "forwardTo" | "driver.dispatch" | "driver.send" | "send" | "hear" | "simulate" | "applyAll"
+// them, the `send` of a driver and of a rehearsal, the `hear` of a rehearsal, and `applyAll`.
+type Taker = "dispatch" | "forwardTo" | "driver.dispatch" | "driver.send" | "send" | "hear" | "applyAll"
 // And those that take an external one: the `tell` of a run, of a driver and of a rehearsal.
 type Teller = "tell" | "driver.tell" | "rehearsal.tell"
 const tellers: ReadonlyArray<Teller> = ["tell", "driver.tell", "rehearsal.tell"]
@@ -1789,7 +1776,6 @@ const takers: ReadonlyArray<Taker> = [
   "driver.send",
   "send",
   "hear",
-  "simulate",
   "applyAll"
 ]
 
@@ -1873,19 +1859,11 @@ const takerLines = (
           ]),
         `})${flags})`
       ]
-    case "simulate":
-    case "applyAll": {
-      const from = taker === "applyAll"
-        ? `savedState<StateOf<typeof ${program}>>()`
-        : types.flags === "never"
-        ? `${program}.init`
-        : `${program}.init(3)`
-      const args = `[${given.messages.join(", ")}], ${from}`
+    case "applyAll":
       return [
         ...given.lines,
-        taker === "simulate" ? `simulate(${program}, ${args})` : `applyAll(${program}.update, ${args})`
+        `applyAll(${program}.update, [${given.messages.join(", ")}], savedState<StateOf<typeof ${program}>>())`
       ]
-    }
   }
 }
 
@@ -2001,13 +1979,13 @@ import {
   type MessageOf, type ModelOf, type OutputOf, type Program, program, reject, start, type StateOf,
   type SubscriptionServicesOf, type Transition, type Update,
 } from '../src/index.ts'
-import { applyAll, drive, rehearse, simulate } from '../src/testing/index.ts'
+import { applyAll, drive, rehearse } from '../src/testing/index.ts'
 import {
   type Cmd, Db, type DriveRead, type Ev, type Exactly, type Ext, type Feed, feed, type Go, held, idle, inc, type Lock,
   kid, type KidCommand, type KidDb, type KidEvent, type KidFeed, type KidMessage, type KidState, kidF, type KReset,
   type MChild, type MChildById, type MNone, type MPair, other,
   type OuterOwn, type Own, pal, type PalEvent, type PalMessage, type PalState, type PClear, type RehearseRead,
-  type SChild, type SChildById, type SimulateRead, type SPair, save, saved,
+  type SChild, type SChildById, type SPair, save, saved,
   savedState, type SNone, type StartRead, stray, ticked,
 } from '../tools/inference/prelude.ts'
 import * as Kids from './kids.ts'

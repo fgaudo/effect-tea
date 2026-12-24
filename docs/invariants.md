@@ -182,8 +182,8 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     finds says whose stop it was: on a reason that reaches another fiber, which joined that one or was interrupted with
     its annotations, it is the program's. An interruption that the program makes in a fiber as the run stops it, with
     the fiber's mark or without, the guide leaves unspecified: the engine takes it as it finds it, and no test holds it.
-    Never stop a fiber of the program otherwise. `rehearse` and `simulate` stop so the fiber of each command they run
-    (`runFirst` in `testing/stage.ts`).
+    Never stop a fiber of the program otherwise. `rehearse` stops so the fiber of each command it runs (`runFirst` in
+    `testing/rehearse.ts`).
   - Only the run interrupts a fiber the run forks. Such a fiber takes an interruption that is not the run's stop of it
     (`Core.otherwiseDefect`) for one the program made, in two places. Its scope (`scopedIn`) takes it while the effect
     runs and as it releases, and records the death before the scope releases, so that from it on no message applies.
@@ -198,11 +198,11 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     interrupts but in its wait for it, and alone stops, with the mark, before the call can end: so the end of the call's
     fiber never interrupts it ("The testing tools behave like the engine").
   - Each fiber of the run records what it dies of in one register (`makeDeaths` in `shell.ts`: the run's, made by
-    `start` or `drive` and given through `startWith`; `rehearse`'s, through `partsOf`; one per simulation), in a cleanup
-    nothing interrupts (`Effect.onExit`), and a fiber with a scope as it dies, before its scope releases (`scopedIn`,
-    with what a subscription's channel adds to it, `runSubscription`): so the defects are in the order they happened,
-    and what a release dies of is wrapped apart. What a function of the program throws outside a fiber of the run (in
-    the thunk, in the handle) is recorded at once, in the same register.
+    `start` or `drive` and given through `startWith`; `rehearse`'s, through `partsOf`), in a cleanup nothing interrupts
+    (`Effect.onExit`), and a fiber with a scope as it dies, before its scope releases (`scopedIn`, with what a
+    subscription's channel adds to it, `runSubscription`): so the defects are in the order they happened, and what a
+    release dies of is wrapped apart. What a function of the program throws outside a fiber of the run (in the thunk, in
+    the handle) is recorded at once, in the same register.
   - `'render'` is the site of what a renderer meets: `makeModel` wherever the model is read, a listener, and what a
     renderer gives `die`. A defect of `makeModel` is recorded where the model is read, once for each state, and a
     listener's site and `die` take that very defect as it is, as they take the defect of an `init` that threw. Once the
@@ -327,10 +327,10 @@ Four actors enter the engine, each at eight moments:
   command, and where `drive` is told (the `done` of a job that only tells). It does every job, those of the first state
   and of the messages sent before `run` too. A message sent there is the outermost call of its own, and its job is
   offered after the one under way.
-- **Inside a call of a tool**: in the fiber of a command that a call of `rehearse` or of `simulate` forks, awaits and
-  stops (`runFirst` in `testing/stage.ts`), as the scenario waits for the call. The command runs there to its end, its
-  answer applied in that fiber, and only an interruption of whoever runs the tool cuts the wait. `drive` has none: its
-  commands are the run's, started in a job.
+- **Inside a call of a tool**: in the fiber of a command that a call of `rehearse` forks, awaits and stops (`runFirst`
+  in `testing/rehearse.ts`), as the scenario waits for the call. The command runs there to its end, its answer applied
+  in that fiber, and only an interruption of whoever runs the tool cuts the wait. `drive` has none: its commands are the
+  run's, started in a job.
 - **In a callback of a step**: on the stack of an option, of a notice, of `onEvent`, or of a fiber that one of them
   wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
@@ -338,8 +338,8 @@ Four actors enter the engine, each at eight moments:
   read that makes a model outside a step has the same `finally`. A defect that `die` or a fiber that dies records
   outside a step wakes at once, on the stack of what records it: the same moment, with no call to return, since neither
   writes anything after ("A step, and who may enter it").
-- **During the end**: from the mark of the end (`stopped`) until the run has ended. A rehearsal and a simulation have
-  no end of their own: nothing of theirs outlives a call.
+- **During the end**: from the mark of the end (`stopped`) until the run has ended. A rehearsal has no end of its own:
+  nothing of it outlives a call.
 
 Each cell names what reaches it: the search (`src/interleaving.test.ts`), the sweep (`src/testing/contract.test.ts`,
 "the run and each tool, interrupted by whoever runs it at any yield of the scheduler"), or a test file, whose tests
@@ -398,9 +398,9 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 - **No span lives as long as the run**: the `run` and the engine's `effects` are untraced, and a command or a
   subscription sees the span of whoever runs it as an external one, since Effect keeps every log as an event of the
   current span until it ends. That is a step of what its fiber runs (`underExternalSpan`, in `commandFiber` and
-  `startFiber` of `shell.ts`), not of whoever forks it: so a command of `rehearse` or of `simulate`, whose fiber its
-  call forks, logs where a command of the run does (`contract.test.ts`, "what the commands log, under a span of
-  whoever runs the program"). The fiber of effects sees that span as it is, and logs nothing.
+  `startFiber` of `shell.ts`), not of whoever forks it: so a command of `rehearse`, whose fiber its call forks, logs
+  where a command of the run does (`contract.test.ts`, "what the commands log, under a span of whoever runs the
+  program"). The fiber of effects sees that span as it is, and logs nothing.
 
 ## How a check is built, and how the testing tools follow
 
@@ -420,8 +420,8 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     the loop of `apply`.
   - **A fiber and how it stops are one primitive**: `Effect.acquireRelease(fork, stop)`; the fork and what keeps it for
     the stop in one region nothing interrupts, where the stop is the end's (the fiber of effects; `drive`'s run), or the
-    fork, the wait and the stop in one region nothing interrupts but in the wait (the fiber of a command that
-    `runFirst` of `testing/stage.ts` forks); or `FiberSet.run` and `FiberMap.run`, which fork and add in one step.
+    fork, the wait and the stop in one region nothing interrupts but in the wait (the fiber of a command that `runFirst`
+    of `testing/rehearse.ts` forks); or `FiberSet.run` and `FiberMap.run`, which fork and add in one step.
 
   Every fiber the engine and the tools fork, each side of a race included, is interruptible, though forked where
   nothing interrupts: Effect's forks and races make it so, as documented. What cannot be one thunk with its check, as
@@ -441,18 +441,19 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   nothing more of that event, which no test holds ([`rejected/engine.md`](rejected/engine.md), "A bound on how far the
   effects lag behind the state"). A region nothing may interrupt holds no code of the program, but it is no exemption:
   whoever runs the program may interrupt its fiber at any yield of the scheduler, before the region or where `restore`
-  makes it interruptible. One test sweeps that interruption over every yield of whoever runs the run, `drive`,
-  `rehearse` and `simulate`, on Effect's own scheduler, given a program that holds a command and a subscription from its
-  first state, and checks that each was never begun or is stopped, with no fiber left and nothing held as it ends
+  makes it interruptible. One test sweeps that interruption over every yield of whoever runs the run, `drive` and
+  `rehearse`, on Effect's own scheduler, given a program that holds a command and a subscription from its first state,
+  and checks that each was never begun or is stopped, with no fiber left and nothing held as it ends
   (`contract.test.ts`, "the run and each tool, interrupted by whoever runs it at any yield of the scheduler"). It kills
-  the mutation that takes out the region of `run` (`startWith` in `run.ts`), of `runFirst` in `testing/stage.ts`, by the
-  row of `simulate`, whose scenario runs a command, and of `drive`. The region of `Stage.play` keeps only the read of
-  the register as an interruption ends the scenario, which a program that dies of nothing does not show:
-  `rehearse.test.ts` kills it ("a defect of what the command it was running releases fails it, once, before the
-  interruption"). One has none: the region of the fork of the fiber of effects (the end of `effectsIn` in `engine.ts`),
-  which only keeps that fiber for the end to stop first: without it, `FiberSet` and `FiberMap` still stop what that
-  fiber forks late, and only the order of the releases at the end changes, which the guide leaves unspecified, as for
-  the stop of the fiber of effects. The checks beside them have mutations with deterministic killers.
+  the mutation that takes out the region of `run` (`startWith` in `run.ts`), of `runFirst` in `testing/rehearse.ts`, by
+  the row of `rehearse`, whose scenario runs a command, and of `drive`. The region that the scenario of `rehearse` is
+  played in keeps only the read of the register as an interruption ends the scenario, which a program that dies of
+  nothing does not show: `rehearse.test.ts` kills it ("a defect of what the command it was running releases fails it,
+  once, before the interruption"). One has none: the region of the fork of the fiber of effects (the end of `effectsIn`
+  in `engine.ts`), which only keeps that fiber for the end to stop first: without it, `FiberSet` and `FiberMap` still
+  stop what that fiber forks late, and only the order of the releases at the end changes, which the guide leaves
+  unspecified, as for the stop of the fiber of effects. The checks beside them have mutations with deterministic
+  killers.
 - **What the engine gives a testing tool is its store** ([`one-engine.md`](records/one-engine.md), "What the engine
   gets", for how it came to be).
   - `Engine.store` makes the half of the engine that applies messages, by plain code, with no effect: `current`,
@@ -466,52 +467,49 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     way, where `drive` wakes its waits.
   - They add no premise, and each has a test in `engine.test.ts` and a mutation.
 - **The testing tools behave like the engine** where it is deterministic, with the test as the scheduler ("Testing
-  tools" in the guide), since a tool that plays a program applies its messages by the engine's thunk. `rehearse` and
-  `simulate` play on a store of the engine (`Engine.store`), with the register of the run: the step is the engine's,
-  held by its tests and mutations, and a command runs in a fiber of its own by the function that the run's fiber of a
-  command runs it by (`commandFiber` in `shell.ts`): its scope, its site, its root, its record and its span. `drive`
-  acts only as a user
+  tools" in the guide), since a tool that plays a program applies its messages by the engine's thunk. `rehearse` plays
+  on a store of the engine (`Engine.store`), with the register of the run: the step is the engine's, held by its tests
+  and mutations, and a command runs in a fiber of its own by the function that the run's fiber of a command runs it by
+  (`commandFiber` in `shell.ts`): its scope, its site, its root, its record and its span. `drive` acts only as a user
   can, through `run` and the run's dispatch. A tool decides at most when a command runs, when a subscription's message
-  is heard, and what fails the test; it makes no step, no scope of a subscription or a command, and no site of a
-  defect.
+  is heard, and what fails the test; it makes no step, no scope of a subscription or a command, and no site of a defect.
   A state it makes is one that a start makes, `stateOf` with the states given for the children in place of their first
   states: so what holds of the states that the program makes holds of it, and a test over random histories starts from
   each: `composition.test.ts` from a start, against a model of the composition written apart, and `compose.test.ts`
-  ("what a declaration tells the children of a state that stateOf makes, over random histories"). The lint holds
-  its boundary with the engine: a module of `src/testing/`, its tests aside, takes of `core.ts` and `shell.ts` only the
+  ("what a declaration tells the children of a state that stateOf makes, over random histories"). The lint holds its
+  boundary with the engine: a module of `src/testing/`, its tests aside, takes of `core.ts` and `shell.ts` only the
   names of the allow-list in `.oxlintrc.json`, by name, and a name added there is read against this rule.
   `src/testing/contract.test.ts` gives the same program and messages to each tool and to the run, and a difference found
   is a `test.failing` there and an item of `ROADMAP.md` until it is fixed.
   - **The scenario plays the program.** `update` hears of a command only as it answers, so it cannot tell a command
     under way from one pending: every order in which messages and answers may arrive is a sequence of calls, and a
-    rehearsal needs no two commands at once to say one. So `rehearse` and `simulate` run no fiber of effects, no job and
-    no end of an engine, and no call of theirs waits on another fiber but its command's: nothing of a call is to be cut
-    by an end, a death or an interruption but that wait, and the bugs of the tools were in such cuts
+    rehearsal needs no two commands at once to say one. So `rehearse` runs no fiber of effects, no job and no end of an
+    engine, and no call of it waits on another fiber but its command's: nothing of a call is to be cut by an end, a
+    death or an interruption but that wait, and the bugs of the tools were in such cuts
     ([`rejected/testing-tools.md`](rejected/testing-tools.md), "One engine under the run and the testing tools, in other
-    forms"). The lint keeps `rehearse.ts`, `simulate.ts`, `stage.ts` and `ledger.ts` from a fork, a race, a `Fiber` and
-    a `Deferred`, but for the two lines of `inOwnFiber`, which `runFirst` calls. A call made from another fiber, and a
-    call that is interrupted, are unspecified ("Rehearsal"): they get no test but an invariant's, as what an interrupted
-    call leaves of its command (`contract.test.ts`, "a command whose runCommand is called as whoever runs the tool
-    interrupts it"), which kills the mutation that takes out the region of `runFirst`.
-  - A call is decided in one thunk with the check of the register, the only one (`call` in `testing/stage.ts`): after a
-    defect it calls nothing of the program, and fails with the defects. A call that applies a message gives it to the
+    forms"). The lint keeps `rehearse.ts` and `ledger.ts` from a fork, a race, a `Fiber` and a `Deferred`, but for the
+    two lines of `inOwnFiber`, which `runFirst` calls. A call made from another fiber, and a call that is interrupted,
+    are unspecified ("Rehearsal"): they get no test but an invariant's, as what an interrupted call leaves of its
+    command (`contract.test.ts`, "a command whose runCommand is called as whoever runs the tool interrupts it"), which
+    kills the mutation that takes out the region of `runFirst`.
+  - A call is decided in one thunk with the check of the register, the only one (`call` in `testing/rehearse.ts`): after
+    a defect it calls nothing of the program, and fails with the defects. A call that applies a message gives it to the
     store's `send` in that thunk, lists what it came to as `send` returns, its commands pending from then on
     (`ledger.ts`), and ends with the defects where its step met one: a step that a defect stopped, and one that went on
-    whole past a defect of a later model, which `readEach` recorded in its listener. `hear` finds its key in the
-    current state in the same thunk, so it never gives the store a message whose start is gone. A tool names a value in
-    its errors by one function (`failure` in `testing/failure.ts`), which throws nothing: what a value throws as it is
-    named is a failure of the test, no defect, and the tool's error comes first, with what was thrown as its `cause`.
+    whole past a defect of a later model, which `readEach` recorded in its listener. `hear` finds its key in the current
+    state in the same thunk, so it never gives the store a message whose start is gone. A tool names a value in its
+    errors by one function (`failure` in `testing/failure.ts`), which throws nothing: what a value throws as it is named
+    is a failure of the test, no defect, and the tool's error comes first, with what was thrown as its `cause`.
   - A `run` checks the register, takes the oldest pending command that its `select` matches (`Ledger.take`) and calls
     `runCommand`, in one thunk, in a region nothing interrupts but in the wait below (`runFirst` in
-    `testing/stage.ts`). The effect then runs in a fiber of its own (`commandFiber`), which the call forks with
-    `Effect.forkChild` at once, so that it begins as in the run, waits for, and stops with the run's mark
-    (`stopping`), a stop that does nothing once the fiber has ended. Its answer is applied in a thunk of its own, in
-    that fiber, once the command's scope has closed. The store checks the register as it applies (`apply` in
-    `engine.ts`), so an answer that comes once the program has died is applied by nobody. The call never joins the
-    fiber, as the run joins none, whose exit would add the interruptions that it received: it fails with how it was
-    interrupted, or with the defects of the register, as every call after a defect does. What a command is to the test
-    is whether it is pending, and the ledger holds nothing else: a transition takes it (`ledger.ts`), tested on its
-    own.
+    `testing/rehearse.ts`). The effect then runs in a fiber of its own (`commandFiber`), which the call forks with
+    `Effect.forkChild` at once, so that it begins as in the run, waits for, and stops with the run's mark (`stopping`),
+    a stop that does nothing once the fiber has ended. Its answer is applied in a thunk of its own, in that fiber, once
+    the command's scope has closed. The store checks the register as it applies (`apply` in `engine.ts`), so an answer
+    that comes once the program has died is applied by nobody. The call never joins the fiber, as the run joins none,
+    whose exit would add the interruptions that it received: it fails with how it was interrupted, or with the defects
+    of the register, as every call after a defect does. What a command is to the test is whether it is pending, and the
+    ledger holds nothing else: a transition takes it (`ledger.ts`), tested on its own.
   - So a command has in a tool what it has in the run: a fiber of its own, which ends with it, and which only its
     `run` stops, as only the run stops a fiber of the program. It takes the stop of whoever runs the tool for what it
     is, and an interruption that the program makes for a defect in `'command'`, as in the run; and what the program
@@ -522,13 +520,9 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     the program made of the command. An interruption that comes as `runCommand` is called lets the command's effect
     begin, as in the run (`contract.test.ts`, "a command whose runCommand is called as whoever runs the tool interrupts
     it").
-  - `Stage.play` forks nothing: the scenario runs in the fiber of whoever runs the tool, and the stage ends with the
-    defects first, then what the scenario ended with, or how it was interrupted (`endedWith`), read in a region
-    nothing interrupts but in the scenario.
-  - `simulate` shares with `rehearse` `testing/stage.ts` (the ledger of the commands, a call, a message applied, a
-    command run, the play of the scenario). It has no handle and no model. It runs the commands oldest first until none
-    is pending, applies each message of the test as a dispatch, and runs them again, all as one scenario of the stage;
-    it fails on no command left.
+  - The scenario runs in the fiber of whoever runs the tool, which forks nothing for it, and the rehearsal ends with the
+    defects first, then what the scenario ended with, or how it was interrupted (`endedWith`), read in a region nothing
+    interrupts but in the scenario.
 - **Windows of absence.** A test that checks that something does not happen awaits a witness where a correct run gives
   one: a command of a later state, a dispatch that has returned. Where none can, since what would signal the absence is
   what does not happen, the test sleeps once a signal it awaits has come, under a `TestClock` where it can be, and says

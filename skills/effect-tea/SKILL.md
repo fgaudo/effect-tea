@@ -361,7 +361,6 @@ does not hold.
   - `repeatable`
   - `inert`
   - `withheld`
-- simulate
 - rehearse
   - A command left at the end fails the test
   - A subscription is heard, never run

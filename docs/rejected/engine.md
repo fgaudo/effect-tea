@@ -28,12 +28,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   run"). _Reopen if_ its test fails on an Effect the range accepts, or Effect says that a channel may run once.
 - **Leaving "Only the run, and whoever runs it, interrupt them" to the program.** Reasoned, 19 November 2026, and
   weighed again on 24 November, when the owner closed the step that was to spike it and kept the guarantee: it would
-  keep ways to end in silence (a run that hangs, a `hearNext` that waits for ever, `simulate` succeeding) in a library
-  that forbids them elsewhere. Of its six premises, four are documented since Effect 4.1.5, one is by the model, and
-  the open one went on 26 November 2026, with the question it answered ("Asking a fiber which interruptions it
-  received", below). Weighed again in step 61, by the values: a command that never answers ends in silence (value 1),
-  which no simpler engine pays for (value 5).
-  _Reopen if_ a fiber the run forks can be interrupted without the run's mark by anything but the program.
+  keep ways to end in silence (a run that hangs, a `hearNext` that waits for ever, a tool that succeeds) in a library
+  that forbids them elsewhere. Of its six premises, four are documented since Effect 4.1.5, one is by the model, and the
+  open one went on 26 November 2026, with the question it answered ("Asking a fiber which interruptions it received",
+  below). Weighed again in step 61, by the values: a command that never answers ends in silence (value 1), which no
+  simpler engine pays for (value 5). _Reopen if_ a fiber the run forks can be interrupted without the run's mark by
+  anything but the program.
 - **`onApplied` and `onIgnored` as effects, each call in a fiber of its own.** Spiked, 19 November 2026 (`542cb6d` on
   `spike/strict-interruptions`, against `c69b78f` on `spike/synchronous-options`): correct under 1,424 interruptions,
   but about 28% fewer messages a second, where functions gave some 7% more. The owner chose functions as the cleaner
@@ -200,8 +200,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **Code written twice in `src/`, made one.** Weighed on 23 December 2026, over what a search of clones and a reading
   found. The check that an instance is still the one there, in three places of `compose.ts`, and the value of a `Turn`,
   read in two: a few lines each, in the code that two models and the histories agree on. How a handler is called, by
-  `hear` and by `messagesSentBy`: a property holds the two alike. What a call fails with after a defect, in
-  `Stage.deadOr` and in the `model` of `drive`: five lines. The type `Needed`: a copy made for the declarations of a
+  `hear` and by `messagesSentBy`: a property holds the two alike. What a call fails with after a defect, in `failed` of
+  `rehearse` and in the `model` of `drive`: five lines. The type `Needed`: a copy made for the declarations of a
   consumer. The rest is signatures. _Reopen if_ a bug is found in one copy that another has not.
 - **A subscription's source told whether its key is current**, as an `isActive()` given to `listen`. Reasoned, 8
   December 2026, from a user's report: Android asks at each press of the back button whether the app takes it, and a

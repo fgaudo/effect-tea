@@ -109,7 +109,7 @@ In `examples/` itself are [`README.md`](../../../examples/README.md),
   messages in the order the view draws them. On React Native, a test acts on each control (`views.test_jest.tsx`). A
   change of what both bridges draw is made to both: the shared suite checks it.
 - **The test** shows the testing tools, from the cheapest that proves the point: `applyAll` and `dispatchViolations`
-  always, then `simulate`, `rehearse` or `drive`. The program as it runs is tested with `drive`, which fails on a defect
+  always, then `rehearse` or `drive`. The program as it runs is tested with `drive`, which fails on a defect
   that the run meets as it stops; a test that needs an option of `start` forks the run, interrupts it and reads its exit
   (`bounce`), never `Effect.raceFirst(run, …)`, which drops that exit. Its world answers late, and out of order, as a
   real one does: a wait that lasts longer than it asks, by a clock of the test's own, since a `TestClock` is never late

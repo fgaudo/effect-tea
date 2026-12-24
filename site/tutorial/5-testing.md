@@ -151,8 +151,8 @@ An application that you built, and tested without a browser and without waiting 
 
 From here:
 
-- The other tools, `simulate` for a flow with its commands answered at once and `drive` for the running program,
-  are in [testing tools](../guide/testing-tools.md), and when a rejected message fails the test.
+- `drive`, for a scenario on the running program, is in [testing tools](../guide/testing-tools.md), and so is when a
+  rejected message fails the test.
 - [Guarantees](../guide/guarantees.md) says what the library promises, and what is left to
   the program.
 - The other [examples](https://fgaudo.github.io/effect-tea/#examples) show what the timer does not: a failure as a

@@ -15,7 +15,7 @@ judged as "What belongs here" in `AGENTS.md` says. An export removed or refused 
 
 - A new concept gets a module of its own, and a testing tool one under `src/testing/`, exported beside what it belongs
   with.
-- The tools stay symmetric: what `drive` gets, `simulate` and `rehearse` are asked about.
+- The tools stay symmetric: what `drive` gets, `rehearse` is asked about.
 - A new entrypoint needs the conditions `bun` (the source), `types` and `default` (`dist/`) in `exports`, an entry in
   `files` if it is outside `src` and `dist`, and a line in `tools/api-report.ts` and `site/typedoc.json`. A bridge's is
   built by `bridges/tsconfig.build.json`, with the `DOM` lib, and its renderer is an optional peer.
@@ -24,10 +24,10 @@ judged as "What belongs here" in `AGENTS.md` says. An export removed or refused 
 
 - A `*.test.ts` next to the module, through behaviour. A new guarantee of "Guarantees" gets a property in
   `src/interleaving.test.ts`.
-- A change of the signature of a function that takes a program (`start`, `drive`, `rehearse`, `simulate`, `child`,
-  `childWhen`, `childById`) or a message (a `Dispatch`, `forwardTo`, `send`, `hear`, `simulate`, `applyAll`), or of the
-  types of `program.ts` or `compose.ts`, runs `bun run inference` and `bun run inference --run`. A new function that
-  takes a program goes in its `uses`, one that takes a message in its `takers` (`tools/inference/generate.ts`).
+- A change of the signature of a function that takes a program (`start`, `drive`, `rehearse`, `child`, `childWhen`,
+  `childById`) or a message (a `Dispatch`, `forwardTo`, `send`, `hear`, `applyAll`), or of the types of `program.ts` or
+  `compose.ts`, runs `bun run inference` and `bun run inference --run`. A new function that takes a program goes in its
+  `uses`, one that takes a message in its `takers` (`tools/inference/generate.ts`).
 - A check added to the types of `program.ts` or `compose.ts` gets a test of the types that refuses what it refuses,
   written as a user writes, and seen to fail without the check. It refuses a mistake of a program written as the guide
   teaches, and no more: a form that no page shows gets no check (`AGENTS.md`, "What the library owes, and to whom").

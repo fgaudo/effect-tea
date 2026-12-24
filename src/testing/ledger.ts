@@ -1,8 +1,8 @@
 import * as Opt from "effect/Option"
 
-// What `rehearse` and `simulate` keep of their commands, as pure transitions of data (`docs/records/shared-core.md`,
-// step 5): those pending. A command is pending from the thunk that applied its message until the thunk of a `run` takes
-// it, and nothing else: its `run` runs it to its answer, in a fiber of its own (`stage.ts`). The stage runs each
+// What `rehearse` keeps of its commands, as pure transitions of data (`docs/records/shared-core.md`, step 5): those
+// pending. A command is pending from the thunk that applied its message until the thunk of a `run` takes it, and
+// nothing else: its `run` runs it to its answer, in a fiber of its own (`rehearse.ts`). The rehearsal runs each
 // transition in one synchronous thunk, so that a check of the ledger and the act it guards are one transition.
 
 type List<A> = Readonly<{ head: A; tail: List<A> }> | undefined
@@ -11,8 +11,8 @@ type List<A> = Readonly<{ head: A; tail: List<A> }> | undefined
  * The commands `update` started that no `run` has taken, as two lists whose cells the ledgers before share: the oldest
  * first in `front`, the newest first in `back`, turned over into `front` once `front` has none left. A step's commands
  * copy nothing, and a take copies the commands older than the one it takes, and turns `back` over at most once for the
- * takes that follow, since the stage keeps one ledger: arrays would copy them all at each step and at each take, which
- * a test that leaves many commands pending would pay for quadratically.
+ * takes that follow, since the rehearsal keeps one ledger: arrays would copy them all at each step and at each take,
+ * which a test that leaves many commands pending would pay for quadratically.
  */
 export type Ledger<Command> = Readonly<{ front: List<Command>; back: List<Command> }>
 

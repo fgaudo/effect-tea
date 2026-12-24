@@ -53,34 +53,16 @@ and one not taken then goes to `docs/rejected.md`.
   `Host` subscribe in an effect, where "Bridges" says that each new state is drawn before the next event. Seen on 24
   December 2026 in the three browsers, by a script that clicks as soon as the button is there; nothing is lost. Shown by
   such a click, and the page read in a microtask, in `bridges/browser.test.ts`.
+- **A child started elsewhere with a command written in place gives its parent a wider command**:
+  `child({ ...program, init: { state, commands: [{ _tag: "Save" }] } })` names `{ _tag: string }` beside the child's own
+  command in the parent's, and so do `childWhen` and `childById`. Shown by the cases `restart.commands` of the inference
+  matrix, given to `child` too (`restarted` in `tools/inference/generate.ts`).
 
 ## Next, in order
 
 The owner asked for steps 176 to 184, in this order, on 24 December 2026, after an analysis of the whole project. Each
 step says what it found. Its programs, and three trials by agents that knew nothing of the library, are on the local
 branch `trials-2026-12-24`, whose commits say what each measured. The paths under `trials/` below are of that branch.
-
-### Step 183: `simulate` leaves the API
-
-(Opus 5.6, `high`) It depends on no step, and breaks: it goes out with the other breaking changes of 0.13.0.
-
-It was kept on 21 November 2026 with no reason written, and on 2 December for one that does not hold
-(`docs/rejected/testing-tools.md`, "`simulate` taken out of the API"): that `send` of a rehearsal sends only what a
-model shows. It sends any message, by `send(() => Opt.some(message))`. The new facts, on the same branch:
-
-- Written over `rehearse`, it ends as `simulate` does on 3000 random flows of `form` and `pages`: the same state, events
-  and ignored messages, and a failure where the other fails (`examples/flow.test.ts`).
-- The four calls of the examples, written with `rehearse`, take 21 lines more in three files, and still fail on two bugs
-  put in the form.
-- Neither trial used it, nor does either of the owner's two applications of the library, and one trial says that four
-  ways to play a program take time to tell apart. Seven entries of "Fixed" since 0.8.0 name it.
-
-With it go `Simulated`, its tests, its rows in the contracts and in the inference matrix, its places in the guide, and
-what `src/testing/stage.ts` keeps apart only for two tools to share. The changelog says what is lost, with what to write
-instead: the list of the messages applied, and a flow of a program that has no `makeModel`.
-
-It is done when only the history names it, its entries of `docs/rejected/` are gone, `CHANGELOG.md` has its
-**Breaking** entry, and the checks pass, with `bun run mutations` and `bun run inference`.
 
 ### Step 184: the guide has the recipes that a user looks for
 

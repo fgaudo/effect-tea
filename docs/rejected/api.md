@@ -239,12 +239,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **Other names for `childById` and `inputById`** (`each`, `eachInput`, `eachChild`, one `each` for both). Reasoned,
   17 November 2026: the four names make a grid, the noun what and the suffix how. _Reopen if_ a reader finds `ById`
   misleading.
-- **Other names for `simulate`, `rehearse` and `drive`**, and one form for `Driver` and `Rehearsal`. Reasoned, 24
-  November 2026, in step 59 ([`api-review.md`](../records/api-review.md)): `perform` beside `rehearse`, or a name that
-  says the difference (`applyAllAnswered`), trades one metaphor for another, or a word for a phrase, at some 300
-  calls, and `drive` is the word of testing tools for acting on a running application as its user. Their form tells
-  them apart: two fold messages, two play a scenario. `Drive`, for `Driver`, would hide the tool in a scenario that
-  names its parameter so. _Reopen if_ a reader of the guide takes one tool for another by its name.
+- **Other names for `rehearse` and `drive`**, and one form for `Driver` and `Rehearsal`. Reasoned, 24 November 2026, in
+  step 59 ([`api-review.md`](../records/api-review.md)): `perform` beside `rehearse` trades one metaphor for another, at
+  some 300 calls, and `drive` is the word of testing tools for acting on a running application as its user. `Drive`, for
+  `Driver`, would hide the tool in a scenario that names its parameter so. _Reopen if_ a reader of the guide takes one
+  tool for another by its name.
 - **`onRejected`, for `onIgnored`.** Reasoned, in the same step: `update` rejects, and the run ignores what it
   rejects, as it applies what `update` accepts, so each option is named by what the run did. In a testing tool the two
   words part: a rejected message is ignored, or fails the test. And `Rejected` is the type of `reject`. _Reopen if_ a

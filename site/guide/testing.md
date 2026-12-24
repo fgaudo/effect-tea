@@ -7,8 +7,8 @@ title: Testing
 ## In short
 
 Most of a program is pure, so most of its tests need no runtime: `update` and the model are tested as plain
-functions, with `applyAll` and `dispatchViolations`. A flow is played without running the program, with `simulate` and
-`rehearse`, and a scenario on the running program with `drive`.
+functions, with `applyAll` and `dispatchViolations`. A user's scenario is played without running the program with
+`rehearse`, and on the running program with `drive`.
 [Testing tools](./testing-tools.md) says which tool answers which question.
 
 ## An example

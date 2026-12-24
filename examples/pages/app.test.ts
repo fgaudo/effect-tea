@@ -1,6 +1,6 @@
 // The messages of the pages are built by the test: the parent's are `{ _tag: <page>, message }`.
 import { forwardTo, InvariantDefect, reject } from "@fgaudo/effect-tea"
-import { applyAll, dispatchViolations, drive, simulate, stateOf } from "@fgaudo/effect-tea/testing"
+import { applyAll, dispatchViolations, drive, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -193,8 +193,16 @@ describe("pages", () => {
   })
 
   test("About receives its saying through the parent", async () => {
-    const { state, applied } = await Effect.runPromise(simulate(app, [aboutClicked], app.init))
-    expect(applied.map((message) => message._tag)).toEqual(["Clock", "About"])
+    const state = await Effect.runPromise(rehearse(
+      app,
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.send(({ page }) =>
+          page._tag === "Clock" ? Opt.some({ _tag: "Clock", message: page.model.openAbout }) : Opt.none()
+        )
+        yield* rehearsal.run((command) => command._tag === "About")
+        return yield* rehearsal.state
+      })
+    ))
     expect(Opt.isSome(Opt.flatMap(state.children.About, (about) => about.state.maybeSaying))).toBe(true)
   })
 

@@ -12,12 +12,12 @@ unless it says otherwise, named after it, with what it fails with. One on Effect
 or **open** ([the rule](#the-rule)), with the reason, and whether it was asked of Effect.
 
 The testing tools take no premise of their own: `drive` runs the run; `rehearse` plays on a store of the engine through
-the handle the run makes (`partsOf` in `run.ts`), and `simulate` makes one (`Engine.store`): both apply a message by
-the engine's thunk, and run a command by the function that the run's fiber of a command runs it by (`commandFiber`).
-They fork one fiber for each command they run (`runFirst` in `testing/stage.ts`), with `Effect.forkChild` and
-`startImmediately`, which is interruptible though forked where nothing interrupts, as documented, and which they stop
-with the run's mark. So each rests on what the engine rests on, named below by `runFirst`. Neither runs a
-subscription, so the premise of a subscription's channel (one channel run afresh) is none of theirs.
+the handle the run makes (`partsOf` in `run.ts`): it applies a message by the engine's thunk, and runs a command by the
+function that the run's fiber of a command runs it by (`commandFiber`). It forks one fiber for each command it runs
+(`runFirst` in `testing/rehearse.ts`), with `Effect.forkChild` and `startImmediately`, which is interruptible though
+forked where nothing interrupts, as documented, and which it stops with the run's mark. So it rests on what the engine
+rests on, named below by `runFirst`. It runs no subscription, so the premise of a subscription's channel (one channel
+run afresh) is none of its own.
 
 - **A fiber that waits on a `Deferred` runs on the stack of whoever completes it, until it waits again**, a fiber or
   plain code. No guarantee rests on it, only killers of mutations: those of "died wakes a fiber inside a step" and
@@ -34,23 +34,22 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   the JSDoc promises none, as it says of a fork ("without promising a scheduler turn").
 - **Code that a fiber runs on the stack of the fiber that forks it sees the forked fiber as its own**, through
   `Effect.withFiber`, `Fiber.getCurrent` and `Effect.fiber` alike, from its first step on, and it is the very `Fiber`
-  that the fork returns and that a `FiberSet` or a `FiberMap` keeps; and no stable API gives a fiber the one that
-  forked it. So the mark of a stop, which names the fiber it stops (`stopping`), names the fiber that `dying` in
-  `shell.ts` reads as its own, on whichever stack it dies: "Only the run, and whoever runs it, interrupt them" rests on
-  it. So the root of a fiber the run forks (`rootedIn`) knows that an unmarked interruption is the program's, never one
-  of the fiber of effects or of whoever runs the program; and a command of a testing tool, run in the fiber that
-  `runFirst` of `testing/stage.ts` forks for it with `Effect.forkChild` and `startImmediately`, the form of the first
-  of its tests, reads that fiber as its own, which the mark of the stage's stop names. Agreed by the owner on 19
-  November 2026. That `Fiber.getCurrent` gives the fiber that runs is documented; that it is the forked
-  one on its forker's stack, and the object the fork returned, is read in the source. Its tests, for `Effect.forkChild`
-  with `startImmediately`, `FiberSet.run` and `FiberMap.run`, fail where it sees the forker, or a `Fiber` that is not
-  the one the fork returned and the container gives, read and iterated, in its first steps or once it resumes on a stack
-  of its own. By the model, and not asked: the JSDoc says that `Effect.fiber` gives "the fiber currently executing the
-  effect", that a fork "returns its handle", and that a fiber forked so "runs synchronously" before the fork returns, so
-  the fiber that executes the forked effect is the forked one, on whoever's stack, and Effect has one value for a fiber,
-  its `Fiber`, which it compares by identity itself. A fall could not go unseen: each stop by the run would be a defect,
-  in every run that ends. That no API gives the forker is no behaviour that can fall: one added would be a lead for a
-  simpler root.
+  that the fork returns and that a `FiberSet` or a `FiberMap` keeps; and no stable API gives a fiber the one that forked
+  it. So the mark of a stop, which names the fiber it stops (`stopping`), names the fiber that `dying` in `shell.ts`
+  reads as its own, on whichever stack it dies: "Only the run, and whoever runs it, interrupt them" rests on it. So the
+  root of a fiber the run forks (`rootedIn`) knows that an unmarked interruption is the program's, never one of the
+  fiber of effects or of whoever runs the program; and a command of a testing tool, run in the fiber that `runFirst` of
+  `testing/rehearse.ts` forks for it with `Effect.forkChild` and `startImmediately`, the form of the first of its tests,
+  reads that fiber as its own, which the mark of the rehearsal's stop names. Agreed by the owner on 19 November 2026.
+  That `Fiber.getCurrent` gives the fiber that runs is documented; that it is the forked one on its forker's stack, and
+  the object the fork returned, is read in the source. Its tests, for `Effect.forkChild` with `startImmediately`,
+  `FiberSet.run` and `FiberMap.run`, fail where it sees the forker, or a `Fiber` that is not the one the fork returned
+  and the container gives, read and iterated, in its first steps or once it resumes on a stack of its own. By the model,
+  and not asked: the JSDoc says that `Effect.fiber` gives "the fiber currently executing the effect", that a fork
+  "returns its handle", and that a fiber forked so "runs synchronously" before the fork returns, so the fiber that
+  executes the forked effect is the forked one, on whoever's stack, and Effect has one value for a fiber, its `Fiber`,
+  which it compares by identity itself. A fall could not go unseen: each stop by the run would be a defect, in every run
+  that ends. That no API gives the forker is no behaviour that can fall: one added would be a lead for a simpler root.
 - **What the cleanup of `Effect.onExit` fails with comes after the cause of the effect**: so each fiber of the engine,
   in the run and in the tools, records what it dies of in order, interrupted or not, merging no causes. That the
   cleanup runs however the effect ends, and that the causes are merged, is documented; their order is read only in the

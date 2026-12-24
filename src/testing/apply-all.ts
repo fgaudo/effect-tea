@@ -1,5 +1,5 @@
 import { type Folded, reject, type Update } from "../update.ts"
-import { unexpectedRejection } from "./failure.ts"
+import { failure } from "./failure.ts"
 
 /**
  * Applies messages to a state with `update`, one after the other, and collects their commands and events.
@@ -32,7 +32,7 @@ export const applyAll = <State, Message, Command, Event>(
   const events: Array<Event> = []
   for (const [index, message] of messages.entries()) {
     const result = update(message)(state)
-    if (result === reject) throw unexpectedRejection(index, message)
+    if (result === reject) throw failure(({ tags }) => `update rejected message ${index} (${tags(message)})`)
     state = result.state
     if (result.commands !== undefined) commands.push(...result.commands)
     if (result.events !== undefined) events.push(...result.events)
