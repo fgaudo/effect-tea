@@ -102,7 +102,8 @@ rules and the advice that change how to write a program: nothing there changes w
 - "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells the page how
   it goes.
 - "Structuring a program", "Advice": in a long list whose rows are no children, keep the model of a row while the row is
-  the same, so that a key draws one row and not all of them. And keep a tree flat, each item with the id of its parent.
+  the same, and memoize the view of a row, so that a key draws one row and not all of them. And keep a tree flat, each
+  item with the id of its parent.
 
 ## 0.12.1 (2026-12-20)
 

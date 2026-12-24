@@ -120,10 +120,10 @@ In `examples/` itself are [`README.md`](../../../examples/README.md),
   of this kind is seen to fail on a model that shows what `update` rejects, and
   on a reader that forgets a field. Another check that needs a DOM goes into the bridges' tests:
   `bridge.test_suite.ts` for every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a
-  real browser shows. A view whose handlers follow several events of one act, as the tracks of `volume`, is tested in
-  a DOM beside it (`volume/view.test.ts`), and the act itself, made by a mouse, in `browser.test.ts`. What `main.tsx`
-  alone does, and only a real browser shows, is tested beside it in a `main.test_browser.ts` (`timer`), listed in
-  `tools/browser/vitest.config.ts`. An element is compared with `toBe`, never inside `toEqual`, which walks what React
+  real browser shows. A view whose handlers follow several events of one act (`volume/view.test.ts`), or that draws only
+  what changed (`stocktake/view.test.tsx`), is tested in a DOM beside it, and the act itself, made by a mouse, in
+  `browser.test.ts`. What `main.tsx` alone does, and only a real browser shows, is tested beside it in
+  `main.test_browser.ts` (`timer`), listed in `tools/browser/vitest.config.ts`. An element is compared with `toBe`, never inside `toEqual`, which walks what React
   puts on an element, and the program through it.
 
 ## Run it

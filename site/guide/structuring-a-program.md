@@ -120,13 +120,12 @@ the rest.
   [`school`](../../examples/school/view.tsx) call `preventDefault` on a plain click.
 - **Keep the model of a row while the row is the same, where a list is long.** The model of a child is kept by the
   library, but `makeModel` makes the rest anew at each step. So with 1000 rows in the program's own state, each key
-  typed in one draws them all, [memoized](./glossary.md#what-the-user-sees) or not. A state is never mutated, so the
-  row itself can be the key of its model, in a `WeakMap`. Then one row is drawn:
+  typed in one draws them all, even where the view of a row is [memoized](./glossary.md#what-the-user-sees). A state is
+  never mutated, so the row itself can be the key of its model, in a `WeakMap`. With both, one row is drawn:
 
   ```ts
   const made = new WeakMap<Row, RowModel>()
 
-  // The model of a row, made once for each row
   const rowModel = (row: Row): RowModel => {
     const known = made.get(row)
     if (known !== undefined) return known
@@ -137,8 +136,7 @@ the rest.
   ```
 
   It holds where the model is made of the row alone. What else it reads, as a lock, is part of the key:
-  [`stocktake`](../../examples/stocktake/stocktake.ts) has a `WeakMap` for the open counts and one for the locked. It
-  is not worth its code for a short list.
+  [`stocktake`](../../examples/stocktake/stocktake.ts) has a `WeakMap` for the open counts and one for the locked.
 - **Leave to the platform what it keeps by itself**: a hover, the focus, a scroll, an animation that the platform
   runs. What the program decides by is state, and so is what the platform cannot keep. For the rest, either is right
   where the view draws it from the model, as a menu that is open, and in the state a test sees it. For what the state
@@ -218,5 +216,6 @@ children (see [composition](./composition.md)).
     `update` tells an old row from a new one by what its state keeps.
 - **Keep a tree flat.** A program cannot be its own child, as a comment that holds its replies: it does not compile.
   Keep the comments in one list, or as children by id, each with the id of its parent. `makeModel` makes the tree from
-  them, and the view draws it with a component that draws itself. So a message names one id at any depth, and a comment
-  moves by a change of one field.
+  them, and a message names one id at any depth. Where the tree is large, keep the model of each comment apart from its
+  replies, as `{ comment, replies }`, and memoize the view of the comment alone. A kept model that held the replies
+  would still show the old ones once a reply changed.
