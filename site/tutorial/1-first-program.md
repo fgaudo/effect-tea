@@ -61,14 +61,10 @@ It decides nothing on its own: whether "−" can be clicked is already in the mo
 ## Running it
 
 The program and its view are drawn by `Host`, a component of the package's bridge to React:
-
-```tsx
-createRoot(root).render(<Host program={duration} view={durationView} />)
-```
-
-`Host` starts the program, runs its effects while it is mounted, and draws the model of the current state with the view.
-It is a component like any other, so an application in React may draw it anywhere. A click calls `dispatch`, and when it
-returns, `update` has seen the click.
+`<Host program={duration} view={durationView} />`, which React DOM renders in the page. `Host` starts the program,
+runs its effects while it is mounted, and draws the model of the current state with the view. It is a component like any
+other, so an application in React may draw it anywhere. A click calls `dispatch`, and when it returns, `update` has seen
+the click.
 
 This program has no effects yet. [Step 4](./4-what-the-user-types.md) gives `Host` what the effects of the finished
 application need. A program can be started with no component too, by `start` (see [running](../guide/running.md)).

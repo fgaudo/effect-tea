@@ -67,8 +67,8 @@ describe("named", () => {
       const model = named.makeModel(before)
       expect(dispatchViolations(named.update, {
         state: before,
-        held: namedMessages(model, over(model.name)),
-        candidates: candidatesOf(over(model.name)),
+        held: namedMessages(model, `${model.name}1`),
+        candidates: candidatesOf(`${model.name}1`),
         repeatable: (message) =>
           message._tag === "Timer"
           && (message.message._tag === "MoreClicked" || message.message._tag === "LessClicked")

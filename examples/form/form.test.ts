@@ -6,8 +6,10 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
+import { inPage, over } from "../page.test_dom.ts"
 import { Command, Draft, form, type Message, type Model, type State, update } from "./form.ts"
 import { Storage, StorageError } from "./storage.ts"
+import { view as reactView } from "./view-react.tsx"
 import { view } from "./view-snabbdom.ts"
 
 const empty = form.init.state
@@ -141,6 +143,17 @@ describe("form", () => {
       expect(messagesSentBy<Model, Message>(view, model, () => ({ element: { value: typed } })))
         .toEqual(messagesOf(model, typed))
     }))
+  })
+
+  describe("the view in React", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(state, (before) => {
+        const model = form.makeModel(before)
+        expect(sentBy(reactView, model)).toEqual(messagesOf(model, over(model.name)))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

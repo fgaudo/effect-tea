@@ -30,7 +30,7 @@ counter/
 [`crash.ts`](crash.ts) is shared: each example that starts its program runs it through `logCrash`, which logs what the
 run dies of. [`waits.test.ts`](waits.test.ts) tests the timer, the stopwatch and the clock of `pages` where a wait lasts
 longer than it asks. [`page.test_dom.ts`](page.test_dom.ts) serves the tests of the views: it draws one with React in a
-DOM, uses every control of the page, and gives what they sent.
+DOM, uses every button, field and link of the page, and gives what they sent.
 
 A parent has a module for each child too (`pages/about.ts`, `pages/clock.ts`). Only `counter/` and `form/` have a view
 for each renderer. Their `main.tsx` starts the program once and draws it with both renderers: the program and its tests

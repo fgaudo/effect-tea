@@ -16,6 +16,11 @@ const type = (field: HTMLInputElement, text: (shown: string) => string): void =>
   field.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
+/** Whether a control is drawn as one that cannot be used. */
+const isLocked = (control: HTMLElement): boolean =>
+  (control instanceof HTMLButtonElement && control.disabled)
+  || (control instanceof HTMLInputElement && (control.disabled || control.readOnly))
+
 /** Uses a control as a user does: types into a text field, the text that `text` makes, and clicks any other. */
 export const using = (text: (shown: string) => string) => (control: HTMLElement): void =>
   control instanceof HTMLInputElement ? type(control, text) : control.click()
@@ -23,7 +28,9 @@ export const using = (text: (shown: string) => string) => (control: HTMLElement)
 /**
  * A page for the tests of the `describe` that calls it, where React DOM draws. It gives `sentBy`: what `view` sends for
  * `model`, drawn alone with a dispatch that records, as a user uses each control that `controls` selects in turn, in
- * the order of the page, locked ones too. A test compares it with what its reader returns.
+ * the order of the page, locked ones too. A test compares it with what its reader returns. A control that sends nothing
+ * and is not drawn locked fails the test: a user would see it live, and it would do nothing. A handler on another
+ * element, or of another event of a control, is not seen.
  */
 export const inPage = () => {
   let draw: (node: ReactNode) => HTMLElement
@@ -55,7 +62,13 @@ export const inPage = () => {
   ): ReadonlyArray<Message> => {
     const sent: Array<Message> = []
     const page = draw(view(model, (message) => void sent.push(message)))
-    for (const control of page.querySelectorAll<HTMLElement>(controls)) use(control)
+    for (const control of page.querySelectorAll<HTMLElement>(controls)) {
+      const before = sent.length
+      use(control)
+      if (sent.length === before && control.matches("a, button, input") && !isLocked(control)) {
+        throw new Error(`This control sends nothing, and is not drawn locked: ${control.outerHTML}`)
+      }
+    }
     return sent
   }
 }

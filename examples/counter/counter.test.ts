@@ -6,7 +6,9 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
+import { inPage } from "../page.test_dom.ts"
 import { counter, type Message, type Model, type State, update } from "./counter.ts"
+import { view as reactView } from "./view-react.tsx"
 import { view } from "./view-snabbdom.ts"
 
 // The reader is also the test of the view's, below.
@@ -51,6 +53,17 @@ describe("counter", () => {
       const model = counter.makeModel(state)
       expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model))
     }))
+  })
+
+  describe("the view in React", () => {
+    const sentBy = inPage()
+
+    test("sends what its model holds", async () => {
+      await fc.assert(fc.property(states, (state) => {
+        const model = counter.makeModel(state)
+        expect(sentBy(reactView, model)).toEqual(messagesOf(model))
+      }))
+    })
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model

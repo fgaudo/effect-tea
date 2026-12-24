@@ -24,12 +24,9 @@ export const durationView: View<Duration.Model, Duration.Message> = (model, disp
 // #endregion duration
 
 // #region timer
-/** What a component that draws a program is given: its model, and a dispatch for its messages. */
-type Drawn<Model, Message> = Readonly<{ model: Model; dispatch: Dispatch<Message> }>
-
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 
-export const TimerView = memo(({ model, dispatch }: Drawn<Timer.Model, Timer.Message>) => {
+export const TimerView = memo(({ model, dispatch }: { model: Timer.Model; dispatch: Dispatch<Timer.Message> }) => {
   switch (model._tag) {
     case "Setting":
       return (
@@ -90,7 +87,7 @@ export const view: View<Timers.Model, Timers.Message> = (model, dispatch) => (
 
 // #region named
 // A controlled element: it shows the name the model holds, and sends what is typed, filled with the text that it holds.
-export const NamedView = memo(({ model, dispatch }: Drawn<Named.Model, Named.Message>) => (
+export const NamedView = memo(({ model, dispatch }: { model: Named.Model; dispatch: Dispatch<Named.Message> }) => (
   <div className="named">
     <input
       value={model.name}

@@ -1,6 +1,6 @@
 ---
 name: add-example
-description: How to add or change an example of @fgaudo/effect-tea under examples/: the files one has, the snabbdom bridge and the helpers they share, how the examples are checked, tested and run in the browser, and their row in the README. Use when adding an example, changing one, or changing the bridge or the helpers the examples share.
+description: How to add or change an example of @fgaudo/effect-tea under examples/: the files one has, the bridges and the helpers they share, how the examples are checked, tested and run in the browser, and their row in the README. Use when adding an example, changing one, or changing the bridge or the helpers the examples share.
 ---
 
 # Add an example
@@ -102,12 +102,12 @@ In `examples/` itself are [`README.md`](../../../examples/README.md),
   calls its children's and wraps what they return; a child's reader that two tests need lies in a module of its own
   (`timer/timer.test_reader.ts`).
 - **A bridge owes no `messagesSentBy`.** The snabbdom bridge has one, and `counter` and `form` check that
-  `messagesSentBy(view, model)` equals `messagesOf(model)`. The others check the same of `sentBy(view, model)`, which
-  `inPage` gives (`page.test_dom.ts`): React draws the view alone in a DOM, with a dispatch that records, and each
-  button, field and link of the page is used in turn. A control of another kind names its selector and its use
-  (`volume.test.ts`). So the reader lists the messages in the order the view draws them. On React Native, a test acts on
-  each control (`views.test_jest.tsx`). A change of what both bridges draw is made to
-  both: the shared suite checks it.
+  `messagesSentBy(view, model)` equals `messagesOf(model)`. Every view of React is checked the same with
+  `sentBy(view, model)`, which `inPage` gives (`page.test_dom.ts`): React draws the view alone in a DOM, with a
+  dispatch that records, and each button, field and link of the page is used in turn. One that sends nothing must be
+  drawn locked. A control of another kind names its selector and its use (`volume.test.ts`). So the reader lists the
+  messages in the order the view draws them. On React Native, a test acts on each control (`views.test_jest.tsx`). A
+  change of what both bridges draw is made to both: the shared suite checks it.
 - **The test** shows the testing tools, from the cheapest that proves the point: `applyAll` and `dispatchViolations`
   always, then `simulate`, `rehearse` or `drive`. The program as it runs is tested with `drive`, which fails on a defect
   that the run meets as it stops; a test that needs an option of `start` forks the run, interrupts it and reads its exit
@@ -120,9 +120,9 @@ In `examples/` itself are [`README.md`](../../../examples/README.md),
   of this kind is seen to fail on a model that shows what `update` rejects, and
   on a reader that forgets a field. Another check that needs a DOM goes into the bridges' tests:
   `bridge.test_suite.ts` for every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a
-  real browser shows. A view whose handlers follow several events of one act, as the tracks of `volume`, is tested in a DOM beside it
-  (`volume/view.test.ts`), and the act itself, made by a mouse, in `browser.test.ts`. What `main.tsx` alone does, and
-  only a real browser shows, is tested beside it in a `main.test_browser.ts` (`timer`), listed in
+  real browser shows. A view whose handlers follow several events of one act, as the tracks of `volume`, is tested in
+  a DOM beside it (`volume/view.test.ts`), and the act itself, made by a mouse, in `browser.test.ts`. What `main.tsx`
+  alone does, and only a real browser shows, is tested beside it in a `main.test_browser.ts` (`timer`), listed in
   `tools/browser/vitest.config.ts`. An element is compared with `toBe`, never inside `toEqual`, which walks what React
   puts on an element, and the program through it.
 
