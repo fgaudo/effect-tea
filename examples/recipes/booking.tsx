@@ -41,7 +41,7 @@ export const seatsOf = (client: Client): Layer.Layer<Seats> =>
   )
 // #endregion seats
 
-const view: View<ModelOf<typeof reservation>, MessageOf<typeof reservation>> = (model, dispatch) => {
+export const view: View<ModelOf<typeof reservation>, MessageOf<typeof reservation>> = (model, dispatch) => {
   switch (model._tag) {
     case "None":
       return <button onClick={() => dispatch(model.reserve)}>Reserve a seat</button>

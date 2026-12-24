@@ -292,6 +292,7 @@ does not hold.
 - A program started again after a crash
 - A command that takes too long, and whose late answer still matters
 - What a part holds is given up as it leaves
+- A page that must know what a part holds
 
 ### [Running](../../site/guide/running.md), "Rules"
 

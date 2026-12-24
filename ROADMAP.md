@@ -44,11 +44,6 @@ and one not taken then goes to `docs/rejected.md`.
   what the user typed: React runs its effects again there, and a run ends with its effect. In production it goes on.
   Shown by "a tell hidden by Suspense that waits is told as React shows that render, under StrictMode", in
   `bridges/react.test.ts`, and so before `Host` had a `tell`.
-- **A prop of `Host` that hears the program's `output`**, as `onEvent` hears its events. It reopens
-  `docs/rejected/bridges.md`, "A handle of `Host`", which waited for a program that needs one: the page of a checkout
-  must know the reservation that its part holds, and whether it is busy, to let the customer pay. The part compares its
-  state before and after each step, and raises an event for each change. Shown by `reporting`, in
-  `trials/delivery-slot/tea/program.ts` of the local branch `trials-2026-12-24`: what the prop would take away.
 - **A message sent between React's first paint and its effects is applied at once, and drawn a task later**: `Draw` and
   `Host` subscribe in an effect, where "Bridges" says that each new state is drawn before the next event. Seen on 24
   December 2026 in the three browsers, by a script that clicks as soon as the button is there; nothing is lost. Shown by

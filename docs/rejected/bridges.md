@@ -11,16 +11,15 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   taken about as many commits as the bridge to React, so it is no cheaper to keep as an example, and a copy in a user's
   project gets no fix. _Reopen if_ users' reports go on finding bugs in it.
 - **Modules of snabbdom that a user gives to `drawInto`.** Weighed the same day, and reasoned: the bridge's own modules
-  rest on their order and on what the others do to an element (`controlling`, `hearing` and `moving`), so each module of
-  a user's would widen what `drawInto` promises. _Reopen if_ a user asks for one.
+  rest on their order and on what the others do to an element, so each module of a user's would widen what `drawInto`
+  promises. _Reopen if_ a user asks for one.
 - **Bridges that support what a renderer does beyond drawing.** Decided by the owner on 16 November 2026, after a review
   found four gaps (a reset the user begins, a root in a shadow tree, Suspense in React, a field that strips line
   breaks): each fix brought more premises on the DOM and the renderer, outside the library's concern. The bridges are
-  products to install, each with a narrow contract (the guide's "Bridges"), as the owner decided on 24 December 2026,
-  and the example to start from is `examples/bridge.ts`. What they leave out is a form's reset, a value written past
-  React's setter, and a value the element changes by itself. Reopened once, by a test of 23 December 2026 that failed
-  what `drawInto` says of the focus. _Reopen if_ a user of an entry needs a feature of its renderer that it leaves out.
-  (In full: `98c9168`.)
+  products to install, each with a narrow contract, and the example to start from is `examples/bridge.ts`. What they
+  leave out is a form's reset, a value written past React's setter, and a value the element changes by itself. Reopened
+  once, by a test of 23 December 2026 that failed what `drawInto` says of the focus. _Reopen if_ a user of an entry
+  needs a feature of its renderer that it leaves out. (In full: `98c9168`.)
 - **The four rules that the guide's example of a bridge breaks, kept by it** (`examples/bridge.ts`): a draw in the
   middle of an event, a change yet to be reported, a locked element, and the focus of an element that moves. Decided in
   step 175, 24 December 2026: mended one by one, they make it the package's bridge again, which is not read as an
@@ -35,11 +34,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   task of `Host`'s effect, or React says when StrictMode runs a cleanup.
 - **`Host` starting its program anew before `<Activity>` shows it again**, so that the frame that shows it draws the new
   run's first model. Reasoned, 27 November 2026. Shown again, `Host` draws the ended run's last model until React
-  renders the program that its effect starts anew, and a click meanwhile applies nothing and throws nothing, as an
-  outdated click. A program begun in the cleanup that hides `Host` would rest on a premise of when React renders a
-  hidden tree, and one begun in a layout effect is a second place where `Host` begins its program, for a behaviour that
-  is defined and that no user has met. _Reopen if_ a user reports a click lost, or the last state shown again, as
-  `<Activity>` shows `Host`, or a test of that frame fails. (In full: `98c9168`.)
+  renders the program that its effect starts anew. A program begun in the cleanup that hides `Host` would rest on a
+  premise of when React renders a hidden tree, and one begun in a layout effect is a second place where `Host` begins
+  its program. _Reopen if_ a user reports a click lost, or the last state shown again, as `<Activity>` shows `Host`, or
+  a test of that frame fails. (In full: `98c9168`.)
 - **`Host` wrapping its program in a parent of the library's own**, with the flags and the `tell` of `child`. Spiked in
   step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
   [`react-as-a-parent.md`](../records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a
@@ -48,20 +46,23 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   the bridge takes it off. `start` tells a program and hears its events instead. _Reopen if_ `Host` needs of `child`
   what `start` cannot give.
 - **Flags of `Host` that are live**, so that other flags start the program again, as a child's do, and a save under way
-  ends. Spiked in the same step: what the user had typed was lost as the application rendered again with a customer from
-  a list fetched again, a time read in the render, or a function made in it, since a render makes its values anew where
-  a parent's state keeps them. A new `key` of `Host` starts the program again, as React teaches. The save is lost there
-  as when `Host` is unmounted, and has one answer for both: the application saves, or the command is
-  `Effect.uninterruptible`. _Reopen if_ users leave out the `key`, and find the cause late.
+  ends. Spiked in the same step: what the user had typed was lost as the application rendered again with a customer
+  fetched again, or a time read in the render, since a render makes its values anew where a parent's state keeps them. A
+  new `key` of `Host` starts the program again, as React teaches. _Reopen if_ users leave out the `key`, and find the
+  cause late.
 - **`Host` letting the commands under way end as its effect does**, so that no save is cut by an unmount or a new `key`.
   Reasoned in the same step: a command that never ends would outlive its page, with nobody to stop it, and whoever
   waits for the fiber that `fork` returned would wait for it. `Effect.uninterruptible` says which command must end, and
   the run waits for that one alone. _Reopen if_ a user's save is cut so, where the guide says how it is not.
-- **A handle of `Host`, by a `ref`, to tell a program a moment**, as a press of back; **and a prop that hears its
-  `output`**, as `onEvent` hears its events. Reasoned in the same step. Whoever has a moment to tell starts the program,
-  and draws it with `Draw`. What holds in a state is in the model, which the application's own `view` reads. No program
-  has asked for the first, and added later it breaks nothing. The second is reopened by a trial of 24 December 2026, and
-  is a lead of [`ROADMAP.md`](../../ROADMAP.md). _Reopen if_ a user's application needs the first.
+- **A handle of `Host`, by a `ref`, to tell a program a moment**, as a press of back. Reasoned in the same step. Whoever
+  has a moment to tell starts the program, and draws it with `Draw`. _Reopen if_ a user's application needs it.
+- **A prop of `Host` that hears the program's `output`**. A trial asked for it on 24 December 2026: its program compared
+  its states, to raise an event for each change. Spiked (branch `spike/output-in-the-view`): a component of the view
+  that gives the page what the model holds, in a layout effect, passes the trial's tests with no such event, where the
+  page keeps a state. "Recipes" shows it. A prop would promise when the first value is heard, which values are the same,
+  and what is heard at its end. The cost: where a page suspends on the value, under a `<Suspense>` around the part too,
+  hiding the part takes the value back, again and again, until React throws. _Reopen if_ users meet it, or a page must
+  know what React has not drawn.
 - **A death of `Host`'s run told once**, thrown to the nearest error boundary or given to `reportError`, never both. So
   it was until step 157, 23 December 2026, by a mark of what React had done with a render, and each mark lost a death,
   by a test of `bridges/react.test.ts`:

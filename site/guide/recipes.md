@@ -8,7 +8,7 @@ title: Recipes
 
 This page answers questions that many programs ask, such as how a search waits for the last key. A recipe puts together
 what the other pages teach, and adds no rule. The code is that of [`examples/recipes`](../../examples/recipes), with its
-tests. Most recipes rest on [subscriptions](./subscriptions.md) and on [commands](./commands.md).
+tests.
 
 ## Recipes
 
@@ -127,3 +127,14 @@ The release runs whatever ends the run: a new `key`, an `<Activity>` that hides 
 closes runs nothing, and a request whose answer is lost gives no id: for these, the server must let the seat go by
 itself. Where a seat is bought, take it out of `held`
 first.
+
+### A page that must know what a part holds
+
+The page around that part lets the user pay only while it holds a seat. `Host` reads no `output`: what the part holds is
+in its model, and a component of its view gives it to the page, as it changes and as the part leaves.
+
+{@includeCode ../../examples/recipes/checkout.tsx#part}
+
+The page keeps it in a state, `<Part client={client} onSeat={setSeat} />`, drawn in the same paint as the part. Give
+what suspends on the seat, as its price, a `<Suspense>` of its own. One around the part would hide it, and so take the
+seat back, again and again, until React throws. What the page must do once is still an event.

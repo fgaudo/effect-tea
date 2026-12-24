@@ -150,7 +150,8 @@ gets no new feature. Know it as you choose a renderer.
   then before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
   `tell`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
-  It is that of the last render.
+  It is that of the last render. What holds in the program goes up from its model (see
+  [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)).
 - **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
   about, as the id of a customer. What must change while the program goes on is told.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`

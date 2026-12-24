@@ -1,8 +1,10 @@
-// The recipes drawn with React, in a DOM: a key pressed anywhere, and a part that gives up what it holds as it leaves.
+// The recipes drawn with React, in a DOM: a key pressed anywhere, and a part that gives up what it holds as it leaves,
+// and tells the page around it what it holds.
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { act, type ReactNode, StrictMode } from "react"
 import { Booking, type Client } from "./booking.tsx"
+import { Checkout } from "./checkout.tsx"
 import { Menu } from "./menu.tsx"
 
 let createRoot: typeof import("react-dom/client").createRoot
@@ -24,6 +26,7 @@ const drawn = (node: ReactNode) => {
   act(() => root.render(node))
   return {
     page,
+    draw: (node: ReactNode) => act(() => root.render(node)),
     click: () => act(() => page.querySelector("button")?.click()),
     leave: () => act(() => root.unmount())
   }
@@ -135,5 +138,30 @@ describe("a part that holds a seat", () => {
     leave()
     await left
     expect(givenUp).toEqual(["1A", "2B"])
+  })
+
+  test("the page knows the seat it holds, and that it holds none once it has left", async () => {
+    const { answer, called, client } = clientOf()
+    const { click, draw, leave, page } = drawn(<Checkout client={client} needsSeat />)
+    const said = () => page.querySelector("output")?.textContent
+    const reserve = async (id: string) => {
+      const reserving = called()
+      click()
+      await reserving
+      expect(said()).toBe("Choose a seat to pay")
+      answer(id)
+      await until(() => said() === `Pay for ${id}`)
+    }
+    await reserve("1A")
+    const over = called()
+    click()
+    expect(said()).toBe("Choose a seat to pay")
+    await over
+    await reserve("2B")
+    const left = called()
+    draw(<Checkout client={client} needsSeat={false} />)
+    expect(said()).toBe("Choose a seat to pay")
+    await left
+    leave()
   })
 })

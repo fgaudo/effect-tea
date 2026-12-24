@@ -101,6 +101,7 @@ rules and the advice that change how to write a program: nothing there changes w
   or a key pressed anywhere on the page. The guide made a subscription of the three, whose events could be lost.
 - "Recipes", a new page, has code to start from for what many programs need, as a search that waits for the last key.
   Under `Host`, a component of the view hears a key pressed anywhere: "Subscriptions" asked for `start` there.
+  Another gives the page around the program what the model holds, with no event for each change.
 - "Subscriptions", "Advice": where a command sets the filter of a feed, its service waits for nothing as it takes one,
   and each item says its filter. Otherwise an item may be shown under another filter than its own.
 - "Running": a program started from a kept state asks again, in the commands of its first step, for what that state
