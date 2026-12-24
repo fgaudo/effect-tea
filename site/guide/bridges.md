@@ -53,6 +53,59 @@ A checkbox has its `checked` there, and is heard by `change`. With React:
 <input value={model.name} onChange={(event) => dispatch({ ...model.typed, value: event.target.value })} />
 ```
 
+### A part of an application in React
+
+An application has a panel for one customer. What the user types, and whether the panel may be edited or saved, is the
+panel's: a program. Whether the user may edit at all, and the save, are the application's. So the component that draws
+`Host` is the parent of the program (see [events and external messages](./events-and-external-messages.md)): it tells
+the program what holds, with `tell`, and hears its events, with `onEvent`.
+
+```ts
+type PanelChanged = Readonly<{ _tag: "PanelChanged"; canEdit: boolean; isSaving: boolean }>
+type SaveRequested = Readonly<{ _tag: "SaveRequested"; id: string; name: string }>
+
+const panel = program<
+  { state: State; message: Message; external: PanelChanged; event: SaveRequested; flags: Customer }
+>().make({
+  init: ({ id, name }) => ({ state: { id, name, canEdit: false, isSaving: false } }),
+  external: ({ canEdit, isSaving }) => (state) => ({ state: { ...state, canEdit, isSaving } }),
+  update: (message) => (state) => {
+    if (!state.canEdit || state.isSaving) return reject
+    return message._tag === "NameTyped"
+      ? { state: { ...state, name: message.value } }
+      : { state, events: [{ _tag: "SaveRequested", id: state.id, name: state.name }] }
+  },
+  makeModel: ({ canEdit, isSaving, name }) =>
+    canEdit && !isSaving
+      ? { _tag: "Open", name, typed: { _tag: "NameTyped" }, save: { _tag: "SaveClicked" } } as const
+      : { _tag: "Locked", name } as const
+})
+```
+
+```tsx
+const CustomerPage = ({ canEdit, customer }: Readonly<{ canEdit: boolean; customer: Customer }>) => {
+  const [saving, setSaving] = useState<ReadonlyArray<string>>([])
+  const save = async ({ id, name }: SaveRequested) => {
+    setSaving((ids) => [...ids, id])
+    await store(id, name) // it says a failure itself, and never rejects
+    setSaving((ids) => ids.filter((other) => other !== id))
+  }
+  return (
+    <Host
+      key={customer.id}
+      program={panel}
+      options={{ flags: customer }}
+      tell={{ _tag: "PanelChanged", canEdit, isSaving: saving.includes(customer.id) }}
+      onEvent={save}
+      view={view}
+    />
+  )
+}
+```
+
+A `canEdit` that changes locks the panel, which keeps what the user has typed. Another customer has another `key`, and
+so a program of its own.
+
 ## Rules
 
 ### What both do
@@ -89,9 +142,18 @@ Both keep the rules of [what a bridge does](./writing-a-bridge.md#what-a-bridge-
 
 ### With React
 
+- **`tell` gives what holds, in each render**, as a role or a price: an external message of the program. The program is
+  told it as it starts, before its first model is drawn, and again only where a render gives another value, by `Equal`:
+  then before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
+  `tell`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
+- **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
+  It is that of the last render.
+- **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
+  about, as the id of a customer. What must change while the program goes on is told.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`
   interrupts the run, when it unmounts `Host`, and when `<Activity>` hides it. The next effect starts the program again
-  from `init`. For a state that outlives a component, start the program yourself, and draw it with `Draw`.
+  from `init`, with the props of the last render. For a state that outlives a component, start the program yourself, and
+  draw it with `Draw`.
 - **A run that dies is reported, and thrown to the nearest error boundary.** It is reported as it ends: with the
   browser's `reportError`, where there is one. While that effect lasts, `Host` throws it too as it renders, for a
   boundary to draw its page. Both get `Cause.squash` of what the run ended with, which keeps one defect. For the whole
@@ -139,6 +201,11 @@ The package's bridges promise nothing of what follows:
 Any other feature of a renderer is left to a bridge of your own.
 
 ## Advice
+
+**A save that must end is the application's.** `Host` interrupts the commands of its program as React unmounts it, and
+as its `key` changes. So the program raises an event that asks for the save, and is told how it goes, as in
+[the example](#a-part-of-an-application-in-react). The application keeps the save going, in a component that outlives
+`Host`, and hears its end whatever is on the page. A command serves where a save that is cut does no harm.
 
 **On Android, start a program that must outlive a change of configuration yourself.** Android makes an activity anew
 at a change of configuration that `android:configChanges`, in its manifest, does not list, as a change of the theme

@@ -201,15 +201,21 @@ export const reconcile = <K>(active: Active<K>, listed: ReadonlyArray<K>): Recon
   return { gone, fresh, active: { keys, starts: new Set(HashMap.values(keys)), started } }
 }
 
-/** Where a message comes from: a dispatch, a command, or a subscription, with its key and the start it comes from. */
+/**
+ * Where a message comes from: a dispatch, a command, a subscription, with its key and the start it comes from, or the
+ * program's parent, which is whoever started it.
+ */
 export type Source<K> =
   | Readonly<{ _tag: "Dispatch" }>
   | Readonly<{ _tag: "Command" }>
   | Readonly<{ _tag: "Subscription"; key: K; generation: Generation }>
+  | Readonly<{ _tag: "Parent" }>
 
 export const fromDispatch: Source<never> = { _tag: "Dispatch" }
 
 export const fromCommand: Source<never> = { _tag: "Command" }
+
+export const fromParent: Source<never> = { _tag: "Parent" }
 
 /** What a program starts from: its first state, and the commands of its first step. */
 export type Started<State, Command> = Readonly<{ state: State; commands: ReadonlyArray<Command> }>
@@ -246,7 +252,8 @@ const ignored: Arrived<never, never, never> = { _tag: "Ignored" }
 
 /**
  * Applies `message` to the current state, calling `update` unless its start is gone. Whoever calls it has checked that
- * the run still applies, in the same synchronous thunk (`apply` in `engine.ts`).
+ * the run still applies, in the same synchronous thunk (`apply` in `engine.ts`), and gives it `external` as the `update`
+ * of what the parent tells.
  */
 export const arrive = <State, Message, Command, Event, K>(
   update: Update<State, Message, Command, Event>,

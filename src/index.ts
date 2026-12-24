@@ -37,6 +37,7 @@ export type {
   CommandOf,
   CommandServicesOf,
   EventOf,
+  EventsOption,
   ExternalOf,
   Field,
   FlagsOf,

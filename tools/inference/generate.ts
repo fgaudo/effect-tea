@@ -12,7 +12,7 @@
 // function that takes a program:
 // `Program<…>` of the expected types, `start`, `drive`, `rehearse`, `simulate`, `child`, `childWhen` and `childById`,
 // each in a part of its own, which must take it and give back the same types, or refuse it where the table of the
-// differences meant says (`checks`, `refusesEvents`, `formsRefused`). A broken program of `make` must fail to compile
+// differences meant says (`checks`, `formsRefused`). A broken program of `make` must fail to compile
 // where it is made; one written as an object must be refused by each function that checks the piece it breaks, and
 // taken by the others. The forms are judged by the rule of `AGENTS.md`: a form may be refused, but it is never taken
 // wrongly. So a lead is a part that fails where it should compile, but a valid program in a form not typed that a
@@ -20,7 +20,8 @@
 // or a part that compiles where it should not, or that gives back other types. The run of a program that needs no
 // service compiles with `Effect.runFork`, the parent's of a child too. And each message a program can have, its own,
 // and a child's, is given to every function that takes one, the dispatch of a run and of a driver, `forwardTo`,
-// the `send` of a driver and of a rehearsal, `hear`, `simulate` and `applyAll`, in each form it is written: a literal,
+// the `send` of a driver and of a rehearsal, `hear`, `simulate` and `applyAll`, and each external message to the `tell`
+// of a run, of a driver and of a rehearsal, in each form it is written: a literal,
 // built by a constructor of `Data.taggedEnum` over the program's own messages or over its whole message, and a value
 // typed `MessageOf`; each must take it, and name the program's message. A scale of parents with 1 to 64 children
 // measures the time to check one, and the size of its declarations.
@@ -381,7 +382,7 @@ const running: ReadonlySet<Piece> = new Set<Piece>([
 // those that check it, and taken by the others, which never call it: only a parent calls `external` and reads
 // `output`, which `start` and `drive` check all the same, as their row names them, and `rehearse` does not; and
 // `simulate` calls `update`, `subscriptions` and `runCommand` alone, reads its state from `init` where it is given one,
-// and does not read keys. And `start` and `drive` refuse a program with events, which only a parent hears.
+// and does not read keys. And `start` refuses a program with events where no `onEvent` hears them (`unheard`).
 const checks: Readonly<Record<Use, ReadonlySet<Piece>>> = {
   typed: new Set(pieces.filter((piece) => piece !== "onEvent")),
   start: new Set<Piece>([...running, "external", "output"]),
@@ -392,7 +393,6 @@ const checks: Readonly<Record<Use, ReadonlySet<Piece>>> = {
   childWhen: new Set(pieces),
   childById: new Set(pieces)
 }
-const refusesEvents: ReadonlySet<Use> = new Set<Use>(["start", "drive"])
 // The forms of a program written as an object that a function refuses as the owner decided, each a form that repeats
 // another: what such a function refuses there is a note when it compiles, never a lead.
 const formsRefused: ReadonlyArray<Readonly<{ form: string; uses: ReadonlyArray<Use>; why: string }>> = [
@@ -412,8 +412,8 @@ const formsRefused: ReadonlyArray<Readonly<{ form: string; uses: ReadonlyArray<U
   }
 ]
 // `form` is given for a program written as an object not typed `Program<…>`, alone among the forms.
-const verdictFor = (use: Use, events: boolean, broken: Piece | undefined, form?: string): Verdict =>
-  (broken !== undefined && checks[use].has(broken)) || (events && refusesEvents.has(use))
+const verdictFor = (use: Use, broken: Piece | undefined, form?: string): Verdict =>
+  broken !== undefined && checks[use].has(broken)
     ? false
     : formsRefused.some((refused) => refused.form === form && refused.uses.includes(use))
     ? "refused"
@@ -506,6 +506,21 @@ const forkLines = (started: string, services: string) =>
     ? [`  const forked = () => Effect.runFork(${started}.run)`]
     : []
 
+// The options that `start` asks for: the flags, and what hears the events, whose types it gives.
+const startOptions = (types: Types, assert = false) => {
+  const options = [
+    ...(types.flags === "never" ? [] : ["flags: 3"]),
+    ...(types.event === "never"
+      ? []
+      : [
+        assert
+          ? `onEvent: (event) => { const heard: Exactly<typeof event, ${types.event}> = true; void heard }`
+          : "onEvent: () => {}"
+      ])
+  ]
+  return options.length === 0 ? "" : `, { ${options.join(", ")} }`
+}
+
 // What one function makes of `program`, an expression: a name, or the object written in the call. `assert` checks the
 // types it gives back, which a broken program, taken by a function that does not check what is broken, need not keep.
 const useLines = (use: Use, program: string, types: Types, assert: boolean, onEvent: boolean) => {
@@ -522,14 +537,25 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
       return [`  const typed: Program<{ ${fieldsOf(types)} }> = ${program}`]
     case "start":
       return [
-        `  const started = start(${program}${flags})`,
-        ...read("StartRead", "started", { model: types.model, message: types.message, services }),
+        `  const started = start(${program}${startOptions(types, assert)})`,
+        ...read("StartRead", "started", {
+          model: types.model,
+          message: types.message,
+          services,
+          external: types.external
+        }),
         ...(assert ? forkLines("started", services) : [])
       ]
     case "drive":
       return [
         `  const driven = drive(${program}, (driver) => Effect.succeed(driver)${flags})`,
-        ...read("DriveRead", "driven", { model: types.model, message: types.message, services })
+        ...read("DriveRead", "driven", {
+          model: types.model,
+          message: types.message,
+          services,
+          external: types.external,
+          event: types.event
+        })
       ]
     case "rehearse":
       return [
@@ -540,7 +566,8 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
           message: types.message,
           command: types.command,
           event: types.event,
-          commandServices: types.commandServices
+          commandServices: types.commandServices,
+          external: types.external
         })
       ]
     case "simulate":
@@ -567,10 +594,10 @@ const usesOf = (
   types: Types,
   given: ReadonlyArray<Use>,
   options: Readonly<{ broken?: Piece | undefined; onEvent?: boolean; form?: string }> = {}
-): ReadonlyArray<Part> =>
-  given.map((use) => ({
+): ReadonlyArray<Part> => [
+  ...given.map((use): Part => ({
     label: use,
-    valid: verdictFor(use, types.event !== "never", options.broken, options.form),
+    valid: verdictFor(use, options.broken, options.form),
     lines: [
       "  {",
       ...useLines(use, program, types, options.broken === undefined, options.onEvent ?? true).map((line) =>
@@ -578,7 +605,15 @@ const usesOf = (
       ),
       "  }"
     ]
-  }))
+  })),
+  ...(given.includes("start") && types.event !== "never"
+    ? [{
+      label: "start.unheard",
+      valid: false,
+      lines: [`  start(${program}${types.flags === "never" ? "" : ", { flags: 3 }"})`]
+    }]
+    : [])
+]
 
 // A case's program, `made`, and the types a valid one gives back.
 const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Types }> => {
@@ -1744,6 +1779,9 @@ const parentTarget = (made: Target, byId: boolean, external: boolean): Target =>
 // The functions that take a message: the dispatch of a run, and of a driver, each child's that `forwardTo` makes of
 // them, the `send` of a driver and of a rehearsal, the `hear` of a rehearsal, and `simulate` and `applyAll`.
 type Taker = "dispatch" | "forwardTo" | "driver.dispatch" | "driver.send" | "send" | "hear" | "simulate" | "applyAll"
+// And those that take an external one: the `tell` of a run, of a driver and of a rehearsal.
+type Teller = "tell" | "driver.tell" | "rehearsal.tell"
+const tellers: ReadonlyArray<Teller> = ["tell", "driver.tell", "rehearsal.tell"]
 const takers: ReadonlyArray<Taker> = [
   "dispatch",
   "forwardTo",
@@ -1792,14 +1830,16 @@ const takerLines = (
   switch (taker) {
     case "dispatch":
       return [
-        `const dispatch = start(${program}${flags}).app.dispatch`,
+        `const dispatch = start(${program}${startOptions(types)}).app.dispatch`,
         takes("Parameters<typeof dispatch>[0]"),
         ...given.lines,
         ...given.messages.map((message) => `dispatch(${message})`)
       ]
     case "forwardTo": {
       const forwarded = forwardLines("dispatch", target, form, "to")
-      return forwarded.length === 0 ? [] : [`const dispatch = start(${program}${flags}).app.dispatch`, ...forwarded]
+      return forwarded.length === 0
+        ? []
+        : [`const dispatch = start(${program}${startOptions(types)}).app.dispatch`, ...forwarded]
     }
     case "driver.dispatch":
     case "driver.send":
@@ -1849,16 +1889,54 @@ const takerLines = (
   }
 }
 
-// The parts of the functions given the messages of `target`, one for each function and form.
-const takersOf = (program: string, types: Types, target: Target): ReadonlyArray<Part> =>
-  takers.flatMap((taker) =>
-    messageForms.flatMap((form) => {
-      const lines = takerLines(taker, program, types, target, form)
+// What one function makes of the external messages of `program`, given in `form`, each a `Reset`: nothing for a program
+// that has none.
+const tellerLines = (teller: Teller, program: string, types: Types, form: MessageForm): ReadonlyArray<string> => {
+  if (types.external === "never") return []
+  const target: Target = {
+    type: `ExternalOf<typeof ${program}>`,
+    ownType: types.external,
+    own: "Told",
+    whole: "Told",
+    entries: [{ kind: "own", tag: "Reset", fields: "" }]
+  }
+  const given = givenIn(target, form, "message")
+  const flags = types.flags === "never" ? "" : ", { flags: 3 }"
+  const [open, tell, close] = teller === "tell"
+    ? [`const { tell } = start(${program}${startOptions(types)})`, "tell", ""]
+    : teller === "driver.tell"
+    ? [`const driven = drive(${program}, (driver) => Effect.gen(function*() {`, "yield* driver.tell", `})${flags})`]
+    : [
+      `const rehearsed = rehearse(${program}, (rehearsal) => Effect.gen(function*() {`,
+      "yield* rehearsal.tell",
+      `})${flags})`
+    ]
+  const told = teller === "tell" ? "tell" : teller
+  return [
+    ...constructorsOf(target),
+    ...given.lines,
+    open,
+    `const takes: Exactly<Parameters<typeof ${told}>[0], ${target.type}> = true`,
+    ...given.messages.map((message) => `${tell}(${message})`),
+    close
+  ]
+}
+
+// The parts of the functions given the messages of `target`, and of those that tell the program, one for each function
+// and form.
+const takersOf = (program: string, types: Types, target: Target): ReadonlyArray<Part> => {
+  const parts = (label: string, linesIn: (form: MessageForm) => ReadonlyArray<string>) =>
+    messageForms.flatMap((form): ReadonlyArray<Part> => {
+      const lines = linesIn(form)
       return lines.length === 0
         ? []
-        : [{ label: `${taker}.${form}`, valid: true, lines: ["  {", ...lines.map((line) => `    ${line}`), "  }"] }]
+        : [{ label: `${label}.${form}`, valid: true, lines: ["  {", ...lines.map((line) => `    ${line}`), "  }"] }]
     })
-  )
+  return [
+    ...takers.flatMap((taker) => parts(taker, (form) => takerLines(taker, program, types, target, form))),
+    ...tellers.flatMap((teller) => parts(teller, (form) => tellerLines(teller, program, types, form)))
+  ]
+}
 
 // One program of `make` for each message it can have: its own or none, and its composition. It has an external
 // message, so that the parent it is given to has one of its own. The axes of point 6 change no message but a child's

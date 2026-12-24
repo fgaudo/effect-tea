@@ -464,7 +464,8 @@ const opened: Program<{
   external: CounterMessage
 }> = counter
 
-// `start` starts a program a parent could hold: its `external` and its `output` are never called.
+// `start` starts a program a parent could hold: whoever starts it is its parent, which tells it and hears its events, and
+// its `output` is never called.
 const steady = {
   init: { state: { count: 0 } },
   update: (_: "Pressed") => (state: CounterState) => ({ state }),
@@ -472,6 +473,12 @@ const steady = {
   makeModel: () => null
 }
 export const steadyStarted = start({ ...steady, external: (_: Reset) => () => ({ state: { count: 0 } }) })
+steadyStarted.tell({ _tag: "Reset" })
+export const counterStarted = start(sealed, { onEvent: ({ _tag }) => console.log(_tag) })
+// @ts-expect-error
+start(sealed)
+// @ts-expect-error
+counterStarted.tell({ _tag: "Reset" })
 export const lampStarted = start(lamp)
 
 // A defect is read, never built: only the library makes one.

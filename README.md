@@ -20,7 +20,8 @@ React, React Native among its renderers, and `@fgaudo/effect-tea/snabbdom` for s
   [tutorial](https://fgaudo.github.io/effect-tea/documents/Tutorial.html) builds one, a step at a time.
 - **You have an application already, most often in React, and do not want to rewrite it.** Since the library has no
   renderer, a program can be the state of one part of it. `<Host program={program} view={view} />`, of
-  `@fgaudo/effect-tea/react`, runs the program while it is mounted. The application's components may keep state and
+  `@fgaudo/effect-tea/react`, runs the program while it is mounted. The component around it tells the program what its
+  props say, with `tell`, and hears its events, with `onEvent`. The application's components may keep state and
   effects of their own beside the program ([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html#rules);
   [coming from Elm or React](https://fgaudo.github.io/effect-tea/documents/Guide.Coming_from_Elm_or_React.html) maps
   the rest).

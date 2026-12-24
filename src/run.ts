@@ -7,9 +7,17 @@ import * as Core from "./core.ts"
 import type { Dispatch } from "./dispatch.ts"
 import type { RunOptions } from "./engine.ts"
 import * as Engine from "./engine.ts"
-import { type FlagsOption, listenOf, type Program, runCommandOf, startOf } from "./program.ts"
+import {
+  type EventsOption,
+  externalOf,
+  type FlagsOption,
+  listenOf,
+  type Program,
+  runCommandOf,
+  startOf
+} from "./program.ts"
 import * as Shell from "./shell.ts"
-import type { Step } from "./update.ts"
+import type { Step, Update } from "./update.ts"
 
 /**
  * A handle on a program that was started, which a renderer reads.
@@ -66,7 +74,8 @@ export interface App<Model, Message> {
 }
 
 /**
- * A program started: `app`, the handle a renderer reads, and `run`, the effect that runs the program's effects.
+ * A program started: `app`, the handle a renderer reads, `run`, the effect that runs the program's effects, and, for a
+ * program with external messages, `tell`, by which whoever started it tells it one, as its parent.
  *
  * - The handle is made by plain code, with no fiber: `init`, the first state and its keys. A message sent before `run`
  *   starts is applied all the same, and its effects wait for `run`.
@@ -91,17 +100,28 @@ export interface App<Model, Message> {
  * @see The guide, "Running".
  * @see The guide, "Guarantees".
  */
-export interface Started<Model, Message, R = never> {
-  /** The handle a renderer reads. */
-  readonly app: App<Model, Message>
-  /** Runs the effects of the program, until it is interrupted or a defect ends it. */
-  readonly run: Effect.Effect<never, never, R>
-}
+export type Started<Model, Message, R = never, External = never> =
+  & {
+    /** The handle a renderer reads. */
+    readonly app: App<Model, Message>
+    /** Runs the effects of the program, until it is interrupted or a defect ends it. */
+    readonly run: Effect.Effect<never, never, R>
+  }
+  & ([External] extends [never] ? unknown : {
+    /**
+     * Tells the program an external message, which its `external` answers. It is applied as `dispatch` applies one of
+     * the program's own: before `tell` returns, or, where another message is being applied, right after that one. It
+     * is there exactly when the program has external messages.
+     *
+     * @see The guide, "Running".
+     */
+    readonly tell: (message: External) => void
+  })
 
-/** What `startWith` gives a testing tool: the program started, and the engine's `owe`. */
-export type Running<Model, Message, R = never> =
+/** What `startWith` gives: the program started, its `tell` whatever the program has, and the engine's `owe`. */
+export type Running<Model, Message, R, External> =
   & Started<Model, Message, R>
-  & Readonly<{ owe: (owed: () => void) => void }>
+  & Readonly<{ tell: (message: External) => void; owe: (owed: () => void) => void }>
 
 type Made<Model> =
   | Readonly<{ made: true; model: Model }>
@@ -116,6 +136,11 @@ type Parts<Model, Message, Command, Built> = Readonly<{
   first: ReadonlyArray<Command>
   end: (deaths: ReadonlyArray<Cause.Die>) => void
 }>
+
+// The options of a start as one value, whatever the program has: `start` checks them.
+type StartOptions<State, Message, Command, Event> =
+  & RunOptions<State, Message, Command>
+  & Readonly<{ flags?: unknown; onEvent?: (event: Event) => unknown }>
 
 /**
  * The handle and what applies its messages, by plain code, outside any fiber: `init`, the engine or the store that
@@ -133,7 +158,8 @@ export const partsOf = <
   Flags,
   Key,
   Event,
-  Built extends Engine.Store<State, Message, Key, Command, Event>
+  External,
+  Built extends Engine.Store<State, Message | External, Key, Command, Event>
 >(
   program: Program<{
     state: State
@@ -145,10 +171,11 @@ export const partsOf = <
     event: Event
     flags: Flags
     key: Key
+    external: External
   }>,
-  options: RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>,
+  options: StartOptions<State, Message | External, Command, Event>,
   deaths: Shell.Deaths,
-  make: (config: Engine.Config<State, Message, Command, Key, Event>) => Built
+  make: (config: Engine.Config<State, Message | External, Command, Key, Event>) => Built
 ): Parts<Model, Message, Command, Built> => {
   const { flags, ...runOptions } = options
   // Apart from the program, which holds the state of its `init`: the handle lives as long as the run.
@@ -191,7 +218,9 @@ export const partsOf = <
     deaths,
     rendered: isThrown,
     init,
-    update: program.update,
+    // The engine gives each of the two only what its source sends: `external` what the parent tells, `update` the rest.
+    update: program.update as Update<State, Message | External, Command, Event>,
+    external: externalOf(program) as Update<State, Message | External, Command, Event>,
     subscriptions: program.subscriptions
   })
   const modelOf = (state: State): Made<Model> => {
@@ -234,7 +263,18 @@ export const partsOf = <
  * program as it was, not stopped. It gives the engine's `owe` too, for a tool that wakes what waits on a step, which
  * calls what it is given at once where `init` threw.
  */
-export const startWith = <State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key>(
+export const startWith = <
+  State,
+  Model,
+  Message,
+  Command,
+  CommandServices,
+  SubscriptionServices,
+  Flags,
+  Key,
+  External,
+  Event
+>(
   program: Program<{
     state: State
     model: Model
@@ -242,14 +282,16 @@ export const startWith = <State, Model, Message, Command, CommandServices, Subsc
     command: Command
     commandServices: CommandServices
     subscriptionServices: SubscriptionServices
+    event: Event
     flags: Flags
     key: Key
+    external: External
   }>,
-  options: RunOptions<State, Message, Command> & Readonly<{ flags?: unknown }>,
+  options: StartOptions<State, Message | External, Command, Event>,
   deaths: Shell.Deaths,
   began?: () => void
-): Running<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>> => {
-  const fibers: Engine.Fibers<Message, Command, CommandServices | SubscriptionServices, Key> = {
+): Running<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External> => {
+  const fibers: Engine.Fibers<Message | External, Command, CommandServices | SubscriptionServices, Key> = {
     runCommand: runCommandOf(program),
     listen: listenOf(program)
   }
@@ -284,6 +326,8 @@ export const startWith = <State, Model, Message, Command, CommandServices, Subsc
   return {
     app,
     run: run as Effect.Effect<never, never, Needed<Command, CommandServices, Key, SubscriptionServices>>,
+    // Where `init` threw, told to nobody, as a dispatch is.
+    tell: (message) => void engine?.send(message, Core.fromParent),
     owe: engine === undefined ? (owed) => owed() : engine.owe
   }
 }
@@ -314,6 +358,9 @@ export const readEach = <Model, Message>(
  * `init` with the flags for a program that has them. It gives the handle a renderer reads, and `run`, the effect that
  * runs the program's effects.
  *
+ * Whoever starts a program is its parent: `onEvent` hears each event the program raises, and `tell` tells the program
+ * an external message, which its `external` answers.
+ *
  * - A message sent before `run` starts is applied all the same, and its effects wait for `run`. So does the report of
  *   a defect: from the defect on, the program applies no message.
  * - A program started is run once. Whoever runs it ends it by interrupting `run`. Nothing checks that it is run.
@@ -331,8 +378,9 @@ export const readEach = <Model, Message>(
  * - A defect anywhere in the program ends the run, which dies with a `ProgramDefect`. A command or a subscription that
  *   the program interrupts is a defect too. Reporting the crash is the job of the app around the run.
  *
- * @param program - The program to start, one without events.
- * @param options - `flags`, when the program has them, and the options of {@link RunOptions}.
+ * @param program - The program to start.
+ * @param options - `flags`, when the program has them, `onEvent`, when it has events, and the options of
+ * {@link RunOptions}.
  *
  * @example
  * ```ts
@@ -354,7 +402,8 @@ export const start = <
   Flags = never,
   Key = never,
   External = never,
-  Output = never
+  Output = never,
+  Event = never
 >(
   program: Program<{
     state: State
@@ -367,13 +416,20 @@ export const start = <
     key: Key
     external: External
     output: Output
+    event: Event
   }>,
-  ...[options = {}]: [Flags] extends [never]
-    ? [options?: RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>]
-    : [options: RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>]
-): Started<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>> => {
-  const { app, run } = startWith(program, options, Shell.makeDeaths(() => true))
-  return { app, run }
+  ...[options = {}]: [Flags | Event] extends [never]
+    ? [options?: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>>]
+    : [
+      options:
+        & RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>>
+        & FlagsOption<NoInfer<Flags>>
+        & EventsOption<NoInfer<Event>>
+    ]
+): Started<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External> => {
+  const { app, run, tell } = startWith(program, options, Shell.makeDeaths(() => true))
+  // `tell` is there for every program, and `Started` names it for one that has external messages.
+  return { app, run, tell }
 }
 
 // What a run needs of the services a program names: none of a program without commands, nor without keys, which runs

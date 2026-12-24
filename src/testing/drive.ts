@@ -11,7 +11,7 @@ import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
 import { endedWith } from "../core.ts"
 import type { Dispatch } from "../dispatch.ts"
-import type { FlagsOption, Program } from "../program.ts"
+import type { AnyProgram, FlagsOption, Program } from "../program.ts"
 import { type App, readEach, type Running, startWith } from "../run.ts"
 import { type Deaths, makeDeaths } from "../shell.ts"
 
@@ -26,7 +26,7 @@ import { type Deaths, makeDeaths } from "../shell.ts"
  *
  * @see The guide, "Testing tools".
  */
-export type Driver<Model, Message> = {
+export type Driver<Model, Message, External = never, Event = never> = {
   /** Waits for a model that `select` maps to `Some`, the current one or a later one, and returns that value. */
   readonly waitFor: <A>(select: (model: Model) => Opt.Option<A>) => Effect.Effect<A>
   /**
@@ -38,6 +38,13 @@ export type Driver<Model, Message> = {
   readonly model: Effect.Effect<Model>
   /** The run's own dispatch: for a tap on a model that the state has moved past since. */
   readonly dispatch: Dispatch<Message>
+  /**
+   * Tells the program an external message, as whoever starts it does: when it returns, `external` has answered it. A
+   * program without external messages takes none.
+   */
+  readonly tell: (message: External) => Effect.Effect<void>
+  /** The events the program raised for its parent, in order. */
+  readonly events: Effect.Effect<ReadonlyArray<Event>>
 }
 
 /**
@@ -81,8 +88,8 @@ type Place<Model> = Readonly<{
 // outside the step, wherever Effect resumes it, and a `send` it makes is applied before it returns. Nothing else wakes
 // the scenario inside a step: `drive` takes no option that hears one. A model that throws is recorded once, in
 // `'render'`, where it is read (`readEach`, as `rehearse` reads them).
-const driven = <Model, Message, R>(
-  starting: (deaths: Deaths, began: () => void) => Running<Model, Message, R>
+const driven = <Model, Message, R, External>(
+  starting: (deaths: Deaths, began: () => void) => Running<Model, Message, R, External>
 ) => {
   // What the program's fibers die of, the defects of `makeModel` a read meets included, as `drive` ends with it.
   const deaths = makeDeaths(() => true)
@@ -128,7 +135,7 @@ const driven = <Model, Message, R>(
   }
   // Said once the run has started the effects of the first state, unless the program has died by then: of `init`, of
   // its first keys, of its first model, or of what the first state started. The check and the notice are one thunk.
-  const { app, run, owe } = starting(
+  const { app, run, tell, owe } = starting(
     deaths,
     () => {
       if (!deaths.dead()) Deferred.doneUnsafe(running, Effect.void)
@@ -148,8 +155,13 @@ const driven = <Model, Message, R>(
     place,
     changed: () => changed
   }
-  return { deaths, began: Deferred.await(running), now, run, unsubscribe }
+  return { deaths, began: Deferred.await(running), now, run, tell, unsubscribe }
 }
+
+// The external messages of a program, read through the program, whose type is always inferred: one without them gives
+// `External` nothing to be inferred from, and the driver that carried it would leave the scenario's types `unknown`, as
+// `rehearse.ts` says of its own.
+type Told<P, T> = P extends { readonly external: unknown } ? T : never
 
 // The services that the run `startWith` gives needs, as `run.ts` says where it writes them.
 type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<
@@ -157,52 +169,8 @@ type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<
   Scope.Scope
 >
 
-/**
- * Runs a program and plays a scenario on its models, as a user would.
- *
- * It takes the program to run, one without events; the scenario, what the user does through the {@link Driver} it is
- * given; and its options: `flags`, when the program has them, and `patience`.
- *
- * - It sends what the models show, through the run's dispatch. The program's subscriptions run.
- * - It is told of each new state, as a renderer is, and reads the model of each one. So a defect of `makeModel` fails
- *   it, as the run dies of one.
- * - A wait that lasts longer than `patience` fails. `patience` is 2 seconds by default, measured with the real clock.
- *   The error's `cause` is the latest model.
- * - Time in `drive` is real. A model may be past when its message arrives, so a rejected message is ignored, as in a
- *   run.
- * - A wait looks at the current model and at later ones. One that ends once a model shows a step does not wait for
- *   the step's commands: they start after it, and a scenario that ends there may end the run before they start.
- * - The program's commands run as soon as they start. To hold a command, give the program a service that waits on a
- *   `Deferred` that the scenario completes.
- * - A model shows neither that a command has started nor that a subscription has. To wait for one, give the program a
- *   service that completes a `Deferred` when it is called, and await it in the scenario.
- * - To start from another state, give it the program with another `init`.
- * - It takes no option of `start`, and so hears no step. A test that hears each step starts the program with
- *   `start`, giving it `onApplied`, forks its `run`, and at its end interrupts that fiber and reads its exit.
- * - When the scenario ends, or when whoever runs `drive` interrupts it, `drive` interrupts the run and waits for it.
- *   It then fails, as the run dies, on a defect of what the program releases as it stops.
- * - A defect of the program fails `drive` with the `ProgramDefect` the run dies with. The defect comes first in the
- *   cause, before what the scenario ended with, a defect of what the program releases too, and also when a wait
- *   matched a model read before it. A defect of the first state, of its subscriptions or of its model, fails it before
- *   the scenario begins.
- *
- * @returns What `scenario` returns, once the program has stopped.
- *
- * @example
- * ```ts
- * const count = yield* drive(
- *   counter,
- *   Effect.fnUntraced(function*(driver) {
- *     yield* driver.send((model) => Opt.some(model.increment))
- *     return yield* driver.waitFor((model) => (model.count === 1 ? Opt.some(model.count) : Opt.none()))
- *   }),
- * )
- * ```
- *
- * @see The guide, "Testing tools".
- * @see The guide, "Running".
- */
-export const drive = Effect.fnUntraced(function*<
+// `drive` itself: `drive`, below, gives it its types (`Told`).
+const driving = Effect.fnUntraced(function*<
   State,
   Model,
   Message,
@@ -215,7 +183,8 @@ export const drive = Effect.fnUntraced(function*<
   Flags = never,
   Key = never,
   External = never,
-  Output = never
+  Output = never,
+  Event = never
 >(
   program: Program<{
     state: State
@@ -228,19 +197,27 @@ export const drive = Effect.fnUntraced(function*<
     key: Key
     external: External
     output: Output
+    event: Event
   }>,
-  scenario: (driver: Driver<Model, Message>) => Effect.Effect<A, E, R>,
-  ...[{ patience = "2 seconds", ...options } = {}]: [Flags] extends [never] ? [options?: DriveOptions]
-    : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]
+  scenario: (driver: Driver<Model, Message, External, Event>) => Effect.Effect<A, E, R>,
+  // `drive` gives the flags of a program with flags alone.
+  { flags, patience = "2 seconds" }: DriveOptions & Readonly<{ flags?: Flags }> = {}
 ): Effect.fn.Return<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R> {
-  const { deaths, began, now, run, unsubscribe } = driven<
+  // Added to in place, and copied as they are read.
+  const events: Array<Event> = []
+  const { deaths, began, now, run, tell, unsubscribe } = driven<
     Model,
     Message,
-    Needed<Command, CommandServices, Key, SubscriptionServices>
+    Needed<Command, CommandServices, Key, SubscriptionServices>,
+    External
   >((deaths, began) =>
-    // The flags alone, which the parameter's type requires where the program has them: no option of `start`, which
-    // would hear each step.
-    startWith(program, { flags: (options as Readonly<{ flags?: unknown }>).flags }, deaths, began)
+    // The flags alone, and the list of the events: no option of `start` that hears each step.
+    startWith(
+      program,
+      { flags, onEvent: (event) => events.push(event) },
+      deaths,
+      began
+    )
   )
   // The first model `select` maps to `Some`, the current one or a later one, each read in order from the wait's place:
   // what the waits wait on is taken before the models are read, in one step, so that no state made in between is
@@ -274,7 +251,7 @@ export const drive = Effect.fnUntraced(function*<
       }))
     )
   }
-  const driverOf = (now: Shown<Model, Message>): Driver<Model, Message> => ({
+  const driverOf = (now: Shown<Model, Message>): Driver<Model, Message, External, Event> => ({
     waitFor: (select) => first(now, select),
     // Selected and sent in one step, in the thunk that looks at the model, as a handler drawn from that model sends it:
     // sent once the wait has returned, past its race with the patience, it could find a later state.
@@ -285,7 +262,9 @@ export const drive = Effect.fnUntraced(function*<
         ? Effect.failCause(Cause.fromReasons<never>(dies))
         : Effect.succeed(now.latest())
     }),
-    dispatch: now.app.dispatch
+    dispatch: now.app.dispatch,
+    tell: (message) => Effect.sync(() => tell(message)),
+    events: Effect.sync(() => [...events])
   })
   // Stopped and awaited however `drive` ends, interrupted by whoever runs it too: its exit holds what the program
   // dies of as it releases what it holds.
@@ -312,3 +291,87 @@ export const drive = Effect.fnUntraced(function*<
     return yield* endedWith(deaths.all(), Opt.getOrElse(outcome, () => stopped))
   }))
 })
+
+/**
+ * Runs a program and plays a scenario on its models, as a user would.
+ *
+ * - It sends what the models show, through the run's dispatch. The program's subscriptions run.
+ * - It is told of each new state, as a renderer is, and reads the model of each one. So a defect of `makeModel` fails
+ *   it, as the run dies of one.
+ * - A wait that lasts longer than `patience` fails. `patience` is 2 seconds by default, measured with the real clock.
+ *   The error's `cause` is the latest model.
+ * - Time in `drive` is real. A model may be past when its message arrives, so a rejected message is ignored, as in a
+ *   run.
+ * - A wait looks at the current model and at later ones. One that ends once a model shows a step does not wait for
+ *   the step's commands: they start after it, and a scenario that ends there may end the run before they start.
+ * - The program's commands run as soon as they start. To hold a command, give the program a service that waits on a
+ *   `Deferred` that the scenario completes.
+ * - A model shows neither that a command has started nor that a subscription has. To wait for one, give the program a
+ *   service that completes a `Deferred` when it is called, and await it in the scenario.
+ * - To start from another state, give it the program with another `init`.
+ * - It lists the events of the program in `events`, and takes no option of `start`, so it hears no step. A test that
+ *   hears each step starts the program with `start`, giving it `onApplied`, forks its `run`, and at its end interrupts
+ *   that fiber and reads its exit.
+ * - When the scenario ends, or when whoever runs `drive` interrupts it, `drive` interrupts the run and waits for it.
+ *   It then fails, as the run dies, on a defect of what the program releases as it stops.
+ * - A defect of the program fails `drive` with the `ProgramDefect` the run dies with. The defect comes first in the
+ *   cause, before what the scenario ended with, a defect of what the program releases too, and also when a wait
+ *   matched a model read before it. A defect of the first state, of its subscriptions or of its model, fails it before
+ *   the scenario begins.
+ *
+ * @param program - The program to run.
+ * @param scenario - What the user, and whoever starts the program, do, through the {@link Driver} it is given.
+ * @param options - `flags`, when the program has them, and `patience`.
+ * @returns What `scenario` returns, once the program has stopped.
+ *
+ * @example
+ * ```ts
+ * const count = yield* drive(
+ *   counter,
+ *   Effect.fnUntraced(function*(driver) {
+ *     yield* driver.send((model) => Opt.some(model.increment))
+ *     return yield* driver.waitFor((model) => (model.count === 1 ? Opt.some(model.count) : Opt.none()))
+ *   }),
+ * )
+ * ```
+ *
+ * @see The guide, "Testing tools".
+ * @see The guide, "Running".
+ */
+export const drive = <
+  P extends AnyProgram,
+  State,
+  Model,
+  Message,
+  Command = never,
+  CommandServices = never,
+  SubscriptionServices = never,
+  A = unknown,
+  E = never,
+  R = never,
+  Flags = never,
+  Key = never,
+  External = never,
+  Output = never,
+  Event = never
+>(
+  program:
+    & P
+    & Program<{
+      state: State
+      model: Model
+      message: Message
+      command: Command
+      commandServices: CommandServices
+      subscriptionServices: SubscriptionServices
+      flags: Flags
+      key: Key
+      external: Told<P, External>
+      output: Output
+      event: Event
+    }>,
+  scenario: (driver: Driver<Model, Message, Told<P, External>, Event>) => Effect.Effect<A, E, R>,
+  ...options: [Flags] extends [never] ? [options?: DriveOptions]
+    : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]
+): Effect.Effect<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R> =>
+  driving(program, scenario, ...options)

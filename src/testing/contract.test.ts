@@ -15,6 +15,7 @@ import * as Opt from "effect/Option"
 import * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
 import type * as Tracer from "effect/Tracer"
+import { program } from "../compose.ts"
 import { ProgramDefect } from "../defect.ts"
 import type { Applied, Ignored } from "../engine.ts"
 import type { Program } from "../program.ts"
@@ -245,6 +246,141 @@ describe("the testing tools and the run, on the same program and inputs", () => 
     )
     expect(result).toEqual(rehearsed.state)
     expect(ignored.map(({ message }) => message)).toEqual([...rehearsed.ignored])
+  })
+})
+
+// A panel that its parent locks: a text typed, a save, and the role that the parent tells before the answer of the save
+// and after it. Each tool lists the events that the run gives `onEvent`.
+describe("whoever starts a program, its parent, in the run and in each tool that has one", () => {
+  type Panel = Readonly<{ name: string; canEdit: boolean; isSaving: boolean }>
+  type PanelMessage = Readonly<{ _tag: "Typed"; value: string }> | Readonly<{ _tag: "SaveClicked" | "Stored" }>
+  type Role = Readonly<{ _tag: "RoleChanged"; canEdit: boolean }>
+  type PanelEvent = Readonly<{ _tag: "Saved"; name: string }> | Readonly<{ _tag: "Locked" }>
+  const panel = (answer: Effect.Effect<void> = Effect.void) =>
+    program<{ state: Panel; message: PanelMessage; command: "Store"; external: Role; event: PanelEvent }>().make({
+      init: { state: { name: "", canEdit: true, isSaving: false } },
+      update: (message) => (state) => {
+        switch (message._tag) {
+          case "Typed":
+            return state.canEdit ? { state: { ...state, name: message.value } } : reject
+          case "SaveClicked":
+            return state.canEdit && !state.isSaving
+              ? { state: { ...state, isSaving: true }, commands: ["Store"] }
+              : reject
+          case "Stored":
+            return { state: { ...state, isSaving: false }, events: [{ _tag: "Saved", name: state.name }] }
+        }
+      },
+      external: ({ canEdit }) => (state) => {
+        if (state.name === "broken") throw new Error("a rule of the panel")
+        return { state: { ...state, canEdit }, ...(canEdit ? {} : { events: [{ _tag: "Locked" }] }) }
+      },
+      runCommand: () => Effect.as(answer, Opt.some({ _tag: "Stored" } as const)),
+      makeModel: (state) => state
+    })
+  const typing = (value: string) => () => Opt.some<PanelMessage>({ _tag: "Typed", value })
+  const saving = () => Opt.some<PanelMessage>({ _tag: "SaveClicked" })
+  const role = (canEdit: boolean): Role => ({ _tag: "RoleChanged", canEdit })
+  const saved = ({ isSaving }: Panel) => isSaving ? Opt.none() : Opt.some(isSaving)
+  const expected: Readonly<{ model: Panel; events: Array<PanelEvent> }> = {
+    model: { name: "Ada", canEdit: true, isSaving: false },
+    events: [{ _tag: "Locked" }, { _tag: "Saved", name: "Ada" }]
+  }
+
+  // The run, with what `onEvent` and `onApplied` hear.
+  const played = Effect.gen(function*() {
+    const answer = Deferred.makeUnsafe<void>()
+    const events: Array<PanelEvent> = []
+    const applied: Array<Applied<Panel, PanelMessage | Role, "Store">> = []
+    const { app, run, tell } = start(panel(Deferred.await(answer)), {
+      onEvent: (event) => void events.push(event),
+      onApplied: (heard) => void applied.push(heard)
+    })
+    yield* Effect.raceFirst(
+      run,
+      Effect.gen(function*() {
+        yield* sendFrom(app, typing("Ada"))
+        yield* sendFrom(app, saving)
+        tell(role(false))
+        app.dispatch({ _tag: "Typed", value: "late" })
+        yield* Deferred.succeed(answer, undefined)
+        yield* until(app, saved)
+        tell(role(true))
+      })
+    )
+    return { model: app.model(), events, applied }
+  })
+
+  test("the run, drive and rehearse, told alike, end in the same state and raise the same events", async () => {
+    const run = await Effect.runPromise(played)
+    const answer = Deferred.makeUnsafe<void>()
+    const driven = await Effect.runPromise(drive(
+      panel(Deferred.await(answer)),
+      Effect.fnUntraced(function*(driver) {
+        yield* driver.send(typing("Ada"))
+        yield* driver.send(saving)
+        yield* driver.tell(role(false))
+        driver.dispatch({ _tag: "Typed", value: "late" })
+        yield* Deferred.succeed(answer, undefined)
+        yield* driver.waitFor(saved)
+        yield* driver.tell(role(true))
+        return { model: yield* driver.model, events: yield* driver.events }
+      })
+    ))
+    const rehearsed = await Effect.runPromise(rehearse(
+      panel(),
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.send(typing("Ada"))
+        yield* rehearsal.send(saving)
+        yield* rehearsal.tell(role(false))
+        yield* rehearsal.runAll
+        yield* rehearsal.tell(role(true))
+        return { model: yield* rehearsal.model, events: yield* rehearsal.events }
+      })
+    ))
+    expect({ model: run.model, events: run.events }).toEqual(expected)
+    expect(driven).toEqual(expected)
+    expect(rehearsed).toEqual(expected)
+  })
+
+  // As "Running" says: what the parent told is folded by `external`, the rest by `update`.
+  test("a session that holds what the parent told plays again with applyAll, one message at a time", async () => {
+    const { applied, model } = await Effect.runPromise(played)
+    const { external, init, update } = panel()
+    const states = [init.state]
+    for (const { message } of applied) {
+      const from = states.at(-1) ?? init.state
+      const { state } = message._tag === "RoleChanged"
+        ? applyAll(external, [message], from)
+        : applyAll(update, [message], from)
+      states.push(state)
+    }
+    expect(states.slice(1)).toEqual(applied.map(({ after }) => after))
+    expect(states.at(-1)).toEqual(model)
+    expect(applied.map(({ origin }) => origin._tag)).toEqual([
+      "Dispatch",
+      "Dispatch",
+      "Parent",
+      "Command",
+      "Parent"
+    ])
+  })
+
+  test("an external that throws is a defect in update, in the run, in drive and in rehearse", async () => {
+    const { app, run, tell } = start(panel(), { onEvent: () => undefined })
+    app.dispatch({ _tag: "Typed", value: "broken" })
+    tell(role(false))
+    const breaking = { init: { state: { name: "broken", canEdit: true, isSaving: false } } }
+    const driven = drive(
+      { ...panel(), ...breaking },
+      (driver) => Effect.andThen(driver.tell(role(false)), Effect.never)
+    )
+    const rehearsed = rehearse({ ...panel(), ...breaking }, (rehearsal) => rehearsal.tell(role(false)))
+    for (const play of [run, driven, rehearsed]) {
+      const exit = await Effect.runPromiseExit(play)
+      expect(reasonsOf(exit)).toEqual(["update"])
+      expect(String(Exit.isFailure(exit) && Cause.squash(exit.cause))).toContain("on RoleChanged")
+    }
   })
 })
 

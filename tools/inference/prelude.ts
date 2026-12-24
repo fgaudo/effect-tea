@@ -63,13 +63,14 @@ export const stray = Channel.unwrap(Effect.map(Effect.service(Stray), (stray) =>
 export type StartRead<S> = S extends {
   readonly app: { readonly model: () => infer M; readonly dispatch: (message: infer Message) => unknown }
   readonly run: Effect.Effect<never, never, infer R>
-} ? { model: M; message: Message; services: R }
+} ? { model: M; message: Message; services: R; external: S extends { readonly tell: (_: infer X) => void } ? X : never }
   : never
-export type DriveRead<D> = D extends Effect.Effect<Driver<infer M, infer Message>, infer _E, infer R>
-  ? { model: M; message: Message; services: R }
+export type DriveRead<D> = D extends
+  Effect.Effect<Driver<infer M, infer Message, infer External, infer Event>, infer _E, infer R>
+  ? { model: M; message: Message; services: R; external: External; event: Event }
   : never
 export type RehearseRead<X> = X extends Effect.Effect<
-  Rehearsal<infer S, infer M, infer Message, infer C, infer E, infer CommandServices>,
+  Rehearsal<infer S, infer M, infer Message, infer C, infer E, infer CommandServices, infer External>,
   infer _E,
   infer _R
 > ? {
@@ -79,6 +80,7 @@ export type RehearseRead<X> = X extends Effect.Effect<
     command: C
     event: E
     commandServices: CommandServices
+    external: External
   }
   : never
 export type SimulateRead<F> = F extends

@@ -78,9 +78,9 @@ const { state, commands, ignored } = yield * simulate(form, typedAndSaved, form.
 
 `rehearse` plays a user's scenario without running the program, and nothing reaches `update` by itself. It starts from
 the program's `init`, and the scenario acts through a rehearsal: `send` sends what the current model shows, `run` and
-`runAll` run the pending commands, and `hear` applies a subscription's message. A message is applied at once, in the
-call that sends it, as in the run. So a test says what the user does while a save is under way, and when the save's
-answer arrives:
+`runAll` run the pending commands, `hear` applies a subscription's message, and `tell` an external one, as the program's
+parent does. `events` lists what the program raised. A message is applied at once, in the call that sends it, as in the
+run. So a test says what the user does while a save is under way, and when the save's answer arrives:
 
 ```ts
 rehearse(
@@ -109,7 +109,8 @@ rehearse(
 
 `drive` runs the program and plays a scenario on its models, subscriptions included. `send` waits for a model that
 shows the message and sends it, and `waitFor` waits for a model, the current one or a later one. A wait fails after
-`patience`, 2 seconds by default.
+`patience`, 2 seconds by default. `tell` and `events` are those of a rehearsal: so a program written for a parent, or
+for a component of React, is driven alone.
 
 - **Time is real.** A model may be past by the time its message arrives. So a rejected message is ignored, as in a run,
   and a scenario checks what it expects to see.

@@ -281,6 +281,7 @@ does not hold.
 ### [Running](../../site/guide/running.md), "Rules"
 
 - A program is started, then run
+- Whoever starts a program is its parent
 - The renderer gets an `App`
 - A renderer reads the model when it draws
 - A program starts elsewhere from another first step
@@ -288,6 +289,7 @@ does not hold.
 - What is done does not pile up
 - Options
   - `flags`
+  - `onEvent`
   - `onApplied`
   - `onIgnored`
   - The run calls `onApplied` and `onIgnored` as it calls `update`
@@ -317,6 +319,9 @@ does not hold.
   - snabbdom never removes a prop
   - snabbdom may make a field with no `key` anew, or take it for another
 - With React
+  - `tell` gives what holds, in each render
+  - `onEvent` hears each event of the program
+  - A new `key` starts the program again, and other `flags` do not
   - The run lives as long as the effect that starts it
   - A run that dies is reported, and thrown to the nearest error boundary
   - `Host` and `Draw` draw the first model on a server
@@ -324,6 +329,7 @@ does not hold.
 
 ### [Bridges](../../site/guide/bridges.md), "Advice"
 
+- A save that must end is the application's
 - On Android, start a program that must outlive a change of configuration yourself
 
 ### [Testing](../../site/guide/testing.md), "Rules"

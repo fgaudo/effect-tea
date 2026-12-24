@@ -11,6 +11,7 @@ import { child, childWhen, program } from "./compose.ts"
 import { defect, InvariantDefect, ProgramDefect } from "./defect.ts"
 import type { Program } from "./program.ts"
 import { type App, start } from "./run.ts"
+import { reject } from "./update.ts"
 
 // A loader: `init` starts the command `Load`, which answers `Loaded` once `answer` is done, and listens to `held`,
 // which logs what it acquires and releases. `More` starts another `Load`. `started` is called as each of them starts.
@@ -425,6 +426,190 @@ describe("a program whose start throws", () => {
     const exit = await Effect.runPromiseExit(run)
     const died = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
     expect(died).toBe(thrown)
+  })
+})
+
+// What whoever starts a program is to it: its parent, which it raises its events for, and which tells it.
+type Tally = Readonly<{ count: number; canCount: boolean }>
+type Counted = "Go" | "Stay" | "Refuse" | "Saved"
+type Role = Readonly<{ _tag: "Role"; canCount: boolean }>
+
+const tally = (log: Array<string> = []) =>
+  program<{ state: Tally; message: Counted; command: "Save"; external: Role; event: string }>().make({
+    init: { state: { count: 0, canCount: true } },
+    update: (message) => (state) => {
+      switch (message) {
+        case "Go":
+          return { state: { ...state, count: state.count + 1 }, events: ["first", "second"], commands: ["Save"] }
+        case "Stay":
+          return { state, events: ["stayed"] }
+        case "Refuse":
+          return reject
+        case "Saved":
+          return { state, events: ["saved"] }
+      }
+    },
+    external: ({ canCount }) => (state) => ({
+      state: { ...state, canCount },
+      events: [`told ${canCount}`],
+      commands: ["Save"]
+    }),
+    runCommand: () => Effect.sync(() => (log.push("command"), Opt.none())),
+    makeModel: (state) => state
+  })
+
+describe("whoever starts a program, its parent", () => {
+  test("hears each event in the call that raised it, in order, once its state is current and the listeners are told", () => {
+    const log: Array<string> = []
+    const { app } = start(tally(), {
+      onEvent: (event) => {
+        log.push(`${event} at ${app.model().count}`)
+      },
+      onApplied: ({ message }) => void log.push(`applied ${JSON.stringify(message)}`)
+    })
+    app.subscribe(() => log.push("told"))
+    app.dispatch("Go")
+    expect(log).toEqual(["applied \"Go\"", "told", "first at 1", "second at 1"])
+  })
+
+  test("hears an event of a step that leaves the very same state, and none of a message rejected", () => {
+    const heard: Array<string> = []
+    const { app } = start(tally(), { onEvent: (event) => void heard.push(event) })
+    app.dispatch("Stay")
+    app.dispatch("Refuse")
+    expect(heard).toEqual(["stayed"])
+  })
+
+  test("tells it a message that external answers, before tell returns, and that onApplied hears of Parent", async () => {
+    const log: Array<string> = []
+    const heard: Array<unknown> = []
+    const { app, run, tell } = start(tally(log), {
+      onEvent: (event) => void log.push(event),
+      onApplied: (applied) => void heard.push(applied)
+    })
+    tell({ _tag: "Role", canCount: false })
+    expect(app.model()).toEqual({ count: 0, canCount: false })
+    expect(heard).toEqual([{
+      message: { _tag: "Role", canCount: false },
+      origin: { _tag: "Parent" },
+      before: { count: 0, canCount: true },
+      after: { count: 0, canCount: false },
+      commands: ["Save"]
+    }])
+    // Its command waits for the run, as that of a dispatch does.
+    expect(log).toEqual(["told false"])
+    const fiber = Effect.runFork(run)
+    await Effect.runPromise(Effect.repeat(Effect.yieldNow, { until: () => log.length > 1 }))
+    expect(log).toEqual(["told false", "command"])
+    await interrupted(fiber)
+  })
+
+  test("tells and sends as it hears an event: each is applied once the step is done, in the order sent", () => {
+    const log: Array<string> = []
+    const { app, tell } = start(tally(), {
+      onEvent: (event) => {
+        log.push(event)
+        if (event !== "first") return
+        tell({ _tag: "Role", canCount: false })
+        app.dispatch("Stay")
+        log.push(`still ${app.model().canCount}`)
+      }
+    })
+    app.dispatch("Go")
+    expect(log).toEqual(["first", "still true", "second", "told false", "stayed"])
+  })
+
+  test("throwing as it hears an event, ends the run, in onEvent: the step's other events are heard, and nothing after", async () => {
+    const heard: Array<string> = []
+    const { app, run, tell } = start(tally(), {
+      onEvent: (event) => {
+        heard.push(event)
+        if (event === "first") throw new Error("the application's")
+      }
+    })
+    app.dispatch("Go")
+    app.dispatch("Go")
+    tell({ _tag: "Role", canCount: false })
+    expect(heard).toEqual(["first", "second"])
+    // The state of the step was current before its events were heard.
+    expect(app.model()).toEqual({ count: 1, canCount: true })
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["onEvent: Error: the application's"])
+  })
+
+  test("hears no event of a step that onApplied throws in", async () => {
+    const heard: Array<string> = []
+    const { app, run } = start(tally(), {
+      onEvent: (event) => void heard.push(event),
+      onApplied: () => {
+        throw new Error("the devtools")
+      }
+    })
+    app.dispatch("Go")
+    expect(heard).toEqual([])
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["onApplied: Error: the devtools"])
+  })
+
+  test("gives an async function, whose promise is its own: one that fails ends no run", async () => {
+    const saves: Array<Promise<void>> = []
+    const { app, run } = start(tally(), {
+      onEvent: (event) => {
+        const save = Promise.reject(new Error(event))
+        saves.push(save)
+        // Handled here, as an application handles it: the engine keeps no promise.
+        save.catch(() => undefined)
+        return save
+      }
+    })
+    const fiber = Effect.runFork(run)
+    app.dispatch("Stay")
+    await Promise.allSettled(saves)
+    app.dispatch("Go")
+    expect(app.model().count).toBe(1)
+    const exit = await interrupted(fiber)
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
+  })
+
+  test("tells nobody a program whose init threw", async () => {
+    const failing = program<{ state: number; external: number; flags: number }>().make({
+      init: () => {
+        throw new Error("no start")
+      },
+      external: (state) => () => ({ state }),
+      makeModel: (state) => state
+    })
+    const { run, tell } = start(failing, { flags: 1 })
+    tell(2)
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["init: Error: no start"])
+  })
+
+  test("is asked for what hears the events, and given a tell, exactly where the program has them", () => {
+    const plain = program<{ state: number; message: "Go" }>().make({
+      init: { state: 0 },
+      update: () => (state) => ({ state }),
+      makeModel: (state) => state
+    })
+    const close = (event: string): void => void event
+    const later = async (event: string) => {
+      await Promise.resolve(event)
+    }
+    expect([start(tally(), { onEvent: close }), start(tally(), { onEvent: later })]).toHaveLength(2)
+    const mistakes = [
+      // @ts-expect-error: its events would go unheard.
+      () => start(tally()),
+      // @ts-expect-error: nor with other options.
+      () => start(tally(), { onApplied: () => undefined }),
+      // @ts-expect-error: an effect, which nothing would run.
+      () => start(tally(), { onEvent: (event) => Effect.log(event) }),
+      // @ts-expect-error: it has no events.
+      () => start(plain, { onEvent: close }),
+      // @ts-expect-error: it has no external messages.
+      () => start(plain).tell("Go"),
+      // @ts-expect-error: a message of its own is dispatched, not told.
+      () => start(tally(), { onEvent: close }).tell("Go"),
+      // @ts-expect-error: and an external one is told, not dispatched.
+      () => start(tally(), { onEvent: close }).app.dispatch({ _tag: "Role", canCount: true })
+    ]
+    expect(mistakes).toHaveLength(7)
   })
 })
 

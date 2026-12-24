@@ -41,11 +41,14 @@ import { reject } from "./update.ts"
 // list searches for it, under a key of that text, and hears what the search sends, which names the start that sent
 // it. The program is started by plain code, and the user may act before its run begins. The renderer is plain code
 // too: a listener of the handle, told of each new state, which reads the model or not, as the fates say, and now and
-// then sends a poke from inside the step that told it. What the user does, when the run begins, when commands complete,
-// when ticks arrive and when releases end is all in the hands of the scheduler of the tests
-// (`test/scheduled.test_scheduler.ts`), which may also make any fiber yield between two of its steps; what is drawn
-// beside it (`Fates`) says how many rows the list starts with, which subscriptions end or die, which releases take time
-// or die, which commands die, which steps `onApplied` and `onIgnored` die in, whether the renderer stops listening,
+// then sends a poke from inside the step that told it. Whoever starts the program is its parent, in plain code: it
+// tells the list a message between two acts, and hears each event of the list, those of a swap, of what the search
+// found and of the answer to what it tells; as it hears one it does nothing, tells the list another message, or
+// throws. What the user does, when the run begins, when commands complete, when ticks arrive and when releases end is
+// all in the hands of the scheduler of the tests (`test/scheduled.test_scheduler.ts`), which may also make any fiber
+// yield between two of its steps; what is drawn beside it (`Fates`) says how many rows the list starts with, which
+// subscriptions end or die, which releases take time or die, which commands die, which steps `onApplied` and
+// `onIgnored` die in, what the parent tells and does as it hears an event, whether the renderer stops listening,
 // whether it dies: throwing from its listener, or giving what it threw to `die`, as one that draws outside a listener
 // does, and whether whoever runs the program stops the run before the scenario ends, between two acts or in a
 // callback of a step. To die is to die of a defect, or, for a command or a subscription, to interrupt oneself, which
@@ -94,7 +97,7 @@ type RowModel = Readonly<{
 type Field = Readonly<{ _tag: "Note"; text: string }> | Readonly<{ _tag: "Title"; text: string }>
 /** What a row starts from: its id, and the number of the addition that made it, which no other row has. */
 type RowFlags = Readonly<{ id: Id; born: number }>
-type ListOwn = Readonly<{ rows: ReadonlyArray<RowFlags>; born: number; field: Field }>
+type ListOwn = Readonly<{ rows: ReadonlyArray<RowFlags>; born: number; field: Field; told: number }>
 /** The whole state of the list: its own, and the rows that the library keeps. */
 type ListState = Kept<ListOwn, Readonly<{ Rows: HashMap.HashMap<Id, Instance<Row>> }>>
 type Own =
@@ -107,6 +110,15 @@ type Own =
 
 /** What is typed into the field, with the text that the element holds, and the field it is typed into. */
 type Typed = Readonly<{ _tag: "Typed"; into: Field["_tag"]; value: string }>
+
+/** What whoever started the list, its parent, tells it: numbered as it is told. */
+type Told = Readonly<{ _tag: "Told"; nth: number }>
+
+/**
+ * What the list raises for its parent: two events in a swap, one in a message of the search, which leaves the state as
+ * it is, and one in the answer to what it is told. `last` is whether it is the last of its step.
+ */
+type Raised = Readonly<{ _tag: "Swapped" | "Heard" | "Answered"; last: boolean }>
 
 const emptyField: Field = { _tag: "Note", text: "" }
 
@@ -163,6 +175,13 @@ type Fates = Readonly<{
   reads: ReadonlyArray<boolean>
   /** Whether the renderer, once it has read the model, sends a poke of the first row from inside the step. */
   pokes: ReadonlyArray<boolean>
+  /** Whether the parent tells the list a message before each act. */
+  tells: ReadonlyArray<boolean>
+  /**
+   * What the parent does as it hears each event: nothing, or it tells the list a message, from inside the step, or
+   * throws. It tells one for the last event of a step alone, and for no answer, which would never end.
+   */
+  hears: ReadonlyArray<"quick" | "tells" | "throws">
   /**
    * Whether whoever runs the program stops the run before the scenario ends (`Stop`). The final stop, once nothing is
    * under way, comes all the same.
@@ -173,12 +192,16 @@ type Fates = Readonly<{
 /**
  * Where whoever runs the program stops the run, once it has begun: before the act `at`, at a yield of the fiber that
  * runs the scenario, or in a callback of a step, the notice `at` of the renderer's listener or the hearing `at` of
- * `onApplied` or `onIgnored`, each counted from 0 among its own. `plain` interrupts the run's fiber there, by plain
- * code; `woken` completes a `Deferred` that a fiber of whoever runs it awaits, which then interrupts it, as the test
- * of the example `bounce` does. A stop whose turn comes before the run has started an effect waits for the next of its
- * kind once it has: one that comes before the run begins is the sweep's (`contract.test.ts`).
+ * `onApplied`, `onIgnored` or `onEvent`, each counted from 0 among its own. `plain` interrupts the run's fiber there,
+ * by plain code; `woken` completes a `Deferred` that a fiber of whoever runs it awaits, which then interrupts it, as
+ * the test of the example `bounce` does. A stop whose turn comes before the run has started an effect waits for the
+ * next of its kind once it has: one that comes before the run begins is the sweep's (`contract.test.ts`).
  */
-type Stop = Readonly<{ where: "act" | "notice" | "onApplied" | "onIgnored"; at: number; how: "plain" | "woken" }>
+type Stop = Readonly<{
+  where: "act" | "notice" | "onApplied" | "onIgnored" | "onEvent"
+  at: number
+  how: "plain" | "woken"
+}>
 
 const fateOf = <A>(fates: ReadonlyArray<A>, index: number): A => fates[index % fates.length] as A
 
@@ -250,6 +273,18 @@ const fates: fc.Arbitrary<Fates> = fc.record({
     fc.oneof({ arbitrary: fc.constant(true), weight: 1 }, { arbitrary: fc.constant(false), weight: 5 }),
     { minLength: 1, maxLength: 6 }
   ),
+  tells: fc.array(
+    fc.oneof({ arbitrary: fc.constant(true), weight: 1 }, { arbitrary: fc.constant(false), weight: 4 }),
+    { minLength: 1, maxLength: 6 }
+  ),
+  hears: fc.array(
+    fc.oneof(
+      { arbitrary: fc.constant("quick" as const), weight: 12 },
+      { arbitrary: fc.constant("tells" as const), weight: 6 },
+      { arbitrary: fc.constant("throws" as const), weight: 1 }
+    ),
+    { minLength: 1, maxLength: 6 }
+  ),
   stop: fc.oneof(
     { arbitrary: fc.constant(Opt.none()), weight: 2 },
     {
@@ -258,7 +293,8 @@ const fates: fc.Arbitrary<Fates> = fc.record({
           { arbitrary: fc.constant<Stop["where"]>("act"), weight: 2 },
           { arbitrary: fc.constant<Stop["where"]>("notice"), weight: 2 },
           { arbitrary: fc.constant<Stop["where"]>("onApplied"), weight: 2 },
-          { arbitrary: fc.constant<Stop["where"]>("onIgnored"), weight: 1 }
+          { arbitrary: fc.constant<Stop["where"]>("onIgnored"), weight: 1 },
+          { arbitrary: fc.constant<Stop["where"]>("onEvent"), weight: 1 }
         ),
         at: fc.integer({ min: 0, max: 8 }),
         how: fc.constantFrom<Stop["how"]>("plain", "woken")
@@ -269,7 +305,7 @@ const fates: fc.Arbitrary<Fates> = fc.record({
 })
 
 /** Where a fiber of the scenario dies. */
-type Where = Extract<DefectSite, "subscription" | "command" | "render" | "onApplied" | "onIgnored">
+type Where = Extract<DefectSite, "subscription" | "command" | "render" | "onApplied" | "onIgnored" | "onEvent">
 
 /** What a holder other than a subscription is called in the events: a command, by its name. */
 type Holder = `command ${string}`
@@ -280,8 +316,8 @@ type Reader = "notice" | "start" | "typing" | "end"
 /** What happened, in the order it happened, as the program's own code, the renderer and the options saw it. */
 type Event =
   | Readonly<{ _tag: "Updated" }>
-  | Readonly<{ _tag: "Applied"; applied: Applied<ListState, Message, unknown> }>
-  | Readonly<{ _tag: "Ignored"; ignored: Ignored<ListState, Message> }>
+  | Readonly<{ _tag: "Applied"; applied: Applied<ListState, Heard, unknown> }>
+  | Readonly<{ _tag: "Ignored"; ignored: Ignored<ListState, Heard> }>
   | Readonly<{ _tag: "CommandStarted"; command: string }>
   | Readonly<{ _tag: "Acquired"; listener: string; id: Id }>
   | Readonly<{ _tag: "Releasing"; listener: string; quick: boolean }>
@@ -310,6 +346,11 @@ type Event =
   // A dispatch of the user's about to be called, and returned, with the message `update` gets, unwrapped.
   | Readonly<{ _tag: "Sending" }>
   | Readonly<{ _tag: "Returned"; message: unknown }>
+  // An event that the parent hears; what it tells, about to be told, from inside the step where it hears one or not;
+  // and what it told between two acts, once `tell` has returned.
+  | Readonly<{ _tag: "Heard"; event: Raised }>
+  | Readonly<{ _tag: "Telling"; message: Told; inStep: boolean }>
+  | Readonly<{ _tag: "ToldBack"; message: Told }>
   | Readonly<{ _tag: "Spanned"; parent: Opt.Option<string> }>
   // A search begun, numbered as it begins; what it sends, as it sends it; and its end.
   | Readonly<{ _tag: "Searching"; text: string; start: number }>
@@ -462,7 +503,7 @@ const rowOf = ({ born, id }: RowFlags): Row => ({
 /** The list's own first state: as many rows as the fates say, each born anew, as an added one is. */
 const initialOwnOf = (fates: Fates): ListOwn => {
   const rows = ids.slice(0, fates.rows).map((id, index) => ({ id, born: index + 1 }))
-  return { rows, born: rows.length, field: emptyField }
+  return { rows, born: rows.length, field: emptyField, told: 0 }
 }
 
 /**
@@ -641,7 +682,9 @@ const makeList = (fates: Fates, events: Array<Event>) => {
         )
       }))
     )
-  const List = program<{ state: ListOwn; message: Own; key: readonly ["search", string] }>()
+  const List = program<
+    { state: ListOwn; message: Own; external: Told; event: Raised; key: readonly ["search", string] }
+  >()
   // A row is there while its id is listed, started from the flags listed with it: one added again at its id is
   // another row.
   return List.withChildren({
@@ -666,13 +709,14 @@ const makeList = (fates: Fates, events: Array<Event>) => {
         case "Swap": {
           const { text } = state.field
           return {
-            state: { ...state, field: state.field._tag === "Note" ? { _tag: "Title", text } : { _tag: "Note", text } }
+            state: { ...state, field: state.field._tag === "Note" ? { _tag: "Title", text } : { _tag: "Note", text } },
+            events: [{ _tag: "Swapped", last: false }, { _tag: "Swapped", last: true }]
           }
         }
         // Accepted, of any start, and the very same state: whether one of a start that is not current can arrive is
         // what the test checks.
         case "Found":
-          return { state }
+          return { state, events: [{ _tag: "Heard", last: true }] }
         // The text is stored as it is typed, whatever it is, into the field it names.
         case "Typed":
           return state.field._tag === message.into
@@ -680,6 +724,10 @@ const makeList = (fates: Fates, events: Array<Event>) => {
             : reject
       }
     },
+    external: ({ nth }) => (state) => ({
+      state: { ...state, told: nth },
+      events: [{ _tag: "Answered", last: true }]
+    }),
     subscriptions: ({ field: { text } }) => text === "" ? [] : [["search", text] as const],
     listen: ([, text]) => searching(text),
     makeModel: (state, children) => ({
@@ -703,6 +751,8 @@ const makeList = (fates: Fates, events: Array<Event>) => {
 type List = ReturnType<typeof makeList>
 type Model = ReturnType<List["makeModel"]>
 type Message = Parameters<List["update"]>[0]
+/** What the options hear: a message of the program's, or what its parent tells it. */
+type Heard = Message | Told
 
 /**
  * What the user does, on whatever model the renderer read last, when the scheduler lets them: `pick` chooses among the
@@ -780,7 +830,7 @@ const controlFor = (model: Model, { named, pick }: Act, typing: Control): Opt.Op
 }
 
 /** The message `update` got, as the control that sent it made it: a child's unwrapped. */
-const innerOf = (message: Message): unknown => message._tag === "Rows" ? message.message : message
+const innerOf = (message: Heard): unknown => message._tag === "Rows" ? message.message : message
 
 /**
  * Runs `acts` against the list, in a span of its own with debug logs enabled, and what was seen once nothing is under
@@ -800,6 +850,10 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     update: (message) => {
       events.push({ _tag: "Updated" })
       return list.update(message)
+    },
+    external: (message) => {
+      events.push({ _tag: "Updated" })
+      return list.external(message)
     },
     makeModel: (state) => {
       made += 1
@@ -822,10 +876,11 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   const shown: Array<Model> = []
   // Whoever runs the program stops the run once its turn comes, the run has started an effect, and so begun: plain
   // code interrupts the run's fiber where it is, and a `Deferred` wakes the fiber that interrupts it. A stop asked in a
-  // callback of a step has the renderer poke in that step's notice, so that a message is sent in the step after it.
+  // callback of a step has the renderer poke in that step's notice, where it is still to come, so that a message is sent
+  // in the step after it.
   let fiber: Fiber.Fiber<never> | undefined
   const asked = Deferred.makeUnsafe<void>()
-  const turns = { act: 0, notice: 0, onApplied: 0, onIgnored: 0 }
+  const turns = { act: 0, notice: 0, onApplied: 0, onIgnored: 0, onEvent: 0 }
   let stopped = false
   let pokeOwed = false
   const stopsHere = (where: Stop["where"]) => {
@@ -833,7 +888,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     if (stopped || !Opt.exists(fates.stop, (stop) => stop.where === where && turn >= stop.at)) return
     if (!events.some(({ _tag }) => _tag === "Acquired" || _tag === "CommandStarted" || _tag === "Searching")) return
     stopped = true
-    pokeOwed = where !== "act"
+    pokeOwed = where !== "act" && where !== "onEvent"
     events.push({ _tag: "Stopping", where })
     if (Opt.exists(fates.stop, ({ how }) => how === "woken")) {
       Deferred.doneUnsafe(asked, Exit.void)
@@ -857,9 +912,28 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     throw name
   }
   // Started by plain code: the handle is there before the run begins, and so is its first model.
-  const { app, run } = start(counted, {
+  let told = 0
+  let raised = 0
+  const telling = (inStep: boolean): Told => {
+    const message: Told = { _tag: "Told", nth: told += 1 }
+    events.push({ _tag: "Telling", message, inStep })
+    tell(message)
+    return message
+  }
+  const { app, run, tell } = start(counted, {
     onApplied: (applied) => hearing({ _tag: "Applied", applied }),
-    onIgnored: (ignored) => hearing({ _tag: "Ignored", ignored })
+    onIgnored: (ignored) => hearing({ _tag: "Ignored", ignored }),
+    onEvent: (event) => {
+      events.push({ _tag: "Heard", event })
+      raised += 1
+      stopsHere("onEvent")
+      const fate = fateOf(fates.hears, raised)
+      if (fate === "tells" && event.last && event._tag !== "Answered") telling(true)
+      if (fate !== "throws") return
+      const name = `onEvent ${raised}`
+      events.push({ _tag: "Died", where: "onEvent", how: "defect", defect: name, released: false })
+      throw name
+    }
   })
   // As a bridge does of what it meets as it draws: what `die` takes is the run's, and what it throws back is not.
   // One of a draw is a death where it stands, before what the record of it wakes on this stack; one of a model already
@@ -995,6 +1069,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     if (stopped || running.pollUnsafe() !== undefined || events.some(({ _tag }) => _tag === "Died")) {
       give(new Error("a late draw"))
     }
+    if (fateOf(fates.tells, nth)) events.push({ _tag: "ToldBack", message: telling(false) })
     const older = Opt.flatMap(act.stale, (index) => Arr.get(shown, index % Math.max(shown.length, 1)))
     const control = Opt.isSome(older)
       ? Opt.some(staleControl(older.value, act))
@@ -1016,12 +1091,12 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
 
 type Outcome = Effect.Success<ReturnType<typeof runScenario>>
 
-const isTyped = (message: Message): message is Typed => message._tag === "Typed"
+const isTyped = (message: Heard): message is Typed => message._tag === "Typed"
 
 /** A message of a row's view whose dispatch named the instance that its model held: no answer, and no tick. */
 type Tap = Extract<Message, Readonly<{ _tag: "Rows" }>> & Readonly<{ instance: number }>
 const tapped: ReadonlySet<RowMessage["_tag"]> = new Set(["WorkClicked", "MuteClicked", "ListenClicked", "Poked"])
-const isTap = (message: Message): message is Tap =>
+const isTap = (message: Heard): message is Tap =>
   message._tag === "Rows" && message.instance !== undefined && tapped.has(message.message._tag)
 
 /** The row that each instance was drawn for, by its `born`, as the models that were read held them. */
@@ -1060,7 +1135,27 @@ const sameStateAfter = (
   return first?._tag === "Read" ? stateOf.get(first.model) : undefined
 }
 
-/** The message an event shows `update` heard, accepted or not, with where it came from. */
+/** What the step of an accepted message raises, as the list writes it. */
+const raisedIn = (message: Heard): ReadonlyArray<Raised> => {
+  switch (message._tag) {
+    case "Swap":
+      return [{ _tag: "Swapped", last: false }, { _tag: "Swapped", last: true }]
+    case "Found":
+      return [{ _tag: "Heard", last: true }]
+    case "Told":
+      return [{ _tag: "Answered", last: true }]
+    default:
+      return []
+  }
+}
+
+/** What the last step before event `index` raises. */
+const raisedBy = (events: ReadonlyArray<Event>, index: number) => {
+  const last = applied(events.slice(0, index)).at(-1)
+  return last === undefined ? [] : raisedIn(last.message)
+}
+
+/** The message an event shows `update`, or `external`, heard, accepted or not, with where it came from. */
 const heardOf = (event: Event) =>
   event._tag === "Applied"
     ? Opt.some({ message: event.applied.message, origin: event.applied.origin })
@@ -1131,14 +1226,14 @@ const given = (events: ReadonlyArray<Event>) =>
   new Set(events.flatMap((event) => event._tag === "Gave" ? [event.holder] : []))
 
 /** The listeners a state stops that the one before it listened with: those of `before` not in `after`. */
-const stoppedBy = ({ before, after }: Applied<ListState, Message, unknown>) =>
+const stoppedBy = ({ before, after }: Applied<ListState, Heard, unknown>) =>
   listeners(before).filter((key) => !listeners(after).includes(key))
 
 /**
  * The subscriptions that the accepted message of event `index` stops while they hold what they acquired, and those of
  * them whose release waits.
  */
-const stoppedAt = (events: ReadonlyArray<Event>, index: number, applied: Applied<ListState, Message, unknown>) => {
+const stoppedAt = (events: ReadonlyArray<Event>, index: number, applied: Applied<ListState, Heard, unknown>) => {
   const held = holding(events, index)
   const stopped = stoppedBy(applied).filter((key) => held.has(key))
   const ended = new Set(events.flatMap((event) => event._tag === "Ended" ? [event.listener] : []))
@@ -1278,6 +1373,8 @@ test("the scenarios reach every message, every way of dying, and what each prope
       if (event._tag === "Spanned") reached.add("a span of the program")
       if (event._tag === "Reentering") reached.add("a message a listener sends")
       if (event._tag === "Typed") reached.add("a text typed into the element")
+      if (event._tag === "Heard") reached.add(`${event.event._tag} heard`)
+      if (event._tag === "Telling" && event.inStep) reached.add("a message told from onEvent")
       if (event._tag === "Acquired" && !listeners(stateAfter(first, events, index)).includes(event.listener)) {
         reached.add("a subscription started once its key had gone")
       }
@@ -1320,7 +1417,18 @@ test("the scenarios reach every message, every way of dying, and what each prope
     if (asked?._tag === "Stopping") {
       // What follows the stop in its step: what the listener and the options do, the messages sent meanwhile, and the
       // interruption, made there by plain code or by the fiber it wakes, where that fiber runs on the stack.
-      const step = ["Noticed", "Read", "Reentering", "Updated", "Applied", "Ignored", "Died", "Interrupting"]
+      const step: ReadonlyArray<Event["_tag"]> = [
+        "Noticed",
+        "Read",
+        "Reentering",
+        "Heard",
+        "Telling",
+        "Updated",
+        "Applied",
+        "Ignored",
+        "Died",
+        "Interrupting"
+      ]
       const rest = asked.where === "act" ? [] : events.slice(stopping + 1)
       const end = rest.findIndex(({ _tag }) => !step.includes(_tag))
       const inStep = end === -1 ? rest : rest.slice(0, end)
@@ -1379,6 +1487,12 @@ test("the scenarios reach every message, every way of dying, and what each prope
     "a run that ends on the stack of the read whose model throws",
     "onApplied defect",
     "onIgnored defect",
+    "onEvent defect",
+    "Told",
+    "Swapped heard",
+    "Heard heard",
+    "Answered heard",
+    "a message told from onEvent",
     "rejected",
     "a text typed into a field that is gone",
     "a text replaced",
@@ -1403,6 +1517,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
     "a stop in notice",
     "a stop in onApplied",
     "a stop in onIgnored",
+    "a stop in onEvent",
     "a message a listener sends after a stop asked in its step",
     "a defect after a stop asked in its step"
   ].filter((tag) => !reached.has(tag))
@@ -1447,11 +1562,66 @@ describe("One message at a time, in the order they were sent", () => {
     })
   }, Infinity)
 
+  test("what the parent tells has been answered when tell returns", async () => {
+    await property(({ events }) => {
+      const broken: Array<string> = []
+      events.forEach((event, index) => {
+        if (event._tag !== "ToldBack" || firstDeath(events) < index || firstStop(events) < index) return
+        const heard = events.slice(0, index).some((earlier) =>
+          earlier._tag === "Applied" && earlier.applied.message === event.message
+          && earlier.applied.origin._tag === "Parent"
+        )
+        if (!heard) broken.push(`a tell returned at ${index} before external heard it`)
+      })
+      expect(broken).toEqual([])
+    })
+  }, Infinity)
+
+  // The events of a step come after its notice, in order, and before anything else is heard: none is lost, though the
+  // listener or the parent throws, but where the step stopped before its state was current.
+  test("the parent hears each event once, in order, in the step that raised it, after its listeners", async () => {
+    await property(({ events }) => {
+      const broken: Array<string> = []
+      let owed: ReadonlyArray<Raised> = []
+      events.forEach((event, index) => {
+        switch (event._tag) {
+          case "Heard": {
+            const [next, ...rest] = owed
+            if (next === undefined || next._tag !== event.event._tag || next.last !== event.event.last) {
+              broken.push(`an event heard out of its turn at ${index}`)
+            }
+            owed = rest
+            return
+          }
+          case "Noticed":
+          case "Updated":
+          case "Returned":
+          case "ToldBack":
+          case "RunEnded":
+            if (event._tag === "Noticed" ? owed.length < raisedBy(events, index).length : owed.length > 0) {
+              broken.push(`events not heard before ${index}`)
+            }
+            return
+          case "Applied":
+            owed = raisedIn(event.applied.message)
+            return
+          // The option that throws stops the step before its state is current, and nothing it raised is heard.
+          case "Died":
+            if (event.where === "onApplied") owed = []
+        }
+      })
+      expect(broken).toEqual([])
+    })
+  }, Infinity)
+
   test("a message a listener sends is the next one heard, right after the step that told it", async () => {
     await property(({ events }) => {
       const broken: Array<string> = []
       events.forEach((event, index) => {
-        if (event._tag !== "Reentering" || firstDeath(events) < index) return
+        if (event._tag !== "Reentering") return
+        // The parent may throw as it hears an event of that very step, after its listeners: nothing is heard after it.
+        const at = events.findIndex((later, nth) => nth > index && Opt.isSome(heardOf(later)))
+        if (firstDeath(events) < (at === -1 ? events.length : at)) return
         const next = events.slice(index + 1).map(heardOf).find(Opt.isSome)
         if (next === undefined || innerOf(next.value.message) !== event.message) {
           broken.push(`the poke sent at ${index} was not the next message heard`)

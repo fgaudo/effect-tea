@@ -972,8 +972,9 @@ describe("defects", () => {
    * defect happened, if it died with the one thrown, and what it logged.
    */
   const failsWithBoom = async <Key = never>(
-    program: Program<{ state: Count; model: Model; message: Message; command: Command; key: Key }>,
-    { view = () => undefined, ...options }: Partial<RunOptions<Count, Message, Command>> & {
+    program: Program<{ state: Count; model: Model; message: Message; command: Command; key: Key; event: "Counted" }>,
+    { onEvent = () => undefined, view = () => undefined, ...options }: Partial<RunOptions<Count, Message, Command>> & {
+      onEvent?: () => void
       view?: (model: Model) => void
     } = {}
   ) => {
@@ -981,7 +982,7 @@ describe("defects", () => {
     const everything = Logger.make(({ message }) => {
       logged.push(message)
     })
-    const { app, run } = start(program, options)
+    const { app, run } = start(program, { ...options, onEvent })
     app.subscribe(() => view(app.model()))
     const drawn = thrownBy(() => view(app.model()))
     if (drawn !== undefined) app.die(drawn)
@@ -1005,6 +1006,7 @@ describe("defects", () => {
     command: "A defect in a command",
     onApplied: "A defect in onApplied",
     onIgnored: "A defect in onIgnored",
+    onEvent: "A defect in onEvent",
     render: "A defect in makeModel or the renderer"
   }
 
@@ -1037,6 +1039,11 @@ describe("defects", () => {
       () => failsWithBoom({ ...counter, init: pinging, runCommand: () => Effect.sync(boom) })
     ],
     ["runCommand", "command", () => failsWithBoom({ ...counter, init: pinging, runCommand: boom })],
+    [
+      "onEvent",
+      "onEvent",
+      () => failsWithBoom({ ...counter, update: () => (state) => ({ state, events: ["Counted"] }) }, { onEvent: boom })
+    ],
     [
       "what a subscription the run stopped releases",
       "subscription",

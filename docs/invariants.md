@@ -31,6 +31,11 @@ for itself, and how a check is built, in the engine and in the testing tools.
     among them (`tell`): one stopped during a notice is not told of it, and one added is told from the next, so a
     listener that adds another on every notice cannot loop. That they are told after the job is made and the keys
     reconciled is no promise, and has no mutation.
+  - Whoever starts a program is its parent. What it tells is a message whose source is `Parent`, which `external`
+    answers in the place of `update` (`applyOne`), and is a message in all else. The events of a step are given to its
+    `onEvent` as the last of the step, in order (`raise`), so a step that leaves the very same state raises its own, and
+    one stopped by a defect before its state is current raises none. One that throws is a defect in `'onEvent'`, and the
+    others are still heard, as the other listeners are. The engine keeps no promise that `onEvent` returns.
 - **`reject` means one thing: the message does not apply in the state.** The run ignores every rejection, and whether
   the view sends only what applies is for the tests. Never add a runtime check of the model against `update`, nor a way
   for a model to ask `update` what it accepts: the two are derivations of the state that tests check against each
@@ -295,9 +300,10 @@ for itself, and how a check is built, in the engine and in the testing tools.
     message, with the end (the loop of `apply` in `engine.ts`), the only check. A defect in the thunk stops the step
     there: one of `update` changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys
     as they were, tells no listener and offers no job, so that a state is current only once its keys are; one of a
-    listener is in `'render'`, the others still told. A step whose `update` ran before goes on whole, its job included,
-    until the end stops the fiber of effects. Never add a check in the middle of a job: it would leave a state whose
-    commands never started, which `onApplied` heard of ([`single-owner.md`](records/single-owner.md)).
+    listener is in `'render'`, and one of `onEvent` in `'onEvent'`, the others still told. A step whose `update` ran
+    before goes on whole, its job included, until the end stops the fiber of effects. Never add a check in the middle of
+    a job: it would leave a state whose commands never started, which `onApplied` heard of
+    ([`single-owner.md`](records/single-owner.md)).
   - What an effect of the program does once started is its own until the end interrupts it, and so is what a renderer
     reads: `model()` checks no register.
   - Never report a defect only through a `join` or a fiber that races: once nothing awaits it, it is lost, and
@@ -318,23 +324,24 @@ for itself, and how a check is built, in the engine and in the testing tools.
 
 ## A step, and who may enter it
 
-A step is what one message comes to, once the engine is seen to still apply: the check of the message's start,
-`update`, the option that hears it, the new state with its keys, and the notice of each listener (`applyOne` in
-`engine.ts`). The outermost call of `apply` does the step of its message, then that of each message sent meanwhile, and
-does in its `finally` what they owe: the offer of the jobs, the wake of a death, the mark of an end, the waits of
-`drive` (`owe`). A read that makes a model outside a step is an outermost call too, with no step: `enter`, which both go
-through, is the one place that sets `applying` and does what is owed. `makeModel` is pure, so nothing is sent there.
+A step is what one message comes to, once the engine is seen to still apply: the check of the message's start, `update`,
+the option that hears it, the new state with its keys, the notice of each listener, and `onEvent` for each event
+(`applyOne` in `engine.ts`). The outermost call of `apply` does the step of its message, then that of each message sent
+meanwhile, and does in its `finally` what they owe: the offer of the jobs, the wake of a death, the mark of an end, the
+waits of `drive` (`owe`). A read that makes a model outside a step is an outermost call too, with no step: `enter`,
+which both go through, is the one place that sets `applying` and does what is owed. `makeModel` is pure, so nothing is
+sent there.
 
-A step calls code that is not the engine's: `update` and `subscriptions`, the options, and the listeners. That code may
-call the engine back, and may wake a fiber that does, on the same stack, since a fiber that waits on a `Deferred` runs
-where it is completed (`premises.md`). So a step is not whole because nothing else runs inside it. It is whole because
-`applying` keeps every other writer of `current` and of `active` out, and because the engine wakes nobody before the
-outermost call returns. Every entry of the engine keeps one property, but `effects`, which `run` begins once: a run
-begun inside a step is a form that no page shows.
+A step calls code that is not the engine's: `update` and `subscriptions`, the options, `onEvent` among them, and the
+listeners. That code may call the engine back, and may wake a fiber that does, on the same stack, since a fiber that
+waits on a `Deferred` runs where it is completed (`premises.md`). So a step is not whole because nothing else runs
+inside it. It is whole because `applying` keeps every other writer of `current` and of `active` out, and because the
+engine wakes nobody before the outermost call returns. Every entry of the engine keeps one property, but `effects`,
+which `run` begins once: a run begun inside a step is a form that no page shows.
 
 **An entry made during a step has the effect of the same entry made right after the outermost call returns.**
 
-- A message (`dispatch`, `send`, an answer, a subscription's message) waits in `pending` behind the step, and is
+- A message (`dispatch`, `tell`, `send`, an answer, a subscription's message) waits in `pending` behind the step, and is
   applied before the call returns, in the order sent.
 - The end (`end`, and so the engine's finalizer and the end of its `run`) is marked as the outermost call returns.
 - A job that only tells (`after`) is offered with the jobs of the call.
@@ -347,7 +354,7 @@ begun inside a step is a form that no page shows.
 Three entries act at once instead:
 
 - A read (`current`, `active`, `model()`) gives the state that is current then: the one of before the step in an
-  option, and the new one in a notice.
+  option, and the new one in a notice and in `onEvent`.
 - A listener stopped is told no more, of the notice under way either, and one added is told from the next (`tell`).
 - A defect recorded (a throw of the code that a step calls, `die`, a fiber that dies there) is in the register at once:
   no message applies from it on, those that wait in `pending` included (`apply`). What waits on the engine's `died`
@@ -390,7 +397,8 @@ Four actors enter the engine, each at eight moments:
   stops (`runFirst` in `testing/stage.ts`), as the scenario waits for the call. The command runs there to its end, its
   answer applied in that fiber, and only an interruption of whoever runs the tool cuts the wait. `drive` has none: its
   commands are the run's, started in a job.
-- **In a callback of a step**: on the stack of an option, of a notice, or of a fiber that one of them wakes.
+- **In a callback of a step**: on the stack of an option, of a notice, of `onEvent`, or of a fiber that one of them
+  wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
   what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own. A
   read that makes a model outside a step has the same `finally`. A defect that `die` or a fiber that dies records
@@ -457,9 +465,10 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - In a wake of the `finally` it has no entry: the engine tells no listener there.
   - During the end, and after it, a dispatch applies nothing, a model read is still made, and `die` throws back what
     the cause lacks (`engine.test.ts`, "the end of the engine"; `run.test.ts`, "die").
-- **Whoever runs the program** starts it, forks `run` and interrupts it, and gives the options, which hear each step.
-  - Between two tasks, the search interrupts the run when the program is quiet, a second time where it stopped the run
-    before, and `start.test.ts` runs a program twice, late, or never.
+- **Whoever runs the program** starts it, forks `run` and interrupts it, gives the options, which hear each step, and,
+  as its parent, tells it messages and hears its events.
+  - Between two tasks, the search tells the program a message between two acts, and interrupts the run when the program
+    is quiet, a second time where it stopped the run before, and `start.test.ts` runs a program twice, late, or never.
   - At a yield, the sweep interrupts the run at each yield of its beginning, of a program that holds a command and a
     subscription from its first state. Where a message sent before the run took a key away, the fiber of effects stops
     that key, and the end stops that fiber first and waits for the release: a run interrupted at each turn of it is in
@@ -471,13 +480,15 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
     it (`engine.test.ts`, "a command whose runCommand begins the end of the engine as it is called is interrupted by
     that end", and the same of a subscription).
   - Inside a call of a tool it has no entry: a tool has no `run`, and whoever runs a tool is of its scenario.
-  - In a callback of a step, the options hear and throw in the search. Whoever runs the program stops it there through
-    a fiber that awaits a `Deferred` that a notice, or `onApplied`, completes, as the test of the example `bounce` does
-    (`start.test.ts`, "the end of a run"), and the search draws such a stop, with a message that
-    the listener sends after it in the step: Effect resumes the fiber that stops it inside the step, unless the
-    scheduler of the tests makes it yield as it resumes. From `onIgnored`, and by plain code that interrupts the fiber
-    in the callback itself, no page shows it: unspecified, and the search draws them at the price of the same generator,
-    so a failure that only they meet is no finding.
+  - In a callback of a step, the options and `onEvent` hear and throw in the search, and `onEvent` tells the program a
+    message there. `Host` may be unmounted there too, by the state that an event sets (`bridges/react.test.ts`, "an
+    application that unmounts Host as it hears the first step of a program started again ends its run"), and the search
+    stops the run there. Whoever runs the program stops it there through a fiber that awaits a `Deferred` that a notice,
+    or `onApplied`, completes, as the test of the example `bounce` does (`start.test.ts`, "the end of a run"), and the
+    search draws such a stop, with a message that the listener sends after it in the step: Effect resumes the fiber that
+    stops it inside the step, unless the scheduler of the tests makes it yield as it resumes. From `onIgnored`, and by
+    plain code that interrupts the fiber in the callback itself, no page shows it: unspecified, and the search draws
+    them at the price of the same generator, so a failure that only they meet is no finding.
   - In a wake of the `finally`, the run ends itself as `died` wakes it (`engine.test.ts`, "died wakes no fiber inside a
     step: a defect a listener throws completes it once every listener is told"; `start.test.ts`, "the end of a run"),
     what whoever runs it does with its cause included. The search has whoever runs the program read the model and send,
@@ -554,6 +565,19 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - A store, which a testing tool makes with no fiber of effects, keeps no job at all (`performed` in `engine.ts`), by a
     check with a mutation and a test of the heap (`engine.test.ts`): a job kept for each step would grow with the
     messages of a test.
+- **`Host` tells its program what React shows, and hears it as React shows it** (`bridges/react.ts`). React may render
+  `Host` and throw the render away, so nothing of a render reaches the application or a program on the page before React
+  keeps it. React runs the effects of a render that it keeps alone. An insertion effect, which comes before any layout
+  effect, keeps the props (`kept`), which a start and `onEvent` read. A layout effect, which comes before the browser
+  paints, and again as React shows what `<Suspense>` hid, gives the events of the first step (`early`), and tells the
+  value of `tell` that is another by `Equal` (`give`): react.dev, "useInsertionEffect", "useLayoutEffect", "<Suspense>".
+  - The first `tell` is part of the first step (`begin`), as what a declaration tells a child as it starts: a program
+    that React throws away has then told no option anything. `begin` is a function apart, so that no closure that lives
+    as long as the program keeps that step.
+  - The events of the first step are heard before any other. A component of the view may send in a layout effect, or as
+    an element takes the focus, before `Host`'s own effect, and a command of a program that `<Activity>` starts anew may
+    answer before React renders it: so each event has those that wait heard first.
+  - A program that `<Activity>` starts anew is started outside a render, so what it throws is told as a death.
 - **`Host` starts one run under StrictMode** (`bridges/react.ts`): it starts its run in a microtask after its effect,
   which its cleanup cancels, so that the commands of `init` start once
   ([`store-and-effects.md`](records/store-and-effects.md), "Decided", 4). The guide leaves it unspecified, since it
@@ -631,9 +655,9 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   gets", for how it came to be).
   - `Engine.store` makes the half of the engine that applies messages, by plain code, with no effect: `current`,
     `subscribe` and `dispatch`, which a handle is made of (`partsOf` in `run.ts`), `send`, which applies a message as
-    its source sends it and returns what it came to, so that a tool knows the commands of every step, `active`, the keys
-    of the current state, and `enter`, the call in which the handle makes a model. A store keeps no job, since nothing
-    would do it.
+    its source sends it, the parent among them, and returns what it came to, so that a tool knows the commands and the
+    events of every step, `active`, the keys of the current state, and `enter`, the call in which the handle makes a
+    model. A store keeps no job, since nothing would do it.
   - `Engine.build` makes the engine over the same store (`assemble`), given the program's `runCommand` and `listen`,
     and adds the effects: `effects`, `died` and `run`, and two that `drive` is given through `startWith`:
     `after`, a job that only tells, done once every job before it is, and `owe`, what is done once no step is under

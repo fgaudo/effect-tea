@@ -38,6 +38,11 @@ export const Draw: <Model, Message>(input: {
 }) => ReactNode;
 
 // @public
+type EventsOption<Event> = [Event] extends [never] ? object : {
+    readonly onEvent: (event: Event) => void | Promise<unknown>;
+};
+
+// @public
 type Execution<Message, R = never> = Effect.Effect<Opt.Option<Message>, never, R>;
 
 // @public
@@ -54,10 +59,10 @@ type FlagsOption<Flags> = [Flags] extends [never] ? object : {
 export type Fork<R> = (effect: Effect.Effect<void, never, R>) => Fiber.Fiber<void, unknown>;
 
 // @public
-export const Host: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never>(props: HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key>) => ReactNode;
+export const Host: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Event = never>(props: HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event>) => ReactNode;
 
 // @public
-export type HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key = never> = {
+export type HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key = never, External = never, Event = never> = {
     readonly program: Program<{
         state: State;
         model: Model;
@@ -67,13 +72,17 @@ export type HostProps<State, Model, Message, Command, CommandServices, Subscript
         subscriptionServices: SubscriptionServices;
         flags: Flags;
         key: Key;
+        external: External;
+        event: Event;
     }>;
     readonly view: View<Model, Message>;
 } & ([Flags] extends [never] ? {
-    readonly options?: RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>;
+    readonly options?: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>>;
 } : {
-    readonly options: RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>;
-}) & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? {
+    readonly options: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>;
+}) & ([External] extends [never] ? object : {
+    readonly tell?: NoInfer<External>;
+}) & EventsOption<NoInfer<Event>> & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? {
     readonly fork?: Fork<never>;
 } : {
     readonly fork: Fork<Exclude<CommandServices | SubscriptionServices, Scope.Scope>>;
@@ -100,6 +109,8 @@ type Origin = {
 } | {
     readonly _tag: "Subscription";
     readonly key: unknown;
+} | {
+    readonly _tag: "Parent";
 };
 
 // @public

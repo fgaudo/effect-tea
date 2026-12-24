@@ -844,6 +844,61 @@ describe("rehearse, as a message applies, and after a defect", () => {
     })
   })
 
+  // What the parent tells is answered by `external`, as in the run: `Reset` starts `Note` again and raises `Went`.
+  const told = program<
+    { state: Tally; message: "Go"; external: "Reset" | "Break"; command: "Note"; event: "Went" }
+  >().make({
+    init: { state: { count: 1 } },
+    update: () => ({ count }) => ({ state: { count: count + 1 } }),
+    external: (message) => () => {
+      if (message === "Break") throw new Error("broken")
+      return { state: { count: 0 }, commands: ["Note"], events: ["Went"] }
+    },
+    runCommand: () => Effect.succeedNone,
+    makeModel: (state) => state
+  })
+
+  test("a tell shows in state, model, events and pending as its call returns", async () => {
+    const seen = await Effect.runPromise(rehearse(
+      told,
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.send(() => Opt.some("Go"))
+        yield* rehearsal.tell("Reset")
+        const after = {
+          state: yield* rehearsal.state,
+          model: yield* rehearsal.model,
+          events: yield* rehearsal.events,
+          pending: yield* rehearsal.pending
+        }
+        yield* rehearsal.runAll
+        return after
+      })
+    ))
+    expect(seen).toEqual({ state: { count: 0 }, model: { count: 0 }, events: ["Went"], pending: ["Note"] })
+  })
+
+  test("a tell whose external throws fails with the defect, in update, and so does a tell after it", async () => {
+    const calls: Array<Exit.Exit<void>> = []
+    const exit = await Effect.runPromiseExit(rehearse(
+      told,
+      Effect.fnUntraced(function*(rehearsal) {
+        calls.push(yield* Effect.exit(rehearsal.tell("Break")))
+        calls.push(yield* Effect.exit(rehearsal.tell("Reset")))
+        calls.push(Exit.succeed(expect(yield* rehearsal.events).toEqual([])))
+      })
+    ))
+    const [died] = defectsOf(exit)
+    expect(died instanceof ProgramDefect && died.where).toBe("update")
+    expect(calls.map(defectsOf)).toEqual([[died], [died], []])
+  })
+
+  test("a program is told its external messages alone, and one without them is told nothing", () => {
+    // @ts-expect-error: a message of its own is sent, not told.
+    expect(() => rehearse(told, (rehearsal) => rehearsal.tell("Go"))).toBeDefined()
+    // @ts-expect-error: it has no external messages.
+    expect(() => rehearse(tallied, (rehearsal) => rehearsal.tell("Go"))).toBeDefined()
+  })
+
   // Counts each message; `Boom` makes `update` throw, and `Go` starts `Dies`, a command that dies.
   type Counted = "Tick" | "Boom" | "Go"
   const counting: Program<{ state: Gated; model: Gated; message: Counted; command: "Dies"; key: "k" }> = {

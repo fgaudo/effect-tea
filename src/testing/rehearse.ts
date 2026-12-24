@@ -6,7 +6,7 @@ import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
-import type { Generation } from "../core.ts"
+import { fromParent, type Generation } from "../core.ts"
 import * as Engine from "../engine.ts"
 import { type AnyProgram, type FlagsOption, type Program, runCommandOf } from "../program.ts"
 import { partsOf, readEach } from "../run.ts"
@@ -27,8 +27,8 @@ import * as Stage from "./stage.ts"
  * - The scenario plays the rehearsal, one call after another. A call made from another fiber, forked or detached, is
  *   unspecified, and so is a call that is interrupted.
  * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. The call that met
- *   the defect fails with it. From then on `send`, `run`, `runAll`, `hear` and `model` fail with it. `state`, `pending`,
- *   `events` and `ignored` stay readable.
+ *   the defect fails with it. From then on `send`, `tell`, `run`, `runAll`, `hear` and `model` fail with it. `state`,
+ *   `pending`, `events` and `ignored` stay readable.
  *
  * @example
  * ```ts
@@ -44,7 +44,8 @@ export type Rehearsal<
   Message,
   Command = never,
   Event = never,
-  CommandServices = never
+  CommandServices = never,
+  External = never
 > = {
   /** The current state. */
   readonly state: Effect.Effect<State>
@@ -59,6 +60,13 @@ export type Rehearsal<
    * @see The guide, "Testing tools".
    */
   readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>
+  /**
+   * Tells the program an external message, as its parent does: the `external` of the program answers it. A program
+   * without external messages takes none.
+   *
+   * @see The guide, "Testing tools".
+   */
+  readonly tell: (message: External) => Effect.Effect<void>
   /**
    * The commands `update` started that have not run yet, oldest first. A message's commands are pending once the call
    * that applied it returns.
@@ -128,7 +136,8 @@ const rehearsing = Effect.fnUntraced(function*<
   E = never,
   R = never,
   Flags = never,
-  Key = never
+  Key = never,
+  External = never
 >(
   program: Program<{
     state: State
@@ -140,9 +149,10 @@ const rehearsing = Effect.fnUntraced(function*<
     event: Event
     flags: Flags
     key: Key
+    external: External
   }>,
   scenario: (
-    rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices>
+    rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, External>
   ) => Effect.Effect<A, E, R>,
   // `rehearse` gives the options of a program with flags alone.
   { flags }: Readonly<{ flags?: Flags }> = {}
@@ -169,10 +179,10 @@ const rehearsing = Effect.fnUntraced(function*<
     program,
     { flags },
     register,
-    Engine.store<State, Message, Command, Key, Event>
+    Engine.store<State, Message | External, Command, Key, Event>
   )
   if (store === undefined) return yield* deadOr(Effect.never)
-  const stage = Stage.make<State, Message, Command, Event, CommandServices, Key>({
+  const stage = Stage.make<State, Message | External, Command, Event, CommandServices, Key>({
     register,
     store,
     first,
@@ -217,16 +227,18 @@ const rehearsing = Effect.fnUntraced(function*<
         : Effect.die(failure(({ tags }) => `No pending command matches (pending: ${describeAll(tags, ran.pending)})`)))
   // What the test reads of the state stays readable once the rehearsal died; what it asks of the program, its model
   // included, fails.
-  const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices> = {
+  const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, External> = {
     state: Effect.sync(() => store.current()),
     model: deadOr(Effect.sync(() => app.model())),
     send,
+    tell: (message) => stage.call(() => stage.apply(fromParent, message)),
     pending: Effect.sync(stage.pending),
     run,
     runAll: stage.runAll,
     hear,
     events: Effect.sync(stage.events),
-    ignored: Effect.sync(stage.ignored)
+    // None that the parent told: `external` answers each with a step, never with `reject`.
+    ignored: Effect.sync(stage.ignored as () => ReadonlyArray<Message>)
   }
   // A rehearsal that died checks nothing more of its commands: the failure of `play` comes first.
   const result = yield* stage.play(scenario(rehearsal))
@@ -312,7 +324,8 @@ export const rehearse = <
   E = never,
   R = never,
   Flags = never,
-  Key = never
+  Key = never,
+  External = never
 >(
   program:
     & P
@@ -326,6 +339,7 @@ export const rehearse = <
       event: Event
       flags: Flags
       key: Listened<P, Key>
+      external: Told<P, External>
     }>,
   scenario: (
     rehearsal: Rehearsal<
@@ -334,7 +348,8 @@ export const rehearse = <
       Message,
       Commanded<P, Command>,
       Event,
-      Commanded<P, CommandServices>
+      Commanded<P, CommandServices>,
+      Told<P, External>
     >
   ) => Effect.Effect<A, E, R>,
   ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]
@@ -348,3 +363,5 @@ export const rehearse = <
 type Commanded<P, T> = P extends { readonly runCommand: unknown } ? T : never
 // The same for a program without keys, which gives `Key` and `SubscriptionServices` nothing to be inferred from.
 type Listened<P, T> = P extends { readonly listen: unknown } ? T : never
+// And for one without external messages.
+type Told<P, T> = P extends { readonly external: unknown } ? T : never

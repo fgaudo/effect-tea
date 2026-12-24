@@ -13,6 +13,7 @@ import type * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as FiberMap from "effect/FiberMap"
 import * as FiberSet from "effect/FiberSet"
+import { absurd } from "effect/Function"
 import * as Opt from "effect/Option"
 import * as Queue from "effect/Queue"
 import type * as Scope from "effect/Scope"
@@ -25,7 +26,8 @@ import type { Listen, Subscriptions } from "./subscription.ts"
 import type { Step, Update } from "./update.ts"
 
 /**
- * Where a message came from: a dispatch, a command, or a subscription.
+ * Where a message came from: a dispatch, a command, a subscription, or the program's parent, which is whoever started
+ * it and told it an external message.
  *
  * `onApplied` and `onIgnored` hear it with each message.
  *
@@ -39,9 +41,10 @@ export type Origin =
     /** The key of the subscription that sent the message. */
     readonly key: unknown
   }
+  | { readonly _tag: "Parent" }
 
 /**
- * A message that `update` accepted, as `onApplied` hears it.
+ * A message that `update` accepted, or an external message that `external` answered, as `onApplied` hears it.
  *
  * A program without commands leaves `Command` as `never`.
  *
@@ -110,7 +113,8 @@ export type Ignored<State, Message> = {
  */
 export interface RunOptions<State, Message, Command = unknown> {
   /**
-   * Hears each message `update` accepts.
+   * Hears each message `update` accepts, and each external message that whoever started the program tells it, which
+   * `external` answers.
    *
    * - It is a function, not an effect, and returns nothing. The types refuse one that returns a value.
    *   Declared apart, it needs the return type `undefined`: TypeScript gives it `void` otherwise, which they refuse.
@@ -293,7 +297,11 @@ export type Config<State, Message, Command, K, Event = unknown> =
     rendered?: (defect: unknown) => boolean
     init: Step<State, Command>
     update: Update<State, Message, Command, Event>
+    /** Answers what the parent tells, in the place of `update`. By default, nothing is told. */
+    external?: Update<State, Message, Command, Event>
     subscriptions: Subscriptions<State, K>
+    /** Hears each event of a step, as its parent. By default, nobody does. */
+    onEvent?: (event: Event) => unknown
   }>
   & RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>
 
@@ -320,9 +328,11 @@ const assemble = <State, Message, Command, K, Event>(
     rendered = () => false,
     init: first,
     update,
+    external = absurd as Update<State, Message, Command, Event>,
     subscriptions,
     onApplied = () => undefined,
-    onIgnored = () => undefined
+    onIgnored = () => undefined,
+    onEvent = () => undefined
   } = config
   const { recorded, died, dead } = deaths
   // The first step, read by the body of this function alone, as `firstKeys` is: the closures below live as long as the
@@ -420,14 +430,19 @@ const assemble = <State, Message, Command, K, Event>(
       if (listeners.has(listener)) attempt("render", listener, undefined, rendered)
     }
   }
-  // The pure half of a step, in one synchronous thunk: the check of the message's start, `update`, the option that
-  // hears it, the new state and its keys. Then its job, and the listeners, once the state is current. It gives what the
-  // message came to, and nothing where a defect stopped the step.
+  // Whoever started the program hears its events, as the listeners are told: one that throws on an event is a defect,
+  // and the others are still heard.
+  const raise = (events: ReadonlyArray<Event>) => {
+    for (const event of events) attempt("onEvent", () => onEvent(event))
+  }
+  // The pure half of a step, in one synchronous thunk: the check of the message's start, `update`, or `external` for
+  // what the parent tells, the option that hears it, the new state and its keys. Then its job, the listeners and the
+  // events, once the state is current. It gives what the message came to, and nothing where a defect stopped the step.
   const applyOne = (message: Message, source: Core.Source<K>): Opt.Option<Core.Arrived<State, Command, Event>> => {
     const before = current
     const arrived = attempt(
       "update",
-      () => Core.arrive(update, before, active, source, message),
+      () => Core.arrive(source._tag === "Parent" ? external : update, before, active, source, message),
       () => ({ on: describeByTag(message) })
     )
     if (Opt.isNone(arrived)) return arrived
@@ -441,7 +456,7 @@ const assemble = <State, Message, Command, K, Event>(
         return arrived
       }
       case "Applied": {
-        const { next, changed, commands } = step
+        const { next, changed, commands, events } = step
         const applied: Applied<State, Message, Command> = {
           message,
           origin: originOf(source),
@@ -453,6 +468,7 @@ const assemble = <State, Message, Command, K, Event>(
         // The very same state is the current one already, and has the keys it had.
         if (!changed) {
           queue({ gone: [], fresh: [], commands })
+          raise(events)
           return arrived
         }
         // The keys are the program's, and so are their `Equal` and `Hash`: `Core.reconcile` compares them, and nothing
@@ -465,6 +481,7 @@ const assemble = <State, Message, Command, K, Event>(
         active = keys
         queue({ gone, fresh, commands })
         tell()
+        raise(events)
         return arrived
       }
     }

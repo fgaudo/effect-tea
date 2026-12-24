@@ -39,6 +39,101 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "what the parent tells is given to update",
+    guarantees: ["One message at a time, in the order they were sent"],
+    file: "src/engine.ts",
+    from: "source._tag === \"Parent\" ? external : update",
+    to: "update",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "tells it a message that external answers, before tell returns, and that onApplied hears of Parent"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "the run, drive and rehearse, told alike, end in the same state and raise the same events"
+      ]
+    ]
+  },
+  {
+    name: "start's tell applies its message as a dispatch",
+    guarantees: ["One message at a time, in the order they were sent"],
+    file: "src/run.ts",
+    from: "Core.fromParent",
+    to: "Core.fromDispatch",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "tells it a message that external answers, before tell returns, and that onApplied hears of Parent"
+      ]
+    ]
+  },
+  {
+    name: "the events of a step are heard before its listeners are told",
+    guarantees: ["One message at a time, in the order they were sent"],
+    file: "src/engine.ts",
+    from: "        tell()\n        raise(events)\n",
+    to: "        raise(events)\n        tell()\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "hears each event in the call that raised it, in order, once its state is current and the listeners are told"
+      ]
+    ]
+  },
+  {
+    name: "the events of a step that makes a new state are heard by nobody",
+    guarantees: ["One message at a time, in the order they were sent", "Nothing ends in silence"],
+    file: "src/engine.ts",
+    from: "        tell()\n        raise(events)\n",
+    to: "        tell()\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "hears each event in the call that raised it, in order, once its state is current and the listeners are told"
+      ]
+    ]
+  },
+  {
+    name: "the events of a step that leaves the very same state are heard by nobody",
+    guarantees: ["One message at a time, in the order they were sent"],
+    file: "src/engine.ts",
+    from: "          raise(events)\n          return arrived\n",
+    to: "          return arrived\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "hears an event of a step that leaves the very same state, and none of a message rejected"
+      ]
+    ]
+  },
+  {
+    name: "an onEvent that throws leaves the other events of the step unheard",
+    guarantees: ["One message at a time, in the order they were sent"],
+    file: "src/engine.ts",
+    from: "    for (const event of events) attempt(\"onEvent\", () => onEvent(event))\n",
+    to: "    attempt(\"onEvent\", () => {\n      for (const event of events) onEvent(event)\n    })\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "throwing as it hears an event, ends the run, in onEvent: the step's other events are heard, and nothing after"
+      ]
+    ]
+  },
+  {
+    name: "a defect in onEvent is said to be in render",
+    guarantees: ["Nothing ends in silence"],
+    file: "src/engine.ts",
+    from: "attempt(\"onEvent\", ",
+    to: "attempt(\"render\", ",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "throwing as it hears an event, ends the run, in onEvent: the step's other events are heard, and nothing after"
+      ]
+    ]
+  },
+  {
     name: "a message of a stopped start reaches update",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/core.ts",
@@ -1722,9 +1817,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the thunk drops a message against the starts the fiber of effects made, not the keys of the current state",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/engine.ts",
-    from: "() => Core.arrive(update, before, active, source, message),",
-    to:
-      "() => Core.arrive(update, before, { ...active, starts: new Set(Array.from(subscriptionFibers, ([generation]) => "
+    from: "external : update, before, active, source, message),",
+    to: "external : update, before, { ...active, starts: new Set(Array.from(subscriptionFibers, ([generation]) => "
       + "generation)) }, source, message),",
     killedBy: [
       [
@@ -3260,9 +3354,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "drive goes on after a defect of the program until the scenario ends",
     file: "src/testing/drive.ts",
-    from: "    startWith(program, { flags: (options as Readonly<{ flags?: unknown }>).flags }, deaths, began)",
-    to:
-      "    startWith(\n      program,\n      { flags: (options as Readonly<{ flags?: unknown }>).flags },\n      { ...deaths, died: Effect.never },\n      began\n    )",
+    from: "      { flags, onEvent: (event) => events.push(event) },\n      deaths,\n",
+    to: "      { flags, onEvent: (event) => events.push(event) },\n      { ...deaths, died: Effect.never },\n",
     killedBy: [
       ["src/testing/drive.test.ts", "a defect of the program fails the scenario"],
       [
@@ -3963,21 +4056,15 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host starts its run with the props of the render its effect ran after",
-    file: "bridges/react.ts",
-    from: "const { fork } = first.current",
-    to: "const { fork } = props",
-    killedBy: [
-      ["bridges/react.test.ts", "shown again by Activity, starts the run with the fork of its first render"]
-    ]
-  },
-  {
     name: "the React bridge's Host starts its program anew with the props of the render its effect ran after",
     file: "bridges/react.ts",
-    from: "running = begin<Model, Message>(first.current)",
-    to: "running = begin<Model, Message>(props)",
+    from: "      const now = kept.current\n",
+    to: "      const now = given\n",
     killedBy: [
-      ["bridges/react.test.ts", "shown again by Activity, starts the program anew with the options of its first render"]
+      [
+        "bridges/react.test.ts",
+        "shown again by Activity, it starts from the render that React kept last, though one came after its effect"
+      ]
     ]
   },
   {
@@ -3996,8 +4083,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host starts a run its cleanup cancelled",
     file: "bridges/react.ts",
-    from: "      if (!effect.lasts) return\n",
-    to: "",
+    from: "    queueMicrotask(() => {\n      if (!effect.lasts) return\n",
+    to: "    queueMicrotask(() => {\n",
     killedBy: [
       ["bridges/react.test.ts", "in StrictMode, the commands of init start once"]
     ]
@@ -4009,7 +4096,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "if (false) {",
     killedBy: [
       ["bridges/react.test.ts", "hidden by Activity, the run ends; shown again, the program starts from init"],
-      ["bridges/react.test.ts", "shown again by Activity, starts the run with the fork of its first render"]
+      ["bridges/react.test.ts", "shown again by Activity, starts the run with the fork of the last render"]
     ]
   },
   {
@@ -4037,12 +4124,164 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host starts its run with its latest props",
+    name: "the React bridge's Host gives an event to the onEvent of its first render",
     file: "bridges/react.ts",
-    from: "  const first = useRef(props)\n",
-    to: "  const first = { current: props }\n",
+    from: "  const kept = useRef(given)\n",
+    to: "  const kept = { current: given }\n",
     killedBy: [
-      ["bridges/react.test.ts", "shown again by Activity, starts the run with the fork of its first render"]
+      [
+        "bridges/react.test.ts",
+        "onEvent is that of the last render, for an event of a command that an earlier one started"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host gives an event to the onEvent of a render that React has not kept",
+    file: "bridges/react.ts",
+    from: "  useInsertionEffect(() => {\n    kept.current = given\n",
+    to: "  kept.current = given\n  useInsertionEffect(() => {\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "an event raised while a transition of the application waits is heard by the onEvent of the render on the page"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host tells its program once the browser has painted",
+    file: "bridges/react.ts",
+    from: "  useLayoutEffect(give)\n",
+    to: "  useEffect(give)\n",
+    killedBy: [
+      ["bridges/react.test.ts", "a tell is drawn before the browser paints the render that gives it"]
+    ]
+  },
+  {
+    name: "the React bridge's Host does not tell its program as it starts",
+    file: "bridges/react.ts",
+    from: "    if (tell === undefined) return first\n",
+    to: "    if (tell !== null) return first\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "the first tell is drawn first, on a server too, told once, and no option hears it"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host raises the events of the first step as React renders",
+    file: "bridges/react.ts",
+    from: "  const early = [...raised]\n",
+    to: "  const early: Array<unknown> = []\n  for (const event of raised) hear(event)\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "the event that answers the first tell is heard once, as React keeps the render, and never as it renders"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host raises the events of the first step in each render",
+    file: "bridges/react.ts",
+    from: "    while (early.length > 0) {\n      try {\n        hear(early.shift())\n",
+    to: "    for (const event of early) {\n      try {\n        hear(event)\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "the event that answers the first tell is heard once, as React keeps the render, and never as it renders"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host throws to React what onEvent throws on the first step",
+    file: "bridges/react.ts",
+    from: "        app.die(thrown)\n",
+    to: "        throw thrown\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "an onEvent that throws ends the run, reported once and thrown to the error boundary: in onEvent, or in render for the first step"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host lets an event of the view come before those of the first step",
+    file: "bridges/react.ts",
+    from: "    hearEarly()\n    hear(event)\n",
+    to: "    hear(event)\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "an event that the view raises as it is mounted is heard after those of the first step"
+      ],
+      [
+        "bridges/react.test.ts",
+        "shown again by Activity, the events of its first step are heard once, before those of its commands"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host keeps the props of a render only after the view's layout effects",
+    file: "bridges/react.ts",
+    from: "  useInsertionEffect(() => {\n    kept.current = given\n",
+    to: "  useLayoutEffect(() => {\n    kept.current = given\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "an event that the view raises in a layout effect is heard by the onEvent of that render"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host tells its program each value made anew",
+    file: "bridges/react.ts",
+    from: "Equal.equals(tell, told)",
+    to: "tell === told",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "another tell locks the program, which keeps its element, the focus and what is typed; an equal one tells nothing"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host compares what it tells with the first value alone",
+    file: "bridges/react.ts",
+    from: "    told = tell\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "another tell locks the program, which keeps its element, the focus and what is typed; an equal one tells nothing"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host does not report a start anew that dies as it begins",
+    file: "bridges/react.ts",
+    from: "          return report(error)\n",
+    to: "          return\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "shown again by Activity with flags that its start dies of, it reaches the error boundary, and is reported once"
+      ],
+      [
+        "bridges/react.test.ts",
+        "shown again by Activity with a value told that its start dies of, it reaches the error boundary, and is reported once"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host does not throw a start anew that dies as it begins",
+    file: "bridges/react.ts",
+    from: "          setDied({ error, effect })\n          return report(error)\n",
+    to: "          return report(error)\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "shown again by Activity with flags that its start dies of, it reaches the error boundary, and is reported once"
+      ]
     ]
   },
   {

@@ -182,15 +182,31 @@ describe("drive", () => {
     expect(calls).toEqual({ external: 0, output: 0 })
   })
 
-  test("only a program without events is driven: no parent would handle them", () => {
-    const telling: Program<{ state: Readonly<{ told: number }>; model: number; message: "Tell"; event: "Told" }> = {
+  test("lists the events that the program raises, and tells it what its parent would", async () => {
+    const telling: Program<
+      { state: Readonly<{ told: number }>; model: number; message: "Tell"; event: string; external: number }
+    > = {
       init: { state: { told: 0 } },
-      update: () => ({ told }) => ({ state: { told: told + 1 }, events: ["Told"] }),
+      update: () => ({ told }) => ({ state: { told: told + 1 }, events: [`update at ${told}`, "again"] }),
+      external: (told) => () => ({ state: { told }, events: [`told ${told}`] }),
       subscriptions: () => [],
       makeModel: ({ told }) => told
     }
-    // @ts-expect-error: its events would go unhandled.
-    expect(() => drive(telling, () => Effect.void)).toBeDefined()
+    const seen = await Effect.runPromise(drive(
+      telling,
+      Effect.fnUntraced(function*(driver) {
+        const before = yield* driver.events
+        yield* driver.send(() => Opt.some("Tell" as const))
+        yield* driver.tell(5)
+        const model = yield* driver.model
+        return { before, model, after: yield* driver.events }
+      })
+    ))
+    expect(seen).toEqual({ before: [], model: 5, after: ["update at 0", "again", "told 5"] })
+    // @ts-expect-error: an external message of the program, not one of its own.
+    expect(() => drive(telling, (driver) => driver.tell("Tell"))).toBeDefined()
+    // @ts-expect-error: a program without external messages is told nothing.
+    expect(() => drive({ ...noteProgram(Effect.void) }, (driver) => driver.tell(5))).toBeDefined()
   })
 
   test("send waits for a model that shows the message", async () => {

@@ -70,9 +70,11 @@ the program decides by is state, and moves by equal steps (see the same section)
 
 With the package's bridge to React, React hosts the program: `<Host program={counter} view={view} />` runs it while
 `Host` is mounted. The components of the view and of the application may keep state and effects of their own, beside
-the program (see [view](./view.md#rules)). The application learns what the program does from a command, as any part
-of the world does, whose service it gives in `Host`'s `fork`: `onApplied` is called inside each step, for devtools.
-The run lives as long as `Host`'s effect (see [with React](./bridges.md#with-react)).
+the program (see [view](./view.md#rules)). The component that draws `Host` is the program's parent, as of any
+component: its props and its state go down by `tell`, and the program's events come up by `onEvent`. A new `key` starts
+the program again, as it mounts a component anew, and other `flags` start nothing, as another argument of `useState`
+does. [A part of an application in React](./bridges.md#a-part-of-an-application-in-react) shows the three. The run
+lives as long as `Host`'s effect (see [with React](./bridges.md#with-react)).
 What the bridge leaves out is in [what is left out](./bridges.md#what-is-left-out). The bridge is the entry
 `@fgaudo/effect-tea/react` ([`bridges/react.ts`](../../bridges/react.ts)), with `react` installed beside the package,
 and draws with React DOM and with React Native. The examples [`counter`](../../examples/counter) and

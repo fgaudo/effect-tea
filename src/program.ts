@@ -43,6 +43,13 @@ export type WithListen<Key, Message, R> = [Key] extends [never] ? object
 export const listenOf = <Key, Message, R>(program: WithListen<Key, Message, R>): Listen<Key, Message, R> =>
   (program as Partial<Readonly<{ listen: Listen<Key, Message, R> }>>).listen ?? (absurd as Listen<Key, Message, R>)
 
+// `external` is missing only when `External` is `never`, so that `absurd` is never called.
+export const externalOf = <State, External, Command, Event>(
+  program: WithExternal<External, State, Command, Event>
+): Update<State, External, Command, Event> =>
+  (program as Partial<Readonly<{ external: Update<State, External, Command, Event> }>>).external
+    ?? (absurd as Update<State, External, Command, Event>)
+
 /** The types of a program, by name: `state`, `model` and `message` always, the others only when it has them. */
 type ProgramTypes = Readonly<{
   /** Its state. */
@@ -179,6 +186,34 @@ export type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, 
  */
 // `object`, not the `unknown` of `compose.ts`: `rehearse` passes it on where an object of options is taken.
 export type FlagsOption<Flags> = [Flags] extends [never] ? object : { readonly flags: Flags }
+
+/**
+ * What hears the events of a program, among the options of whoever starts the program: required exactly when the
+ * program has events, and absent when it has none.
+ *
+ * @example
+ * ```ts
+ * const options: EventsOption<Closed> = { onEvent: ({ id }) => close(id) }
+ * ```
+ *
+ * @group Types of the signatures
+ * @see The guide, "Running".
+ */
+export type EventsOption<Event> = [Event] extends [never] ? object
+  : {
+    /**
+     * Hears each event of the program, in order, in the call that raised it, once the state of its step is the current
+     * one and the listeners are told.
+     *
+     * - It returns nothing, or a promise, which is the application's: one that fails is no defect. The types refuse an
+     *   effect, which nothing would run.
+     * - A message that it sends or tells is applied once the step is done.
+     * - A defect in it ends the run, and the other events of the step are still heard.
+     *
+     * @see The guide, "Running".
+     */
+    readonly onEvent: (event: Event) => void | Promise<unknown>
+  }
 
 // A program's pieces, of the types given in a row. Kept to this module: the API and the rest of the library name a
 // program by `Program<{ … }>`, which gives these types by name.

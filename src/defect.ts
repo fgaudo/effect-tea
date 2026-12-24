@@ -5,8 +5,9 @@ import * as Data from "effect/Data"
  *
  * - `'init'` is the `init` of a program that starts from flags, with what its children's declarations run as it
  *   starts.
- * - `'update'` includes `onEvent`, a child's `external`, a child's `init` when a step of its parent starts it, `there`,
- *   `key`, `flags`, `ids`, the declared `tell`, and an output read in `update`. The message is in `on`.
+ * - `'update'` includes `external`, a parent's `onEvent`, a child's `external`, a child's `init` when a step of its
+ *   parent starts it, `there`, `key`, `flags`, `ids`, the declared `tell`, and an output read in `update`. The message
+ *   is in `on`.
  * - `'subscriptions'` includes `listening`, a child's `subscriptions`, and an output read in `subscriptions`.
  * - `'subscription'` is a subscription, and `listen` as it makes one, a child's too. The key is in `key`.
  * - `'command'` is a command, and `runCommand` as it makes the command's effect.
@@ -30,6 +31,7 @@ export type DefectSite =
   | "command"
   | "onApplied"
   | "onIgnored"
+  | "onEvent"
   | "render"
 
 const described: Readonly<Record<DefectSite, string>> = {
@@ -40,6 +42,7 @@ const described: Readonly<Record<DefectSite, string>> = {
   command: "a command",
   onApplied: "onApplied",
   onIgnored: "onIgnored",
+  onEvent: "onEvent",
   render: "makeModel or the renderer"
 }
 

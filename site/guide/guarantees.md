@@ -18,8 +18,9 @@ each bridge's to promise (see [view](./view.md#rules)).
   dispatch's as it is sent, a subscription's as it is emitted, and a command's answer as the command ends, once its
   scope has closed. A message sent while another is being applied, as a renderer's listener sends one, is applied
   right after it.
-  - The step of a message is its `update`, then `onApplied` or `onIgnored`, then the listeners of the `App`, once the
-    new state is current.
+  - The step of a message is its `update`, or its `external` where the program is told it, then `onApplied` or
+    `onIgnored`, then the listeners of the `App`, once the new state is current, then `onEvent`, for each event of the
+    step, in order.
   - What the step does in the world follows, in the order of the states: the subscriptions it stops and then those it
     starts, and the start of its commands. So the state is ahead of its effects: when a message has been applied, its
     commands may not have started yet.
@@ -82,7 +83,7 @@ each bridge's to promise (see [view](./view.md#rules)).
   - A message that a listener of the `App` sends is applied right after the step that told it (see
     [what you can rely on](#what-you-can-rely-on)). So a listener that answers each new state with a message that
     makes another never lets the call return, and no defect says so. Only code that calls `app.subscribe` itself, as a
-    bridge does, can loop so within one call.
+    bridge does, and an `onEvent` can loop so within one call.
   - The run waits for each release for as long as it takes, as it ends too (see
     [how the run ends](./running.md#how-the-run-ends)). One that never ends holds up the program, and the defects that
     the run would die with, and no defect says so.

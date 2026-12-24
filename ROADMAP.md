@@ -40,47 +40,21 @@ and one not taken then goes to `docs/rejected.md`.
   still refused, an effect or a promise among them. So `docs/rejected.md`, "`void` as the return type of `onApplied` and
   `onIgnored`", is reopened by what it names. Shown by `trials/parent/returns.ts` of the local branch
   `spike/react-as-a-parent`, with TypeScript 5.9, 6.0 and 7.0.
+- **Under StrictMode, in development, a `Host` that `<Suspense>` hid starts its program anew as it is shown**, and loses
+  what the user typed: React runs its effects again there, and a run ends with its effect. In production it goes on.
+  Shown by "a tell hidden by Suspense that waits is told as React shows that render, under StrictMode", in
+  `bridges/react.test.ts`, and so before `Host` had a `tell`.
 
 ## Next, in order
 
 The owner asked for steps 176 to 184, in this order, on 24 December 2026, after an analysis of the whole project. Each
 step says what it found. Its programs, and two trials by agents that knew nothing of the library, are on the local
-branch `trials-2026-12-24`, whose commit says what each measured. The paths under `trials/` below are of that branch,
-but for those of step 177.
-
-### Step 177: a program hosted by React has React for its parent
-
-(Opus 5.6, `high`) It depends on no open step.
-
-An application in React has no way today to give a program under `Host` a prop that has changed, and hears from it only
-by a command, with a service of its own. This step builds what
-[`react-as-a-parent.md`](docs/records/react-as-a-parent.md) decides, by
-[`change-engine`](.agents/skills/change-engine/SKILL.md) and [`change-api`](.agents/skills/change-api/SKILL.md). The
-last commit of the local branch `spike/react-as-a-parent` holds all of it, with no doc comment, no mutation and casts to
-take out, and its tests are in the `trials/` of that branch. It is done when:
-
-- `start` takes `onEvent` and gives `tell`, `Origin` has `Parent` and `DefectSite` has `'onEvent'`, each with the
-  invariant, the mutations and the generator of the search that `change-engine` asks for, and "Guarantees" says when an
-  event is heard, and no more than the record's 3;
-- `rehearse` and `drive` tell a program, `drive` takes one with events, and `contract.test.ts` gives the same program to
-  each and to the run;
-- tests of `bridges/react.test.ts`, under StrictMode too, hold each point of the record's 3 and 4, among them a prop
-  that locks a program and keeps what is typed, an event raised by the click that unmounts `Host`, and a start anew that
-  dies as it begins. Three of its tests, and the mutations they kill, hold today that `<Activity>` starts a program from
-  the first props: they change;
-- the types of the program reach the props of `Host` with no annotation, a test of the types refuses each mistake of
-  the spike's `trials/parent/types.tsx`, and `bun run inference` has `tell` and `onEvent`;
-- the guide teaches it with a part of an application in React whose props change, in "Bridges" and in "Coming from Elm
-  or React", with its `key` and the save of the record's 6. "Running" has `tell` and `onEvent`, and says how a session
-  that holds what was told is played again, since `applyAll` folds `update` or `external` alone. "Testing tools", the
-  glossary (**Event**, **External message**, **Handler**) and the doc comment of `start`, "one without events", follow;
-- `CHANGELOG.md` has its entries: **Breaking** for a `switch` over `Origin` or `DefectSite`, for an `onApplied` typed by
-  the messages alone of a program with external ones, and for what `<Activity>` starts from; and the checks of
-  `AGENTS.md` pass, `bun run test:react-native` among them.
+branch `trials-2026-12-24`, whose commit says what each measured. The paths under `trials/` below are of that branch.
 
 ### Step 178: a reader's check judges the library, not its pages alone
 
-(Opus 5.6, `medium`, and so each agent of a trial) It depends on step 177, which its first trial tries.
+(Opus 5.6, `medium`, and so each agent of a trial) It depends on no open step. Its first trial tries the `tell` and
+`onEvent` of `Host`.
 
 The two trials took five and eight minutes. They found no bug, and three gaps that the reviews, the hunts and the
 reader's checks had not brought here: a prop that changes (step 177), and the two of step 181. Of the 45 entries of
@@ -100,7 +74,7 @@ one trial has run so, and what it found is weighed.
 
 ### Step 179: the tutorial and the examples are drawn with React
 
-(Opus 5.6, `medium`) It depends on step 177, since they show `Host` as it is then.
+(Opus 5.6, `medium`) It depends on no open step.
 
 The tutorial and seven of the ten examples are drawn with snabbdom alone, and the README says that whoever has an
 application already has it most often in React. The agent of the new application, free to choose, took React.
@@ -191,7 +165,7 @@ It is done when only the history names it, its entries of `docs/rejected.md` are
 
 ### Step 184: the guide has the recipes that a user looks for
 
-(Opus 5.6, `medium`) It depends on step 177.
+(Opus 5.6, `medium`) It depends on no open step.
 
 The guide teaches each concept by its rules, and has no word on a search that waits for the last key, a notice that goes
 by itself, a change shown before its answer, or the pages of a list. The agent of the panel found how a search ends with

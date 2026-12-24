@@ -37,8 +37,28 @@ rules and the advice that change how to write a program: nothing there changes w
 - `dispatchViolations` with `candidates` compared each candidate with every message of the model, so its time and its
   memory grew as the one times the other: 13.6 s and 3.6 GB for a list of 1600 timers, and now 2.9 s and 120 MB.
 
+### Added
+
+- Whoever starts a program is its parent. `start` takes `onEvent`, which hears each event of the program in the call that
+  raised it, and gives `tell` beside `app` and `run`, which tells it an external message. So a program with events can be
+  started: before, only a parent program could hear them. `onEvent` is required exactly when the program has events, and
+  `tell` is there exactly when it has external messages.
+- `Host`, of `./react`, takes `tell` and `onEvent`. `tell` is a value that each render gives, as a role: the program is
+  told it as it starts, and again where it is another by `Equal`, and keeps what the user has typed. Before, an
+  application gave a prop that changed only by starting the program again, and heard from it only by a command.
+- `rehearse` and `drive` tell a program with `tell`, and `drive` takes one with events, which it lists in `events`.
+- `EventsOption`, the type of the option `onEvent`, beside `FlagsOption`.
+
 ### Changed
 
+- **Breaking**: `Origin` has a case more, `{ _tag: "Parent" }`, of an external message that whoever started the program
+  told it, and `DefectSite` has `'onEvent'`. Upgrade: a `switch` over either, with no default, needs the new case.
+- **Breaking**: `onApplied`, of a program with external messages, hears those that whoever started the program told it,
+  and the messages of `onApplied` and of `onIgnored` are typed so.
+  Upgrade: write `Applied<State, Message | External, Command>` where a function declared apart names the messages alone.
+- **Breaking**: `Host`, of `./react`, shown again by `<Activity>`, starts the program from the `program`, the `options`
+  and the `fork` of the last render. It started it from those of its first render. Upgrade: give `Host` a value kept
+  from its first render, with `useState`, where the program must start from that one again.
 - **Breaking**: `Host`, of `./react`, gives each run that fails or dies to `reportError` as it ends, and throws it to
   the nearest error boundary too. It reported only a death that no render had thrown.
   Upgrade: an application that sends on what its error boundary catches, and what the `error` event brings, now sends
@@ -46,6 +66,12 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ### Guide
 
+- "Bridges" shows a part of an application in React whose props change: what holds is told by `tell`, an event asks the
+  application for what is its own, and a new `key` starts the program again. "Coming from Elm or React" said that the
+  application learns what the program does from a command. A save that must end is the application's: the program asks
+  for it by an event, and is told how it goes.
+- "Running": a session that holds what the program was told is played again one message at a time, with
+  `program.external` for an external message.
 - "Bridges", a new page, says what the package's bridges do and leave out. "Writing a bridge" is for another renderer,
   and shows a smaller example, `examples/bridge.ts`, in the place of the code of `./snabbdom`: it names what the example does not do. A bridge that you copied from `bridges/snabbdom.ts` gets none of its fixes: with snabbdom,
   import the entry.

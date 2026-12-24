@@ -199,13 +199,18 @@ type DeclaredTypes = Readonly<{
 export const defect: (reason: string) => never;
 
 // @public
-export type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "render";
+export type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "render";
 
 // @public
 export type Dispatch<Message> = (message: Message) => void;
 
 // @public
 export type EventOf<P> = Returned<P, "events">;
+
+// @public
+export type EventsOption<Event> = [Event] extends [never] ? object : {
+    readonly onEvent: (event: Event) => void | Promise<unknown>;
+};
 
 // @public
 export type Execution<Message, R = never> = Effect.Effect<Opt.Option<Message>, never, R>;
@@ -477,6 +482,8 @@ export type Origin = {
 } | {
     readonly _tag: "Subscription";
     readonly key: unknown;
+} | {
+    readonly _tag: "Parent";
 };
 
 // @public
@@ -615,7 +622,7 @@ type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices
 } & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event> & WithOutput<Output, State>;
 
 // @public
-export const start: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Output = never>(program: Program<{
+export const start: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Output = never, Event = never>(program: Program<{
     state: State;
     model: Model;
     message: Message;
@@ -626,13 +633,16 @@ export const start: <State, Model, Message, Command = never, CommandServices = n
     key: Key;
     external: External;
     output: Output;
-}>, ...input: [Flags] extends [never] ? [options?: RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>] : [options: RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>]) => Started<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>>;
+    event: Event;
+}>, ...input: [Flags | Event] extends [never] ? [options?: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>>] : [options: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>> & EventsOption<NoInfer<Event>>]) => Started<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External>;
 
 // @public
-export interface Started<Model, Message, R = never> {
+export type Started<Model, Message, R = never, External = never> = {
     readonly app: App<Model, Message>;
     readonly run: Effect.Effect<never, never, R>;
-}
+} & ([External] extends [never] ? unknown : {
+    readonly tell: (message: External) => void;
+});
 
 // @public
 export type StateOf<P> = FirstStepOf<P> extends Step<infer S, any> ? S : never;

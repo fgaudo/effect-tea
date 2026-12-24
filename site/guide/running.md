@@ -10,7 +10,7 @@ This page shows how you start a program, what your renderer reads, and what to d
 
 `start(program, options?)` starts the program by plain code, and gives two things. `app` is the handle a renderer
 reads: the model of the current state, a notice of each new state, and the dispatch. `run` is the effect that runs the
-program's effects. Whoever starts the program runs it:
+program's effects. For a program with external messages it gives a third, `tell`. Whoever starts the program runs it:
 
 ```ts
 const { app, run } = start(counter)
@@ -50,6 +50,18 @@ until a defect ends it.
   defect of `makeModel` or of `init`, to whoever reads the model. Nothing checks that a program started is run (see
   [guarantees](./guarantees.md#what-is-left-to-you)).
 
+**Whoever starts a program is its parent.** A program that raises events is started with `onEvent`, which hears them.
+One with external messages is told them with `tell`, and its `external` answers each, in every state (see
+[events and external messages](./events-and-external-messages.md#external-messages)):
+
+```ts
+const { app, run, tell } = start(panel, { flags: customer, onEvent: save })
+const lock = () => tell({ _tag: "PanelChanged", canEdit: false, isSaving: false })
+```
+
+`tell` applies its message as `dispatch` does. With React, `Host` does both, by its props (see
+[with React](./bridges.md#with-react)).
+
 **The renderer gets an `App`**, `{ model, subscribe, dispatch, die }`: the model of the current state, made when it is
 read; a notice of each new state, in the call that made it; the dispatch; and `die`, which takes what a renderer threw
 as it drew outside a listener. The dispatch is the very same function for the whole run, so a view
@@ -63,7 +75,10 @@ browser calls, made, as the bridge to snabbdom does.
 **A program starts elsewhere from another first step**: `{ ...program, init: { state } }`, with the step's commands,
 if any. A parent's state is one that this program made, as one that `onApplied` heard in a run of it (see
 [what is left to you](./guarantees.md#what-is-left-to-you)). A test gives such a program to `drive` and `rehearse`
-the same way, and plays a session recorded with `onApplied` again with `applyAll`.
+the same way, and plays a session recorded with `onApplied` again with `applyAll`. `applyAll` folds one function, so
+a session that holds what the program was told is played one message at a time: `applyAll(program.external, [message],
+state)` for an external message, and `applyAll(program.update, [message], state)` for any other. What `Host` tells the
+program as it starts is in the first step, and in no session.
 
 **A state does not say what is under way, and a parent's is not plain data.** No state says which commands are still to
 answer. So a program started from one asks again, in the commands of its first step, for what its state waits for.
@@ -94,16 +109,19 @@ holds.
 
 - **`flags`**: what the program starts from, for example the product a notification opened the app for. `flags` is
   required exactly when the program has flags.
-- **`onApplied`** hears every message that `update` accepts: where it came from (`origin`: a dispatch, a command, or
-  a subscription with its key), the state before and after it, and its commands. It is for devtools, or to record a
-  session.
+- **`onEvent`** hears each event of the program. It is required exactly when the program has events. It returns nothing,
+  or a promise, as an `async` function does: the run does not wait for it, and one that fails is no defect. A message
+  that it sends or tells is applied once the step is done.
+- **`onApplied`** hears every message that `update` accepts, and every one that the program is told: where it came from
+  (`origin`: a dispatch, a command, a subscription with its key, or the program's parent), the state before and after
+  it, and its commands. It is for devtools, or to record a session.
 - **`onIgnored`** hears every message that `update` rejects, with where it came from and the state it did not apply in.
   It only watches: the message stays ignored. It is for devtools, or to count the taps that did nothing.
 
 **The run calls `onApplied` and `onIgnored` as it calls `update`.** They are functions, not effects, and return
 nothing. The run calls them in the step of each message, before the next one, before the listeners of the `App` are
 told, and before the message's commands start. So they hear every message in order, and a slow one holds up the whole
-program, and the call that sent the message. A defect in one of them ends the run.
+program, and the call that sent the message. A defect in one of them ends the run, as one in `onEvent` does.
 
 ### When a defect happens
 
