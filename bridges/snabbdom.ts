@@ -235,9 +235,9 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
         if (focused === null || !node.contains(focused)) return move(parent, node, before)
         const later = before === null
           || (node.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        // From the last to the first, each before the one moved last: WebKit numbers again every `li` after one that
-        // moves, so that from the first to the last, the moves from one end of a list to the other would cost its
-        // square.
+        // From the last to the first, each before the one moved last: in WebKit an `li` that moves costs a time that
+        // grows with how many follow it, so that from the first to the last, the moves from one end of a list to the
+        // other would cost its square.
         const end = later ? node : before.previousSibling
         let place = later ? node : node.nextSibling
         let each = later ? (before === null ? parent.lastChild : before.previousSibling) : node.previousSibling

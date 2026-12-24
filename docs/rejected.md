@@ -1070,10 +1070,11 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   choice costs was tried in the three browsers the same day: in WebKit a drag in another row ends where that row is
   moved around the focus, and not the focused one; and a row whose own `pointerdown` changes the order of the rows is
   moved during the press, so in Chromium and Firefox the control pressed gets no focus. No page shows a list that does
-  either. And in WebKit, which numbers again every `li` after one that moves, the focused row sent from the middle of a
-  list of 2000 to its start takes 0.4 s, and 0.1 s in one of 1000, where snabbdom alone takes some 30 ms: no order of
-  the moves is cheap there, and a fragment costs as much. _Reopen if_ every browser of the tests has a `moveBefore` that
-  keeps the keys and the drag, snabbdom moves no element that holds the focus, or a user meets that cost.
+  either. And in WebKit, where an `li` that moves costs a time that grows with how many follow it, the focused row sent
+  from the middle of a list of 2000 to its start takes 0.4 s, and 0.1 s in one of 1000, where snabbdom alone takes some
+  30 ms: no order of the moves is cheap there, and a fragment costs as much. _Reopen if_ every browser of the tests has
+  a `moveBefore` that keeps the keys and the drag, snabbdom moves no element that holds the focus, or a user meets that
+  cost.
 - **A draw of the bridge to snabbdom after each `change`**, for an element that the state locks, in the place of one
   after the `input` of an element with no handler that reports. Tried in the three browsers in step 165, 23 December
   2026. A text field sends its `change` as the user leaves it, after the browser has changed the range or the list box

@@ -1462,9 +1462,9 @@ test.each([
   }
 )
 
-// The row of the focus goes to the other end of its list, and the bridge moves every other row. WebKit numbers the `li`
-// that follow one that is moved, so the rows moved from the front cost the length of the list each, and from the back
-// nothing: the same rows drawn as `div` are what the moves cost by themselves.
+// The row of the focus goes to the other end of its list, and the bridge moves every other row. In WebKit an `li` that
+// moves costs a time that grows with how many follow it, so the rows moved from the front cost the length of the list
+// each, and from the back nothing: the same rows drawn as `div` are what the moves cost by themselves.
 test(
   "with snabbdom, the row of the focus goes to the other end of a list at the cost of its moves, whatever the rows are",
   async () => {
