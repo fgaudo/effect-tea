@@ -15,10 +15,10 @@ before you rely on it.
 ## Where things are
 
 - **The guide**, [`site/guide/`](../../site/guide/index.md): one concept a page. Start with its index. A page has "In
-  short", "An example", "Rules", and "Advice" on some pages. The library promises four things: what stands under
-  "Rules", what stands under "What you can rely on" in "Guarantees", what the doc comment of an export says, and what
-  the types accept and refuse. The rest explains, and binds nothing. What is not promised is unspecified, and may
-  change in any release. The guide, "Guide", "What a page promises".
+  short", "An example", "Rules", and "Advice" on some pages. "Recipes" has code to start from. The library promises four
+  things: what stands under "Rules", what stands under "What you can rely on" in "Guarantees", what the doc comment of an
+  export says, and what the types accept and refuse. The rest explains, and binds nothing. What is not promised is
+  unspecified, and may change in any release. The guide, "Guide", "What a page promises".
 - **The tutorial**, [`site/tutorial/`](../../site/tutorial/index.md): one application, built in five steps. A line
   `{@includeCode <file>#<name>}` stands for the code between `// #region <name>` and `// #endregion` in that file.
 - **The examples**, [`examples/`](../../examples): complete programs, each with its tests. The README lists what each
@@ -50,6 +50,7 @@ before you rely on it.
 | split a large program into modules          | "Structuring a program"                       |
 | split a program into children               | "Composition", "Events and external messages" |
 | hold what an element holds or reports       | "What an element gives"                       |
+| find how to write a common need             | "Recipes"                                     |
 | start the program and handle its defects    | "Running"                                     |
 | test it                                     | "Testing", "Testing tools"                    |
 | draw with snabbdom, React or React Native   | "Bridges"                                     |
@@ -279,6 +280,18 @@ does not hold.
   - Not every part is a child
   - A value that the user writes belongs to the program whose rules use it
   - Keep a tree flat
+
+### [Recipes](../../site/guide/recipes.md), "Recipes"
+
+- A subscription that is one effect
+- A search that waits for the last key
+- A notice that goes by itself
+- A change shown before its answer
+- The pages of a list
+- A key pressed anywhere
+- A program started again after a crash
+- A command that takes too long, and whose late answer still matters
+- What a part holds is given up as it leaves
 
 ### [Running](../../site/guide/running.md), "Rules"
 

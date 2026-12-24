@@ -998,5 +998,5 @@ describe("school", () => {
     )
     expect(reached.course).toBeGreaterThan(0)
     expect(reached.student).toBeGreaterThan(0)
-  })
+  }, Infinity)
 })

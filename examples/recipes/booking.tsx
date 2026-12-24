@@ -1,0 +1,67 @@
+// The reservation as a part of an application in React, whose seat is given up as the part leaves the page.
+import type { MessageOf, ModelOf } from "@fgaudo/effect-tea"
+import { Host, type View } from "@fgaudo/effect-tea/react"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import { reservation, Seats } from "./reservation.ts"
+
+/** The application's own client. `giveUp` reports a failure itself, and never rejects. */
+export type Client = Readonly<{ reserve: () => Promise<string>; giveUp: (id: string) => Promise<void> }>
+
+// #region seats
+/** The seats of one run. As the run ends, it gives up those still held, and then those whose answer is yet to come. */
+export const seatsOf = (client: Client): Layer.Layer<Seats> =>
+  Layer.effect(
+    Seats,
+    Effect.gen(function*() {
+      const held = new Set<string>()
+      let hasEnded = false
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          hasEnded = true
+          for (const id of held) void client.giveUp(id)
+        })
+      )
+      // Plain code, which goes on where the command that waits for it is interrupted.
+      const reserve = async () => {
+        const id = await client.reserve()
+        if (hasEnded) void client.giveUp(id)
+        else held.add(id)
+        return id
+      }
+      return Seats.of({
+        reserve: Effect.tryPromise({ try: reserve, catch: () => "Unreachable" as const }),
+        giveUp: (id) =>
+          Effect.promise(() => {
+            held.delete(id)
+            return client.giveUp(id)
+          })
+      })
+    })
+  )
+// #endregion seats
+
+const view: View<ModelOf<typeof reservation>, MessageOf<typeof reservation>> = (model, dispatch) => {
+  switch (model._tag) {
+    case "None":
+      return <button onClick={() => dispatch(model.reserve)}>Reserve a seat</button>
+    case "Reserving":
+      return <p>Reserving…</p>
+    case "Reserved":
+      return (
+        <p>
+          Seat {model.id} <button onClick={() => dispatch(model.giveUp)}>Give up</button>
+        </p>
+      )
+  }
+}
+
+// #region component
+export const Booking = ({ client }: Readonly<{ client: Client }>) => (
+  <Host
+    program={reservation}
+    view={view}
+    fork={(run) => Effect.runFork(Effect.provide(run, seatsOf(client)))}
+  />
+)
+// #endregion component

@@ -135,8 +135,8 @@ From the defect on, the run applies no message, and every defect of the program 
 happened, with one exception (see [the defects in the cause](#the-defects-in-the-cause)).
 
 **The run never recovers from a defect, and does not log it.** Reporting the defect, and choosing what the user sees
-next, are the job of the app around the run. The screen keeps what was drawn last: show a crash screen, or run the
-program again.
+next, are the job of the app around the run. The screen keeps what was drawn last: show a crash screen, or
+[start the program again](./recipes.md#a-program-started-again-after-a-crash).
 
 **The app around the run chooses what leaves the device.** The `cause` is whatever was thrown. The `key` of a
 `ProgramDefect` and the `id` of a `CompositionDefect` are the program's own values, as they are, and may hold data.

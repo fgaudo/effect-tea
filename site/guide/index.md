@@ -12,6 +12,7 @@ children:
   - ./events-and-external-messages.md
   - ./what-an-element-gives.md
   - ./structuring-a-program.md
+  - ./recipes.md
   - ./running.md
   - ./bridges.md
   - ./guarantees.md
@@ -101,6 +102,8 @@ A larger program:
   field or the offset of a scroll. Each is a message that the model holds without its value, and that the view fills.
 - [Structuring a program](./structuring-a-program.md): advice on how to shape the state, the messages, the model and
   the children. It binds nothing, and the examples follow it.
+- [Recipes](./recipes.md): what many programs need, put together from the other pages, such as a search that waits for
+  the last key, a notice that goes by itself, or the pages of a list. It binds nothing.
 
 Running and testing it:
 

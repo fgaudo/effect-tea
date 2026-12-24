@@ -23,8 +23,8 @@
 // what a change reads before its first line under another (`readings`), so that it does not grow at all.
 //
 // It checks that the skill the package ships (`skills/effect-tea/SKILL.md`) indexes the guide: the titles of each
-// section of "Rules", "Advice", "What you can rely on" and "What is left to you", each under the page and the section
-// that hold it, and no others. The skill says no rule in its own words, so it cannot say another thing than the guide.
+// section of "Rules", "Advice", "Recipes", "What you can rely on" and "What is left to you", each under the page and the
+// section that hold it, and no others. The skill says no rule in its own words, so it cannot say another thing than the guide.
 //
 //   bun tools/comments.ts
 //   bun tools/comments.ts --guarantees
@@ -95,6 +95,7 @@ const ceilings: Readonly<Record<string, number>> = {
   "Rejections and defects": 1190,
   "Composition": 2300,
   "Structuring a program": 2700,
+  "Recipes": 1200,
   "Events and external messages": 1500,
   "What an element gives": 1450,
   "Running": 2190,
@@ -275,7 +276,7 @@ const problemsOfSource = (name: string, text: string, pages: ReadonlyMap<string,
 }
 
 // The sections of a page that the skill the package ships indexes.
-const indexed = ["What is left to you", "What you can rely on", "Rules", "Advice"]
+const indexed = ["What is left to you", "What you can rely on", "Rules", "Advice", "Recipes"]
 
 // A title as the index writes it: its links as their text, on one line, without the mark that ends it.
 const plain = (title: string) =>

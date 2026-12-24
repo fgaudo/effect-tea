@@ -13,6 +13,8 @@ example shows, with a link to try it in the browser.
 - [`school/`](school): pages at addresses of their own, the first thing a new application needs: the address as
   flags, and the address bar bound to the `App`, so that it and the page never differ. A page that loads is a child, an
   event from two levels down opens another page, and a save goes on once its page is left.
+- [`recipes/`](recipes): a small program for each recipe of the guide's ["Recipes"](../site/guide/recipes.md), with no
+  page to run.
 - [`timer/`](timer): the application of the [tutorial](../site/tutorial/index.md), one module for each step.
 
 ## What an example holds

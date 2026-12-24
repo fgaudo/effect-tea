@@ -63,8 +63,8 @@ subscriptions: (state, children) => (children.Page.output().showsTime ? ['clock'
 ```
 
 **A subscription never ends in silence.** Either it never ends, as a clock, or it ends with **one last message**, its
-end value, as a download that says it is done. An ended subscription is not restarted until its key goes away and
-comes back.
+end value, as a download that says it is done ([how](./recipes.md#a-subscription-that-is-one-effect)). An ended
+subscription is not restarted until its key goes away and comes back.
 
 **Work that should stop is a subscription.** A download, or a search while the user types, can be a subscription. Keep
 its key in the state while the work is wanted. When the key goes away, because the user cancels or leaves the page,
@@ -136,7 +136,8 @@ the address of each new page:
 
 {@includeCode ../../examples/school/address.ts#bind}
 
-A program under `Host` is given no `App`, so one bound to a source is started with `start`.
+Under `Host`, which gives no `App`, a component of the view
+[hears a key pressed anywhere](./recipes.md#a-key-pressed-anywhere). For another source, use `start`.
 
 ## More examples
 
@@ -157,7 +158,7 @@ const scans: Subscription<Message, Scanner> = Channel.unwrap(
 )
 ```
 
-A whole program with a scanner is in [`stocktake`](../../examples/stocktake/stocktake.ts).
+The whole program is [`stocktake`](../../examples/stocktake/stocktake.ts).
 
 **A source of callbacks as a `Stream`.** A source that calls back with each value, and returns what stops it, becomes a
 `Stream` with `Stream.callback`. Give the source's stop as the release of an `Effect.acquireRelease`: it runs when the

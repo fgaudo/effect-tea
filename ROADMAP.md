@@ -60,43 +60,7 @@ and one not taken then goes to `docs/rejected.md`.
 
 ## Next, in order
 
-The owner asked for steps 176 to 184, in this order, on 24 December 2026, after an analysis of the whole project. Each
-step says what it found. Its programs, and three trials by agents that knew nothing of the library, are on the local
-branch `trials-2026-12-24`, whose commits say what each measured. The paths under `trials/` below are of that branch.
-
-### Step 184: the guide has the recipes that a user looks for
-
-(Opus 5.6, `medium`) It depends on no open step.
-
-The guide teaches each concept by its rules, and has no word on a search that waits for the last key, a notice that goes
-by itself, a change shown before its answer, or the pages of a list. The agent of the panel found how a search ends with
-one answer in Effect's declarations (`Channel.fromEffectDone`).
-
-A page has these, each a region of a file that is typechecked and tested, and five more:
-
-- **A key pressed anywhere, in a program under `Host`**: a component of the view with a hook
-  (`trials/react-panel/probes/HostPanel.tsx`). "Subscriptions" says today that such a program is started with `start`.
-  It gets the measure too: in Chromium a source is listened to some 15 ms after the click that starts it, a frame, and
-  at once in Firefox and in WebKit.
-- **A program started again after a crash**, from the last state that `onApplied` heard
-  (`trials/probes/restart.test.ts`).
-- **A subscription that is one effect, whose answer is its last message**, as a timer or a request, by
-  `Channel.fromEffectDone`. "Subscriptions" shows none, and two trials of three found it in Effect's declarations.
-- **A command that takes too long, and whose late answer still matters**, as a reservation to give up: a key of a timer
-  beside the command, with the number of the attempt, and no `Effect.timeout`
-  (`trials/delivery-slot/tea/program.ts`).
-- **What a part under `Host` holds is given up as it leaves**: the application does it as its component unmounts, and
-  `Effect.onInterrupt` for what a command was still taking (`trials/delivery-slot/tea/picker.tsx`). "Commands", which
-  says that a command must accept being interrupted, links it.
-
-In the same step, the property of `school` on the order of the answers takes the timeout `Infinity` ("Tests" in
-`AGENTS.md`): it once ran past five seconds, on a loaded machine. It is done when each recipe has its test, the skill
-indexes the page, and the checks pass.
-
-### 0.13.0, once the steps above are done
-
-The owner decided on 24 December 2026 that every step above is done first, and the release then: "proceed with the
-roadmap" takes this step once none of them is left, and not before.
+### 0.13.0
 
 The readings of the promises and the premises are done up to the commit "The readings of the promises and the premises
 over the hunt of 24 December 2026", which fixes what they found. The next ones start from it, on Opus 5.6, `high`, and

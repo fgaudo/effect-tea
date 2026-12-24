@@ -65,7 +65,8 @@ has moved on. Only the end of the run stops it, whatever brings that end, and a 
 is a defect (see [guarantees](./guarantees.md#what-you-can-rely-on)). This keeps commands plain data, and no change
 of state cuts a save in half.
 
-- So a command must accept being interrupted at any point.
+- So a command must accept being interrupted at any point. What it was still taking then is given up by a service (see
+  [recipes](./recipes.md#what-a-part-holds-is-given-up-as-it-leaves)).
 - When the answer arrives, `update` decides whether the answer still applies (see
   [rejections and defects](./rejections-and-defects.md), and for an operation that is a state of its own,
   [what "cannot arrive" rests on](./rejections-and-defects.md#what-cannot-arrive-rests-on)).
