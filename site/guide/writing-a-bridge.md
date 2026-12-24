@@ -106,8 +106,8 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   tree changed gives each controlled element its value back after each draw, where the element differs from it. But it
   leaves one that the user has changed until the browser reports that, with `input` or `change`: a checkbox reports
   after its row has heard the click. Some changes are never reported, so the bridge to snabbdom waits until the user's
-  next key or press elsewhere. A bridge draws after the `input` of an element with no handler too, as one that the state
-  locks: no message asks for that draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
+  next key or press elsewhere. A bridge draws after the `input` of an element with no handler of either too, as one that
+  the state locks: no message asks for that draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
 - **Each new state is drawn before the browser handles the next event**, as React renders a store. So is each message
   that a handler sends, whether it made a new state or not. Otherwise a handler runs on a view older than the state: a
   key is typed over a value that the program has replaced since, and its message carries the old value back. A
@@ -145,8 +145,8 @@ the other, and [`react-native`](../../examples/react-native) draws them on React
 Without it, a button once disabled stays disabled. A class, an attribute or a data entry that a later vnode leaves out
 is removed.
 
-**snabbdom may make a field with no `key` anew, or take it for another**, where siblings of it come, go or change, as an
-error or another field above it. The user's next keys are lost, or go to the other field. So a view gives a `key` to
+**snabbdom may make a field with no `key` anew, or take it for another**, where siblings before it come, go or change, as an
+error or another field. The user's next keys are lost, or go to the other field. So a view gives a `key` to
 each field there, `h("input", { key: "name", … })`, or to the label around it.
 
 **With the bridge to React, the run lives as long as the effect that starts it.** That is the effect of `Host`. React
@@ -213,9 +213,10 @@ the change in the manifest, or start the program outside the component that Reac
 
 Both bridges are tested in a DOM, with [happy-dom](https://github.com/capricorn86/happy-dom), and in Chromium, Firefox
 and WebKit, by the tests that they share, written once in
-[`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of [what a bridge does](#what-a-bridge-does), but for a draw before the browser handles the next event, one in the middle of an event, one
-before a change is reported, one after the `input` of an element with no handler, and the focus of an element that
-moves, which [`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
+[`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of
+[what a bridge does](#what-a-bridge-does), but for a draw before the browser handles the next event, one in the middle
+of an event, one before a change is reported, one after the `input` of an element with no handler, and the focus of an
+element that moves, which [`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
 
 A bridge of your own can start from them. To run them on it:
 

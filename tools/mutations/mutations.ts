@@ -3485,8 +3485,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name:
       "the snabbdom bridge gives an element that the user has changed its prop back, before the element has reported",
     file: "bridges/snabbdom.ts",
-    from: "if (left.has(element) || (radio",
-    to: "if ((radio",
+    from: "        if (left.has(element)) continue\n",
+    to: "",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3499,38 +3499,31 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the snabbdom bridge checks again the radio that a click unchecked, before the radio clicked has reported",
+    name:
+      "the snabbdom bridge leaves the radio clicked unchecked, once it has checked again the one that the click unchecked",
     file: "bridges/snabbdom.ts",
-    from: " || (radio && isRadio(element))",
+    from: "      for (const element of left) if (isRadio(element)) (element as HTMLInputElement).checked = true\n",
     to: "",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "leaves the radios as a click on one left them, in a row that hears the click before the radio reports it"
+        "leaves the radios as a click on one left them, in a row that hears the click before the radio reports it: [ \"small\", \"large\" ]"
+      ],
+      [
+        "bridges/snabbdom.test.ts",
+        "leaves the radios as a click on one left them, in a row that hears the click before the radio reports it: [ \"large\", \"small\" ]"
       ]
     ]
   },
   {
     name: "the snabbdom bridge waits for the radio that a click unchecked to report",
     file: "bridges/snabbdom.ts",
-    from: "if (checked === true || !isRadio(element)) changed.add(element)",
-    to: "changed.add(element)",
+    from: "if (held.checked === true || !isRadio(element)) changed.set(",
+    to: "changed.set(",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "checks again the radio that a click unchecked, once the radio clicked has reported, and the program rejected it"
-      ]
-    ]
-  },
-  {
-    name: "the snabbdom bridge waits for a radio that the draw has removed to report",
-    file: "bridges/snabbdom.ts",
-    from: "[...left].some(isRadio)",
-    to: "[...unreported].some(isRadio)",
-    killedBy: [
-      [
-        "bridges/snabbdom.test.ts",
-        "checks again the radio that a click unchecked, where the draw removes the radio clicked"
+        "leaves the radios as a click on one left them, in a row that hears the click before the radio reports it: [ \"large\", \"small\" ]"
       ]
     ]
   },
@@ -3606,8 +3599,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge waits for the report of an element that a draw has locked",
     file: "bridges/snabbdom.ts",
-    from: "if (unreported.has(element) && isHeard(drawn)) left.add(element)",
-    to: "if (unreported.has(element)) left.add(element)",
+    from: "was === undefined || !isHeard(drawn)",
+    to: "was === undefined",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3658,6 +3651,47 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "bridges/snabbdom.test.ts",
         "gives a select its prop back where the draw itself has changed what it holds, as it lists its options anew"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge keeps an option that a patch has chosen in the place of the user's",
+    file: "bridges/snabbdom.ts",
+    from: "        if (field.value !== was.held.value) field.value = was.held.value as string\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "a select that has yet to report, as a draw lists [ \"tea\", \"water\", \"coffee\" ], reports the drink chosen where it is listed, or the model's: coffee"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge leaves a select whose chosen option has gone with none",
+    file: "bridges/snabbdom.ts",
+    from: "if (isSame(heldBy(element), was.held)) left.add(element)",
+    to: "left.add(element)",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "a select that has yet to report, as a draw lists [ \"tea\", \"water\" ], reports the drink chosen where it is listed, or the model's: tea"
+      ]
+    ]
+  },
+  {
+    name:
+      "the snabbdom bridge leaves an element that has yet to report as the user changed it, though the program has set it",
+    file: "bridges/snabbdom.ts",
+    from: " || !isSame(was.props, drawn.props)",
+    to: "",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a select the other value that the program has set, though the select has yet to report the user's choice"
+      ],
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a select that has yet to report the other value that the program has set, with an option that the same draw adds"
       ]
     ]
   },

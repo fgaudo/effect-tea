@@ -662,46 +662,53 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     })
   })
 
-  test("leaves the radios as a click on one left them, in a row that hears the click before the radio reports it", () => {
-    const heard: Array<unknown> = []
-    const { app } = mount(
-      drawInto,
-      rowView((model, dispatch) => [
-        radio("small", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
-        radio("large", model.size, (value) => dispatch({ ...model.sizeChosen, value }))
-      ]),
-      start(row, options(heard))
-    )
-    settle()
-    const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
-    asBrowser((after) => {
-      after(element("li"), "click")
-      clickedByUser(large!)
-    })
-    expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
-      heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
-      shown: ["large", false, true]
-    })
-  })
+  const listed = [["small", "large"], ["large", "small"]].map((sizes) => ({ sizes }))
+
+  test.each(listed)(
+    "leaves the radios as a click on one left them, in a row that hears the click before the radio reports it: $sizes",
+    ({ sizes }) => {
+      const heard: Array<unknown> = []
+      const { app } = mount(
+        drawInto,
+        rowView((model, dispatch) =>
+          sizes.map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+        ),
+        start(row, options(heard))
+      )
+      settle()
+      const [small, large] = ["small", "large"].map((size) => element<HTMLInputElement>(`[value=${size}]`))
+      asBrowser((after) => {
+        after(element("li"), "click")
+        clickedByUser(large!)
+      })
+      expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+        heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
+        shown: ["large", false, true]
+      })
+    }
+  )
 
   // The browser has unchecked the radio checked before, and reports nothing of it.
-  test("checks again the radio that a click unchecked, once the radio clicked has reported, and the program rejected it", () => {
-    const { app } = mount(
-      drawInto,
-      rowView((model, dispatch) =>
-        ["small", "large"].map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
-      ),
-      start(sealed)
-    )
-    settle()
-    const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
-    asBrowser((after) => {
-      after(element("li"), "click")
-      after(large!, "change")
-      clickedByUser(large!)
-    })
-    expect([app.model().size, small!.checked, large!.checked]).toEqual(["small", true, false])
-  })
+  test.each(listed)(
+    "checks again the radio that a click unchecked, once the radio clicked has reported, and the program rejected it: $sizes",
+    ({ sizes }) => {
+      const { app } = mount(
+        drawInto,
+        rowView((model, dispatch) =>
+          sizes.map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+        ),
+        start(sealed)
+      )
+      settle()
+      const [small, large] = ["small", "large"].map((size) => element<HTMLInputElement>(`[value=${size}]`))
+      asBrowser((after) => {
+        after(element("li"), "click")
+        after(large!, "change")
+        clickedByUser(large!)
+      })
+      expect([app.model().size, small!.checked, large!.checked]).toEqual(["small", true, false])
+    }
+  )
 
   // The radio that the draw takes off the page reports nothing that the others wait for.
   test("checks again the radio that a click unchecked, where the draw removes the radio clicked", () => {
@@ -1123,12 +1130,13 @@ describe("a draw that comes before a browser has reported what the user changed"
       select.selectedIndex = 1
       await noted(app, "one")
       const left = [select.value]
-      for (const pressed of [select, element("output")]) {
+      // A press outside the root of the view is none of it.
+      for (const pressed of [select, document.body, element("output")]) {
         pressed.dispatchEvent(new Event(type, { bubbles: true }))
         await noted(app, pressed.tagName)
         left.push(select.value)
       }
-      expect(left).toEqual(["coffee", "coffee", "tea"])
+      expect(left).toEqual(["coffee", "coffee", "coffee", "tea"])
     }
   )
 
@@ -1138,6 +1146,90 @@ describe("a draw that comes before a browser has reported what the user changed"
     await noted(app, "one")
     expect(element<HTMLSelectElement>("select").value).toBe("tea")
   })
+
+  // snabbdom sets the value of the select before it draws the option that has it.
+  test(
+    "gives a select that has yet to report the other value that the program has set, with an option that the same draw adds",
+    async () => {
+      const { app } = mount(drawInto, selectView((note) => note === "" ? drinks : [...drinks, note]), start(row))
+      settle()
+      const select = element<HTMLSelectElement>("select")
+      select.selectedIndex = 1
+      app.dispatch({ _tag: "DrinkChosen", value: "water" })
+      await noted(app, "water")
+      expect(select.value).toBe("water")
+    }
+  )
+
+  // snabbdom makes the option that the user chose into another: the select would report a drink that nobody chose.
+  test.each([
+    { listed: ["tea", "water", "coffee"], reported: "coffee" },
+    { listed: ["tea", "water"], reported: "tea" }
+  ])(
+    "a select that has yet to report, as a draw lists $listed, reports the drink chosen where it is listed, or the model's: $reported",
+    async ({ listed, reported }) => {
+      const { app } = mount(drawInto, selectView((note) => note === "" ? drinks : listed), start(row))
+      settle()
+      const select = element<HTMLSelectElement>("select")
+      select.selectedIndex = 1
+      expect(select.value).toBe("coffee")
+      await noted(app, "one")
+      select.dispatchEvent(new Event("input", { bubbles: true }))
+      select.dispatchEvent(new Event("change", { bubbles: true }))
+      expect(app.model().drink).toBe(reported)
+    }
+  )
+
+  // The click chooses the row, whose bag is then large: that draw checks a radio of the bag while the one clicked has yet
+  // to report, and the bridge then waits for the bag to report too, which it never does.
+  test(
+    "checks again the radio that a click unchecked, once the program rejected it, though the same click has the program check a radio of another group",
+    () => {
+      type Parcel = Readonly<{ size: string; bag: string }>
+      type Given = Readonly<{ _tag: "SizeChosen" | "BagChosen"; value: string }>
+      const parcel = program<{ state: Parcel; message: Readonly<{ _tag: "Chosen" }> | Given }>().make({
+        init: { state: { size: "small", bag: "small" } },
+        update: (message) => (held) =>
+          message._tag === "SizeChosen"
+            ? reject
+            : { state: { ...held, bag: message._tag === "Chosen" ? "large" : message.value } },
+        makeModel: (held) => ({
+          ...held,
+          choose: { _tag: "Chosen" } as const,
+          sizeChosen: { _tag: "SizeChosen" } as const,
+          bagChosen: { _tag: "BagChosen" } as const
+        })
+      })
+      const { app } = mount(
+        drawInto,
+        (model, dispatch) =>
+          h("ul", [
+            h("li", { on: { click: () => dispatch(model.choose) } }, [
+              ...["small", "large"].map((size) =>
+                radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+              ),
+              ...["small", "large"].map((bag) =>
+                h("input", {
+                  props: { type: "radio", name: "bag", value: bag, checked: bag === model.bag },
+                  on: {
+                    change: (event) => dispatch({ ...model.bagChosen, value: (event.target as HTMLInputElement).value })
+                  }
+                })
+              )
+            ])
+          ]),
+        start(parcel)
+      )
+      settle()
+      const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
+      asBrowser((after) => {
+        after(element("li"), "click")
+        after(large!, "change")
+        clickedByUser(large!)
+      })
+      expect([app.model().size, small!.checked, large!.checked]).toEqual(["small", true, false])
+    }
+  )
 })
 
 // Where each defect of a run that died was met.

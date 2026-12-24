@@ -1072,6 +1072,11 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   - Asking for a draw as the user begins another act, so that what was never reported goes at once: in WebKit a choice
     rejected would go back just before the key that makes it again, which WebKit does not report.
   - No change, with the limit in "What is left out": a text or a choice would be lost in silence (value 1).
+  - The prop given back to a select whose options the patch has changed, though the user's option is still there: the
+    choice would be lost in silence too, by a list that an answer brings.
+  - The radios of the view all left as they are with one that has yet to report, or those of its group alone, by their
+    `name` and their form: a rule more than checking that one again, and the first left a radio of another group for
+    one that the user had changed.
 
   With React nothing is done: it loses the change by itself, and its bridge does not reach the element. In the review of
   that day, a draw as the user presses elsewhere took back what was typed in a text field that reports with `change`

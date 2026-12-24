@@ -44,11 +44,9 @@ None is open.
 The owner postponed the release on 23 December 2026: "proceed with the roadmap" does not take this step, until the owner
 asks for it.
 
-The readings of the promises and the premises over steps 167 to 171 are done, in the commit "The readings of the
-promises and the premises over steps 167 to 171": the next ones start from it, read what has changed since, and are due
-before the release, on Opus 5.6, `high`. What has: the three commits of the hunt of 24 December 2026, which changed the
-bridge to snabbdom most (`controlling`, and the layout before a fade in `moving`), a premise of each, and
-`dispatchViolations`. A reviewer who wrote none of it has read each of the two changes of the bridge.
+The readings of the promises and the premises are done up to the commit "The readings of the promises and the premises
+over the hunt of 24 December 2026", which fixes what they found. The next ones start from it, on Opus 5.6, `high`, and
+are due before the release where the library, its bridges, its examples or its guide have changed since.
 
 What is left of 0.13.0 is then the release itself, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders
 it, from the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on Opus 5.6,

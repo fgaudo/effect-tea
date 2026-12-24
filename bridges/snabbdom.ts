@@ -62,9 +62,9 @@ export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) =
 // #region controlled
 // A controlled element: the props and the handlers of its last vnode, and what it held as the bridge last gave it its
 // props, or as it last reported. Where it holds something else, the user has changed it, and it has yet to report that.
-type Held = Readonly<{ value: unknown; checked: unknown }>
+type Held = Readonly<{ value?: unknown; checked?: unknown }>
 type Controlled = {
-  readonly props: Readonly<Record<string, unknown>>
+  readonly props: Held
   readonly on: On | undefined
   known: Held | undefined
 }
@@ -73,6 +73,7 @@ const heldBy = (element: Element): Held => {
   const { checked, value } = element as HTMLInputElement
   return { checked, value }
 }
+const isSame = (one: Held, other: Held): boolean => one.value === other.value && one.checked === other.checked
 const isRadio = (element: Element): boolean => (element as HTMLInputElement).type === "radio"
 
 // Whether a handler of the element's own hears it report: the state locks one that has none.
@@ -83,13 +84,20 @@ const isHeard = ({ on }: Controlled): boolean => on?.input !== undefined || on?.
 const reports = ["input", "change"]
 const begins = ["keydown", "pointerdown"]
 
+// The elements that the user has changed, and that have yet to report it: what each holds, and the props it was drawn
+// with.
+type Unreported = ReadonlyMap<Element, Readonly<{ held: Held; props: Held }>>
+
 // The elements on screen drawn with a controlled `value` or `checked`, which `module` keeps.
 const controlling = (): Readonly<{
   module: Module
-  /** Those that the user has changed, and that have yet to report it: asked before a patch, which changes some too. */
-  unreported: () => ReadonlySet<Element>
-  /** Gives each its props back where it differs from them, but those that have yet to report to a handler. */
-  giveBack: (unreported: ReadonlySet<Element>) => void
+  /** Asked before a patch, which changes some elements too. */
+  unreported: () => Unreported
+  /**
+   * Gives each its props back where it differs from them, but those that have yet to report to a handler, unless the
+   * patch has drawn them with other props.
+   */
+  giveBack: (unreported: Unreported) => void
   /** Hears each event of `reports` and `begins`, before any handler of the view. */
   hear: (event: Event) => void
   isLocked: (target: EventTarget | null) => boolean
@@ -115,28 +123,36 @@ const controlling = (): Readonly<{
     },
     // A radio that the browser has unchecked, for another that it has checked, never reports.
     unreported: () => {
-      const changed = new Set<Element>()
-      for (const [element, { known }] of controlled) {
-        const { checked, value } = heldBy(element)
-        if (known === undefined || (value === known.value && checked === known.checked)) continue
-        if (checked === true || !isRadio(element)) changed.add(element)
+      const changed = new Map<Element, Readonly<{ held: Held; props: Held }>>()
+      for (const [element, { known, props }] of controlled) {
+        const held = heldBy(element)
+        if (known === undefined || isSame(held, known)) continue
+        if (held.checked === true || !isRadio(element)) changed.set(element, { held, props })
       }
       return changed
     },
-    // Setting either prop sends no event. Where a radio has yet to report, every radio is left as it is: checking again
-    // the one that the browser has unchecked for it would uncheck it.
+    // Setting either prop sends no event.
     giveBack: (unreported) => {
       const left = new Set<Element>()
-      for (const [element, drawn] of controlled) if (unreported.has(element) && isHeard(drawn)) left.add(element)
-      const radio = [...left].some(isRadio)
       for (const [element, drawn] of controlled) {
-        if (left.has(element) || (radio && isRadio(element))) continue
+        const was = unreported.get(element)
+        if (was === undefined || !isHeard(drawn) || !isSame(was.props, drawn.props)) continue
+        // A select whose options the patch has changed may hold one that nobody chose: the user's is chosen again, and
+        // where it has gone, the select is given its prop back.
+        const field = element as HTMLInputElement
+        if (field.value !== was.held.value) field.value = was.held.value as string
+        if (isSame(heldBy(element), was.held)) left.add(element)
+      }
+      for (const [element, drawn] of controlled) {
+        if (left.has(element)) continue
         const { props } = drawn
         const field = element as HTMLInputElement
-        if ("value" in props && field.value !== props["value"]) field.value = props["value"] as string
-        if ("checked" in props && field.checked !== props["checked"]) field.checked = props["checked"] as boolean
+        if ("value" in props && field.value !== props.value) field.value = props.value as string
+        if ("checked" in props && field.checked !== props.checked) field.checked = props.checked as boolean
         drawn.known = heldBy(element)
       }
+      // The radio that the browser had unchecked for one that has yet to report has just unchecked that one.
+      for (const element of left) if (isRadio(element)) (element as HTMLInputElement).checked = true
     },
     // One that hears `change` alone has not reported with its `input`.
     hear: ({ target, type }) => {
@@ -307,15 +323,15 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  *   keeps its focus. Where it keeps its value, it keeps its caret and its selection too.
  * - But an element that the user has changed, and whose handler of `input` or `change` has yet to hear it, is left as
  *   it is, unless the view now draws it with another value than before: a checkbox that a click toggled, in a row that
- *   hears the click, still holds what was clicked when its `change` reports it. Where that element is a radio, every
- *   radio of the view is left as it is. The bridge waits so until the first draw after the user next presses a key or a
- *   pointer elsewhere in the view, since some changes are never reported, as those of a form's reset. A text field
- *   reports with `change` only later, as it loses the focus: give it a handler of `input`.
+ *   hears the click, still holds what was clicked when its `change` reports it. A select keeps the option chosen where
+ *   the draw lists other options too, as long as it is among them. The bridge waits so until the first draw after the
+ *   user next presses a key or a pointer elsewhere in the view, since some changes are never reported, as those of a
+ *   form's reset. A text field reports with `change` only later, as it loses the focus: give it a handler of `input`.
  * - An element with a `key` that a view draws again, in another place among its siblings, is moved there, and keeps its
  *   focus: so does a field in a row with a `key`, as the rows are listed in another order.
- * - snabbdom may make an element with no `key` anew, or take it for another, where siblings of it come, go or change:
- *   the user's next keys are lost, or go to another field. So a view gives a `key` to a field, or to the element around
- *   it, drawn there.
+ * - snabbdom may make an element with no `key` anew, or take it for another, where siblings before it come, go or
+ *   change: the user's next keys are lost, or go to another field. So a view gives a `key` to a field, or to the element
+ *   around it, drawn there.
  * - A browser runs the microtasks between two listeners of one event too, so a draw may come in the middle of an event
  *   that an element of the view has heard. Such a draw changes no handler of that event: each element that still hears
  *   it runs the handlers that it had as the event began.

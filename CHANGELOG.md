@@ -1,8 +1,8 @@
 # Changelog
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a breaking change raises the minor
-version, and everything else, features included, the patch version. Under "Guide" is only the
-advice that changes how to write a program: nothing there changes what the package does.
+version, and everything else, features included, the patch version. Under "Guide" are only the
+rules and the advice that change how to write a program: nothing there changes what the package does.
 
 ## 0.13.0 (unreleased)
 
@@ -46,8 +46,8 @@ advice that changes how to write a program: nothing there changes what the packa
 
 ### Guide
 
-- "Writing a bridge" and `drawInto`: give a `key` to a field whose siblings come, go or change. With none, snabbdom may
-  make it anew, or take it for another. They said that the bridge always keeps it.
+- "Writing a bridge" and `drawInto`: give a `key` to a field where siblings before it come, go or change. With none,
+  snabbdom may make it anew, or take it for another. They said that the bridge always keeps it.
 - "Writing a bridge" asks four things more of a bridge of your own: a draw in the middle of an event changes nothing of
   it, one leaves a change that is yet to be reported, one follows the `input` of an element with no handler, and an
   element keeps its focus where it moves among its siblings.
@@ -62,6 +62,10 @@ advice that changes how to write a program: nothing there changes what the packa
   or a key pressed anywhere on the page. The guide made a subscription of the three, whose events could be lost.
 - "Subscriptions", "Advice": where a command sets the filter of a feed, its service waits for nothing as it takes one,
   and each item says its filter. Otherwise an item may be shown under another filter than its own.
+- "Running": a program started from a kept state asks again, in the commands of its first step, for what that state
+  waits for. A parent's state is not started from what JSON gives back of it.
+- "Testing": compare a value that holds a `HashMap`, a `HashSet`, a `Chunk` or a `BigDecimal` with `Equal.equals`.
+  `toEqual` can fail on two equal ones.
 - "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells the page how
   it goes.
 
@@ -80,8 +84,8 @@ advice that changes how to write a program: nothing there changes what the packa
   button.
 - "What an element gives" and "Structuring a program", "Advice": do not copy into the state what an element keeps by
   itself, as whether a list is scrolled.
-- "Running": run a program with `Effect.runPromise(run)`, whose rejection reports a run that dies. `Effect.runFork(run)`,
-  shown before, reports nothing.
+- "Running": run a program with `Effect.runPromise(run)`, whose rejection reports a run that dies.
+  `Effect.runFork(run)`, shown before, reports nothing.
 
 ## 0.12.0 (2026-12-02)
 

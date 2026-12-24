@@ -112,14 +112,20 @@ for itself, and how a check is built, in the engine and in the testing tools.
     - An element has reported once a handler of its own is about to hear its `input` or its `change`, or, where it has
       neither handler, at either: so one that hears `change` alone has not reported with its `input`, and one that the
       state locks is given its prop back though a draw gives it a handler during that event.
-    - One that a draw has locked meanwhile is given its prop back: no handler would hear its report.
+    - One that a draw has locked meanwhile is given its prop back: no handler would hear its report. So is one that the
+      patch has drawn with another prop: the program has set it since.
+    - A patch may change what such an element holds with no other prop: snabbdom makes the options of a select into
+      others, and the one that the user chose may be another drink, which the select would report. So the user's value
+      is set again after the patch, and where the element cannot hold it, as its option has gone, it is given its prop
+      back (`giveBack`).
     - Some changes are never reported: a form's reset, a value that a script writes, and a choice of WebKit's select
       ("Writing a bridge", "What is left out"). So as a key or a pointer is pressed in the view, before any handler of
       the view hears it, what each element holds counts as reported (`begins`; `premises.md`, of a browser's reports),
       but for the one pressed, which a field typed into may still report; and the next draw gives it its prop back. No
       draw is asked for then.
-    - A radio that the browser unchecks for another is never reported either, so it alone does not count as changed. But
-      it is left as it is with the other, as every radio is: checked again, it would uncheck it.
+    - A radio that the browser unchecks for another is never reported either, so it alone does not count as changed. It
+      is given its prop back as any other, which unchecks the other radio, and the bridge then checks that one again.
+      The browser reports it all the same: HTML has a click on a radio send `input` and `change` once it is over.
   - So may the bridge to snabbdom draw between two listeners of one event. A draw there changes nothing of an event
     under way. The bridge calls the handlers itself, by one listener of its own (`hear`, of `hearing`) in the place of
     snabbdom's module, and knows the events under way: those that an element of the view has heard, and whose

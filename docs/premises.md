@@ -141,8 +141,9 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   the reports and the events of the user's keys and presses on one task source, so in their order, but does not say that
   a change with no report by then has none. Should it fall, a draw between that key and the report would lose the
   change, as it does today of a text field with a handler of `change` alone, which no page shows. Its test, in
-  `bridges/browser.test.ts`, uses each control in a page with no renderer, and fails with a change that is made and not
-  reported. No test of the suite reaches the list that a drop-down select opens, which is the browser's own.
+  `bridges/browser.test.ts`, uses a text field, a textarea, a checkbox, a radio, a range and a select in a page with
+  no renderer, and fails with a change that is made and not reported. No test of the suite reaches the list that a
+  drop-down select opens, which is the browser's own.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
   controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state

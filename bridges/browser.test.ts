@@ -1123,6 +1123,89 @@ describe.each(choosers)("$by, a choice made with the keys in a select that the p
   )
 })
 
+// A draw that changes, by its patch, what a control that has yet to report holds, or what a radio beside it holds.
+test(
+  "with snabbdom, a select whose form hears its input, and lists other options, stores the drink chosen",
+  async () => {
+    const { app } = mount(
+      drawWithSnabbdom,
+      (model: RowModel, dispatch) =>
+        h("form", { on: { input: () => dispatch(model.choose) } }, [
+          h(
+            "select",
+            {
+              props: { value: model.drink },
+              on: {
+                change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value })
+              }
+            },
+            (model.chosen ? ["tea", "water", "coffee"] : ["tea", "coffee"]).map((drink) =>
+              h("option", { props: { value: drink } }, drink)
+            )
+          )
+        ]),
+      start(row)
+    )
+    settle()
+    await task()
+    element<HTMLSelectElement>("select").focus()
+    await userEvent.keyboard("{ArrowDown}")
+    await task()
+    expect(app.model().drink).toBe("coffee")
+  }
+)
+
+test(
+  "with snabbdom, a radio that the program rejects, in a row whose click checks a radio of another group, shows the model again",
+  async () => {
+    type Parcel = Readonly<{ size: string; bag: string }>
+    type Given = Readonly<{ _tag: "SizeChosen" | "BagChosen"; value: string }>
+    const parcel = programOf<{ state: Parcel; message: Readonly<{ _tag: "Chosen" }> | Given }>().make({
+      init: { state: { size: "small", bag: "small" } },
+      update: (message) => (held) =>
+        message._tag === "SizeChosen"
+          ? reject
+          : { state: { ...held, bag: message._tag === "Chosen" ? "large" : message.value } },
+      makeModel: (held) => ({
+        ...held,
+        choose: { _tag: "Chosen" } as const,
+        sizeChosen: { _tag: "SizeChosen" } as const,
+        bagChosen: { _tag: "BagChosen" } as const
+      })
+    })
+    mount(
+      drawWithSnabbdom,
+      (model: ModelOf<typeof parcel>, dispatch: (message: MessageOf<typeof parcel>) => void) =>
+        h("ul", [
+          h("li", { on: { click: () => dispatch(model.choose) } }, [
+            ...sizes.map((size) =>
+              h("input", {
+                props: { type: "radio", name: "size", value: size, checked: model.size === size },
+                on: {
+                  change: (event) => dispatch({ ...model.sizeChosen, value: (event.target as HTMLInputElement).value })
+                }
+              })
+            ),
+            ...sizes.map((bag) =>
+              h("input", {
+                props: { type: "radio", name: "bag", value: bag, checked: model.bag === bag },
+                on: {
+                  change: (event) => dispatch({ ...model.bagChosen, value: (event.target as HTMLInputElement).value })
+                }
+              })
+            )
+          ])
+        ]),
+      start(parcel)
+    )
+    settle()
+    await task()
+    await userEvent.click(inputs()[1]!)
+    await task()
+    expect(inputs().map(({ checked }) => checked)).toEqual([true, false, false, true])
+  }
+)
+
 // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports.
 test.each([false, true])(
   "with snabbdom, a checkbox drawn with no handler that reports, in a row that a click chooses, shows the model again (with a handler of focus: %s)",

@@ -18,10 +18,10 @@ Before a commit, answer these in order:
 1. **Does a program that is upgraded notice it, with no page read again?** What it calls, what compiles, what is
    installed with it, and what the run, the testing tools and the bridges do, their costs too. A promise withdrawn has
    an entry where a program or a test may rest on it, and none where its `Upgrade:` would say that there is nothing to
-   change. Of the documentation, only a rule or a piece of advice of the guide that is new, or was wrong, and after which
-   a user writes their program otherwise, gets one. Never an entry for a rewording, a sentence made exact, a promise of
-   what was so before, a page or a section that moves, an example, tests, tooling, internals, the repository's documents
-   or the API reports: the owner found the changelog full of them.
+   change. Of the documentation, only a rule or a piece of advice of the guide that is new, or was wrong, and after
+   which a user writes their program otherwise, gets one. Never an entry for a rewording, a sentence made exact, a
+   promise of what was so before, a page or a section that moves, an example, tests, tooling, internals, the
+   repository's documents or the API reports: the owner found the changelog full of them.
 2. **Did it exist in the last release?** Compare with its tag (`git show v<last>:src/index.ts`). A change of what the
    unreleased section added edits that entry, or needs none.
 3. **Does the section already cover it?** Read it whole first. A change to what an entry describes edits that entry,

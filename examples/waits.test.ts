@@ -56,12 +56,12 @@ const lateClock = () => {
 
 type Wake = readonly [millis: number, set?: number]
 
-/** What a timer of one minute shows after the wakes given, from the phase given: one that is set is started first. */
-const timerAfter = (phase: Phase, wakes: ReadonlyArray<Wake>): Promise<string> => {
+/** What a timer shows after the wakes given, from the phase given: one that is set is started first. */
+const timerAfter = (phase: Phase, wakes: ReadonlyArray<Wake>, minutes = 1): Promise<string> => {
   const { asleep, provide, wake } = lateClock()
   return Effect.runPromise(
     drive(
-      { ...timer, init: { state: { minutes: 1, phase } } },
+      { ...timer, init: { state: { minutes, phase } } },
       Effect.fnUntraced(function*(driver) {
         if (phase._tag === "Setting") {
           yield* driver.send((model) => model._tag === "Setting" ? Opt.some(model.start) : Opt.none())
@@ -133,10 +133,6 @@ describe("a timer of one minute", () => {
     expect(await timerAfter(Phase.Setting(), Array.from({ length: 20 }, () => [1449]))).toBe("31 seconds left")
   })
 
-  test("counts a wait of ten minutes whole", async () => {
-    expect(await timerAfter(Phase.Running({ secondsLeft: 3600 }), [[600_000]])).toBe("3000 seconds left")
-  })
-
   test("goes on while the second left is not over by half", async () => {
     expect(await timerAfter(Phase.Setting(), [[59_400]])).toBe("1 seconds left")
   })
@@ -147,6 +143,10 @@ describe("a timer of one minute", () => {
     const { state } = applyAll(update, ticks, { minutes: 1, phase: Phase.Running({ secondsLeft: 60 }) })
     expect(state.phase).toEqual(Phase.Finished())
   })
+})
+
+test("a timer of one hour counts a wait of ten minutes whole", async () => {
+  expect(await timerAfter(Phase.Setting(), [[600_000]], 60)).toBe("3000 seconds left")
 })
 
 describe("a running stopwatch", () => {
@@ -167,7 +167,7 @@ describe("a running stopwatch", () => {
   })
 })
 
-test("the clock of a page shows the time as it starts, then a second later", async () => {
+test("the clock of a page shows the time as it starts, then at each wake, late or with the system clock set", async () => {
   const { asleep, provide, wake } = lateClock()
   const timeOf = ({ page }: Model) => page._tag === "Clock" ? page.model.time : undefined
   const shown = await Effect.runPromise(
@@ -175,12 +175,20 @@ test("the clock of a page shows the time as it starts, then a second later", asy
       app,
       Effect.fnUntraced(function*(driver) {
         yield* asleep
-        const first = timeOf(yield* driver.model)
-        yield* wake(1000)
-        yield* asleep
-        return [first, timeOf(yield* driver.model)]
+        const times = [timeOf(yield* driver.model)]
+        for (const [millis, set] of [[1000], [60_000], [1000, -anHour]] satisfies ReadonlyArray<Wake>) {
+          yield* wake(millis, set)
+          yield* asleep
+          times.push(timeOf(yield* driver.model))
+        }
+        return times
       })
     ).pipe(provide)
   )
-  expect(shown).toEqual(["1970-01-01T10:00:00.000Z", "1970-01-01T10:00:01.000Z"])
+  expect(shown).toEqual([
+    "1970-01-01T10:00:00.000Z",
+    "1970-01-01T10:00:01.000Z",
+    "1970-01-01T10:01:01.000Z",
+    "1970-01-01T09:01:02.000Z"
+  ])
 })

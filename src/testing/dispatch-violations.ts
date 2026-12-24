@@ -82,8 +82,6 @@ export const dispatchViolations = <State, Message, Command, Event>(
   }>
 ): ReadonlyArray<DispatchViolation<Message>> => {
   const shown = Array.from(held)
-  // Looked up by `Equal`: a list read again for each candidate costs the messages held times the candidates.
-  const shownSet = HashSet.fromIterable(shown)
   const wrong = shown.flatMap((message): ReadonlyArray<DispatchViolation<Message>> => {
     const first = update(message)(state)
     if (first === reject) return [{ _tag: "Rejected", message }]
@@ -93,7 +91,11 @@ export const dispatchViolations = <State, Message, Command, Event>(
     const second = update(message)(first.state)
     return second !== reject && !doesNothing(second, first.state) ? [{ _tag: "ActsTwice", message }] : []
   })
-  const missing = Array.from(candidates).flatMap((message): ReadonlyArray<DispatchViolation<Message>> => {
+  const asked = Array.from(candidates)
+  // Looked up by `Equal`: a list read again for each candidate costs the messages held times the candidates. With no
+  // candidate, no message is hashed: `toEqual` may then find two equal values different (the guide's "Testing").
+  const shownSet = HashSet.fromIterable(asked.length === 0 ? [] : shown)
+  const missing = asked.flatMap((message): ReadonlyArray<DispatchViolation<Message>> => {
     const step = update(message)(state)
     return step !== reject && !doesNothing(step, state) && !withheld(message, state)
         && !HashSet.has(shownSet, message)
