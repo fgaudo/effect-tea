@@ -65,12 +65,13 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
-- **Two reports that the hunt of 24 December 2026 gave, neither written yet.** Each has a reproduction with no code of
-  ours, and no report of it was found.
+- **Two reports that the hunt of 24 December 2026 gave.** Each has a reproduction with no code of ours, and no report of
+  it was found.
   - To Vitest: `toEqual` and `toStrictEqual` take two errors that differ in their message for equal where their class is
     iterable, as `class E extends Error { *[Symbol.iterator]() { yield 1 } }`, and so each tagged error of Effect. Seen
-    with 5.1.2, the latest that day.
-  - To React: in WebKit, a text dragged from a controlled field into another is lost from both, with React alone
+    with 5.1.2, the latest that day. Its policy wants the words of an issue to be the person's own: the reproduction and
+    the facts, reviewed, are in `scratch/vitest-iterable-error/` on the owner's machine, and the owner writes the issue.
+  - To React, not prepared yet: in WebKit, a text dragged from a controlled field into another is lost from both, with React alone
     (`bridges/hunt3/react-alone.test_browser.ts` of the local branch `hunt3-bridge-draws`). Seen in Playwright's WebKit
     alone: to be seen in Safari, and with React 19.3.1, first. It has the cause of the select above.
 - **Reported already, and not to report again**: rows of snabbdom that keep their order are moved as others go, and lose
