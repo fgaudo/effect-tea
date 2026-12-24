@@ -46,7 +46,9 @@ asks for it.
 
 The readings of the promises and the premises over steps 167 to 171 are done, in the commit "The readings of the
 promises and the premises over steps 167 to 171": the next ones start from it, read what has changed since, and are due
-before the release, on Opus 5.6, `high`. Where nothing has, none is due.
+before the release, on Opus 5.6, `high`. What has: the three commits of the hunt of 24 December 2026, which changed the
+bridge to snabbdom most (`controlling`, and the layout before a fade in `moving`), a premise of each, and
+`dispatchViolations`. A reviewer who wrote none of it has read each of the two changes of the bridge.
 
 What is left of 0.13.0 is then the release itself, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders
 it, from the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on Opus 5.6,
@@ -63,6 +65,14 @@ owner does it.
   alone ("Writing a bridge", "What is left out"; `bridges/browser.test.ts`, "a select in a form that hears its input").
   In Firefox too, for a list box (`size="3"`) clicked with the mouse. The test passes again, with `keeps` true, once
   React keeps the select.
+- **Two reports that the hunt of 24 December 2026 gave, neither written yet.** Each has a reproduction with no code of
+  ours, and no report of it was found.
+  - To Vitest: `toEqual` and `toStrictEqual` take two errors that differ in their message for equal where their class is
+    iterable, as `class E extends Error { *[Symbol.iterator]() { yield 1 } }`, and so each tagged error of Effect. Seen
+    with 5.1.2, the latest that day.
+  - To React: in WebKit, a text dragged from a controlled field into another is lost from both, with React alone
+    (`bridges/hunt3/react-alone.test_browser.ts` of the local branch `hunt3-bridge-draws`). Seen in Playwright's WebKit
+    alone: to be seen in Safari, and with React 19.3.1, first. It has the cause of the select above.
 - **Reported already, and not to report again**: rows of snabbdom that keep their order are moved as others go, and lose
   the focus, from 0.1.0 to 3.6.4, in
   [a comment](https://github.com/snabbdom/snabbdom/issues/166#issuecomment-8007775961) on
@@ -88,7 +98,9 @@ owner does it.
   focus: in Playwright's Firefox 159, which is patched, a key that comes within some 20 ms is at times lost; in Chromium
   159 a range that the user drags stops following the mouse, as it does with `insertBefore`
   (`bridges/hunt2/bare.drive.ts` and `bare-range.drive.ts` of the local branch `trials-2026-12-23`). To be seen in an
-  ordinary browser first. The bridge rests on neither.
+  ordinary browser first. The bridge rests on neither. The keys of that Firefox are lost with no `moveBefore` too, where
+  an inline sibling that holds a block goes just before the key (`bridges/hunt3/bare-keys.test.ts` of the local branch
+  `hunt3-bridge-moves`).
 - **Whether the bridge to snabbdom works around the select of WebKit.** With the keys, WebKit sends neither `input` nor
   `change` for a choice that it reported last, though a script has changed the value since: a choice rejected, or stored
   and then taken back, and made again is lost, until the select gets a new focus or its list is opened ("Writing a
