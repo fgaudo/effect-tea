@@ -85,7 +85,22 @@ export const Draw = <Model, Message>({
   readonly app: App<Model, Message>
   /** Draws its model. */
   readonly view: View<Model, Message>
-}): ReactNode => view(useSyncExternalStore(app.subscribe, app.model, app.model), app.dispatch)
+}): ReactNode =>
+  createElement(Subscribed, {
+    app,
+    children: view(useSyncExternalStore(app.subscribe, app.model, app.model), app.dispatch)
+  })
+
+// `useSyncExternalStore` subscribes in an effect that React runs once the browser has painted, and reads the store again
+// there: until then nothing tells React of a message, and a controlled element takes back the key that sent it. An update
+// in a layout effect has React run every effect left before the browser paints (react.dev, "useLayoutEffect", "Caveats").
+// A component of its own, so that the update does not call the view again, and around the view, not beside it: in a
+// fragment of the bridge's, React would make anew what a view draws first alone and then in a fragment of its own.
+const Subscribed = ({ app, children }: { readonly app: object; readonly children: ReactNode }): ReactNode => {
+  const [, update] = useState({})
+  useLayoutEffect(() => update({}), [app])
+  return children
+}
 
 /**
  * How the application runs the program: `Effect.runFork` by default. Where the program needs services, a `Fork` gives

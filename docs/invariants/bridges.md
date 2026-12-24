@@ -10,7 +10,9 @@ engine does not.
   key typed on a view older than the state would send that view's text over the state: so a bridge draws each new
   state before the browser handles the next event.
   - The bridge to React reads the model with `useSyncExternalStore` ([`premises.md`](../premises.md), of a controlled
-    input and of a store updated outside its events).
+    input and of a store updated outside its events). React subscribes in an effect, which may come after the browser
+    has painted: a key typed before it would be lost with the next. So `Draw` sets a state in a layout effect for each
+    `App` (`Subscribed`), and React then runs every effect left at once (react.dev, "useLayoutEffect", "Caveats").
   - The bridge to snabbdom gives an element drawn with a `value` or a `checked` in `props` that prop back in the draw
     after it has reported, where the element differs (`giveBack`), since snabbdom sets a prop only where the vnode
     changed. It draws in a microtask after each notice, and after each message its view's `dispatch` sends, whether it

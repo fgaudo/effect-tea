@@ -38,6 +38,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   premise of when React renders a hidden tree, and one begun in a layout effect is a second place where `Host` begins
   its program. _Reopen if_ a user reports a click lost, or the last state shown again, as `<Activity>` shows `Host`, or
   a test of that frame fails. (In full: `98c9168`.)
+- **`Draw` subscribing to the program by itself in a layout effect**, until `useSyncExternalStore` does, so that the
+  page's effects still run after its first paint. Reasoned, 25 December 2026: a second subscription, and an answer from
+  outside an event would still be drawn a task later. _Reopen if_ a user measures a first paint held up by the effects
+  of the page.
 - **`Host` wrapping its program in a parent of the library's own**, with the flags and the `tell` of `child`. Spiked in
   step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
   [`react-as-a-parent.md`](../records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a
@@ -188,18 +192,13 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   library instead, or in a DOM, where it uses every button, field and link of the page (`examples/page.test_dom.ts`).
   _Reopen if_ React gives a stable way to read the props of the components it has rendered, or keeps a renderer of
   tests of its own. (In full: `98c9168`.)
-- **A list box, `<select size="3">`, kept while the row around it hears `pointerup` or `mouseup`.** Tried in the three
-  browsers on 23 December 2026, on the local branch `leads-2026-12-23-browsers` (`bridges/leads-controls.test.ts`): the
-  browser selects the option before `pointerup`, and reports it after `mouseup`, so a draw between the two gives the
-  select its old value back, and the choice is lost. With snabbdom it is lost no more since 24 December 2026, as the
-  bridge waits for the report. React alone, with no program of the library, loses it. No page shows a list box, nor a
-  control in a row that hears either event. _Reopen if_ a user's view does, or a page comes to show one.
-- **A range that reports with `change` alone, or a list box, clicked while the focus is in a field whose `blur` sends a
-  message.** Tried in the three browsers in step 165, 23 December 2026. The browser changes the range, then takes the
-  focus from the field, and only then has the range report: the draw of the message gives the range its old value back,
-  and the click is lost, with snabbdom in Chromium and in WebKit. So is that of a list box in Firefox, with React too.
-  With snabbdom neither is lost since 24 December 2026, as the bridge waits for the report.
-  No page shows a handler of `blur`, nor either control. _Reopen if_ a user's view does, or a page comes to show one.
+- **A list box, `<select size="3">`, kept with React where a message is drawn before its report**: the row around it
+  hears `pointerup` or `mouseup`, where React loses the choice by itself too, or, in Firefox, the focus leaves a field
+  whose `blur` sends a message. Tried in the three browsers on 23 December 2026 (step 165, and
+  `bridges/leads-controls.test.ts` of the local branch `leads-2026-12-23-browsers`): the browser selects the option
+  before that event and reports it after, so the draw gives the select its old value back. With snabbdom neither it nor
+  a range that reports with `change` alone is lost since 24 December 2026. No page shows either control, nor a handler
+  of these events around one. _Reopen if_ a page or a user's view does.
 - **Holding a `change` for the page that its click left.** A click on a checkbox, in a row whose click opens another
   page with a checkbox in the same place, checks the one of the new page: snabbdom keeps the element, and its `change`
   runs the handler drawn last. Tried again the same day, on the same branch (`bridges/leads-reuse.test.ts`): so in the

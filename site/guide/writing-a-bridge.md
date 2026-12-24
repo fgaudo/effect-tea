@@ -6,8 +6,8 @@ title: Writing a bridge
 
 ## In short
 
-snabbdom and React have a bridge already, in the package: [bridges](./bridges.md) says what each does. This page is for
-whoever writes one to another renderer. A bridge does three things:
+The package has bridges to snabbdom and React: see [bridges](./bridges.md). This page is for whoever writes one to
+another renderer. A bridge does three things:
 
 - it draws the model of the current state, at first and after each new state;
 - it lets the handlers of the view send messages, with `dispatch`;
@@ -15,8 +15,8 @@ whoever writes one to another renderer. A bridge does three things:
 
 ## An example
 
-A small bridge to snabbdom ([`examples/bridge.ts`](../../examples/bridge.ts)), to read before you write yours. You do
-not need to know snabbdom. `patch(tree, next)` changes the page from the tree drawn before into the next one, and calls
+A small bridge to snabbdom ([`examples/bridge.ts`](../../examples/bridge.ts)), to read before you write yours. You
+need not know snabbdom. `patch(tree, next)` changes the page from the tree drawn before into the next one, and calls
 the hooks `create`, `update` and `destroy` for each element.
 
 {@includeCode ../../examples/bridge.ts#bridge}
@@ -39,7 +39,8 @@ The rest is the same whatever the renderer:
 - **Once the bridge is stopped, a draw asked for before is not made**: another program may draw into the root by then.
 
 A renderer that reads a store needs less: the bridge to React reads the model with
-`useSyncExternalStore(app.subscribe, app.model)`, and React does the rest.
+`useSyncExternalStore(app.subscribe, app.model)`, and sets a state in a layout effect, so that React subscribes before
+the browser paints.
 
 ### What the example does not do
 

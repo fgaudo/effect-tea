@@ -3976,6 +3976,43 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the React bridge subscribes once the browser has painted",
+    file: "bridges/react.ts",
+    from: "  useLayoutEffect(() => update({}), [app])\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "the keys typed as Draw first draws are each drawn before the next, and none is lost"
+      ],
+      [
+        "bridges/react.test.ts",
+        "a message that the view sends in a layout effect as it is mounted is drawn before the browser paints"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge subscribes before the browser paints to the first program alone",
+    file: "bridges/react.ts",
+    from: "  useLayoutEffect(() => update({}), [app])\n",
+    to: "  useLayoutEffect(() => update({}), [])\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "the keys typed as Host draws the program that Activity started anew are each drawn before the next"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge draws the view in a fragment of its own",
+    file: "bridges/react.ts",
+    from: "  return children\n",
+    to: "  return [children, null]\n",
+    killedBy: [
+      ["bridges/react.test.ts", "a field drawn alone, and then in a fragment beside a note, is kept, with its focus"]
+    ]
+  },
+  {
     name: "the React bridge's Host does not throw what its run died of",
     file: "bridges/react.ts",
     from: "  if (died !== undefined && died.effect.lasts) throw died.error\n",

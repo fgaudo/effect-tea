@@ -28,6 +28,8 @@ rules and the advice that change how to write a program: nothing there changes w
   the rows around the field lose it.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
   a transition of the application waited as the run died.
+- `Draw` and `Host`, of `./react`, drew late a message sent just after the first paint, where a second key took the
+  place of the first. Now it is drawn at once, and the effects of the render that mounts them run before that paint.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
   model too, until the next read. Now it lets go of them as it does of any other step.
 - A model that throws was made again, and gave a second defect that the run's cause did not hold, where whoever

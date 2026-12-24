@@ -34,6 +34,7 @@ import {
   Component,
   createElement,
   type ErrorInfo,
+  Fragment,
   memo,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -2681,6 +2682,102 @@ describe("Host, whose component is the parent of the program", () => {
   })
 })
 
+// React runs the effects of a render that no event of the user's asked for in a later task, once the browser has painted:
+// what the user does before that task is done here in a microtask of the render's own task, which `acting` and
+// `flushSync` would hide.
+describe("before React would run its effects", () => {
+  // As a render is on the page, types two keys, each after what the one before it drew in microtasks alone, and gives
+  // what the field then shows.
+  const typist = () => {
+    const { promise, settled } = witness<ReadonlyArray<string>>()
+    let armed = false
+    const keys = async () => {
+      const shown: Array<string> = []
+      for (const key of ["a", "b"]) {
+        const input = element<HTMLInputElement>("input")
+        type(input, input.value + key)
+        for (let turns = 0; turns < 10; turns += 1) await Promise.resolve()
+        shown.push(input.value)
+      }
+      settled(shown)
+    }
+    const Typist = ({ model, children }: Readonly<{ model: NoteModel; children: ReactNode }>): ReactNode => {
+      useLayoutEffect(() => {
+        if (!armed) return
+        armed = false
+        queueMicrotask(() => void keys())
+      }, [model])
+      return children
+    }
+    const view: View<NoteModel, NoteMessage> = (model, dispatch) =>
+      createElement(Typist, { model, children: noteView(model, dispatch) })
+    return { view, shown: promise, arm: () => void (armed = true) }
+  }
+
+  test("the keys typed as Draw first draws are each drawn before the next, and none is lost", async () => {
+    const { arm, shown, view } = typist()
+    const { app } = start(note)
+    arm()
+    rootIn(page()).render(createElement(bridge.Draw<NoteModel, NoteMessage>, { app, view }))
+    expect(await shown).toEqual(["a", "ab"])
+    expect(app.model().note).toBe("ab")
+  })
+
+  test("the keys typed as React hydrates Draw are each drawn before the next, and none is lost", async () => {
+    const { arm, shown, view } = typist()
+    const { app } = start(note)
+    const node = createElement(bridge.Draw<NoteModel, NoteMessage>, { app, view })
+    const into = page()
+    into.innerHTML = renderToString(node)
+    arm()
+    roots.push(hydrateRoot(into, node))
+    expect(await shown).toEqual(["a", "ab"])
+  })
+
+  test("the keys typed as Host draws the program that Activity started anew are each drawn before the next", async () => {
+    const { arm, shown, view } = typist()
+    let forks = 0
+    const node = (mode: "visible" | "hidden") =>
+      createElement(Activity, {
+        mode,
+        children: host({
+          program: note,
+          // The second is of the program started anew, which React has yet to draw.
+          fork: (effect) => {
+            forks += 1
+            if (forks === 2) arm()
+            return heldFork(effect)
+          },
+          view
+        })
+      })
+    const root = await hostInto(node("visible"))
+    await started()
+    await acting(() => root.render(node("hidden")))
+    settle()
+    root.render(node("visible"))
+    expect(await shown).toEqual(["a", "ab"])
+  })
+
+  test("a message that the view sends in a layout effect as it is mounted is drawn before the browser paints", async () => {
+    const { promise, settled } = witness<string | null>()
+    const Counts = ({ dispatch }: Readonly<{ dispatch: Dispatch<CounterMessage> }>): ReactNode => {
+      useLayoutEffect(() => {
+        dispatch("Increment")
+        queueMicrotask(() => settled(element("output").textContent))
+      }, [dispatch])
+      return null
+    }
+    const { app } = start(counter)
+    rootIn(page()).render(createElement(bridge.Draw<CounterModel, CounterMessage>, {
+      app,
+      view: (model, dispatch) =>
+        createElement("main", null, createElement("output", null, model.count), createElement(Counts, { dispatch }))
+    }))
+    expect(await promise).toBe("1")
+  })
+})
+
 describe("hydrated by hydrateRoot", () => {
   type Loading = Readonly<{ note: string; loaded: boolean }>
   type Typed = Readonly<{ _tag: "NoteTyped"; value: string }>
@@ -2860,6 +2957,20 @@ describe("what the bridge to React leaves out", () => {
 })
 
 describe("what an application does beside the program", () => {
+  test("a field drawn alone, and then in a fragment beside a note, is kept, with its focus", () => {
+    drawRun<NoteModel, NoteMessage>(start(note), (model, dispatch) => {
+      const input = createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value })))
+      return model.note === "" ? input : createElement(Fragment, null, input, createElement("p", null, "Too short"))
+    })
+    const input = element<HTMLInputElement>("input")
+    input.focus()
+    type(input, "a")
+    drawn()
+    expect(element("p").textContent).toBe("Too short")
+    expect(element("input")).toBe(input)
+    expect(document.activeElement).toBe(input)
+  })
+
   test("a field a component mounts from its own state shows the program's value, and what is typed is stored", async () => {
     const Toggle = ({ children }: Readonly<{ children: ReactNode }>): ReactNode => {
       const [shown, setShown] = useState(false)
