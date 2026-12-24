@@ -1243,6 +1243,123 @@ listingTests("React", drawWithReact, linesWithReact)
 
 listingTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom)
 
+// A text that the user drags from the field of a row into the field of another. A browser may change both fields, and
+// only then report one after the other: WebKit does as the text is dropped, and Chromium as the drop is undone. The
+// draw of the first report comes while the second field holds what it has yet to report.
+const dragged = async <Node>(
+  drawInto: DrawInto<Node>,
+  view: View<Node, LinesModel, Listing>,
+  undone: boolean
+) => {
+  const { app } = mount(drawInto, view, start(linesOf(["a", "b"], false)))
+  settle()
+  app.dispatch({ _tag: "CountTyped", id: "a", value: "123456" })
+  await task()
+  const [from, into] = [element<HTMLInputElement>("#a"), element<HTMLInputElement>("#b")]
+  const heard: Array<string> = []
+  for (const each of [from, into]) {
+    each.addEventListener("input", (event) => void heard.push(`${each.id} ${(event as InputEvent).inputType}`))
+  }
+  from.focus()
+  from.select()
+  await userEvent.dragAndDrop(from, into, { sourcePosition: { x: 12, y: 10 }, targetPosition: { x: 20, y: 10 } })
+  await task()
+  if (undone) await userEvent.keyboard("{Control>}z{/Control}")
+  await task()
+  return { heard, held: app.model().map(({ count }) => count), shown: [from.value, into.value] }
+}
+const dropped = ["a deleteByDrag", "b insertFromDrop"]
+// React by itself gives the second field its old value back before its report, which then carries it ("Writing a bridge",
+// "What is left out"): once it keeps what the user did, its tests fail, and the sentence goes. They kill no mutation.
+const draggedTests = <Node>(
+  name: string,
+  drawInto: DrawInto<Node>,
+  view: View<Node, LinesModel, Listing>,
+  keeps: boolean
+) => {
+  const stores = keeps || server.browser !== "webkit"
+  test(
+    `${name}: a text dragged from a field into another leaves the first, and is ${
+      stores ? "stored in" : "lost by"
+    } the second`,
+    async () => {
+      const second = stores ? "123456" : ""
+      expect(await dragged(drawInto, view, false))
+        .toEqual({ heard: dropped, held: ["", second], shown: ["", second] })
+    }
+  )
+  // Firefox and WebKit undo the insertion alone.
+  test.runIf(server.browser === "chromium")(
+    `${name}: a text dragged from a field into another goes back as the drop is undone, and ${
+      keeps ? "leaves" : "stays in"
+    } the other`,
+    async () => {
+      const second = keeps ? "" : "123456"
+      expect(await dragged(drawInto, view, true)).toEqual({
+        heard: [...dropped, "a historyUndo", "b historyUndo"],
+        held: ["123456", second],
+        shown: ["123456", second]
+      })
+    }
+  )
+}
+
+draggedTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom, true)
+
+draggedTests("React", drawWithReact, linesWithReact, false)
+
+// The premise of the bridge to snabbdom on a browser (`docs/premises.md`), in a page of its own, with no renderer: as a
+// key or a pointer is pressed, each control holds what it last reported, but for a radio that another unchecked.
+test("a browser reports what the user changed in a control before the user's next key or press begins", async () => {
+  document.body.innerHTML = `<div id="app"><input type="checkbox"><input type="radio" name="size" checked>
+    <input type="radio" name="size" id="large"><input type="range"><select><option>tea<option>coffee<option>water</select>
+    <textarea></textarea><input id="from"><input id="into"></div>`
+  const controls = [...document.querySelectorAll<HTMLInputElement>("input, select, textarea")]
+  const holds = ({ checked, value }: HTMLInputElement) => `${checked} ${value}`
+  const known = new Map<EventTarget | null, string>(controls.map((control) => [control, holds(control)]))
+  const seen = { reports: 0, acts: 0 }
+  const unreported: Array<string> = []
+  const heard = new AbortController()
+  const hears = (type: string, listener: (event: Event) => void) =>
+    document.addEventListener(type, listener, { capture: true, signal: heard.signal })
+  for (const type of ["input", "change"]) {
+    hears(type, ({ target }) => {
+      seen.reports += 1
+      known.set(target, holds(target as HTMLInputElement))
+    })
+  }
+  for (const type of ["keydown", "pointerdown"]) {
+    hears(type, () => {
+      seen.acts += 1
+      for (const control of controls) {
+        if (known.get(control) === holds(control) || (control.type === "radio" && !control.checked)) continue
+        unreported.push(`${control.id || control.type}, at ${type}`)
+      }
+    })
+  }
+  try {
+    const [from, into] = [element<HTMLInputElement>("#from"), element<HTMLInputElement>("#into")]
+    from.focus()
+    await userEvent.keyboard("tea")
+    from.select()
+    await userEvent.dragAndDrop(from, into, { sourcePosition: { x: 8, y: 10 }, targetPosition: { x: 20, y: 10 } })
+    await userEvent.keyboard("{Control>}z{/Control}")
+    await userEvent.click(element("[type=checkbox]"))
+    await userEvent.click(element("#large"))
+    await userEvent.click(element("[type=range]"), { position: { x: 20, y: 5 } })
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}")
+    element<HTMLElement>("select").focus()
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}")
+    element<HTMLElement>("textarea").focus()
+    await userEvent.keyboard("ab{Enter}")
+    await userEvent.click(element("[type=checkbox]"))
+    await userEvent.keyboard("a")
+  } finally {
+    heard.abort()
+  }
+  expect([unreported, seen.reports > 15, seen.acts > 15]).toEqual([[], true, true])
+})
+
 // Rows in rows, each with a text field, listed anew by an answer: up to eight rows, each with up to four of its own.
 type Nested = Readonly<{ id: string; text: string; rows: ReadonlyArray<Nested> }>
 type NestedMessage =

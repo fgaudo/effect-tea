@@ -49,7 +49,7 @@ promise. Commit f415d46 is one found and fixed, a defect lost as FiberMap closes
 not report it again.
 Most of all it does so where a second actor comes. docs/invariants.md, "Who may act, and when", holds one table of
 the actors (the program's effects, the renderer, whoever runs the program, the scenario of a testing tool) by the
-moments they may act at (between two tasks, between two listeners of an event, at a yield of Effect's scheduler, in
+moments they may act at (between two tasks, in an act of the user, at a yield of Effect's scheduler, in
 a job of the fiber of effects, taken or not yet, in a callback of a step, in a wake of the finally, during the end).
 Read the code that keeps a row against each cell of that table: what the actor may do there, and whether the entry it
 makes keeps the property of a step ("A step, and who may enter it"). A cell that says "none yet" has no test: look

@@ -25,15 +25,18 @@ version, and everything else, features included, the patch version.
   before the other events of the first. Now they wait until every event of the first is handled.
 - `drawInto`, of `./snabbdom`, drew in the middle of an event, between two of its listeners. A checkbox or a radio in
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
-  Now such a draw changes no handler of the event under way, and gives its target its `value` or its `checked` back
-  only once no handler of the target's own may report it, or in the first draw after the event.
+  Now such a draw changes no handler of the event under way.
+- `drawInto`, of `./snabbdom`, took back what the user had done to a controlled element where a draw came before the
+  browser reported it: a click on that checkbox, a choice in a drop-down select in Firefox, or a text dragged from a
+  field into another in WebKit. Now the element keeps it until it is reported, or until the first draw after the
+  user's next key or press elsewhere, where it never is.
 - `drawInto`, of `./snabbdom`: a controlled element that the state locks, drawn with no handler, as a checkbox, kept
   what the user changed on the screen until the next draw. Now it shows the model again at once.
 - `drawInto`, of `./snabbdom`: a field lost its focus, and the user's next keys, as the rows of its list changed. Now it
   keeps it. In Chromium and Firefox a row that moves keeps its scroll too; in WebKit the rows around the field lose it.
-- The guide's "Writing a bridge", "What a bridge does", asks the three of a bridge of your own too: a draw in the middle
-  of an event changes nothing of it, one follows the `input` of an element with no handler, and an element keeps its
-  focus where it moves among its siblings.
+- The guide's "Writing a bridge", "What a bridge does", asks the four of a bridge of your own too: a draw in the middle
+  of an event changes nothing of it, one leaves a change that is yet to be reported, one follows the `input` of an
+  element with no handler, and an element keeps its focus where it moves among its siblings.
 - The guide's "Writing a bridge" and the doc comment of `drawInto`: snabbdom may make a field with no `key` anew, or
   take it for another, where siblings of it come, go or change, so a view gives it a `key`. They said that the bridge
   always keeps it.
@@ -48,9 +51,9 @@ version, and everything else, features included, the patch version.
 - `dispatchViolations` with `candidates` compared each candidate with every message of the model, so its time and its
   memory grew as the one times the other: 13.6 s and 3.6 GB for a list of 1600 timers, and now 2.9 s and 120 MB.
 - The guide's "Writing a bridge", "What is left out": with React, a select in an element that hears its `input` may lose
-  what the user chose; and, in WebKit, a drop-down select sends no `change` where the user
-  makes, with the keys, the choice that it last sent, though the program has rejected it or taken it back since, until
-  the select gets a new focus or its list is opened.
+  what the user chose, and in WebKit a field the text dragged into it; and, in WebKit, a drop-down select sends no
+  `change` where the user makes, with the keys, the choice that it last sent, though the program has rejected it or
+  taken it back since, until the select gets a new focus or its list is opened.
 - The example `school`: a page opened again while a grade saved showed the old grade, an older save could undo a newer
   one, and a link followed right after a back could leave the page and the address bar at two addresses.
 - The example `volume`: a second finger on the page moved the slider that the first one dragged, and ended its drag when

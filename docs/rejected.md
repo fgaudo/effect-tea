@@ -1055,11 +1055,29 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
   browser gives a callback as a task ends, before the next event.
 - **Two narrower ways to that**, weighed in the same step. A prop given back only once a controlled element has
   reported, and not after each draw: snabbdom sets the `value` of a select before it draws its options (read in its
-  source, `createElm`), so a select gets its first value by being given it back, with no event. And a handler that a draw takes away stopping at once,
-  where one that it adds or changes waits for the event to end: the event would then run that handler or not by when
-  the draw comes, so a click that a script dispatches, as in a user's test, would run what a user's click does not,
-  and React would send a message that snabbdom does not. _Reopen if_ a test shows a handler that must not hear the
-  rest of an event that its own view heard.
+  source, `createElm`), so a select gets its first value by being given it back, with no event. Since 24 December 2026
+  the bridge waits so for an element that the user has changed, and for no other (the next entry). And a handler that a
+  draw takes away stopping at once, where one that it adds or changes waits for the event to end: the event would then
+  run that handler or not by when the draw comes, so a click that a script dispatches, as in a user's test, would run
+  what a user's click does not, and React would send a message that snabbdom does not. _Reopen if_ a test shows a
+  handler that must not hear the rest of an event that its own view heard.
+- **Other ways to keep what the user did until the browser reports it** (`controlling`), weighed on 24 December 2026.
+  - A second rule beside that of the target of an event under way, which leaves such an element for one draw. Spiked,
+    `bridges/hunt3/trial.patch` of the local branch `hunt3-bridge-draws`: a second draw before the report loses the
+    change, and one rule does the work of both.
+  - Waiting for the report with no end, or for a time. A form's reset, or a choice that WebKit does not report, would
+    stay on the screen for ever; and no time is right for a list box, which reports once the button is let go of.
+  - Taking a key pressed in the element itself for another act too. Tried in WebKit: a text field that reports with
+    `change` alone, in a row that hears `keydown`, lost what was typed at each key.
+  - Asking for a draw as the user begins another act, so that what was never reported goes at once: in WebKit a choice
+    rejected would go back just before the key that makes it again, which WebKit does not report.
+  - No change, with the limit in "What is left out": a text or a choice would be lost in silence (value 1).
+
+  With React nothing is done: it loses the change by itself, and its bridge does not reach the element. In the review of
+  that day, a draw as the user presses elsewhere took back what was typed in a text field that reports with `change`
+  alone, as the bridge did before; and a choice that `update` rejects, and that WebKit does not report, stayed on the
+  screen through the ticks of a clock, which took it back before. _Reopen if_ a user meets either, or a browser is seen
+  to report another change after the user's next key or press elsewhere has begun.
 - **Four other ways to keep the focus of an element that snabbdom moves**, in the place of moving its siblings around it
   (`moving`). The first three were tried in the three browsers on 23 December 2026, on the local branch
   `trials-2026-12-23`. The element itself moved with `moveBefore`: in Playwright's Firefox the keys typed next were
@@ -1078,12 +1096,12 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **A draw of the bridge to snabbdom after each `change`**, for an element that the state locks, in the place of one
   after the `input` of an element with no handler that reports. Tried in the three browsers in step 165, 23 December
   2026. A text field sends its `change` as the user leaves it, after the browser has changed the range or the list box
-  pressed next and before that one reports: the draw there lost the user's choice. Asked for only by an element with no
-  handler, it left a locked text field as typed until the user left it, and in Firefox a locked range that a second key
-  moved. What the draw after `input` costs: a view that reports a control by a `change` handler of an element around it
-  alone reads the old value, and a text field whose only handler is of another event, as `blur`, takes no key, as with
-  React. No page shows either: the guide's handler is the control's own, of `input` or of `change`. _Reopen if_ a user's
-  view reports so.
+  pressed next and before that one reports: the draw there lost the user's choice, before the bridge waited for the
+  report. Asked for only by an element with no handler, it left a locked text field as typed until the user left it, and
+  in Firefox a locked range that a second key moved. What the draw after `input` costs: a view that reports a control by
+  a `change` handler of an element around it alone reads the old value, and a text field whose only handler is of
+  another event, as `blur`, takes no key, as with React. No page shows either: the guide's handler is the control's own.
+  _Reopen if_ a user's view reports so.
 - **Removing the listener of `examples/react-native/App.tsx` as Fast Refresh evaluates it again.** A lead of the review
   of a187bd1, and no fault. Read in Metro's source on 23 December 2026: a module is evaluated again in place only up to
   one whose exports are all components. `App.tsx` exports `pressBack`, and `index.js` exports nothing, so a change that
@@ -1100,13 +1118,14 @@ what its "Reopen if" names, or by another new fact, which the proposal names ("H
 - **A list box, `<select size="3">`, kept while the row around it hears `pointerup` or `mouseup`.** Tried in the three
   browsers on 23 December 2026, on the local branch `leads-2026-12-23-browsers` (`bridges/leads-controls.test.ts`): the
   browser selects the option before `pointerup`, and reports it after `mouseup`, so a draw between the two gives the
-  select its old value back, and the choice is lost, with snabbdom and with React. React alone, with no program of the
-  library, loses it too. No page shows a list box, nor a control in a row that hears either event. _Reopen if_ a user's
-  view does, or a page comes to show one.
+  select its old value back, and the choice is lost. With snabbdom it is lost no more since 24 December 2026, as the
+  bridge waits for the report. React alone, with no program of the library, loses it. No page shows a list box, nor a
+  control in a row that hears either event. _Reopen if_ a user's view does, or a page comes to show one.
 - **A range that reports with `change` alone, or a list box, clicked while the focus is in a field whose `blur` sends a
   message.** Tried in the three browsers in step 165, 23 December 2026. The browser changes the range, then takes the
   focus from the field, and only then has the range report: the draw of the message gives the range its old value back,
   and the click is lost, with snabbdom in Chromium and in WebKit. So is that of a list box in Firefox, with React too.
+  With snabbdom neither is lost since 24 December 2026, as the bridge waits for the report.
   No page shows a handler of `blur`, nor either control. _Reopen if_ a user's view does, or a page comes to show one.
 - **Holding a `change` for the page that its click left.** A click on a checkbox, in a row whose click opens another
   page with a checkbox in the same place, checks the one of the new page: snabbdom keeps the element, and its `change`

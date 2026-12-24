@@ -3365,7 +3365,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge gives no controlled element its prop back",
     file: "bridges/snabbdom.ts",
-    from: "    giveBack(controlled, heard.held())\n",
+    from: "    controlled.giveBack(unreported)\n",
     to: "",
     killedBy: [
       [
@@ -3381,8 +3381,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge keeps an element drawn without a value among the controlled ones",
     file: "bridges/snabbdom.ts",
-    from: "    else controlled.delete(element)\n",
-    to: "",
+    from: "    } else controlled.delete(element)\n",
+    to: "    }\n",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3460,21 +3460,38 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge takes change alone for an event that reports",
     file: "bridges/snabbdom.ts",
-    from: "awaited: new Set([\"input\", \"change\"])",
-    to: "awaited: new Set([\"change\"])",
+    from: "const reports = [\"input\", \"change\"]",
+    to: "const reports = [\"change\"]",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "leaves a checkbox that reports with input alone as its click toggled it, in a row that hears the click"
+        "gives a text field that reports with input and with change its prop back once its input is rejected"
       ]
     ]
   },
   {
-    name: "the snabbdom bridge gives the target of an event under way its prop back, before the target has reported",
+    name: "the snabbdom bridge takes input alone for an event that reports",
     file: "bridges/snabbdom.ts",
-    from: "held.includes(element) || (radio",
-    to: "(radio",
+    from: "const reports = [\"input\", \"change\"]",
+    to: "const reports = [\"input\"]",
     killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a checkbox its prop back once its change has reported what was clicked, and the program rejected it"
+      ]
+    ]
+  },
+  {
+    name:
+      "the snabbdom bridge gives an element that the user has changed its prop back, before the element has reported",
+    file: "bridges/snabbdom.ts",
+    from: "if (left.has(element) || (radio",
+    to: "if ((radio",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "leaves a select as the user changed it, however many draws come, until it reports the choice"
+      ],
       [
         "bridges/snabbdom.test.ts",
         "leaves a checkbox as its click toggled it, in a row that hears the click before the checkbox reports it"
@@ -3484,7 +3501,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge checks again the radio that a click unchecked, before the radio clicked has reported",
     file: "bridges/snabbdom.ts",
-    from: " || (radio && field.type === \"radio\")",
+    from: " || (radio && isRadio(element))",
     to: "",
     killedBy: [
       [
@@ -3494,36 +3511,56 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the snabbdom bridge leaves the target of an event as it is, though its own handler has heard it",
+    name: "the snabbdom bridge waits for the radio that a click unchecked to report",
     file: "bridges/snabbdom.ts",
-    from:
-      "    for (const each of under) if (reports(event.type) && each.event.target === element) each.awaited.clear()\n",
-    to: "",
+    from: "if (checked === true || !isRadio(element)) changed.add(element)",
+    to: "changed.add(element)",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "checks again the radio that a click unchecked, once the radio clicked has reported, and the program rejected it"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge waits for a radio that the draw has removed to report",
+    file: "bridges/snabbdom.ts",
+    from: "[...left].some(isRadio)",
+    to: "[...unreported].some(isRadio)",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "checks again the radio that a click unchecked, where the draw removes the radio clicked"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge leaves an element as the user changed it, though its own handler has heard it report",
+    file: "bridges/snabbdom.ts",
+    from: "reports.includes(type) && (",
+    to: "false && (",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
         "gives a text field that reports with input and with change its prop back once its input is rejected"
+      ],
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a checkbox its prop back once its change has reported what was clicked, and the program rejected it"
       ]
     ]
   },
   {
-    name: "the snabbdom bridge takes a target to have reported once any handler of its own has run",
+    name:
+      "the snabbdom bridge waits for an element with no handler to report to the handler that a draw gave it during its report",
     file: "bridges/snabbdom.ts",
-    from: "reports(event.type) && each.event.target === element",
-    to: "each.event.target === element",
+    from: "(drawn.on?.[type] !== undefined || !isHeard(drawn))",
+    to: "drawn.on?.[type] !== undefined",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "leaves a checkbox as its click toggled it, though a handler of its own has heard the click, until its change"
-      ]
-    ]
-  },
-  {
-    name: "the snabbdom bridge takes a report that has come for awaited still by the event it came inside",
-    file: "bridges/snabbdom.ts",
-    from: "for (const each of under) if (each.event.target === event.target) each.awaited.delete(event.type)",
-    to: "heard.awaited.delete(event.type)",
-    killedBy: [
+        "gives a range that the state locks its prop back, though its form unlocks the state as it hears the range's input"
+      ],
       [
         "bridges/snabbdom.test.ts",
         "gives a range that the state locks its prop back, though its form unlocks the state as it hears the range's input, sent inside a mousedown that the form hears too"
@@ -3531,34 +3568,22 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the snabbdom bridge leaves as it is a target that has no handler of input or of change to report with",
+    name: "the snabbdom bridge takes the report of an element for that of every other",
     file: "bridges/snabbdom.ts",
-    from: "target instanceof Element && reporting(target, awaited) ?",
-    to: "target instanceof Element && awaited.size > 0 ?",
+    from: "          : begins.includes(type)\n",
+    to: "          : begins.includes(type) || reports.includes(type)\n",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "gives a checkbox drawn with no handler that reports its prop back, in a row that hears its input"
+        "leaves a field that one act changed with another, as the other reports, until it reports in its turn"
       ]
     ]
   },
   {
-    name: "the snabbdom bridge waits for a second report, once a handler has run inside the event under way",
+    name: "the snabbdom bridge takes an element that hears change alone to have reported with its input",
     file: "bridges/snabbdom.ts",
-    from: "for (const each of under) if (reports(event.type) && each.event.target === element) each.awaited.clear()",
-    to: "if (reports(event.type) && event.target === element) heard.awaited.clear()",
-    killedBy: [
-      [
-        "bridges/snabbdom.test.ts",
-        "gives a range that reports with input and with change its prop back once its input, sent inside the event under way, is rejected"
-      ]
-    ]
-  },
-  {
-    name: "the snabbdom bridge takes a target to have reported by the handler of an element around it",
-    file: "bridges/snabbdom.ts",
-    from: "reports(event.type) && each.event.target === element",
-    to: "reports(event.type)",
+    from: " && (drawn.on?.[type] !== undefined || !isHeard(drawn))",
+    to: "",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
@@ -3567,35 +3592,108 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the snabbdom bridge takes a key or a pointer pressed on the element itself for another act",
+    file: "bridges/snabbdom.ts",
+    from: "? reports.includes(type) && (",
+    to: "? begins.includes(type) || reports.includes(type) && (",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a select that never reports its prop back in the first draw after the user's next act elsewhere: keydown"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge waits for the report of an element that a draw has locked",
+    file: "bridges/snabbdom.ts",
+    from: "if (unreported.has(element) && isHeard(drawn)) left.add(element)",
+    to: "if (unreported.has(element)) left.add(element)",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a checkbox its prop back where its form locks it as it hears the checkbox's input"
+      ]
+    ]
+  },
+  {
     name: "the snabbdom bridge draws after an input that a handler of its target has heard",
     file: "bridges/snabbdom.ts",
-    from: "awaited.size > 0 && !reporting(target, awaited)",
-    to: "!reporting(target, awaited)",
+    from: "drawn !== undefined && !isHeard(drawn)",
+    to: "drawn !== undefined",
     killedBy: [
       ["bridges/snabbdom.test.ts", "gives an element whose handler has heard its input, and sent nothing, no prop back"]
     ]
   },
   {
-    name: "the snabbdom bridge waits for a report by the event under way from a handler that a draw during it gave",
+    name: "the snabbdom bridge never gives a select that has not reported its prop back, though the user presses a key",
     file: "bridges/snabbdom.ts",
-    from: "      for (const each of under) if (each.event.target === event.target) each.awaited.delete(event.type)\n",
-    to: "",
+    from: "const begins = [\"keydown\", \"pointerdown\"]",
+    to: "const begins = [\"pointerdown\"]",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "gives a range that the state locks its prop back, though its form unlocks the state as it hears the range's input"
+        "gives a select that never reports its prop back in the first draw after the user's next act elsewhere: keydown"
       ]
     ]
   },
   {
-    name: "the snabbdom bridge holds the target of an event that has ended",
+    name:
+      "the snabbdom bridge never gives a select that has not reported its prop back, though the user presses a pointer",
+    file: "bridges/snabbdom.ts",
+    from: "const begins = [\"keydown\", \"pointerdown\"]",
+    to: "const begins = [\"keydown\"]",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a select that never reports its prop back in the first draw after the user's next act elsewhere: pointerdown"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge takes what a patch changes in an element for a change of the user's",
+    file: "bridges/snabbdom.ts",
+    from: "controlled.giveBack(unreported)",
+    to: "controlled.giveBack(controlled.unreported())",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a select its prop back where the draw itself has changed what it holds, as it lists its options anew"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge forgets, as it draws an element again, what the element last reported",
+    file: "bridges/snabbdom.ts",
+    from: "known: controlled.get(element)?.known",
+    to: "known: undefined",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "leaves a select as the user changed it, however many draws come, until it reports the choice"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge takes an element to have reported once its handlers have run",
+    file: "bridges/snabbdom.ts",
+    from: "{ capture: true, signal }",
+    to: "{ signal }",
+    killedBy: [
+      [
+        "bridges/snabbdom.test.ts",
+        "gives a text field that reports with input and with change its prop back once its input is rejected"
+      ]
+    ]
+  },
+  {
+    name: "the snabbdom bridge keeps an event that has ended among those under way",
     file: "bridges/snabbdom.ts",
     from: "under = under.filter(({ event }) => event.eventPhase !== Event.NONE)",
     to: "under = [...under]",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "gives the target of an event its prop back in the first draw after the event has ended"
+        "an event that has ended is under way no more: sent again, it runs the handler drawn last"
       ]
     ]
   },
@@ -3655,7 +3753,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the snabbdom bridge does not draw after the input of an element with no handler to report it",
     file: "bridges/snabbdom.ts",
-    from: "  root.addEventListener(\"input\", unreported)\n",
+    from: "  root.addEventListener(\"input\", locked, { signal })\n",
     to: "",
     killedBy: [
       [
@@ -3665,21 +3763,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the snabbdom bridge draws after the input of an element that has yet to report with its change",
-    file: "bridges/snabbdom.ts",
-    from: "awaited.size > 0 && !reporting(target, awaited)",
-    to: "awaited.size > 0",
-    killedBy: [
-      [
-        "bridges/snabbdom.test.ts",
-        "leaves a checkbox that has yet to report with its change as its click toggled it, once it has sent its input"
-      ]
-    ]
-  },
-  {
     name: "the snabbdom bridge hears the inputs in its root once it is stopped",
     file: "bridges/snabbdom.ts",
-    from: "    root.removeEventListener(\"input\", unreported)\n",
+    from: "    listening.abort()\n",
     to: "",
     killedBy: [
       [

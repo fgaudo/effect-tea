@@ -82,7 +82,7 @@ h("input", {
 draw. snabbdom's props module sets `value` only where it differs from the vnode drawn before. So an element that the
 user typed into, and whose message the state rejected, would keep what was typed. A module of the bridge records each
 element drawn with a `value` or a `checked` in `props`. After each draw, the bridge gives each one its prop back, where
-the element differs from it:
+the element differs from it and has nothing yet to report:
 
 {@includeCode ../../bridges/snabbdom.ts#controlled}
 
@@ -102,10 +102,12 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   services, and returns once the message is applied.
 - **A controlled element is drawn with the value its model holds**, and its handler sends the message that its model
   holds for it, filled with what the element holds.
-- **After each draw, the element shows the value of its model.** A bridge whose renderer sets a value only where its
-  own tree changed gives each controlled element its value back after each draw, where the element differs from it.
-  It draws after the `input` of an element with no handler too, as one that the state locks: no message asks for that
-  draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
+- **After each draw, the element shows the value of its model.** A bridge whose renderer sets a value only where its own
+  tree changed gives each controlled element its value back after each draw, where the element differs from it. But it
+  leaves one that the user has changed until the browser reports that, with `input` or `change`: a checkbox reports
+  after its row has heard the click. Some changes are never reported, so the bridge to snabbdom waits until the user's
+  next key or press elsewhere. A bridge draws after the `input` of an element with no handler too, as one that the state
+  locks: no message asks for that draw. React Native keeps it late (see [what is left out](#what-is-left-out)).
 - **Each new state is drawn before the browser handles the next event**, as React renders a store. So is each message
   that a handler sends, whether it made a new state or not. Otherwise a handler runs on a view older than the state: a
   key is typed over a value that the program has replaced since, and its message carries the old value back. A
@@ -114,9 +116,7 @@ Every bridge does what follows. [An example](#an-example) shows how the package'
   [what an element gives](./what-an-element-gives.md#rules)). For a child that has started again since, see
   [composition](./composition.md#advice).
 - **A draw in the middle of an event changes nothing of that event**, once an element of the view has heard it. A
-  handler that the draw adds does not hear the event. Until the event has ended, the element that it began at is not
-  given its value back while a handler of its own of `input` or of `change` may still report it: a checkbox reports with
-  `change`, after its row has heard the click.
+  handler that the draw adds does not hear the event.
 - **The renderer keeps an element drawn in the same place from one draw to the next**, as React does, and snabbdom,
   [with a `key`](#the-packages-bridges) where it needs one. Otherwise the element is made anew, and loses its focus, its
   caret and its selection. An element keeps its focus where it moves among its siblings too, as a field in a row of a
@@ -185,9 +185,9 @@ The package's bridges promise nothing of what follows:
   of the first model, and sends no `onChange`.
 - **With React, a value that a script writes into a text field with `element.value = …`**, and announces with an
   input event. React's setter on the element takes it for a value React gave, and sends no `onChange`, so it is lost.
-- **With React, a select in an element that hears its `input`**, as a form with `onInput`. React may give the select the
-  value it was drawn with before its `change`, and `onChange` then sends that value. React does so with no program of
-  the library.
+- **With React, a change that the browser has yet to report as a draw comes**, as of a select in a form with `onInput`,
+  or, in WebKit, of a field that a text is dragged into. React may give the element its old value back, which `onChange`
+  then sends. React does so with no program of the library.
 - **In WebKit, a choice made with the keys in a drop-down select, where it is what the select last sent**, or what it
   held as it last got focus or its list was last opened, if later. The browser sends no `change`, though the program
   has rejected that choice or set another since, and the choice stays on the screen.
@@ -213,10 +213,9 @@ the change in the manifest, or start the program outside the component that Reac
 
 Both bridges are tested in a DOM, with [happy-dom](https://github.com/capricorn86/happy-dom), and in Chromium, Firefox
 and WebKit, by the tests that they share, written once in
-[`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of
-[what a bridge does](#what-a-bridge-does), but for a draw before the browser handles the next event, one in the middle
-of an event, one after the `input` of an element with no handler, and the focus of an element that moves, which
-[`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
+[`bridges/bridge.test_suite.ts`](../../bridges/bridge.test_suite.ts). They check the rules of [what a bridge does](#what-a-bridge-does), but for a draw before the browser handles the next event, one in the middle of an event, one
+before a change is reported, one after the `input` of an element with no handler, and the focus of an element that
+moves, which [`bridges/browser.test.ts`](../../bridges/browser.test.ts) checks.
 
 A bridge of your own can start from them. To run them on it:
 

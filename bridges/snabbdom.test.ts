@@ -301,7 +301,10 @@ describe("when the bridge to snabbdom draws", () => {
     document.body.innerHTML = "<div id=\"app\"></div>"
     const root = element("#app")
     const { app, run } = start(counter)
-    const stopDrawing = drawInto(root, { app, view: counterView })
+    const stopDrawing = drawInto(root, {
+      app,
+      view: (model) => h("input", { props: { value: String(model.count) } })
+    })
     forked(run)
     settle()
     await drawn()
@@ -321,7 +324,7 @@ describe("when the bridge to snabbdom draws", () => {
       return asked.count
     }
     const send = () => app.dispatch(app.model().increment)
-    const input = () => void element("output").dispatchEvent(new Event("input", { bubbles: true }))
+    const input = () => void element("input").dispatchEvent(new Event("input", { bubbles: true }))
     const started = [countedAs(send), (await drawn(), countedAs(input))]
     await drawn()
     stopDrawing()
@@ -681,20 +684,67 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     })
   })
 
-  // The browser sends no event that reports the click: the checkbox is held while the click is under way, and no longer.
-  test("gives the target of an event its prop back in the first draw after the event has ended", async () => {
-    const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(row))
+  // The browser has unchecked the radio checked before, and reports nothing of it.
+  test("checks again the radio that a click unchecked, once the radio clicked has reported, and the program rejected it", () => {
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) =>
+        ["small", "large"].map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+      ),
+      start(sealed)
+    )
     settle()
-    const box = element<HTMLInputElement>("input")
+    const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
     asBrowser((after) => {
       after(element("li"), "click")
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set?.call(box, true)
-      box.dispatchEvent(new Event("click", { bubbles: true }))
+      after(large!, "change")
+      clickedByUser(large!)
     })
-    const left = box.checked
-    app.dispatch({ _tag: "SizeChosen", value: "large" })
-    await drawn()
-    expect([left, box.checked]).toEqual([true, false])
+    expect([app.model().size, small!.checked, large!.checked]).toEqual(["small", true, false])
+  })
+
+  // The radio that the draw takes off the page reports nothing that the others wait for.
+  test("checks again the radio that a click unchecked, where the draw removes the radio clicked", () => {
+    const { app } = mount(
+      drawInto,
+      rowView((model, dispatch) =>
+        (model.chosen ? ["small"] : ["small", "large"]).map((size) =>
+          radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+        )
+      ),
+      start(row)
+    )
+    settle()
+    const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
+    asBrowser((after) => {
+      after(element("li"), "click")
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set?.call(large, true)
+      large!.dispatchEvent(new Event("click", { bubbles: true }))
+    })
+    expect([app.model().size, large!.isConnected, small!.checked]).toEqual(["small", false, true])
+  })
+
+  // A script alone sends an event again: the bridge keeps nothing of one that has ended.
+  test("an event that has ended is under way no more: sent again, it runs the handler drawn last", async () => {
+    const heard: Array<unknown> = []
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("button", { on: { click: () => dispatch(model._tag === "Open" ? model.dismiss : model.open) } }, "Turn"),
+      start(panel, options(heard))
+    )
+    settle()
+    const click = new Event("click", { bubbles: true })
+    asBrowser((after) => {
+      after(button("Turn"), "click")
+      button("Turn").dispatchEvent(click)
+    })
+    for (const message of ["Dismissed", "OpenClicked"] as const) {
+      app.dispatch(message)
+      await drawn()
+    }
+    button("Turn").dispatchEvent(click)
+    expect(heard).toEqual(["OpenClicked", "Dismissed", "OpenClicked", "Dismissed"])
   })
 
   // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports, and
@@ -879,6 +929,28 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     expect([app.model().level, range.value]).toEqual(["0", "0"])
   })
 
+  // A lock leaves the checkbox no handler that would hear its `change`.
+  test("gives a checkbox its prop back where its form locks it as it hears the checkbox's input", () => {
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("form", { on: { input: () => dispatch(model.choose) } }, [
+          model.chosen
+            ? h("input", { props: { type: "checkbox", checked: model.done } })
+            : boxOf(model, dispatch)
+        ]),
+      start(row)
+    )
+    settle()
+    const box = element<HTMLInputElement>("input")
+    asBrowser((after) => {
+      after(element("form"), "input")
+      after(element("#app"), "input")
+      clickedByUser(box)
+    })
+    expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
+  })
+
   // The form's handler of `input` is not the checkbox's own, which hears its `change`.
   test("leaves a checkbox as its click toggled it until its change, in a form that hears its input first", () => {
     const { app } = mount(
@@ -969,6 +1041,102 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       clickedByUser(box)
     })
     expect([app.model().done, box.checked]).toEqual([false, false])
+  })
+})
+
+// HTML has a browser report what the user changed in a task of its own: Firefox changes a drop-down select in one task,
+// and sends its `input` and its `change` in a later one. And one act may change two elements before it reports either, as
+// a text dragged from a field into another does in WebKit (`browser.test.ts`). So a draw may come before the report.
+describe("a draw that comes before a browser has reported what the user changed", () => {
+  type RowView = View<ModelOf<typeof row>, MessageOf<typeof row>>
+  const selectView = (drinksOf: (note: string) => ReadonlyArray<string>): RowView => (model, dispatch) =>
+    h("main", [
+      h("select", {
+        props: { value: model.drink },
+        on: {
+          change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value })
+        }
+      }, drinksOf(model.note).map((drink) => h("option", { props: { value: drink } }, drink))),
+      h("output", model.note)
+    ])
+  const drinks = ["tea", "coffee"]
+  // A message that no control sends, as an answer or a tick.
+  const noted = async (app: App<unknown, MessageOf<typeof row>>, value: string) => {
+    app.dispatch({ _tag: "NoteTyped", value })
+    await drawn()
+    expect(element("output").textContent).toBe(value)
+  }
+
+  test("leaves a select as the user changed it, however many draws come, until it reports the choice", async () => {
+    const { app } = mount(drawInto, selectView(() => drinks), start(row))
+    settle()
+    const select = element<HTMLSelectElement>("select")
+    select.selectedIndex = 1
+    await noted(app, "one")
+    await noted(app, "two")
+    select.dispatchEvent(new Event("input", { bubbles: true }))
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+    expect([app.model().drink, select.value]).toEqual(["coffee", "coffee"])
+  })
+
+  test("leaves a field that one act changed with another, as the other reports, until it reports in its turn", async () => {
+    const { app } = mount(
+      drawInto,
+      (model, dispatch) =>
+        h("main", [
+          h("input#from", field(model.note, (value) => dispatch({ ...model.noteTyped, value }))),
+          h("input#into", field(model.level, (value) => dispatch({ ...model.levelMoved, value })))
+        ]),
+      start(row)
+    )
+    settle()
+    app.dispatch({ _tag: "NoteTyped", value: "dragged" })
+    await drawn()
+    const [from, into] = [element<HTMLInputElement>("#from"), element<HTMLInputElement>("#into")]
+    asBrowser((after) => {
+      after(from, "input")
+      from.value = ""
+      into.value = "dragged"
+      from.dispatchEvent(new Event("input", { bubbles: true }))
+      into.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    expect([app.model().note, app.model().level, from.value, into.value]).toEqual(["", "dragged", "", "dragged"])
+  })
+
+  test("gives a select the other value that the program has set, though the select has yet to report the user's choice", async () => {
+    const { app } = mount(drawInto, selectView(() => [...drinks, "water"]), start(row))
+    settle()
+    const select = element<HTMLSelectElement>("select")
+    select.selectedIndex = 1
+    app.dispatch({ _tag: "DrinkChosen", value: "water" })
+    await drawn()
+    expect(select.value).toBe("water")
+  })
+
+  // As of a form's reset, or of a choice that WebKit does not report (`browser.test.ts`).
+  test.each(["keydown", "pointerdown"])(
+    "gives a select that never reports its prop back in the first draw after the user's next act elsewhere: %s",
+    async (type) => {
+      const { app } = mount(drawInto, selectView(() => drinks), start(row))
+      settle()
+      const select = element<HTMLSelectElement>("select")
+      select.selectedIndex = 1
+      await noted(app, "one")
+      const left = [select.value]
+      for (const pressed of [select, element("output")]) {
+        pressed.dispatchEvent(new Event(type, { bubbles: true }))
+        await noted(app, pressed.tagName)
+        left.push(select.value)
+      }
+      expect(left).toEqual(["coffee", "coffee", "tea"])
+    }
+  )
+
+  test("gives a select its prop back where the draw itself has changed what it holds, as it lists its options anew", async () => {
+    const { app } = mount(drawInto, selectView((note) => note === "" ? drinks : ["coffee", "tea"]), start(row))
+    settle()
+    await noted(app, "one")
+    expect(element<HTMLSelectElement>("select").value).toBe("tea")
   })
 })
 

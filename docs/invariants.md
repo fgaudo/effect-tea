@@ -96,46 +96,45 @@ for itself, and how a check is built, in the engine and in the testing tools.
     draw, where the element differs (`giveBack`), since snabbdom sets a prop only where the vnode changed. It draws in a
     microtask after each notice, and after each message its view's `dispatch` sends, whether it made a state or not
     (`notice`): the HTML Standard runs the microtasks after each task and each listener the browser calls. It draws so
-    after the `input` of an element that has no handler of `input` or of `change` too (`unreported`): one that the
-    state locks sends no message that would ask for the draw. After `input` and not `change`, which a browser sends for
-    a text field only as the user leaves it, once it has changed what the user pressed next: a draw there would give a
-    range, or a list box, its value back before it has reported. Not after the `input` of an element that reports with
-    its `change`, whose handler would read the old value. The notices of one task are drawn once; a message a listener
-    sends during a patch is drawn after it, in a microtask of its own; a draw asked for before the bridge stops is not
-    made after it. The check that asks one microtask for a task's notices (`if (queued) return`) has no mutation: a
-    second one draws the model drawn last, which patches nothing.
-  - So the bridge to snabbdom may draw between two listeners of one event, and between two events of one act of the
-    user: a click on a checkbox toggles it, is sent, and only then is reported, with `input` and `change`. A draw
-    there changes nothing of an event under way. The bridge calls the handlers itself, by one listener of its own
-    (`hear`, of `hearing`) in the place of snabbdom's module, and knows the events under way: those that an element of
-    the view has heard, and whose `eventPhase` the browser has not set back to `NONE`. One may begin inside another,
-    as the click of a checkbox that Firefox sends inside the click of its label.
+    after the `input` of an element that has no handler of `input` or of `change` too (`isLocked`): one that the state
+    locks sends no message that would ask for the draw. After `input` and not `change`, which a browser sends for a text
+    field only as the user leaves it. The notices of one task are drawn once; a message a listener sends during a patch
+    is drawn after it, in a microtask of its own; a draw asked for before the bridge stops is not made after it. The
+    check that asks one microtask for a task's notices (`if (queued) return`) has no mutation: a second one draws the
+    model drawn last, which patches nothing.
+  - A browser changes an element for the user first, and reports it with `input` or `change` later, so a draw may come
+    between the two: a click on a checkbox toggles it, is heard by its row, and only then is reported; WebKit drops a
+    text dragged from a field into another in both, then reports one after the other; and Firefox reports a choice in
+    the list of a select in a later task. A prop given back there would lose what the user did, whose report would then
+    carry the old value. So the bridge to snabbdom keeps what each controlled element held as the bridge left it or as
+    it last reported (`known`, of `controlling`), and a draw leaves as it is one that holds something else before its
+    patch: what the patch itself changes is no act of the user.
+    - An element has reported once a handler of its own is about to hear its `input` or its `change`, or, where it has
+      neither handler, at either: so one that hears `change` alone has not reported with its `input`, and one that the
+      state locks is given its prop back though a draw gives it a handler during that event.
+    - One that a draw has locked meanwhile is given its prop back: no handler would hear its report.
+    - Some changes are never reported: a form's reset, a value that a script writes, and a choice of WebKit's select
+      ("Writing a bridge", "What is left out"). So as a key or a pointer is pressed in the view, before any handler of
+      the view hears it, what each element holds counts as reported (`begins`; `premises.md`, of a browser's reports),
+      but for the one pressed, which a field typed into may still report; and the next draw gives it its prop back. No
+      draw is asked for then.
+    - A radio that the browser unchecks for another is never reported either, so it alone does not count as changed. But
+      it is left as it is with the other, as every radio is: checked again, it would uncheck it.
+  - So may the bridge to snabbdom draw between two listeners of one event. A draw there changes nothing of an event
+    under way. The bridge calls the handlers itself, by one listener of its own (`hear`, of `hearing`) in the place of
+    snabbdom's module, and knows the events under way: those that an element of the view has heard, and whose
+    `eventPhase` the browser has not set back to `NONE`. One may begin inside another, as the click of a checkbox that
+    Firefox sends inside the click of its label.
     - An element that a draw changes during an event runs, for that event, the handlers of the vnode it had before the
       first such draw (`before`), and none where it had none: so the click that opens a panel does not reach the
       handler that the panel's draw gives the page. A handler that such a draw takes away listens until no event is
       under way (`left`). That it then stops listening has no mutation: a listener left on an element finds no handler
       to call.
-    - The target of an event under way is not given its prop back while a handler of its own of `input` or of `change`
-      may still report what it holds (`held`): an element reports with these two events. Each event under way keeps
-      which of the two it awaits (`awaited`): one that comes, as that event or inside it, is awaited no more once an
-      element of the view hears it, since the target would have heard it first, and none is once a handler of the
-      target's own has run for either: Firefox sends the `input` of a range inside the `mousedown` that moves it. So a
-      handler of `input` that a draw gives a locked range during its `input` holds nothing, and `unreported` asks for the
-      draw; and it asks for none where a handler has run and sent nothing. That an event takes its type from those of
-      its own target alone has no mutation: no act of a user sends the `input` of one element inside an event of another
-      that has yet to report. A handler of another event reports nothing: a checkbox
-      may hear its own click before its `change`. Nor is any radio given its prop
-      back where the target is one: the browser has unchecked another radio for it, and Chromium and WebKit send no
-      `change` for a radio that a listener of its click unchecked. A target that has neither handler is not held,
-      since nothing would report it: so is a checkbox that the state locks, and one that reports with its click, which
-      it has heard before any draw. Once the event has ended, the next draw gives the target its prop back as any
-      element, and none is asked for: a target that never sends the event that its handler hears shows what the user
-      left until then.
     - With that listener an element runs the handlers of the vnode drawn last, through a `thunk` that skipped its view
       too: snabbdom's own module leaves such an element with the listener of an older draw.
     - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
-      renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps no select so, between
-      its `input` and its `change` ("Writing a bridge", "What is left out").
+      renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps no other element that
+      has yet to report ("Writing a bridge", "What is left out").
   - The bridge to snabbdom never moves an element that holds the focus, since a browser takes the focus from an element
     moved with `insertBefore`, and the user's next keys go nowhere. It gives snabbdom a DOM of its own (`moving`), whose
     `insertBefore`, asked to move such an element among its siblings, moves those between it and its new place to its
@@ -368,11 +367,12 @@ call that a wait makes acts there, as one made right after the call.
 Four actors enter the engine, each at eight moments:
 
 - **Between two tasks**: nothing of the engine is on the stack, and no step is under way.
-- **Between two listeners of an event**: in a microtask that a browser runs as a listener it called returns, while
-  it still dispatches the event, or has yet to send another for the same act of the user. Nothing of the engine is on
-  the stack, and no step is under way: the engine cannot tell it from the moment between two tasks, and neither can
-  the program's effects nor whoever runs the program, whose cells are those. A renderer can, since it hears the
-  events. A testing tool hears no event of a browser.
+- **In an act of the user**: in a microtask that a browser runs as a listener it called returns, while it still
+  dispatches the event, or has yet to send another for the same act; or in a task between the change that it makes in an
+  element for the user and the event that reports it. Nothing of the engine is on the stack, and no step is under way:
+  the engine cannot tell it from the moment between two tasks, and neither can the program's effects nor whoever runs
+  the program, whose cells are those. A renderer can, since it hears the events. A testing tool hears no event of a
+  browser.
 - **At a yield of the scheduler**: between two operations of a fiber of the run or of a tool, where Effect's scheduler
   may run another fiber, or a task.
 - **In a job**: on the stack of the fiber of effects as it does a job (`perform`), where it starts a subscription or a
@@ -398,7 +398,7 @@ list below names. "None yet" is a cell that a page shows and no test reaches: it
 a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page shows ("Deciding" in
 [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the actor cannot call the engine.
 
-|                                | Between two tasks              | Between two listeners of an event     | At a yield                                      | In a job           | Inside a call of a tool                          | In a callback of a step       | In a wake of the `finally`                                     | During the end                                |
+|                                | Between two tasks              | In an act of the user                 | At a yield                                      | In a job           | Inside a call of a tool                          | In a callback of a step       | In a wake of the `finally`                                     | During the end                                |
 | ------------------------------ | ------------------------------ | ------------------------------------- | ----------------------------------------------- | ------------------ | ------------------------------------------------ | ----------------------------- | -------------------------------------------------------------- | --------------------------------------------- |
 | The program's effects          | the search                     | as between two tasks                  | the search                                      | `contract.test.ts` | `contract.test.ts`                               | unspecified: no page shows it | `start.test.ts`, `contract.test.ts`                            | the search, `run.test.ts`, `contract.test.ts` |
 | The renderer                   | the search, the bridges' suite | `snabbdom.test.ts`, `browser.test.ts` | the search                                      | no entry           | no entry                                         | the search, `engine.test.ts`  | no entry                                                       | the search, `engine.test.ts`, `run.test.ts`   |
@@ -430,16 +430,17 @@ a row of `contract.test.ts` (`ROADMAP.md`). "Unspecified" is a cell that no page
   - Between two tasks and at a yield, the user of the search acts on a model read before, from before the run begins
     until after it has ended, each act at the turn that the scheduler gives it; the bridges' suite
     (`bridges/bridge.test_suite.ts`) does so in a DOM.
-  - Between two listeners of an event, a handler of the view has sent, and the bridge draws: a draw there would add,
-    change and take away handlers of the event under way, and give back a prop that its target has yet to report
-    (`bridges/snabbdom.test.ts`, "a draw in the middle of an event, between two of its listeners", where a listener of
-    the test's runs the microtasks as a browser does). A browser alone orders the events of an act of the user: a click
-    on a checkbox, on its label and by the space key, on a radio, a key in a select, and a click that opens or closes a
-    panel are in `bridges/browser.test.ts`, with snabbdom and with React. The same file draws each control (a checkbox,
-    one that hears its own click too, a radio, a range, a select, a text field), with each bridge, in a row that hears
-    the mouse, key, `click` or `input` events of the act that changes it, stored and rejected: the generator that this
-    cell lacked, which shows what one browser alone does. And it draws each with no handler, as the state locks it,
-    alone and in such a row, whose message is rejected or unlocks it.
+  - In an act of the user, a handler of the view has sent, or an effect of the program, and the bridge draws: a draw
+    there would add, change and take away handlers of the event under way, and give back a prop whose element has yet to
+    report (`bridges/snabbdom.test.ts`, "a draw in the middle of an event, between two of its listeners", where a
+    listener of the test's runs the microtasks as a browser does, and "a draw that comes before a browser has reported
+    what the user changed"). A browser alone orders the events of an act of the user: a click on a checkbox, on its
+    label and by the space key, on a radio, a key in a select, and a click that opens or closes a panel, and a text
+    dragged into another field, are in `bridges/browser.test.ts`, with snabbdom and with React. The same file draws each
+    control (a checkbox, one that hears its own click too, a radio, a range, a select, a text field), with each bridge,
+    in a row that hears the mouse, key, `click` or `input` events of the act that changes it, stored and rejected: the
+    generator that this cell lacked, which shows what one browser alone does. And it draws each with no handler, as the
+    state locks it, alone and in such a row, whose message is rejected or unlocks it.
   - In a job it has no entry: a notice of a message sent there is a callback of its step.
   - Inside a call of a tool it has no entry: no tool gives a renderer its handle, and the one listener of `rehearse`
     reads a model.

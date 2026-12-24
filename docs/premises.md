@@ -112,7 +112,7 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   README describes the reuse of keyed elements only. Its test, in `bridges/snabbdom.test.ts`, fails with a key of its
   own for the second input.
 - **snabbdom calls a module's `update` hook on every element `h` draws again, one `h` is given no data for
-  included**: so the bridge's module of the controlled elements (`controlledModule`) forgets an element drawn without a
+  included**: so the bridge's module of the controlled elements (`controlling`) forgets an element drawn without a
   `value` or a `checked`. snabbdom skips the hooks of a vnode whose `data` is `undefined`, and `h` gives every vnode
   data: both are read in its source. Its test, in `bridges/snabbdom.test.ts`, fails with a vnode made with no data.
 - **snabbdom draws a `thunk` as the node that its function gives, which lends the thunk its data, its children and
@@ -131,6 +131,14 @@ subscription, so the premise of a subscription's channel (one channel run afresh
   `init` takes a DOM, and nothing says what snabbdom asks of it: that is read in its source (`updateChildren` in
   `init.js`). Its test, in `bridges/snabbdom.test.ts`, patches random lists, and fails with an element moved that
   `insertBefore` was not asked for.
+- **A browser reports what the user changed in an element, with `input` or `change`, before the user's next key or press
+  elsewhere begins, or never, but for the `change` of a text field, sent as the field loses the focus**: so the bridge
+  to snabbdom leaves an element that has yet to report as it is until then, and no longer (`controlling`). HTML queues
+  the reports and the events of the user's keys and presses on one task source, so in their order, but does not say that
+  a change with no report by then has none. Should it fall, a draw between that key and the report would lose the
+  change, as it does today of a text field with a handler of `change` alone, which no page shows. Its test, in
+  `bridges/browser.test.ts`, uses each control in a page with no renderer, and fails with a change that is made and not
+  reported. No test of the suite reaches the list that a drop-down select opens, which is the browser's own.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
   controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state
