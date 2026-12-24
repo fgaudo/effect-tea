@@ -35,10 +35,6 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-- **Under StrictMode, in development, a `Host` that `<Suspense>` hid starts its program anew as it is shown**, and loses
-  what the user typed: React runs its effects again there, and a run ends with its effect. In production it goes on.
-  Shown by "a tell hidden by Suspense that waits is told as React shows that render, under StrictMode", in
-  `bridges/react.test.ts`, and so before `Host` had a `tell`.
 - **A child started elsewhere with a command written in place gives its parent a wider command**:
   `child({ ...program, init: { state, commands: [{ _tag: "Save" }] } })` names `{ _tag: string }` beside the child's own
   command in the parent's, and so do `childWhen` and `childById`. Shown by the cases `restart.commands` of the inference

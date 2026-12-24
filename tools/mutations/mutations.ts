@@ -1484,7 +1484,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host throws the death of a run whose effect has ended",
     file: "bridges/react.ts",
-    from: "  if (died !== undefined && died.effect.lasts) throw died.error\n",
+    from: "  if (died !== undefined && died.run.lasts) throw died.error\n",
     to: "  if (died !== undefined) throw died.error\n",
     killedBy: [
       [
@@ -1497,7 +1497,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "Host reports only the death of a run whose effect has ended",
     file: "bridges/react.ts",
     from: "          report(error)\n",
-    to: "          if (!effect.lasts) report(error)\n",
+    to: "          if (!run.lasts) report(error)\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -1512,8 +1512,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host keeps the death of a run whose effect has ended, over the death of the run on the page",
     file: "bridges/react.ts",
-    from: "          if (effect.lasts) setDied({ error, effect })\n",
-    to: "          setDied({ error, effect })\n",
+    from: "          if (run.lasts) setDied({ error, run })\n",
+    to: "          setDied({ error, run })\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4015,7 +4015,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not throw what its run died of",
     file: "bridges/react.ts",
-    from: "  if (died !== undefined && died.effect.lasts) throw died.error\n",
+    from: "  if (died !== undefined && died.run.lasts) throw died.error\n",
     to: "",
     killedBy: [
       [
@@ -4027,7 +4027,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host leaves its run running as it unmounts",
     file: "bridges/react.ts",
-    from: "      if (fiber !== undefined) Effect.runFork(Fiber.interrupt(fiber))\n",
+    from: "        if (running.fiber !== undefined) Effect.runFork(Fiber.interrupt(running.fiber))\n",
     to: "",
     killedBy: [
       ["bridges/react.test.ts", "interrupts the run as it unmounts, and the run releases what it holds"],
@@ -4056,9 +4056,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host is never told it has unmounted",
+    name: "the React bridge's Host goes on throwing the death of a run that it has interrupted",
     file: "bridges/react.ts",
-    from: "      effect.lasts = false\n",
+    from: "        running.lasts = false\n",
     to: "",
     killedBy: [
       [
@@ -4080,23 +4080,43 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host starts its run in its effect, which StrictMode cleans up at once",
+    name: "the React bridge's Host starts its run in its effect, before a render that React keeps in the same task",
     file: "bridges/react.ts",
-    from: "    queueMicrotask(() => {\n      if (!effect.lasts) return\n",
-    to: "    ;((start: () => void) => start())(() => {\n",
+    from: "    effect.current.lasts = true\n    queueMicrotask(follow)\n",
+    to: "    effect.current.lasts = true\n    follow()\n",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "in StrictMode, one run starts, which no cleanup interrupts, and it is drawn and typed into"
-      ],
-      ["bridges/react.test.ts", "in StrictMode, the commands of init start once"]
+        "shown again by Activity, it starts from the render that React kept last, though one came after its effect"
+      ]
     ]
   },
   {
-    name: "the React bridge's Host starts a run its cleanup cancelled",
+    name: "the React bridge's Host interrupts its run in the cleanup, which StrictMode follows with the effect",
     file: "bridges/react.ts",
-    from: "    queueMicrotask(() => {\n      if (!effect.lasts) return\n",
-    to: "    queueMicrotask(() => {\n",
+    from: "      effect.current.lasts = false\n      queueMicrotask(follow)\n",
+    to: "      effect.current.lasts = false\n      follow()\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "hidden by Suspense and shown again, the run goes on: what is typed stays, and a save ends, under StrictMode"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host starts a run once it has unmounted",
+    file: "bridges/react.ts",
+    from: "      if (lasts === (running !== undefined)) return\n",
+    to: "      if (lasts && running !== undefined) return\n",
+    killedBy: [
+      ["bridges/react.test.ts", "mounted and unmounted in one task, it starts no run"]
+    ]
+  },
+  {
+    name: "the React bridge's Host starts a run at each effect, over the run there is",
+    file: "bridges/react.ts",
+    from: "      if (lasts === (running !== undefined)) return\n      if (running !== undefined) {\n",
+    to: "      if (!lasts && running !== undefined) {\n",
     killedBy: [
       ["bridges/react.test.ts", "in StrictMode, the commands of init start once"]
     ]
@@ -4123,11 +4143,11 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host hears how the run ends inside the fiber it forks",
     file: "bridges/react.ts",
-    from: "      const forked = forkRun(running.run)\n",
-    to: "      const forked = forkRun(Effect.onExit(running.run, (exit) =>\n"
+    from: "      const forked = forkRun(program.run)\n",
+    to: "      const forked = forkRun(Effect.onExit(program.run, (exit) =>\n"
       + "        Effect.sync(() => {\n"
       + "          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {\n"
-      + "            setDied({ error: Cause.squash(exit.cause), effect })\n"
+      + "            setDied({ error: Cause.squash(exit.cause), run })\n"
       + "            report(Cause.squash(exit.cause))\n"
       + "          }\n"
       + "        })))\n",
@@ -4287,7 +4307,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not throw a start anew that dies as it begins",
     file: "bridges/react.ts",
-    from: "          setDied({ error, effect })\n          return report(error)\n",
+    from: "          setDied({ error, run })\n          return report(error)\n",
     to: "          return report(error)\n",
     killedBy: [
       [

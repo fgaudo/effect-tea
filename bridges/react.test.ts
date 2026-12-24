@@ -624,6 +624,48 @@ describe("Host", () => {
     expect(element("output").textContent).toBe("0")
   })
 
+  // As where the user's click shows a part that a transition has just hidden: React runs the cleanup and the effect
+  // together.
+  test("hidden by Activity and shown again in one task, the run goes on, with its state", async () => {
+    let forks = 0
+    const fork: Fork<never> = (effect) => {
+      forks += 1
+      return heldFork(effect)
+    }
+    const node = (mode: "visible" | "hidden") =>
+      createElement(Activity, { mode, children: host({ program: counter, fork, view: counterView }) })
+    const root = await hostInto(node("visible"))
+    await started()
+    await acting(() => button("+").click())
+    await acting(() => {
+      flushSync(() => root.render(node("hidden")))
+      flushSync(() => root.render(node("visible")))
+    })
+    await started()
+    await acting(() => button("+").click())
+    expect([forks, element("output").textContent]).toEqual([1, "2"])
+  })
+
+  test("mounted and unmounted in one task, it starts no run", async () => {
+    let forks = 0
+    const root = rootIn(page())
+    await acting(() => {
+      flushSync(() =>
+        root.render(host({
+          program: counter,
+          fork: (effect) => {
+            forks += 1
+            return heldFork(effect)
+          },
+          view: counterView
+        }))
+      )
+      flushSync(() => root.render(null))
+    })
+    await started()
+    expect(forks).toBe(0)
+  })
+
   test("shown again by Activity, starts the run with the fork of the last render", async () => {
     const forks: Array<string> = []
     const forkedBy = (name: string): Fork<never> => (effect) => {
@@ -1802,7 +1844,7 @@ describe("Host", () => {
   })
 
   // StrictMode mounts every component, unmounts it, and mounts it again, running its effects each time, in one task:
-  // `Host` starts its run in a microtask after its effect, so the effect that is cleaned up at once starts none.
+  // the run that the first effect asks for is the one that the last finds.
   test("in StrictMode, one run starts, which no cleanup interrupts, and it is drawn and typed into", async () => {
     const runs: Array<string> = []
     await hostInto(createElement(
@@ -1826,8 +1868,8 @@ describe("Host", () => {
   })
 
   // A program started is run once, and a command interrupted is never started again: so `Host` keeps the commands of
-  // `init` from starting twice by starting no run in the effect that StrictMode cleans up at once. How often they start
-  // is unspecified (`Host`'s doc comment): the test holds the invariant "`Host` starts one run under StrictMode"
+  // `init` from starting twice by keeping one run through the cleanup that StrictMode adds. How often they start
+  // is unspecified (`Host`'s doc comment): the test holds the invariant "`Host` keeps one run under StrictMode"
   // (`docs/invariants/bridges.md`), which a run started by the effect cleaned up at once, and never interrupted, would
   // break.
   test("in StrictMode, the commands of init start once", async () => {
@@ -2419,8 +2461,48 @@ describe("Host, whose component is the parent of the program", () => {
           loaded.resolve()
           await loaded.promise
         })
-        // In development, StrictMode runs `Host`'s effects again as `<Suspense>` shows it: the program starts anew.
-        expect(output()).toBe(strict && how === "hidden by Suspense" ? "locked, told 1" : "locked, told 2")
+        expect(output()).toBe("locked, told 2")
+      }
+    )
+
+    // In development, StrictMode runs `Host`'s effects again as `<Suspense>` shows it.
+    test(
+      named("hidden by Suspense and shown again, the run goes on: what is typed stays, and a save ends"),
+      async () => {
+        const loaded = Promise.withResolvers<void>()
+        const answer = Deferred.makeUnsafe<void>()
+        const log: Array<string> = []
+        const heard: Array<string> = []
+        const program = panelOf(log, Deferred.await(answer))
+        const Wait = () => {
+          use(loaded.promise)
+          return null
+        }
+        const node = (waits: boolean) =>
+          wrap(createElement(
+            Suspense,
+            { fallback: createElement("p", null, "Loading") },
+            panelFor({ id: "a", canEdit: true, program, onEvent: (event) => void heard.push(event.id) }),
+            waits ? createElement(Wait) : null
+          ))
+        const root = await hostInto(node(false))
+        await started()
+        type(input(), "Ada")
+        button("Save").click()
+        settle()
+        await acting(() => root.render(node(true)))
+        expect(element("p").textContent).toBe("Loading")
+        await acting(async () => {
+          loaded.resolve()
+          await loaded.promise
+        })
+        await started()
+        expect([input().value, output(), log]).toEqual(["Ada", "open, told 1", ["started a"]])
+        await acting(() => {
+          Deferred.doneUnsafe(answer, Effect.void)
+          settle()
+        })
+        expect([heard, log]).toEqual([["a"], ["started a"]])
       }
     )
 
@@ -3386,5 +3468,39 @@ describe("React, as the bridge rests on it", () => {
     await hostInto(createElement(StrictMode, null, createElement(Probe)))
     await ran
     expect(order).toEqual(["effect", "cleanup", "effect", "microtask", "microtask"])
+  })
+
+  test("StrictMode runs an effect's cleanup and the effect in one task as Suspense shows it again", async () => {
+    const order: Array<string> = []
+    const loaded = Promise.withResolvers<void>()
+    const Probe = (): ReactNode => {
+      useEffect(() => {
+        order.push("effect")
+        return () => {
+          order.push("cleanup")
+          queueMicrotask(() => order.push("microtask"))
+        }
+      }, [])
+      return null
+    }
+    const Wait = () => {
+      use(loaded.promise)
+      return null
+    }
+    const node = (waits: boolean) =>
+      createElement(
+        StrictMode,
+        null,
+        createElement(Suspense, { fallback: "Loading" }, createElement(Probe), waits ? createElement(Wait) : null)
+      )
+    const root = await hostInto(node(false))
+    await acting(() => root.render(node(true)))
+    expect(element("#app").textContent).toBe("Loading")
+    order.length = 0
+    await acting(async () => {
+      loaded.resolve()
+      await loaded.promise
+    })
+    expect(order).toEqual(["cleanup", "effect", "microtask"])
   })
 })

@@ -143,11 +143,12 @@ run afresh) is none of its own.
   event, as "Bridges" says ([`invariants/bridges.md`](invariants/bridges.md), "What a screen shows of a controlled
   element is the bridges'"). Agreed by the owner on 21 November 2026. react.dev says that React renders again, not when.
   Its test, in `bridges/react.test.ts`, fails with the listeners told a task later.
-- **StrictMode runs an effect's cleanup in the task of the effect, before any microtask**: so `Host` runs one program
-  under StrictMode ([`invariants/bridges.md`](invariants/bridges.md), "`Host` starts one run under StrictMode"); should
-  React run it later, `Host` would start the program anew, which is why the guide leaves it unspecified. Agreed by the
-  owner on 20 November 2026. react.dev says that StrictMode runs one more setup and cleanup, not in which task. Its
-  test, in `bridges/react.test.ts`, fails with a cleanup run in a microtask.
+- **StrictMode runs an effect's extra cleanup and setup in one task, with no microtask between them**, as a component
+  mounts and as `<Suspense>` shows it again: so `Host` runs one program under StrictMode
+  ([`invariants/bridges.md`](invariants/bridges.md), "`Host` keeps one run under StrictMode"); should React part them,
+  `Host` would start the program anew, which is why the guide leaves it unspecified. Agreed by the owner on 20 November
+  2026, for the mount. react.dev says that StrictMode runs one more setup and cleanup, not in which task. Its tests, in
+  `bridges/react.test.ts`, fail with a cleanup run in a microtask.
 
 ## The rule
 

@@ -29,9 +29,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **`Host` running its program in its effect, with no microtask**, so that the premise of StrictMode goes
   ([`premises.md`](../premises.md)). Accepted on 20 November 2026 ([`hosted-react.md`](../records/hosted-react.md),
   "Decided", 6), reversed the same day ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and
-  weighed again in step 61: the premise holds no promise, and its fall costs what the microtask saves each day, the
-  commands of `init` twice in development and a program started anew. _Reopen if_ a first effect must start in the
-  task of `Host`'s effect, or React says when StrictMode runs a cleanup.
+  weighed again in step 61: the premise holds no promise, and its fall costs what the microtasks save each day, a
+  program started anew in development. _Reopen if_ a first effect must start in the task of `Host`'s effect, or React
+  says when StrictMode runs a cleanup.
 - **`Host` starting its program anew before `<Activity>` shows it again**, so that the frame that shows it draws the new
   run's first model. Reasoned, 27 November 2026. Shown again, `Host` draws the ended run's last model until React
   renders the program that its effect starts anew. A program begun in the cleanup that hides `Host` would rest on a

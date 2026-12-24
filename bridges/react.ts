@@ -167,8 +167,9 @@ export type HostProps<
   & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? { readonly fork?: Fork<never> }
     : { readonly fork: Fork<Exclude<CommandServices | SubscriptionServices, Scope.Scope>> })
 
-// What a run died of, and the effect that ran it: `Host` throws the death while that effect lasts.
-type Died = { readonly error: unknown; readonly effect: { lasts: boolean } }
+// A run that `Host` started, until `Host` interrupts it; and what one died of, which `Host` throws until then.
+type Run = { lasts: boolean; fiber: Fiber.Fiber<void, unknown> | undefined }
+type Died = { readonly error: unknown; readonly run: Run }
 
 // The globals the bridge reads, each by name: it is typechecked without the browser's (`bridges/tsconfig.react.json`),
 // so that a new one does not compile until it is weighed. Each but `queueMicrotask` may be missing where it runs.
@@ -218,7 +219,8 @@ const report = (error: unknown): void => {
  *
  * - The program starts as `Host` first renders, with the `program`, the `options` and the `fork` of that render. Later
  *   ones start nothing: give `Host` a new `key` to start the program anew, as from other flags. Its run starts after
- *   `Host`'s effect, and the fiber `fork` returns is interrupted as the effect ends: keep it to wait for the run to end.
+ *   `Host`'s effect, and the fiber `fork` returns is interrupted after the effect ends, each in a microtask: keep it to
+ *   wait for the run to end.
  * - `tell` is a value that holds, as a role or a price, made in each render. The first is part of the program's first
  *   step, so it is drawn first, on a server too, and `onApplied` does not hear it. A later one that is another by
  *   `Equal` is told once React has drawn the render that gives it, before the browser paints, and before the user's
@@ -228,9 +230,10 @@ const report = (error: unknown): void => {
  *   defect in `'render'`.
  * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and the program starts again from `init`,
  *   with the props of the last render. A start that throws then is reported, and thrown to the nearest error boundary.
- *   The first run may have started the commands of `init` before it is interrupted. Under StrictMode, whether the
- *   commands of `init` start once or twice is unspecified. For a state that outlives a component, start the program
- *   yourself, and draw it with `Draw`.
+ *   Where `<Activity>` hides `Host` and shows it again at once, before any microtask, the run goes on instead. The
+ *   first run may have started the commands of `init` before it is interrupted. Under StrictMode, whether the commands
+ *   of `init` start once or twice is unspecified. For a state that outlives a component, start the program yourself,
+ *   and draw it with `Draw`.
  * - Fast Refresh is the same: an edit that remounts `Host`, as one that changes the hooks of a component above it, ends
  *   the run, and the edited program starts from `init`. An edit that keeps `Host` mounted keeps the run, and its
  *   program.
@@ -289,33 +292,43 @@ export const Host = <
   // Before the browser paints what React has drawn, and before the user's next act, and again as React shows what
   // `<Suspense>` or `<Activity>` hid.
   useLayoutEffect(give)
+  // Whether `Host`'s effect lasts, and the run there is.
+  const effect = useRef<{ lasts: boolean; run: Run | undefined }>({ lasts: false, run: undefined })
   useEffect(() => {
-    const effect = { lasts: true }
-    let fiber: Fiber.Fiber<void, unknown> | undefined
-    // The run starts in a microtask after the effect, which the cleanup cancels. StrictMode runs the effect, its
-    // cleanup and the effect again in one task, so the first of the two starts nothing, and one program runs, once.
-    queueMicrotask(() => {
-      if (!effect.lasts) return
+    // Starts the run, or interrupts it, in a microtask after the effect and after its cleanup, by which of the two came
+    // last. StrictMode runs both in one task, as `Host` mounts and as `<Suspense>` shows it again, and so does
+    // `<Activity>` that hides `Host` and shows it at once: one run starts, and goes on.
+    const follow = () => {
+      const { lasts, run: running } = effect.current
+      if (lasts === (running !== undefined)) return
+      if (running !== undefined) {
+        effect.current.run = undefined
+        running.lasts = false
+        if (running.fiber !== undefined) Effect.runFork(Fiber.interrupt(running.fiber))
+        return
+      }
+      const run: Run = { lasts: true, fiber: undefined }
+      effect.current.run = run
       const now = kept.current
       const forkRun = now.fork ?? ((effect) => Effect.runFork(effect))
       // An effect that runs again later, as when `<Activity>` shows `Host` again, finds a program whose run has ended:
       // it starts the program anew, from `init`.
-      let running = started
+      let program = started
       if (ran.current) {
         let anew: ReturnType<typeof hosted<Model, Message>>
         try {
           anew = hosted<Model, Message>(now, kept)
         } catch (error) {
           // A first model that throws, of props that no render has started a program from: no render would throw it.
-          setDied({ error, effect })
+          setDied({ error, run })
           return report(error)
         }
-        running = anew.started
+        program = anew.started
         setStarted(anew)
       }
       ran.current = true
-      const forked = forkRun(running.run)
-      fiber = forked
+      const forked = forkRun(program.run)
+      run.fiber = forked
       // The fiber `fork` returns, so that what the application handles around the run is not thrown or reported again.
       // The death is reported here, where the run ends, whatever React then does with a render that throws it: React
       // may drop that render, hold its commit back, or render at once again without `Host`, and tells `Host` of none.
@@ -324,19 +337,21 @@ export const Host = <
           if (!Exit.isFailure(exit) || Cause.hasInterruptsOnly(exit.cause)) return
           const error = Cause.squash(exit.cause)
           // A run that `<Activity>` ended may end after the death of the one that it then started.
-          if (effect.lasts) setDied({ error, effect })
+          if (run.lasts) setDied({ error, run })
           report(error)
         })))
-    })
+    }
+    effect.current.lasts = true
+    queueMicrotask(follow)
     return () => {
-      effect.lasts = false
-      if (fiber !== undefined) Effect.runFork(Fiber.interrupt(fiber))
+      effect.current.lasts = false
+      queueMicrotask(follow)
     }
   }, [])
-  // Thrown in each render, for a boundary to put its page in the place of the program's, and only while the effect that
-  // ran the program lasts: `<Activity>` keeps the state of a `Host` that it hides, which starts anew as it is shown.
-  // The cleanup writes `lasts`, and no render does.
-  if (died !== undefined && died.effect.lasts) throw died.error
+  // Thrown in each render, for a boundary to put its page in the place of the program's, and only until `Host` ends that
+  // run: `<Activity>` keeps the state of a `Host` that it hides, which starts anew as it is shown. No render writes
+  // `lasts`.
+  if (died !== undefined && died.run.lasts) throw died.error
   return createElement(Draw<Model, Message>, { app: drawn, view: props.view })
 }
 

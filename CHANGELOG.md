@@ -30,6 +30,10 @@ rules and the advice that change how to write a program: nothing there changes w
   a transition of the application waited as the run died.
 - `Draw` and `Host`, of `./react`, drew late a message sent just after the first paint, where a second key took the
   place of the first. Now it is drawn at once, and the effects of the render that mounts them run before that paint.
+- `Host`, of `./react`, under StrictMode, in development, started its program anew as `<Suspense>` showed it again: it
+  lost what the user had typed, and interrupted the commands under way. Now the run goes on, as in production. So `Host`
+  interrupts its run a microtask after React unmounts it, and no more in the same call, and a part that `<Activity>`
+  hides and shows again at once, before any microtask, goes on too.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
   model too, until the next read. Now it lets go of them as it does of any other step.
 - A model that throws was made again, and gave a second defect that the run's cause did not hold, where whoever
