@@ -43,6 +43,7 @@ import {
   sealed,
   setChecked,
   settle,
+  siteAndCause,
   stop,
   type
 } from "./bridge.test_suite.ts"
@@ -1403,8 +1404,7 @@ describe("what a draw after a handler throws", () => {
     const exit = fiber.pollUnsafe()
     expect(exit !== undefined && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
     expect(errors.errors).toHaveLength(1)
-    expect(errors.errors[0]).toBeInstanceOf(ProgramDefect)
-    expect(errors.errors[0]).toMatchObject({ where: "render", cause: thrown })
+    expect(siteAndCause(errors.errors[0])).toEqual(["render", thrown])
   })
 })
 
@@ -1442,7 +1442,10 @@ describe("what the first draw throws", () => {
     settle()
     const exit = fiber.pollUnsafe()
     expect(sites(exit)).toEqual(["render"])
-    expect(exit !== undefined && Exit.isFailure(exit) && Cause.squash(exit.cause)).toMatchObject({ cause: thrown })
+    expect(exit !== undefined && Exit.isFailure(exit) && siteAndCause(Cause.squash(exit.cause))).toEqual([
+      "render",
+      thrown
+    ])
   })
 
   // `model()` of a program whose `init` threw throws that very defect, and the first draw gives what it threw to `die`.

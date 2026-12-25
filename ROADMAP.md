@@ -32,7 +32,7 @@ of it. A bug that a review or a user met goes here with its `test.failing`, unti
 and so does a finding of an audit, once the step that analyses the report has placed it. A problem whose fix is due
 before a step of "Next, in order" leaves this list for a step of its own there.
 
-Each has a step of its own, under "Next, in order", which names its tests: steps 191, 192 and 193.
+Each has a step of its own, under "Next, in order", which names its tests: steps 192 and 193.
 
 ## Leads
 
@@ -54,48 +54,14 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-Steps 191 to 195 are what step 190 made of the report of that hunt, which
-`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The first three have a prototype, at
-`a321ae2`, the tip of the local branch `step-190-prototypes`. One that wrote none of it reviewed it, on Fable 5.2 at
-`high`, and what it found is mended there. It is not typed whole, nor documented, and a step takes from it what holds.
-The other commits that the steps cite are on the local branches `claude/hunt4-engine-9f1e23`,
-`claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412`, `claude/hunt4-recorder-393180`,
-`claude/hunt4-examples-62a5df` and `claude/hunt4-react-6b45ad`. These seven branches stay until no item of this file
-cites them.
+Steps 192 to 195 are what is left of what step 190 made of the report of that hunt, which
+`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The first two have a prototype, at `a321ae2`,
+the tip of the local branch `step-190-prototypes`. One that wrote none of it reviewed it, on Fable 5.2 at `high`, and
+what it found is mended there. It is not typed whole, nor documented, and a step takes from it what holds. The other
+commits that the steps cite are on the local branches `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`,
+`claude/hunt4-testing-a92412`, `claude/hunt4-recorder-393180` and `claude/hunt4-examples-62a5df`. These six branches
+stay until no item of this file cites them.
 
-- **Step 191. `Host` lets go of a program as its effect ends** (Opus 5.6, `high`; waits for nothing). A user meets two
-  things. A tab that `<Activity>` hides as its program dies shows the page of error when it is shown again, in the place
-  of a program started anew. And a program that `Host` has ended, whose `fork` is still opening what it needs, goes on
-  hearing: the application gets one event twice, as one that asks for a save. The report blames `tell` for the second,
-  and a click does it too, more often.
-  - The cause of both: between the end of the effect and the microtask that ends the run, or the opening of `fork`,
-    `Host` still reads what it has ended.
-  - The design (`bridges/react.ts` of the prototype). A render throws what the state of React holds, and nothing else:
-    the cleanup of the effect takes the death out of it, and the setup gives back that of a run that goes on, which the
-    run keeps for it. `Run.lasts` goes, since `lasting.run === run` says the same. A program that `Host` has ended is
-    told nothing and sent nothing, from its view either (`leave`).
-  - Not taken, each run: a render that reads whether the effect lasts, which leaves a dead program on the page where
-    `<Activity>` hides and shows it in one task; a cleanup that lets go of a dead run, by which a death was never thrown
-    under StrictMode, whose extra cleanup and setup end no run; and a check of `tell` alone, which leaves the clicks. A
-    `fork` that throws as it is called leaves its program unmarked, and is a user's error.
-  - It rests on one thing more of React: a state set as an effect is cleaned up is in the next render of the hidden
-    `Host`. The step reads whether react.dev promises it, or lists the premise, whose test is there.
-  - Its tests: the three `test.failing` of `bridges/react-scheduler.test.ts` lose their mark. Its other six pass before
-    and after, and each of the five lines of the design has one that fails without it, and gets its mutation. The file
-    passed in Chromium, Firefox and WebKit, and joins `tools/browser/vitest.config.ts` once it has no `test.failing`,
-    which Vitest has not. `bridges/review-react-wide.test.ts` of the prototype plays random histories with no `act`: 12
-    of 780 fail on the bridge as it is, and none of 1300 on the prototype. It becomes a property of `main` where some
-    seconds of it still find both bugs, or goes to `docs/rejected/checks.md`, and so do the cases of
-    `bridges/review-react-cases.test.ts` of `3708dc3`, nine of which are marked as failing and pass on the prototype.
-  - The tests of the bridge that say more than they check are mended here, by the rule of step 195: those of `bridges/`
-    in the report, and the two of the premise on StrictMode.
-  - The documents: `docs/invariants/bridges.md`, "`Host` keeps one run under StrictMode" and "`Host` reports a death
-    once", which says "until it interrupts that run"; and the changelog, under "Fixed".
-  - This is the change that may break something else: each mark that `Host` once kept lost a death
-    (`docs/rejected/bridges.md`, "A death of `Host`'s run told once"). Where a history or a review finds a hole that
-    takes one more flag to close, the step stops and says so to the owner.
-  - Done when the marks are gone, and `typecheck`, `lint`, `test`, `test:browsers`, `test:react-native`, `mutations` and
-    `comments` pass.
 - **Step 192. What a parent makes of a child is kept by its instance** (Opus 5.6, `high`; waits for nothing). A list of
   a thousand stopwatches costs four to nine times as much once a page is put above it, and an output is computed again
   at each read though its child has not changed.
@@ -166,10 +132,11 @@ cites them.
     `FiberSet`; and a stream made once under `Channel.unwrap`. `docs/premises.md` then says what each fails with.
   - Done when each test has been seen to fail without what it checks, and `typecheck`, `lint`, `test`, `test:node`,
     `mutations` and `comments` pass.
-- **Step 195. The tests that say more than they check** (Opus 5.6, `medium`; after 191 and 194). The report lists them
-  under that title, with the file and the line. One rule for all: where another test holds what the name says, the name
-  comes to say what the test checks, or the test goes; where none does, the test is made to reach it. The report names
-  the other test for some of them, and the step looks for that of the rest. The second is due at least for these:
+- **Step 195. The tests that say more than they check** (Opus 5.6, `medium`; after 194). The report lists them under
+  that title, with the file and the line: those of `bridges/` are mended. One rule for all: where another test holds
+  what the name says, the name comes to say what the test checks, or the test goes; where none does, the test is made to
+  reach it. The report names the other test for some of them, and the step looks for that of the rest. The second is due
+  at least for these:
   - `src/run.test.ts:1837`, `src/testing/contract.test.ts:1963` (six rows) and `src/start.test.ts:84`, `:91` and `:284`:
     `hunt4/cases.test.ts` of `528806f` has each played to where it would fail.
   - `examples/form/session.test.ts`, a hidden session that dies of another defect (`trials/same.test.ts` of `d4d79c9`);
@@ -181,7 +148,7 @@ cites them.
   - Done when each line of the list is mended or gone, and `typecheck`, `lint`, `test` and `comments` pass.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 191 to 195, the leads weighed,
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 192 to 195, the leads weighed,
 where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the points from the
 third on.
 

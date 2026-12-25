@@ -12,6 +12,14 @@ rules and the advice that change how to write a program: nothing there changes w
   and `replay` plays it again, with no effect, on the same program or on a mended one. `shrink` finds a short part of
   the session of a run that died, which dies of the same defect.
 
+### Fixed
+
+- `Host`, of `./react`, showed the page of error in the place of a program started anew, where `<Activity>` hid it as
+  its program died, with the error boundary inside `<Activity>`. Now the program starts anew as it is shown again.
+- `Host`, of `./react`, told and sent messages to a program that it had ended, where `<Activity>` hid it and showed it
+  again while its `fork` was still opening what the program needs, as a layer: `onEvent` could hear one event twice, as
+  one that asks for a save. Now such a program hears nothing more.
+
 ### Guide
 
 - "Recording a run", a new page: hide what users typed before a session leaves the device, ask for a session with what

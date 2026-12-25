@@ -79,13 +79,16 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   application hears it twice where it has a boundary and listens to the reports, or has no boundary. _Reopen if_ React
   tells a component that a render of its own was dropped, or a user's crash reports count a death twice and cannot tell
   it for one. (In full: `98c9168`.)
+- **Other ways for `Host` to let go of a program as its effect ends.** Each tried in step 190, 25 December 2026, and
+  failed by a test of `bridges/react-scheduler.test.ts`. A render that reads whether the effect lasts left a dead
+  program on the page, where `<Activity>` hides and shows it in one task. A cleanup that lets go of a dead run lost a
+  death under StrictMode. A check of `tell` alone let through what the view sends. A `fork` that throws leaves its
+  program unmarked, and is a user's error. _Reopen if_ a history finds a hole in what `Host` keeps.
 - **A `Host` that sets no state while React renders**, so that React does not warn, in development, that it "cannot
-  update a component while rendering a different component". A lead of the review of the bridges before 0.13.0, 23
-  December 2026: `<Activity>` shows `Host` again, the first command of the new start answers before React has drawn it,
-  and its model throws, so the first read of it, in the render of `Draw`, ends the run on that stack. The death is
-  reported once and thrown once. A wait before `Host` sets it would put a moment between the end of a run and its page
-  of error in every program, for a warning in one whose crash is reported anyway. _Reopen if_ React does more than warn,
-  or a user meets it.
+  update a component while rendering a different component". A lead, 23 December 2026: the first command of a program
+  that `<Activity>` starts anew answers before React has drawn it, its model throws, and the first read of it, in the
+  render of `Draw`, ends the run on that stack. It is reported once and thrown once. A wait before `Host` sets it would
+  delay the page of error in every program. _Reopen if_ React does more than warn, or a user meets it.
 - **`Host` giving React the model as the program makes it**, with no last model kept, so that a `makeModel` that throws
   is thrown as `Draw` renders, as for a program that the application starts. Written and dropped in step 157, 23
   December 2026, once each death was reported: `<Activity>` keeps the program of a `Host` that it hides, and a program
@@ -99,13 +102,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   dispatch that applies at once, a write of the element's value alone, `messagesSentBy`), for a second product to keep
   that knows a renderer. _Reopen if_ a view shows a message that `messagesSentBy` cannot find, or the same dispatch in
   every draw costs users what `forwardTo` does not answer.
-- **The bridges under `src/`**, since they are entries of the package. Proposed by the owner on 25 November 2026, who
-  left the choice to the agent. Reasoned: `src/` is what is generic and only Effect, and four globs say so with no
-  exception: the root `tsconfig.json`, whose `lib` has no `DOM`; oxlint's refusal of a renderer; `test:node`; and
-  `files` in `package.json`, which packs no test of `src/` and every test of the bridges, for a bridge of a user's own
-  to start from. The move changes no entry
-  and nothing that a user imports, for an exception in each of the four. _Reopen if_ a bridge needs a module that
-  `src/` keeps to itself, or the package stops shipping the bridges' tests.
+- **The bridges under `src/`**, since they are entries of the package. Proposed by the owner on 25 November 2026.
+  Reasoned: `src/` is what is generic and only Effect, and four globs say so with no exception: the root
+  `tsconfig.json`, oxlint's refusal of a renderer, `test:node`, and `files` in `package.json`, which packs every test of
+  the bridges. The move changes nothing that a user imports. _Reopen if_ a bridge needs a module that `src/` keeps to
+  itself, or the package stops shipping the bridges' tests.
 - **An entry `./react-native`.** Decided against in step 82, 25 November 2026
   ([`react-native.md`](../records/react-native.md), 1): the bridge to React imports `react` alone, and `Host` and `Draw`
   draw with React Native as they are, run under its jest preset. An entry that exports again what `./react` exports
@@ -195,29 +196,25 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   hears `pointerup` or `mouseup`, where React loses the choice by itself too, or, in Firefox, the focus leaves a field
   whose `blur` sends a message. Tried in the three browsers on 23 December 2026 (step 165, and
   `bridges/leads-controls.test.ts` of the local branch `leads-2026-12-23-browsers`): the browser selects the option
-  before that event and reports it after, so the draw gives the select its old value back. With snabbdom neither it nor
-  a range that reports with `change` alone is lost since 24 December 2026. No page shows either control, nor a handler
-  of these events around one. _Reopen if_ a page or a user's view does.
+  before that event and reports it after, so the draw gives the select its old value back. No page shows this control,
+  nor a handler of these events around it. _Reopen if_ a page or a user's view does.
 - **Holding a `change` for the page that its click left.** A click on a checkbox, in a row whose click opens another
   page with a checkbox in the same place, checks the one of the new page: snabbdom keeps the element, and its `change`
   runs the handler drawn last. Tried again the same day, on the same branch (`bridges/leads-reuse.test.ts`): so in the
   three browsers with snabbdom, and not with React, nor with a `key` on the row. No page shows a control inside what a
-  click opens another page by: their clicks are on buttons and links. The advice of "Composition" that the package's
-  bridges need no `key` is of a click on an older draw, and stays right. _Reopen if_ a user's program meets it, or a
-  page comes to show such a row.
+  click opens another page by: their clicks are on buttons and links. _Reopen if_ a user's program meets it, or a page
+  comes to show such a row.
 - **A drag of `volume` that Firefox ends out of its window.** A lead of the review of step 161, and no fault.
   Playwright's Firefox makes a move out of the window by itself, at the corner and with no button. Firefox with a mouse
   of the system (`xdotool`, on X11, 23 December 2026, on the same branch) sends each move with the button held, and the
   release too, and the slider follows. Not tried on Windows, on macOS or on Wayland. _Reopen if_ a user sees the drag
   end.
-- **Leaving unsent a report to WebKit of a select that sends no `change`.** Decided by the owner on 22 December 2026,
-  since the tracker asks for more than the bug is worth to the library, and undone by the owner the same day: the report
-  is [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), with its test case, in plain DOM code. It is seen in
-  no Safari.
-- **The bridge to snabbdom working around that select of WebKit.** Left by the owner on 24 December 2026, as the bridge
-  is kept as it is. A prototype sends the `change` itself as a key is released, where the select shows neither the value
-  drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch
-  `worktree-agent-ac1dc767d0ef6613a`), and passed the reviewer's five cases in the three browsers. It costs a mechanism
-  for the bug of one browser, events whose `isTrusted` is false, a wrong value shown while a key is held, and a premise
-  on what WebKit sends as a key is released. The guide names the limit ("Bridges", "What is left out"). _Reopen if_ a
-  user loses a choice so.
+- **The bridge to snabbdom working around a select of WebKit that sends no `change`**, WebKit's
+  [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), seen in no Safari. The owner left the report unsent on
+  22 December 2026, as the tracker asks for more than the bug is worth, and undid that the same day. The owner
+  left the workaround on 24 December. A prototype sends the `change` itself as a key is released, where the select shows
+  neither the value drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local
+  branch `worktree-agent-ac1dc767d0ef6613a`), and passed five cases in the three browsers. It costs a
+  mechanism for the bug of one browser, events whose `isTrusted` is false, a wrong value shown while a key is held, and
+  a premise on what WebKit sends. The guide names the limit ("Bridges", "What is left out"). _Reopen if_ a user loses a
+  choice so.

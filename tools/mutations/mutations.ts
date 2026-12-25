@@ -1497,7 +1497,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "Host reports only the death of a run whose effect has ended",
     file: "bridges/react.ts",
     from: "      report(error)\n",
-    to: "      if (!run.lasts) report(error)\n",
+    to: "      if (lasting.run !== run) report(error)\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -1512,12 +1512,16 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host throws the death of a run whose effect has ended, over the run on the page",
     file: "bridges/react.ts",
-    from: "      if (run.lasts) {\n",
+    from: "      if (lasting.run === run) {\n",
     to: "      {\n",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "that dies as Activity hides Host, of a release, is given to reportError once, and shown again forks a new run"
+        "the death of a run that Activity ended, which comes after the death of the run on the page, leaves that one thrown"
+      ],
+      [
+        "bridges/recorder.test.ts",
+        "where <Activity> has started the program again before the first run dies of its release"
       ]
     ]
   },
@@ -3991,6 +3995,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "bridges/react.test.ts",
         "a message that the view sends in a layout effect as it is mounted is drawn before the browser paints"
+      ],
+      [
+        "bridges/react-scheduler.test.ts",
+        "hidden by Activity and shown again at once with another tell, a program is told it once, and its event is heard once"
       ]
     ]
   },
@@ -4018,7 +4026,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not throw what its run died of",
     file: "bridges/react.ts",
-    from: "  if (died?.death !== undefined) throw died.death.error\n",
+    from: "  if (died !== undefined) throw died.error\n",
     to: "",
     killedBy: [
       [
@@ -4030,7 +4038,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host leaves its run running as it unmounts",
     file: "bridges/react.ts",
-    from: "    end?.()\n",
+    from: "    run.end?.()\n",
     to: "",
     killedBy: [
       ["bridges/react.test.ts", "interrupts the run as it unmounts, and the run releases what it holds"],
@@ -4059,16 +4067,65 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host goes on throwing the death of a run that it has interrupted",
+    name: "the React bridge's Host takes a death away only once it ends the run",
     file: "bridges/react.ts",
-    from: "    run.death = undefined\n",
+    from: "    setDied(undefined)\n    queueMicrotask(follow)\n",
+    to: "    queueMicrotask(() => {\n      if (!lasting.lasts) setDied(undefined)\n      follow()\n    })\n",
+    killedBy: [
+      [
+        "bridges/react-scheduler.test.ts",
+        "a run that dies as Activity hides Host is not thrown once the effect of Host has ended: shown again, it starts anew, with the boundary inside Activity"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host throws a death that comes once its effect has ended",
+    file: "bridges/react.ts",
+    from: "        if (lasting.lasts) setDied(run.death)\n",
+    to: "        setDied(run.death)\n",
+    killedBy: [
+      ["bridges/react-kept.test.ts", "what an ended program died of, once the next one goes on"],
+      [
+        "bridges/react-scheduler.test.ts",
+        "a run that dies just as Activity has hidden Host is reported once; shown again later, it starts anew"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host does not throw a death that came between a cleanup and a setup of one task",
+    file: "bridges/react.ts",
+    from: "  setDied(lasting.run?.death)\n",
     to: "",
     killedBy: [
       [
-        "bridges/react.test.ts",
-        "that dies as Activity hides Host, in one batch, is reported once, and shown again starts anew"
+        "bridges/react-scheduler.test.ts",
+        "a run that dies just as Activity has hidden Host is reported once; shown again in the same task, it is thrown"
       ],
-      ["bridges/react-kept.test.ts", "what an ended program died of, once the next one goes on"]
+      ["bridges/react-scheduler.test.ts", "a run that dies as Suspense shows Host again is thrown, under StrictMode"]
+    ]
+  },
+  {
+    name: "the React bridge's Host tells a program that it has ended",
+    file: "bridges/react.ts",
+    from: "    if (over) return\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/react-scheduler.test.ts",
+        "shown again by Activity with another tell, a program whose fork was still opening is told it once, and its event is heard once"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host sends a program that it has ended what its view sends",
+    file: "bridges/react.ts",
+    from: "    if (!over) app.dispatch(message)\n",
+    to: "    app.dispatch(message)\n",
+    killedBy: [
+      [
+        "bridges/react-scheduler.test.ts",
+        "a view shown again by Activity sends nothing to a program that Host has ended, whose fork was still opening"
+      ]
     ]
   },
   {
@@ -4086,8 +4143,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host starts its run in its effect, before a render that React keeps in the same task",
     file: "bridges/react.ts",
-    from: "  lasting.lasts = true\n  queueMicrotask(follow)\n",
-    to: "  lasting.lasts = true\n  follow()\n",
+    from: "  setDied(lasting.run?.death)\n  queueMicrotask(follow)\n",
+    to: "  setDied(lasting.run?.death)\n  follow()\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4098,8 +4155,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host interrupts its run in the cleanup, which StrictMode follows with the effect",
     file: "bridges/react.ts",
-    from: "    lasting.lasts = false\n    queueMicrotask(follow)\n",
-    to: "    lasting.lasts = false\n    follow()\n",
+    from: "    setDied(undefined)\n    queueMicrotask(follow)\n",
+    to: "    setDied(undefined)\n    follow()\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4399,7 +4456,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the React bridge's Host does not report a start anew that dies as it begins",
     file: "bridges/react.ts",
     from: "        return dies(error)\n",
-    to: "        run.death = { error }\n        return setDied(run)\n",
+    to: "        run.death = { error }\n        return setDied(run.death)\n",
     killedBy: [
       [
         "bridges/react.test.ts",

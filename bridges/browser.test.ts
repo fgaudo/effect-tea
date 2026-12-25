@@ -160,6 +160,8 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
       await task()
       const input = element<HTMLInputElement>("input")
       input.focus()
+      const left: Array<string> = []
+      input.addEventListener("blur", () => left.push("blur"))
       type(input, "Ada")
       await task()
       button("Save").click()
@@ -172,7 +174,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
       await task()
       await frame()
       expect(element("input")).toBe(input)
-      expect([input.value, input.readOnly, document.activeElement]).toEqual(["", false, input])
+      expect([input.value, input.readOnly, document.activeElement, left]).toEqual(["", false, input, []])
       expect(element("li").textContent).toBe("Ada")
     })
 
@@ -212,7 +214,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
       }
     )
 
-    test("what a handler sends before its first await is drawn once it returns there, and what it sends after is drawn apart", async () => {
+    test("what a handler sends before its first await is drawn while it waits, and what it sends after is drawn apart", async () => {
       const resumed = Promise.withResolvers<void>()
       mount(bridge.drawInto, bridge.counter(resumed.promise), start(counter))
       settle()
@@ -225,7 +227,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
       expect(element("output").textContent).toBe("3")
     })
 
-    test("what a listener that the browser calls sends twice is drawn once, as it returns", async () => {
+    test("what a listener that the browser calls sends twice is drawn once", async () => {
       const { views } = mount(bridge.drawInto, bridge.counter(new Promise<void>(() => {})), start(counter))
       settle()
       await task()
@@ -862,6 +864,7 @@ const controlsInARow: ReadonlyArray<Control> = [
 
 type RowDrawn = Readonly<{
   bridge: string
+  controls: ReadonlyArray<Control>
   /** Draws a control in a row that hears `type`, or nothing where there is none, in a run of `program`. */
   draw: (
     control: Control,
@@ -910,6 +913,7 @@ const asReact = (node: VNode | string, key: number): ReactNode => {
 const rowsDrawn: ReadonlyArray<RowDrawn> = [
   {
     bridge: "snabbdom",
+    controls: controlsInARow,
     draw: (control, type, started) =>
       mount(
         drawWithSnabbdom,
@@ -920,6 +924,8 @@ const rowsDrawn: ReadonlyArray<RowDrawn> = [
   },
   {
     bridge: "React",
+    // React has one name for both events, `onChange`.
+    controls: controlsInARow.filter(({ name }) => !name.includes("reports with both its events")),
     draw: (control, type, started) =>
       mount(
         drawWithReact,
@@ -931,7 +937,7 @@ const rowsDrawn: ReadonlyArray<RowDrawn> = [
 ]
 
 describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of the act that changes it", (drawn) => {
-  for (const control of controlsInARow) {
+  for (const control of drawn.controls) {
     for (const type of control.heardBy) {
       const played = drawn.leftOut(control, type) ? test.skip : test
       const acted = async (program: typeof row) => {
@@ -972,13 +978,14 @@ describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of 
 // The lock of "What an element gives": the model holds no message for the control, so the view draws it with no
 // handler, and no message asks for a draw. Firefox sends no `change` for the second key in a range that was given its
 // value back after the first, nor any browser one for a key in a text field, before the user leaves it.
-const lockedControls = controlsInARow
-  .filter(({ name }) => !name.includes("whose own click sends too"))
-  .flatMap((control): ReadonlyArray<Control> =>
-    control.reports === "LevelMoved"
-      ? [control, { ...control, name: "a range that two keys move", act: keyed("{ArrowRight}{ArrowRight}") }]
-      : [control]
-  )
+const lockedControls = (controls: ReadonlyArray<Control>) =>
+  controls
+    .filter(({ name }) => !name.includes("whose own click sends too"))
+    .flatMap((control): ReadonlyArray<Control> =>
+      control.reports === "LevelMoved"
+        ? [control, { ...control, name: "a range that two keys move", act: keyed("{ArrowRight}{ArrowRight}") }]
+        : [control]
+    )
 const withNoHandler = (nodes: ReadonlyArray<VNode>) =>
   nodes.map((node) => ({ ...node, data: { props: node.data?.props ?? {} } }))
 
@@ -992,7 +999,7 @@ describe.each(rowsDrawn)("$bridge, each control that the state locks, drawn with
     await task()
     return { first, shown: control.shown(), held: control.held(app.model()) }
   }
-  for (const control of lockedControls) {
+  for (const control of lockedControls(drawn.controls)) {
     const locked: Control = { ...control, draw: (model, dispatch) => withNoHandler(control.draw(model, dispatch)) }
     for (const type of [undefined, ...control.heardBy]) {
       const where = type === undefined ? "" : `, in a row that hears ${type},`

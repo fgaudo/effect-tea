@@ -148,7 +148,14 @@ run afresh) is none of its own.
   ([`invariants/bridges.md`](invariants/bridges.md), "`Host` keeps one run under StrictMode"); should React part them,
   `Host` would start the program anew, which is why the guide leaves it unspecified. Agreed by the owner on 20 November
   2026, for the mount. react.dev says that StrictMode runs one more setup and cleanup, not in which task. Its tests, in
-  `bridges/react.test.ts`, fail with a cleanup run in a microtask.
+  `bridges/react-scheduler.test.ts`, fail with a cleanup run in a microtask.
+- **React cleans up the effects of what `<Activity>` hides before it renders it hidden, and that render has the state
+  that the cleanup set**: so `Host` throws no death once its effect has ended, and a tab hidden as its program dies
+  starts anew as it is shown ([`invariants/bridges.md`](invariants/bridges.md), "`Host` reports a death once").
+  react.dev says that `<Activity>` does both, not in which order. It says too that a state that is set is in the next
+  render, and does not speak of one set in a cleanup. Read in the source of react-dom 19.3.0 too. Its test, in
+  `bridges/react-scheduler.test.ts`, hides it by a render of each kind, and fails with the state set a microtask after
+  the cleanup.
 
 ## The rule
 

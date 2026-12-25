@@ -81,3 +81,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   and so a value that holds a `BigDecimal` or a `Chunk`, in which Effect keeps what it has computed too (the hunt of 24
   December 2026). A comparison of the tools' own would not mend those: a declared `tell` that gives a price compares it
   in the step. _Reopen if_ Bun registers equality testers, or Effect keeps these where `toEqual` does not read them.
+- **Random histories of `Host` under React's own scheduler, as a property of the suite**
+  (`bridges/review-react-wide.test.ts` of the local branch `step-190-prototypes`). Tried on 25 December 2026. On the
+  bridge before step 191, 18 of 1000 histories fail, and 5 of them alone show the page of error in the place of a new
+  start. A history takes 50 ms, since it waits for React: five seconds of them would miss that bug six times of ten, and
+  ten are a third of the suite's time. On the bridge of that step none of 3000 fails. What they found is held by
+  `bridges/react-scheduler.test.ts`. Left out with them are the cases that a reviewer wrote by hand
+  (`bridges/review-react-cases.test.ts` of `3708dc3`, on the local branch `claude/hunt4-react-6b45ad`): nine of the 51
+  failed on that bridge, all by the same bug, and none does now. _Reopen if_ a bug is met in what `Host` still reads
+  once its effect has ended.

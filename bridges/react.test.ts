@@ -80,6 +80,7 @@ import {
   scheduler,
   settle,
   setValue,
+  siteAndCause,
   state,
   type steps,
   stop,
@@ -540,15 +541,20 @@ describe("Host", () => {
 
   test("interrupts the run as it unmounts, and the run releases what it holds", async () => {
     const ended: Array<string> = []
+    const line = Effect.acquireRelease(
+      Effect.sync(() => ended.push("acquired")),
+      () => Effect.sync(() => ended.push("released"))
+    )
+    const lines = (): Subscription<CounterMessage> => Channel.unwrap(Effect.as(line, Channel.never))
     const root = await hostInto(host({
-      program: counter,
+      program: { ...counter, subscriptions: () => ["line" as const], listen: lines },
       fork: (effect) => heldFork(effect.pipe(Effect.onInterrupt(() => Effect.sync(() => ended.push("run"))))),
       view: counterView
     }))
     await started()
-    expect(ended).toEqual([])
+    expect(ended).toEqual(["acquired"])
     await unmount(root)
-    expect(ended).toEqual(["run"])
+    expect(ended).toEqual(["acquired", "released", "run"])
     expect(element("#app").childElementCount).toBe(0)
   })
 
@@ -1151,7 +1157,7 @@ describe("Host", () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
         await acting(async () => {})
         expect(element("#app").textContent).toBe("Crashed")
-        expect(caught[0]).toMatchObject({ where: "render", cause: thrown })
+        expect(siteAndCause(caught[0])).toEqual(["render", thrown])
         expect([caught.length, reported.length, reported[0] === caught[0]]).toEqual([1, 1, true])
       } finally {
         globalThis.reportError = reportError
@@ -1219,7 +1225,7 @@ describe("Host", () => {
         await acting(() => settle())
         if (fiber !== undefined) await Effect.runPromise(Fiber.await(fiber))
         await acting(async () => {})
-        expect(caught).toMatchObject([{ where: "render", cause: thrown }])
+        expect(caught.map(siteAndCause)).toEqual([["render", thrown]])
         expect(reported).toEqual(caught)
       } finally {
         globalThis.reportError = reportError
@@ -1393,55 +1399,6 @@ describe("Host", () => {
       }
     })
 
-    // The run dies while `Host` is shown, and its parent hides `Host` with `<Activity>` in the same batch: `<Activity>`
-    // keeps the state that holds the death, which `Host` threw to the boundary as it was shown again, in place of a
-    // new run. Found by the review of the whole library of 21 November 2026.
-    test("that dies as Activity hides Host, in one batch, is reported once, and shown again starts anew", async () => {
-      const caught: Array<unknown> = []
-      const reported: Array<unknown> = []
-      const reportError = globalThis.reportError
-      globalThis.reportError = (error) => void reported.push(error)
-      try {
-        let show: ((mode: "visible" | "hidden") => void) | undefined
-        let fiber: Fiber.Fiber<void, unknown> | undefined
-        let forks = 0
-        const forking: Fork<never> = (effect) => {
-          forks++
-          fiber = heldFork(effect)
-          return fiber
-        }
-        const Parent = () => {
-          const [mode, setMode] = useState<"visible" | "hidden">("visible")
-          show = setMode
-          return createElement(Activity, { mode, children: breakIn(forking) })
-        }
-        const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
-        roots.push(root)
-        await acting(() => root.render(createElement(Boundary, null, createElement(Parent))))
-        await started()
-        await acting(() => {
-          button("Break").click()
-          settle()
-          show?.("hidden")
-        })
-        settle()
-        const exit = fiber === undefined ? undefined : await Effect.runPromise(Fiber.await(fiber))
-        expect(exit !== undefined && Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
-        // A window of absence: nothing a correct run does tells that the defect was not reported twice, so the test
-        // waits a turn once the run has ended, then lets React do what that turn asked of it.
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        await acting(async () => {})
-        await acting(() => show?.("visible"))
-        await started()
-        // No render of `Host` threw it before its effect ended: it is given to `reportError`, and not thrown.
-        expect([caught, reported.length]).toEqual([[], 1])
-        expect(reported[0]).toMatchObject({ where: "update" })
-        expect(forks).toBe(2)
-      } finally {
-        globalThis.reportError = reportError
-      }
-    })
-
     // The run ends after `<Activity>` has hidden `Host`, which no render can throw any more: the release of the first
     // run dies as the hide interrupts it.
     test("that dies as Activity hides Host, of a release, is given to reportError once, and shown again forks a new run", async () => {
@@ -1537,8 +1494,8 @@ describe("Host", () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
         await acting(async () => {})
         expect(element("#app").textContent).toBe("Crashed")
-        expect(caught).toMatchObject([{ where: "subscription", cause: second }])
-        expect(reported.map((error) => (error as ProgramDefect).cause)).toEqual([second, first])
+        expect(caught.map(siteAndCause)).toEqual([["subscription", second]])
+        expect(reported.map(siteAndCause)).toEqual([["subscription", second], ["subscription", first]])
       } finally {
         globalThis.reportError = reportError
       }
@@ -1591,7 +1548,7 @@ describe("Host", () => {
         await acting(() => show?.("visible"))
         await started()
         expect([element("output").textContent, caught, forks]).toEqual(["0", [], 2])
-        expect(reported).toMatchObject([{ where: "render", cause: thrown }])
+        expect(reported.map(siteAndCause)).toEqual([["render", thrown]])
       } finally {
         globalThis.reportError = reportError
       }
@@ -1896,16 +1853,15 @@ describe("Host", () => {
       null,
       host({
         program: note,
-        fork: (effect) =>
-          heldFork(effect.pipe(
-            Effect.onInterrupt(() => Effect.sync(() => runs.push("interrupted"))),
-            Effect.onExit(() => Effect.sync(() => runs.push("ended")))
-          )),
+        fork: (effect) => {
+          runs.push("forked")
+          return heldFork(effect.pipe(Effect.onExit(() => Effect.sync(() => runs.push("ended")))))
+        },
         view: noteView
       })
     ))
     await started()
-    expect(runs).toEqual([])
+    expect(runs).toEqual(["forked"])
     const input = element<HTMLInputElement>("input")
     type(input, "Ada")
     expect(input.value).toBe("Ada")
@@ -3269,8 +3225,7 @@ describe("a makeModel that throws under Draw", () => {
     const exit = fiber.pollUnsafe()
     if (exit === undefined || !Exit.isFailure(exit)) throw new Error("The run did not die")
     expect(element("#app").textContent).toBe("Crashed")
-    expect(error).toBeInstanceOf(ProgramDefect)
-    expect(error).toMatchObject({ where: "render", cause: thrown })
+    expect(siteAndCause(error)).toEqual(["render", thrown])
     expect(exit.cause.reasons.map((reason) => reason._tag === "Die" ? reason.defect : reason._tag)).toEqual([error])
   })
 })
@@ -3730,62 +3685,5 @@ describe("React, as the bridge rests on it", () => {
     for (const listener of [...listeners]) listener()
     const shown = await new Promise<string | null>((resolve) => queueMicrotask(() => resolve(element("p").textContent)))
     expect(shown).toBe("Bob")
-  })
-
-  // react.dev says that StrictMode runs one more setup and cleanup of each effect in development, not in which task.
-  test("StrictMode runs an effect's cleanup in the task of the effect, before any microtask", async () => {
-    const order: Array<string> = []
-    let both = () => {}
-    const ran = new Promise<void>((resolve) => {
-      both = resolve
-    })
-    const Probe = (): ReactNode => {
-      useEffect(() => {
-        order.push("effect")
-        queueMicrotask(() => {
-          order.push("microtask")
-          if (order.filter((step) => step === "microtask").length === 2) both()
-        })
-        return () => void order.push("cleanup")
-      }, [])
-      return null
-    }
-    await hostInto(createElement(StrictMode, null, createElement(Probe)))
-    await ran
-    expect(order).toEqual(["effect", "cleanup", "effect", "microtask", "microtask"])
-  })
-
-  test("StrictMode runs an effect's cleanup and the effect in one task as Suspense shows it again", async () => {
-    const order: Array<string> = []
-    const loaded = Promise.withResolvers<void>()
-    const Probe = (): ReactNode => {
-      useEffect(() => {
-        order.push("effect")
-        return () => {
-          order.push("cleanup")
-          queueMicrotask(() => order.push("microtask"))
-        }
-      }, [])
-      return null
-    }
-    const Wait = () => {
-      use(loaded.promise)
-      return null
-    }
-    const node = (waits: boolean) =>
-      createElement(
-        StrictMode,
-        null,
-        createElement(Suspense, { fallback: "Loading" }, createElement(Probe), waits ? createElement(Wait) : null)
-      )
-    const root = await hostInto(node(false))
-    await acting(() => root.render(node(true)))
-    expect(element("#app").textContent).toBe("Loading")
-    order.length = 0
-    await acting(async () => {
-      loaded.resolve()
-      await loaded.promise
-    })
-    expect(order).toEqual(["cleanup", "effect", "microtask"])
   })
 })

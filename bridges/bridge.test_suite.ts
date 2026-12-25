@@ -11,6 +11,7 @@ import {
   type MessageOf,
   type ModelOf,
   program,
+  ProgramDefect,
   reject,
   start,
   type Started
@@ -39,6 +40,12 @@ export const scheduler = new Scheduler.MixedScheduler("async", (task) => {
   held.add(task)
   return () => held.delete(task)
 })
+
+/**
+ * Where a defect was, and what was thrown there, for `toEqual`: Bun's `toMatchObject` finds any two errors alike
+ * (oven-sh/bun#44405).
+ */
+export const siteAndCause = (error: unknown) => error instanceof ProgramDefect ? [error.where, error.cause] : error
 
 /** Lets the program and the renderer do all they can without a screen refresh. */
 export const settle = () => {

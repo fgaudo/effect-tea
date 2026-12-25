@@ -97,15 +97,17 @@ engine does not.
   same, and interrupted by the microtask of its cleanup: only a run tells its defects. So `Host` ends a program whose
   run it interrupted before it began, as while `fork` built a layer (`settle`): given a defect of `Host`'s own, by
   `die`, it is run with no `fork`, and ends of its first defect, which needs no service. `die` throws where the run has
-  ended. The effect is a function apart (`running`), since React keeps its cleanup, and all that it closes over, while
-  `Host` is mounted. StrictMode runs both in one task: as `Host` mounts, so the commands of `init` start once
-  ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and as `<Suspense>` shows it again, so the
-  run goes on. The guide leaves StrictMode unspecified, as a premise of React.
+  ended. Until then such a program still answers, and `<Activity>` may show it again: so one that `Host` has ended is
+  told nothing, and sent nothing by its view (`leave`). The effect is a function apart (`running`), since React keeps
+  its cleanup, and all that it closes over, while `Host` is mounted. StrictMode runs both in one task: as `Host` mounts,
+  so the commands of `init` start once ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and as
+  `<Suspense>` shows it again, so the run goes on. The guide leaves StrictMode unspecified, as a premise of React.
 - **`Host` reports a death once, where the run ends** (`bridges/react.ts`): the fiber that awaits the one `fork`
   returned gives it to `reportError`, whatever React does with a render. `Host` throws it too, in each render, for an
-  error boundary to draw its page, until it interrupts that run: the state keeps the run, and the run its death, which
-  `follow` takes away, since `<Activity>` keeps the state of a `Host` that it hides, and that starts anew. Nothing
-  marks whether a boundary got what a render threw: each mark that `Host` kept lost a death
+  error boundary to draw its page, while its effect lasts: the cleanup takes the death out of the state, since
+  `<Activity>` keeps the state of a `Host` that it hides, and React may render it before any microtask
+  ([`premises.md`](../premises.md)). The setup gives back the death of a run that goes on, as under StrictMode, which
+  the run keeps. Nothing marks whether a boundary got what a render threw: each mark that `Host` kept lost a death
   ([`rejected/bridges.md`](../rejected/bridges.md), "A death of `Host`'s run told once"). A defect of `makeModel` is
   told as the run ends, by that death alone: the model that `Draw` reads never throws past the first, which is read
   before the run is forked, so `Draw` throws nothing of a run that has ended.

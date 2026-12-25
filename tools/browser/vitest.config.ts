@@ -27,6 +27,7 @@ export default defineConfig({
       "bridges/example.test.ts",
       "bridges/snabbdom.test.ts",
       "bridges/react.test.ts",
+      "bridges/react-scheduler.test.ts",
       "bridges/browser.test.ts",
       "bridges/fast-refresh.test.ts",
       "examples/timer/main.test_browser.ts"

@@ -95,6 +95,8 @@ export const Draw = <Model, Message>({
 // `useSyncExternalStore` subscribes in an effect that React runs once the browser has painted, and reads the store again
 // there: until then nothing tells React of a message, and a controlled element takes back the key that sent it. An update
 // in a layout effect has React run every effect left before the browser paints (react.dev, "useLayoutEffect", "Caveats").
+// `Host` rests on it too: as `<Activity>` shows it again at once, its effect runs in the task of its layout effects, so
+// that a run that they told something goes on.
 // A component of its own, so that the update does not call the view again, and around the view, not beside it: in a
 // fragment of the bridge's, React would make anew what a view draws first alone and then in a fragment of its own.
 const Subscribed = ({ app, children }: { readonly app: object; readonly children: ReactNode }): ReactNode => {
@@ -168,9 +170,11 @@ export type HostProps<
   & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? { readonly fork?: Fork<never> }
     : { readonly fork: Fork<Exclude<CommandServices | SubscriptionServices, Scope.Scope>> })
 
-// A run that `Host` started: whether it lasts, until `Host` interrupts it, what it died of, which `Host` throws until
-// then, and what interrupts it. `Host`'s state keeps the run that died last, so an interrupted one holds neither.
-type Run = { lasts: boolean; death: Readonly<{ error: unknown }> | undefined; end: (() => void) | undefined }
+// What a run died of, which `Host`'s state holds for its renders to throw.
+type Death = Readonly<{ error: unknown }>
+
+// A run that `Host` started: what it died of, if it has, and what ends it.
+type Run = { death: Death | undefined; end: (() => void) | undefined }
 
 // The globals the bridge reads, each by name: it is typechecked without the browser's (`bridges/tsconfig.react.json`),
 // so that a new one does not compile until it is weighed. Each but `queueMicrotask` may be missing where it runs.
@@ -282,7 +286,7 @@ export const Host = <
   // The program is started as `Host` first renders, by plain code that runs no effect: its first model is drawn in the
   // render that mounts it, and on a server. A render that React throws away leaves a program that nothing runs.
   const [shown, setShown] = useState(() => hosted<Model, Message>(given, kept))
-  const [died, setDied] = useState<Run | undefined>(undefined)
+  const [died, setDied] = useState<Death | undefined>(undefined)
   // React runs both for a render that it keeps alone. The first comes before every layout effect: so a component of the
   // view that sends a message in one of its own is heard by this render's `onEvent`.
   useInsertionEffect(() => {
@@ -293,10 +297,10 @@ export const Host = <
   useLayoutEffect(shown.give)
   const lasting = useRef<Lasting<Model, Message>>({ lasts: false, run: undefined, next: shown })
   useEffect(() => running(lasting.current, kept, setShown, setDied), [])
-  // Thrown in each render, for a boundary to put its page in the place of the program's, and only until `Host` ends that
-  // run: `<Activity>` keeps the state of a `Host` that it hides, which starts anew as it is shown. No render writes a
-  // run.
-  if (died?.death !== undefined) throw died.death.error
+  // Thrown in each render, for a boundary to put its page in the place of the program's, while the effect lasts: its
+  // cleanup takes the death out of the state, which `<Activity>` keeps of a `Host` that it hides, and its setup gives
+  // back that of a run that goes on.
+  if (died !== undefined) throw died.error
   return createElement(Draw<Model, Message>, { app: shown.drawn, view: props.view })
 }
 
@@ -314,16 +318,16 @@ const running = <Model, Message>(
   lasting: Lasting<Model, Message>,
   kept: RefObject<Given>,
   setShown: (shown: Hosted<Model, Message>) => void,
-  setDied: (died: Run) => void
+  setDied: (died: Death | undefined) => void
 ): () => void => {
   const startRun = () => {
-    const run: Run = { lasts: true, death: undefined, end: undefined }
+    const run: Run = { death: undefined, end: undefined }
     lasting.run = run
     const dies = (error: unknown) => {
       // A run that `<Activity>` ended may end after the death of the one that it then started.
-      if (run.lasts) {
+      if (lasting.run === run) {
         run.death = { error }
-        setDied(run)
+        if (lasting.lasts) setDied(run.death)
       }
       report(error)
     }
@@ -342,9 +346,12 @@ const running = <Model, Message>(
       // Started for a `Host` that React has kept: no event of its first step waits for a render.
       program.hearEarly()
     }
-    const { started } = program
+    const { leave, started } = program
     const forked = program.fork(started.run)
-    run.end = () => void Effect.runFork(Effect.andThen(Fiber.interrupt(forked), Effect.sync(() => settle(started))))
+    run.end = () => {
+      leave()
+      Effect.runFork(Effect.andThen(Fiber.interrupt(forked), Effect.sync(() => settle(started))))
+    }
     // The fiber `fork` returns, so that what the application handles around the run is not thrown or reported again.
     // The death is reported here, where the run ends, whatever React then does with a render that throws it: React
     // may drop that render, hold its commit back, or render at once again without `Host`, and tells `Host` of none.
@@ -365,17 +372,16 @@ const running = <Model, Message>(
       return
     }
     if (lasting.lasts) return
-    const { end } = run
     lasting.run = undefined
-    run.lasts = false
-    run.death = undefined
-    run.end = undefined
-    end?.()
+    run.end?.()
   }
   lasting.lasts = true
+  setDied(lasting.run?.death)
   queueMicrotask(follow)
   return () => {
     lasting.lasts = false
+    // Here, and not in the microtask: React may render before it a `Host` that `<Activity>` has hidden.
+    setDied(undefined)
     queueMicrotask(follow)
   }
 }
@@ -464,10 +470,17 @@ const hosted = <Model, Message>(given: Given, kept: RefObject<Given>): Hosted<Mo
       }
     }
   }
+  // Whether `Host` has ended the program, which is then told and sent nothing more: one whose `fork` is still opening
+  // what it needs goes on until that is open (`settle`), and `<Activity>` may show it meanwhile.
+  let over = false
+  const leave = () => {
+    over = true
+  }
   let told = given.tell
   // Then the value of `tell`, where it is another than the last told, compared as what the `tell` of a child's
   // declaration gives.
   const give = () => {
+    if (over) return
     hearEarly()
     const { tell } = kept.current
     if (tell === undefined || Equal.equals(tell, told)) return
@@ -483,10 +496,13 @@ const hosted = <Model, Message>(given: Given, kept: RefObject<Given>): Hosted<Mo
     }
     return last
   }
-  const drawn: App<Model, Message> = { ...app, model }
+  const dispatch: Dispatch<Message> = (message) => {
+    if (!over) app.dispatch(message)
+  }
+  const drawn: App<Model, Message> = { ...app, model, dispatch }
   // Of the props that the program starts from, as its options are: another render may come before its run.
   const fork = given.fork ?? ((run) => Effect.runFork(run))
-  return { started, drawn, give, hearEarly, fork }
+  return { started, drawn, give, hearEarly, leave, fork }
 }
 
 type Hosted<Model, Message> = Readonly<{
@@ -494,5 +510,6 @@ type Hosted<Model, Message> = Readonly<{
   drawn: App<Model, Message>
   give: () => void
   hearEarly: () => void
+  leave: () => void
   fork: Fork<never>
 }>

@@ -306,7 +306,7 @@ describe("the session of a run that dies under Host is its own", () => {
   }
   const session = (flags: string, ...messages: ReadonlyArray<Said>) => Opt.some({ flags, messages })
 
-  test("told by `fork` and by React alike, whole", async () => {
+  test("told by `fork` and by React alike, with its flags and every message", async () => {
     const { draw, ends, leaves, panel, read, send } = customers()
     await draw(panel("Ada"))
     await send("Ada", typed("Adam"))
