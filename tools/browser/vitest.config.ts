@@ -1,7 +1,7 @@
 // The bridges' tests in real browsers, Chromium, Firefox and WebKit, by Vitest's browser mode over Playwright:
-// `bun run test:browsers`. The tests are those `bun test` runs on happy-dom, unchanged: `bun:test` is Vitest, whose
-// `describe`, `test` and `expect` they use alike, and happy-dom's registrator is one that registers nothing. An
-// example's test of what only a real browser shows is a `main.test_browser.ts`, which `bun test` does not take.
+// `bun run test:browsers`. The tests are those `bun test` runs on happy-dom, unchanged: `bun:test` is Vitest
+// (`bun-test.ts`), and happy-dom's registrator is one that registers nothing (`happy-dom.ts`). An example's test of what
+// only a real browser shows is a `main.test_browser.ts`, which `bun test` does not take.
 import { playwright } from "@vitest/browser-playwright"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
@@ -12,7 +12,7 @@ export default defineConfig({
   root: path(""),
   resolve: {
     alias: [
-      { find: /^bun:test$/, replacement: "vitest" },
+      { find: /^bun:test$/, replacement: path("tools/browser/bun-test.ts") },
       { find: /^@happy-dom\/global-registrator$/, replacement: path("tools/browser/happy-dom.ts") },
       { find: /^@fgaudo\/effect-tea$/, replacement: path("src/index.ts") },
       { find: /^@fgaudo\/effect-tea\/testing$/, replacement: path("src/testing/index.ts") },
