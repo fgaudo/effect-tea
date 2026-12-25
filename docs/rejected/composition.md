@@ -52,13 +52,10 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
   rules of a condition handed down by hand, it removes the first value kept apart, which the declared `tell` removes
   with the other two. _Reopen if_ a parent must tell a child a moment as the program starts, which neither the
   child's flags nor a declared `tell` can say.
-- **A copy of a child refused as its parent is made**: what `child` and `childById` made kept in a `WeakMap` of the
-  object they made, and a `CompositionDefect` for an object that has none, as `Object.assign({}, child(p))`, which the
-  types take. Written in step 105, and taken out by the owner on 26 November 2026: a copy holds the declaration that
-  `child` made, so it cannot lie, and the defect was a promise, with its test and its mutation, that only the `WeakMap`
-  needed. The declaration is the member of the class, and a copy is a child like the one it copies. Reasoned, with a
-  sketch outside git that the types refuse the same forms either way. _Reopen if_ a copy that the types take is found
-  to hold a declaration that `child` or `childById` did not make.
+- **A copy of a child refused as its parent is made**: what `child` and `childById` made kept in a `WeakMap`, and a
+  `CompositionDefect` for an object that has none, as `Object.assign({}, child(p))`, which the types take. Taken out by
+  the owner on 26 November 2026: a copy holds the declaration that `child` made, so it cannot lie. _Reopen if_ a copy
+  that the types take is found to hold a declaration that `child` or `childById` did not make. (In full: `7a3f9cf`.)
 - **Every message of a child's view bound to its instance**, so that `forwardTo` always takes the number, and the rule
   of ids that are never reused goes. Reasoned, 26 November 2026, in step 92
   ([`instance-in-view.md`](../records/instance-in-view.md)): it is the form of a command's answer (value 4), and one way
@@ -74,3 +71,6 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
   treat `init` alike wherever it appears (value 4), and every program and test would write a call to move one
   throw from `make` to `start`, where `init` is pure and a step reads as data (value 3). _Reopen if_ a parent's `init`
   takes an input that `start` gives.
+- **The rows whose program has no `listen` left out as a parent lists its keys**, which costs a message some 60 µs for
+  1000 of them. Run, 25 December 2026: three tests fail, since the `CompositionDefect` of a child whose keys nothing
+  listens to goes, and a defect in its `listening` too. _Reopen if_ a user's program meets the cost.

@@ -116,10 +116,11 @@ gets no new feature. Know it as you choose a renderer.
   then before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
   `tell`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
-  It is that of the last render, so an event of the first step is heard once React has drawn it. What holds in the
-  program goes up from its model (see [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens
-  once goes up as an event: `onEvent` gives the page a new value for what the page holds, which `tell` then brings back,
-  or moves the focus to an element that is on the page already, since the step that raised the event is not drawn yet.
+  It is that of the last render, so an event of the first step is heard once React has drawn the render that mounts
+  `Host`. What holds in the program goes up from its model (see
+  [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens once goes up as an event: `onEvent`
+  gives the page a new value for what the page holds, which `tell` then brings back, or moves the focus to an element
+  that is on the page already, since the step that raised the event is not drawn yet.
 - **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
   about, as the id of a customer. What must change while the program goes on is told.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`

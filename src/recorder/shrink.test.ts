@@ -403,6 +403,50 @@ describe("an answer in a part", () => {
   })
 })
 
+// A click on Refresh loads the feed, and a second click loads it again: two commands that hold the same. The first load
+// ends well and the second fails, and the feed dies of a failure with no other load under way.
+test.failing("a click goes though the answer to its command stays, where that command equals the one of a later answer", async () => {
+  type Feed = Readonly<{ loading: number; items: ReadonlyArray<string> }>
+  type Message = Readonly<{ _tag: "RefreshClicked" | "Failed" }> | Readonly<{ _tag: "Loaded"; item: string }>
+  let loads = 0
+  const feed = program<{ state: Feed; message: Message; command: Readonly<{ _tag: "Load" }> }>().make({
+    init: { state: { loading: 0, items: [] } },
+    update: (message) => (state) => {
+      switch (message._tag) {
+        case "RefreshClicked":
+          return { state: { ...state, loading: state.loading + 1 }, commands: [{ _tag: "Load" }] }
+        case "Loaded":
+          return { state: { loading: state.loading - 1, items: [...state.items, message.item] } }
+        case "Failed":
+          return state.loading === 1
+            ? defect("the last load failed")
+            : { state: { ...state, loading: state.loading - 1 } }
+      }
+    },
+    runCommand: () =>
+      Effect.suspend(() => {
+        const first = ++loads === 1
+        return Effect.as(
+          Effect.sleep(first ? 100 : 200),
+          Opt.some<Message>(first ? { _tag: "Loaded", item: "a" } : { _tag: "Failed" })
+        )
+      }),
+    makeModel: (state) => state
+  })
+  const refresh = { send: { _tag: "RefreshClicked" as const } }
+  const { session } = await recordRun(feed, [refresh, refresh, "half a second"])
+  expect(session.steps.map(({ message }) => message._tag)).toEqual([
+    "RefreshClicked",
+    "RefreshClicked",
+    "Loaded",
+    "Failed"
+  ])
+  // Without the first click alone, the replay dies of the same defect: nobody sends the first answer, which does nothing.
+  const rest = replay(feed, without(session as never, 0) as never)
+  expect([rest.outcomes, said(rest.died)]).toEqual([["Applied", "Impossible", "Died"], "the last load failed"])
+  expect(shrunk(feed, session, "the last load failed")).toEqual([{ _tag: "RefreshClicked" }, { _tag: "Failed" }])
+})
+
 test("the message of a subscription of a part is never of a key of other data", () => {
   type Key = Readonly<{ _tag: "Tick"; every: number }>
   const clock = program<{ state: number; message: "Faster" | "Ticked"; key: Key }>().make({

@@ -18,8 +18,8 @@ output. The page [composition](./composition.md) shows how a parent declares its
 
 ## An example
 
-A back button closes the menu that the page has open. When no menu is open, the page asks its parent to leave it. The
-parent tells `BackPressed` to the page as an external message, and leaves the page when the page raises its event:
+A back button closes the open menu of the page. When no menu is open, the page asks its parent to leave it. The parent
+tells the page `BackPressed`, an external message, and leaves the page when it raises its event:
 
 ```ts
 // In the page: back always means something.
@@ -28,8 +28,9 @@ external: (_: BackPressed) => (state) =>
     ? { state: { ...state, menu: { _tag: 'Closed' } } }
     : { state, events: [{ _tag: 'LeaveRequested' }] },
 
-// In its parent: tell the page, and do what the page asks for, in the same step.
-update: (_: BackPressed) => (state) => ({ state, tell: [{ _tag: 'Page', message: { _tag: 'BackPressed' } }] }),
+// In its parent: tell the open page, and do what it asks for, in the same step.
+update: (_: BackPressed) => (state) =>
+  isPageOpen(state) ? { state, tell: [{ _tag: 'Page', message: { _tag: 'BackPressed' } }] } : reject,
 onEvent: { Page: () => (state) => ({ state: leavePage(state) }) },
 ```
 

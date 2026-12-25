@@ -113,7 +113,7 @@ const sessionOf = (program: Pieces, { beginning, entries }: Log): AnySession => 
  *   it, as `reportError` and an error boundary get it. It is `None` of a run that was stopped, of a defect of another
  *   program, and where the program was started from another `init`, which threw.
  * - `latest()` is what the latest start was given so far, or an earlier one that was sent a message since. It is for a
- *   test, and `None` before a start.
+ *   test, and `None` before a start, and after one from another `init`, which threw.
  * - One `record` serves every start of its program, runs that go on at once included: make it once, outside a component.
  * - A session holds at most `limit` messages, 10,000 by default. When it is full, the older half goes, and the session
  *   begins at the state that the others began in.

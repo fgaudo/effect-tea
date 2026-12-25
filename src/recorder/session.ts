@@ -48,8 +48,8 @@ type FromState<P> = { readonly _tag: "FromState"; readonly state: StateOf<P> } &
  *
  * Each step has the `message`, its `origin` and its `outcome`. An origin is `Dispatch`, `Parent` for what the program
  * was told, `Command` for an answer, or `Subscription`. It names a command or a key by its place and its tags, never by
- * its data. An answer to a command decided before the `state` that a session begins at has the `step` 0. An outcome is
- * `Applied`, `Ignored`, or `Died` for the message that `update`, or `external`, threw on.
+ * its data. An answer to a command decided before the `state` that a session begins at has the `step` 0 and the `at` 0.
+ * An outcome is `Applied`, `Ignored`, or `Died` for the message that `update`, or `external`, threw on.
  *
  * A session holds what users typed, in its messages, its flags and its state.
  *

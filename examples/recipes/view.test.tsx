@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
-import { act, type ReactNode, startTransition, StrictMode, Suspense, use, useState } from "react"
+import { act, Activity, type ReactNode, startTransition, StrictMode, Suspense, use, useState } from "react"
 import { using } from "../page.test_dom.ts"
 import { Booking, type Client } from "./booking.tsx"
 import { Checkout } from "./checkout.tsx"
@@ -409,5 +409,61 @@ describe("a panel that crashes is reported with the session of its own run", () 
     await loses()
     expect(reports).toEqual([{ flags: ada, messages: [typed("Adam"), saved] }])
     await leave()
+  })
+
+  // The page draws the panel again with a `report` of that render's, as one that reads who is at the desk.
+  test.each(["a message", "a save"] as const)(
+    "to the report of the page as it is then, where %s dies",
+    async (dies) => {
+      const reports: Array<string> = []
+      const store = { save: () => Effect.die(new Error("No disk")) }
+      const page = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(page, { onCaughtError: () => {} })
+      for (const user of ["Ann", "Bob"]) {
+        await act(async () =>
+          root.render(<Panel key={ada.id} customer={ada} store={store} report={() => void reports.push(user)} />)
+        )
+      }
+      if (dies === "a message") {
+        await act(async () => using(() => "")(page.querySelector("input") as HTMLInputElement))
+      } else await act(async () => page.querySelector("button")?.click())
+      expect(page.textContent).toBe("This panel has crashed.")
+      expect(reports).toEqual(["Bob"])
+      await act(async () => root.unmount())
+    }
+  )
+
+  // `<Activity>` starts the program again, for a customer with no name: its first step dies, which the boundary alone
+  // hears of. The page hears of it too, and draws a new `report` in the very render that gives the boundary the crash.
+  test("to the report of the page as it is then, where that very render brings the crash", async () => {
+    const reports: Array<string> = []
+    let show = (_: Readonly<{ mode: "visible" | "hidden"; name: string }>) => {}
+    let sit = (_: string) => {}
+    const Page = () => {
+      const [{ mode, name }, setShown] = useState<Parameters<typeof show>[0]>({ mode: "visible", name: "Ada" })
+      const [user, setUser] = useState("Ann")
+      show = setShown
+      sit = setUser
+      return (
+        <Activity mode={mode}>
+          <Panel
+            key="1"
+            customer={{ id: "1", name }}
+            store={{ save: () => Effect.void }}
+            report={() => void reports.push(user)}
+          />
+        </Activity>
+      )
+    }
+    Object.assign(globalThis, { reportError: () => sit("Bob") })
+    const page = document.body.appendChild(document.createElement("div"))
+    const root = createRoot(page, { onCaughtError: () => {} })
+    await act(async () => root.render(<Page />))
+    await act(async () => show({ mode: "hidden", name: "Ada" }))
+    await act(async () => show({ mode: "visible", name: "" }))
+    Object.assign(globalThis, { reportError: () => {} })
+    expect(page.textContent).toBe("This panel has crashed.")
+    expect(reports).toEqual(["Bob"])
+    await act(async () => root.unmount())
   })
 })

@@ -47,6 +47,35 @@ test("a recorder lets go of the runs that are over, but of the latest, and of on
   expect(Opt.map(recorder.session(cause as Cause.Cause<never>), ({ steps }) => steps.length)).toEqual(Opt.some(2))
 })
 
+// An `init` that is a step is held by nobody else where whoever started the program let go of it.
+test.failing("a recorded run that has passed its limit lets go of the first step of a program whose init is a step", async () => {
+  type Doc = Readonly<{ text: string }>
+  type Message = Readonly<{ _tag: "Typed"; text: string }>
+  type Command = Readonly<{ _tag: "Backup"; doc: Doc }>
+  const starting = () => {
+    const state: Doc = { text: "kept" }
+    const command: Command = { _tag: "Backup", doc: { text: "first" } }
+    const editor = program<{ state: Doc; message: Message; command: Command }>().make({
+      init: { state, commands: [command] },
+      update: ({ text }) => () => ({ state: { text } }),
+      runCommand: () => Effect.succeedNone,
+      makeModel: ({ text }) => text
+    })
+    const { app, run } = start(record(editor, { limit: 10 }).program)
+    return { app, run, first: [state, command].map((held) => new WeakRef<object>(held)) }
+  }
+  const { app, first, run } = starting()
+  const fiber = Effect.runFork(run)
+  for (let typed = 1; typed <= 100; typed++) app.dispatch({ _tag: "Typed", text: `${typed}` })
+  for (let collection = 0; collection < 10; collection++) {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    collectGarbage()
+  }
+  expect(fiber.pollUnsafe()).toBeUndefined()
+  expect(first.map((held) => held.deref())).toEqual([undefined, undefined])
+  await Effect.runPromise(Fiber.interrupt(fiber))
+})
+
 describe("a recorded run that has passed its limit lets go of what came before its session", () => {
   type Doc = Readonly<{ text: string }>
   type Message = Readonly<{ _tag: "Typed"; text: string }>

@@ -83,6 +83,14 @@ recorder that keeps the messages of a run as data, which a developer plays again
   dispatch that names an instance keeps its number in a replay.
 - Ids that the parent's own state counts stay as they are, so the list of the examples keeps 7 steps where 5 would do
   (**run**).
+- An answer of a part takes its own command where the part has it, though the child that asked has gone and an equal
+  command of the child that is there would give the same death: the part then keeps a step more, and is still what
+  `shrink` promises. Met once in 38,343 random parts (**run**, step 190, `src/recorder/hunt-instance.test.ts` of
+  `1037876`). It would take a third play of each try: to be weighed again if users get parts too long to read.
+- A replay does not read the keys of the state it begins at where the first step is one that the program was told: the
+  run of `Host` never read them, and a session does not say whether `Host` told that step or `tell` did (**run**,
+  step 190). It shows only on a mended program whose `subscriptions` dies of that state: the first one, of which the
+  program dies at any start, or the one that a session past the `limit` begins at.
 - Two defects are the same when their names and messages are. A dispatch is possible in every state, as an outdated
   click is, even where no model showed its message.
 

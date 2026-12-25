@@ -6,7 +6,7 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
-import { Component, type ReactNode } from "react"
+import { Component, type ReactNode, useInsertionEffect, useRef } from "react"
 
 export type Customer = Readonly<{ id: string; name: string }>
 export type Message = Readonly<{ _tag: "NameTyped"; value: string }> | Readonly<{ _tag: "SaveClicked" }>
@@ -65,11 +65,17 @@ const reported = new WeakSet<ProgramDefect>()
 
 /** The panel of one customer. Give it the `key` that `Host` would have: `<Panel key={customer.id} … />`. */
 export const Panel = ({ customer, report, store }: PanelProps) => {
+  // `Host` keeps the `fork` of its first render, which would call the `report` of that render: read here, it is the last.
+  // React runs this effect before the layout effects and `componentDidCatch` of the same render, which may tell a crash.
+  const latest = useRef(report)
+  useInsertionEffect(() => {
+    latest.current = report
+  })
   const crashed = (thrown: unknown) => {
     // What the view threw is no defect of the program, and has no session: an application reports it without one.
     if (!(thrown instanceof ProgramDefect) || reported.has(thrown)) return
     reported.add(thrown)
-    Opt.map(recorder.session(thrown), report)
+    Opt.map(recorder.session(thrown), (session) => latest.current(session))
   }
   return (
     <CrashPage onCrash={crashed}>

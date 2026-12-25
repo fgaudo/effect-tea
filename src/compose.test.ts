@@ -4930,3 +4930,131 @@ describe("a chain of events and tells in one step", () => {
     expect(accepted(turns.update("Started")(state)).state.own.passed).toBe(100)
   })
 })
+
+// What a message costs a parent, counted and never timed: what is made again for the children that it leaves the very
+// same.
+describe("what a message makes a parent do again for the children that it leaves as they were", () => {
+  type Ids = Readonly<{ ids: ReadonlyArray<number> }>
+
+  const idsTo = (rows: number): Ids => ({ ids: Array.from({ length: rows }, (_, id) => id) })
+
+  /** A list of stopwatches that all run, each with a key, alone and as the one child of a page. */
+  const watches = (rows: number) => {
+    const stopwatch = program<{ state: Readonly<{ seconds: number }>; message: "Ticked"; key: "ticks" }>().make({
+      init: { state: { seconds: 0 } },
+      update: () => (state) => ({ state: { seconds: state.seconds + 1 } }),
+      subscriptions: () => ["ticks"],
+      listen: () => Channel.never,
+      makeModel: (state) => state.seconds
+    })
+    const list = program<{ state: Ids }>().withChildren({
+      Stopwatch: childById(stopwatch, { ids: (state) => state.ids })
+    }).make({ init: { state: idsTo(rows) }, makeModel: (state) => state.ids.length })
+    const page = program<{ state: object }>().withChildren({ List: child(list) }).make({
+      init: { state: {} },
+      makeModel: (_, children) => children.List()
+    })
+    return { list, page }
+  }
+
+  /** How many keys a program makes anew as one message changes one of its children. */
+  const madeAnew = <State, Message>(
+    composed: Readonly<{
+      init: Readonly<{ state: State }>
+      update: (message: Message) => (state: State) => Readonly<{ state: State }> | typeof reject
+      subscriptions: (state: State) => ReadonlyArray<unknown>
+    }>,
+    message: Message
+  ): number => {
+    const before = new Set(composed.subscriptions(composed.init.state))
+    const step = composed.update(message)(composed.init.state)
+    if (step === reject) throw new Error("the message was rejected")
+    return composed.subscriptions(step.state).filter((key) => !before.has(key)).length
+  }
+
+  test("a message of one row makes anew the key of that row alone, in a list that is the program", () => {
+    const ticked = { _tag: "Stopwatch", id: 1, message: "Ticked" } as const
+    expect([10, 100].map((rows) => madeAnew(watches(rows).list, ticked))).toEqual([1, 1])
+  })
+
+  test.failing("a message of one row makes anew the key of that row alone, in a list that is the child of a page", () => {
+    const ticked = { _tag: "List", message: { _tag: "Stopwatch", id: 1, message: "Ticked" } } as const
+    expect([10, 100].map((rows) => madeAnew(watches(rows).page, ticked))).toEqual([1, 1])
+  })
+
+  test.failing("a message of one child asks again for no output of the rows of its sibling, which is the very same", () => {
+    const readsOf = (rows: number): number => {
+      let reads = 0
+      const row = program<{ state: Readonly<{ running: boolean }>; output: boolean }>().make({
+        init: { state: { running: false } },
+        output: (state) => {
+          reads += 1
+          return state.running
+        },
+        makeModel: () => null
+      })
+      const list = program<{ state: Ids; output: boolean }>().withChildren({
+        Row: childById(row, { ids: (state) => state.ids })
+      }).make({
+        init: { state: idsTo(rows) },
+        output: (state, children) => state.ids.some((id) => children.Row.output(id)),
+        makeModel: () => null
+      })
+      const clock = program<{ state: Readonly<{ now: number }>; message: "Ticked" }>().make({
+        init: { state: { now: 0 } },
+        update: () => (state) => ({ state: { now: state.now + 1 } }),
+        makeModel: (state) => state.now
+      })
+      const app = program<{ state: object }>().withChildren({ List: child(list), Clock: child(clock) }).make({
+        init: { state: {} },
+        makeModel: (_, children) => ({ busy: children.List.output(), now: children.Clock() })
+      })
+      const { app: running } = start(app)
+      running.model()
+      reads = 0
+      running.dispatch({ _tag: "Clock", message: "Ticked" })
+      expect(running.model()).toEqual({ busy: false, now: 1 })
+      return reads
+    }
+    expect([10, 100].map(readsOf)).toEqual([0, 0])
+  })
+
+  test.failing("an output that each level of a tree reads twice is not asked of the leaf twice as often at each level", () => {
+    let reads = 0
+    type Said = Readonly<{ busy: boolean; count: number }>
+    const leaf = program<{ state: Said; output: Said }>().make({
+      init: { state: { busy: false, count: 0 } },
+      output: (state) => {
+        reads += 1
+        return state
+      },
+      makeModel: () => null
+    })
+    const one = program<{ state: object; output: Said }>().withChildren({ Part: child(leaf) }).make({
+      init: { state: {} },
+      output: (_, { Part }) => ({ busy: Part.output().busy, count: Part.output().count }),
+      makeModel: () => null
+    })
+    const two = program<{ state: object; output: Said }>().withChildren({ Part: child(one) }).make({
+      init: { state: {} },
+      output: (_, { Part }) => ({ busy: Part.output().busy, count: Part.output().count }),
+      makeModel: () => null
+    })
+    const three = program<{ state: object; output: Said }>().withChildren({ Part: child(two) }).make({
+      init: { state: {} },
+      output: (_, { Part }) => ({ busy: Part.output().busy, count: Part.output().count }),
+      makeModel: () => null
+    })
+    const readsFor = (read: () => Said): number => {
+      reads = 0
+      expect(read()).toEqual({ busy: false, count: 0 })
+      return reads
+    }
+    const levels = [
+      readsFor(() => one.output(one.init.state)),
+      readsFor(() => two.output(two.init.state)),
+      readsFor(() => three.output(three.init.state))
+    ]
+    expect(levels[2]).toBeLessThanOrEqual(levels[0] ?? 0)
+  })
+})
