@@ -39,25 +39,8 @@ None is open.
 
 ## Next, in order
 
-### 0.13.0
-
-Points 1 and 2 of [`release`](.agents/skills/release/SKILL.md), "Releasing", are done. The premises were reviewed at
-05954e6, and the promises and the examples read at fee7abd, on 25 December 2026. The trial is on the local branch
-`trials-2026-12-25`. No application uses what a **Breaking** entry changes, so no agent upgraded one: the tests of
-`effect-tea-persistent` pass on the new version as they are, and two of `fridgy` fail, which call `Draw` as a function
-under a `useSyncExternalStore` of their own, and so rest on the hooks that it uses. The next readings start from the
-commit that closed step 185.
-
-### Step 186: the release of 0.13.0
-
-(Opus 5.6, `high`) It depends on no step. Points 3 to 5 of "Releasing": `bun run mutations`, whole, which has not run
-since fee7abd, `bun run interleavings` (see below), `bun run smoke`, `bun run test:browsers`, `bun run
-test:react-native`, the site with no warning, then the date in the changelog, the commit and the tag. It is done when
-the tag `v0.13.0` is on `main`, for the owner to push.
-
-One run of the search failed at fee7abd, on a loaded machine, and its seed is lost: "from the first defect on, the run
-applies no message". It did not come back in 33 runs of the file, nor in 300,000 scenarios of five seeds. The property
-is searched again before the tag, with the whole output kept: a failure is an open problem, with its seed.
+0.13.0 is prepared and tagged ("For the owner"). The next readings of the premises and of the promises start from
+a2d6836, the commit that closed step 185.
 
 ### Step 172: what the recorder of a run is, decided from a prototype
 
@@ -121,7 +104,10 @@ when:
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-Nothing waits.
+- **0.13.0** is tagged `v0.13.0`, on the commit `release 0.13.0` of 25 December 2026, and waits for the owner to push
+  the commits and the tag, and to publish the package. The tag deploys the site. Two tests of `fridgy` fail on it: they
+  call `Draw` as a function under a `useSyncExternalStore` of their own, and so rest on the hooks that it uses. The
+  tests of `effect-tea-persistent` pass as they are.
 
 ## Any time
 
