@@ -73,14 +73,14 @@ const opened = (event: Opened) => (state: Own) => open(state, event.target)
 
 const isSaving = (save: Save): boolean => save.status === "Saving"
 
-/** A grade to save: a second save of one work would race the first, and the records keep the last to end. */
-const graded = ({ course, score, student }: Graded) => (state: Own) =>
-  Opt.exists(saveOf(state.saves, { course, student }), isSaving)
-    ? { state }
-    : {
-      state: { ...state, saves: withSave(state.saves, { course, student, score, status: "Saving" }) },
-      commands: [Command.SaveGrade({ work: { course, student }, score })]
-    }
+/**
+ * A grade to save. A second save of one work would race the first, and the records keep the last to end: so the work,
+ * which starts again from its save, asks for none while one is under way.
+ */
+const graded = ({ course, score, student }: Graded) => (state: Own) => ({
+  state: { ...state, saves: withSave(state.saves, { course, student, score, status: "Saving" }) },
+  commands: [Command.SaveGrade({ work: { course, student }, score })]
+})
 
 const runCommand = ({ score, work }: Command): Execution<OwnMessage, Records> =>
   Effect.flatMap(Effect.service(Records), (records) => records.grade(work.course, work.student, score)).pipe(

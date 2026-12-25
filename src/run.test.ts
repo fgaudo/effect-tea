@@ -709,13 +709,13 @@ describe("the run", () => {
     expect(() => start(counter, { flags: 5 })).toBeDefined()
   })
 
-  test("a program with events does not start without an onEvent, which hears them", () => {
+  test("the types refuse to start a program with events without an onEvent", () => {
     const telling: Program<{ state: Count; model: Model; message: Message; command: Command; event: "Told" }> = counter
     // @ts-expect-error: its events would go unhandled.
     expect(() => start(telling)).toBeDefined()
   })
 
-  test("a program a parent could hold starts too, and its external and its output are never called", async () => {
+  test("a program a parent could hold starts too, and calls neither its external, where nobody tells it, nor its output", async () => {
     const calls = { external: 0, output: 0 }
     const held = program<{ state: Count; model: number; message: Message; external: "Reset"; output: number }>().make({
       init: { state: { count: 0 } },
@@ -1832,26 +1832,34 @@ describe("defects", () => {
     expect(log).toEqual(["update Up", "applied Up", "update Break"])
   })
 
-  // The command of `init` answers `Work` once the subscription's release has begun, which comes after its death is
-  // recorded; uninterruptible, it answers however soon the end comes.
-  test("a run whose subscription of init dies as it starts applies no message after: an answer starts nothing, and onApplied does not hear it", async () => {
+  // The subscription dies once the command of `init` is under way, which answers `Work` once the subscription's release
+  // has begun, after its death is recorded; uninterruptible, it answers however soon the end comes.
+  test("a run whose subscription dies applies no message after: the answer of a command under way starts nothing, and onApplied does not hear it", async () => {
     const log: Array<string> = []
+    const running = Deferred.makeUnsafe<void>()
     const released = Deferred.makeUnsafe<void>()
     const dies = Channel.unwrap(Effect.as(
-      Effect.addFinalizer(() => Deferred.succeed(released, undefined)),
+      Effect.andThen(Effect.addFinalizer(() => Deferred.succeed(released, undefined)), Deferred.await(running)),
       Channel.die("subscription threw")
     ))
+    const answers = Effect.andThen(
+      Effect.andThen(Deferred.succeed(running, undefined), Deferred.await(released)),
+      Effect.sync(() => {
+        log.push("answered")
+        return Opt.some<BusyMessage>("Work")
+      })
+    )
     const { run } = start(
       busy(
         log,
         { state: { count: 0, listening: false }, commands: ["Answer"] },
-        () => Effect.uninterruptible(Effect.as(Deferred.await(released), Opt.some<BusyMessage>("Work"))),
+        () => Effect.uninterruptible(answers),
         dies
       ),
       { onApplied: ({ message }) => void log.push(`applied ${message}`) }
     )
     expect(wheres(await Effect.runPromiseExit(run))).toEqual(["subscription: subscription threw"])
-    expect(log).toEqual([])
+    expect(log).toEqual(["answered"])
   })
 })
 
@@ -2669,8 +2677,8 @@ describe("the end of the run", () => {
 
   // The end of the run interrupts the fibers it lists, and only those: a job that went on past it, while a release held
   // the fiber of effects, would start a command and a subscription that nothing awaits. The fiber of effects stops as it
-  // waits for the release, so nothing starts; were anything to start, its defect would have to be in the cause.
-  test("a step held by a release as the run is interrupted starts nothing the run does not await", async () => {
+  // waits for the release, so nothing starts.
+  test("a step held by a release as the run is interrupted starts nothing", async () => {
     let started = 0
     const holding = Deferred.makeUnsafe<void>()
     const startsAndDies = Effect.sync(() => {
@@ -2693,7 +2701,7 @@ describe("the end of the run", () => {
     const fiber = Effect.runFork(run)
     app.dispatch("Increment")
     const exit = await endedAfter(fiber, Deferred.await(holding))
-    expect(sites(exit).length).toBe(started)
+    expect({ started, sites: sites(exit) }).toEqual({ started: 0, sites: [] })
   })
 
   // Takes the key of `k` away, then sends `Ping`, whose job comes after the stop of `k` has ended, and runs the program

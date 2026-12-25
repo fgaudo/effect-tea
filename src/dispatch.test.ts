@@ -232,8 +232,7 @@ describe("forwardTo", () => {
     expect(entriesOf(dispatch, "Row")).toBe(1)
   })
 
-  // One bucket holds the entries of ids that collide: each is found there by its identity, in either order of
-  // collection.
+  // One bucket holds the entries of ids that collide, and goes with the last of them, in any order of collection.
   test("lets go of collected dispatches whose ids collide", async () => {
     class Colliding implements Equal.Equal {
       [Equal.symbol](that: Equal.Equal): boolean {

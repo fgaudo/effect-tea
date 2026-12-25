@@ -119,10 +119,16 @@ describe("a dispatch applies its message at once", () => {
       let told = 0
       engine.subscribe(() => void (told += 1))
       engine.dispatch("Forbidden")
+      const atOnce = [...heard]
       engine.dispatch("Decrement")
-      return { heard, same: engine.current() === before, told }
+      return { atOnce, heard, same: engine.current() === before, told }
     }))
-    expect(outcome).toEqual({ heard: ["ignored Forbidden", "ignored Decrement"], same: true, told: 0 })
+    expect(outcome).toEqual({
+      atOnce: ["ignored Forbidden"],
+      heard: ["ignored Forbidden", "ignored Decrement"],
+      same: true,
+      told: 0
+    })
   })
 
   test("a listener is told of each new state, once it is current, never of the very same one, until it stops", async () => {
@@ -219,7 +225,7 @@ describe("a dispatch applies its message at once", () => {
     })
   })
 
-  test("a command's answer and a subscription's message are applied in the call that sends them", async () => {
+  test("a subscription's message is applied before what the subscription does next, and a command's answer is applied too", async () => {
     const outcome = await run(Effect.fnUntraced(function*(deaths: Deaths) {
       const told: Array<string> = []
       const answered = yield* Deferred.make<void>()
@@ -1102,7 +1108,7 @@ describe("defects in the thunk", () => {
       }))
       return log
     }))
-    expect(log.indexOf("woken")).toBeGreaterThan(log.indexOf("second listener told"))
+    expect(log).toEqual(["second listener told", "woken"])
   })
 
   // What the subscription asks for after `Late` comes once the call that sent `Late` has returned.
@@ -1343,7 +1349,8 @@ describe("the end of the engine", () => {
       engine.dispatch("Next")
       yield* Deferred.await(holding)
       engine.dispatch("Next")
-      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
+      // Begun at once: a late machine would end the sleep below before a fork that waits for its turn.
+      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void), { startImmediately: true })
       // A window of absence, once the end has begun: long enough for the fiber of effects to go on, were it still
       // running, and nothing happens meanwhile that could be awaited instead.
       yield* Effect.sleep("20 millis")

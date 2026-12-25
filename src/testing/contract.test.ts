@@ -1048,9 +1048,9 @@ describe("what the run dies of, and the tools fail on", () => {
     "subscriptions"
   )
 
-  // `drive` reads the model of the first state as the run starts, before `send` could select on it. `rehearse` makes
+  // `drive` reads the model of the first state as the run starts, before the scenario sends anything. `rehearse` makes
   // the model as a renderer does ("a defect of makeModel").
-  test("drive fails in render on a makeModel that throws, when it sends", async () => {
+  test("drive fails in render on a makeModel that throws on the first state", async () => {
     const exit = await Effect.runPromiseExit(drive(modeling, (driver) => driver.send(go), { flags: 0 }))
     expect(said(exit)).toEqual(["render", undefined])
   })
@@ -2019,21 +2019,29 @@ describe("an end where the release of a fiber waits for the release of another",
 // subscriptions then. The form above, where `Close` takes `k` away while the fiber its release waits for still runs:
 // the job of `Close` waits for the release of `k`, which waits for another release, which only the end gives. The
 // run's end stops its fiber of effects in that job, then everything at once, and `drive` ends as the run ends. Each row
-// is a fiber that the release waits for, crossed with what brings the end, where the engine is deterministic: the
+// is a fiber that the release waits for, crossed with what brings the end, once the release has begun: the
 // generator of the cell that the bug was in, the scenario of a testing tool during the end (`docs/invariants.md`, "Who
 // may act, and when").
 describe("an end that comes while the job that stops a key waits for a release that only the end gives", () => {
   // `rehearse` runs no subscription.
-  type Door = Readonly<{ open: boolean; ticks: number }>
-  type Knock = "Go" | "Tick" | "Close"
-  type Gates = Readonly<{ started: Deferred.Deferred<void>; released: Deferred.Deferred<void> }>
-  const gates = Effect.all({ started: Deferred.make<void>(), released: Deferred.make<void>() })
+  type Door = Readonly<{ open: boolean; broken: boolean; ticks: number }>
+  type Knock = "Go" | "Tick" | "Close" | "Break"
+  type Gates = Readonly<{
+    started: Deferred.Deferred<void>
+    releasing: Deferred.Deferred<void>
+    released: Deferred.Deferred<void>
+  }>
+  const gates = Effect.all({
+    started: Deferred.make<void>(),
+    releasing: Deferred.make<void>(),
+    released: Deferred.make<void>()
+  })
   // What the release of `k` waits for: the release of `Hold`, a command under way, or that of `other`, a subscription
   // whose key stays.
   type Held = "a command under way" | "a subscription whose key stays"
-  // What brings the end: the model of the closed door throws, the scenario returns, or it fails.
+  // What brings the end: the model of the broken door throws, the scenario returns, or it fails.
   type Ending = "a model dies" | "the scenario returns" | "the scenario fails"
-  const door = ({ released, started }: Gates, held: Held, ending: Ending): Program<{
+  const door = ({ released, releasing, started }: Gates, held: Held): Program<{
     state: Door
     model: Door
     message: Knock
@@ -2041,12 +2049,14 @@ describe("an end that comes while the job that stops a key waits for a release t
     commandServices: Scope.Scope
     key: "k" | "other"
   }> => ({
-    init: { state: { open: true, ticks: 0 } },
+    init: { state: { open: true, broken: false, ticks: 0 } },
     update: (message) => (state) =>
       message === "Go"
         ? { state, commands: ["Hold"] }
         : message === "Close"
         ? { state: { ...state, open: false } }
+        : message === "Break"
+        ? { state: { ...state, broken: true } }
         : { state: { ...state, ticks: state.ticks + 1 } },
     runCommand: () =>
       Effect.addFinalizer(() => Deferred.succeed(released, undefined)).pipe(
@@ -2060,18 +2070,23 @@ describe("an end that comes while the job that stops a key waits for a release t
     listen: (key) =>
       Channel.succeed<Knock>("Tick").pipe(
         Channel.concatWith(() => Channel.never),
-        Channel.ensuring(key === "k" ? Deferred.await(released) : Deferred.succeed(released, undefined))
+        Channel.ensuring(
+          key === "k"
+            ? Effect.andThen(Deferred.succeed(releasing, undefined), Deferred.await(released))
+            : Deferred.succeed(released, undefined)
+        )
       ),
     makeModel: (state) => {
-      if (ending === "a model dies" && !state.open) throw new Error("A model of a closed door")
+      if (state.broken) throw new Error("A model of a broken door")
       return state
     }
   })
-  // Both fibers run, then `Close`; where the model dies, the scenario waits for the end.
+  // Both fibers run, then `Close`, and the end comes once the release of `k` has begun, which holds the job. Where the
+  // model dies, the scenario waits for the end.
   const driven = (held: Held, ending: Ending) =>
     endedWithin(Effect.flatMap(gates, (given) =>
       drive(
-        door(given, held, ending),
+        door(given, held),
         Effect.fnUntraced(function*(driver) {
           if (held === "a command under way") {
             yield* driver.send(() => Opt.some<Knock>("Go"))
@@ -2080,7 +2095,11 @@ describe("an end that comes while the job that stops a key waits for a release t
           const subscriptions = held === "a command under way" ? 1 : 2
           yield* driver.waitFor(({ ticks }) => ticks === subscriptions ? Opt.some(ticks) : Opt.none())
           yield* driver.send(() => Opt.some<Knock>("Close"))
-          if (ending === "a model dies") return yield* Effect.never
+          yield* Deferred.await(given.releasing)
+          if (ending === "a model dies") {
+            yield* driver.send(() => Opt.some<Knock>("Break"))
+            return yield* Effect.never
+          }
           if (ending === "the scenario fails") return yield* Effect.fail("the scenario failed")
         })
       )))

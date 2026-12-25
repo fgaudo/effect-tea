@@ -137,6 +137,19 @@ describe("a report says that its session no longer ends as the run did", () => {
     expect([alike, same]).toEqual([false, false])
   })
 
+  // The hidden session comes to the same outcomes, and dies in the same place, of a defect that says another name.
+  test("where the defect is of what was typed", async () => {
+    const refusesTheSecond = formWith({
+      update: (message) => (state) => {
+        if (message._tag === "SaveClicked" && state.saved.length > 0) throw new Error(`a bug of ${state.draft.name}`)
+        return update(message)(state)
+      }
+    })
+    const session = await crashed(refusesTheSecond)
+    const { alike, died, same } = sent(refusesTheSecond, session)
+    expect([alike, Opt.isSome(died), same]).toEqual([true, true, false])
+  })
+
   // No replay runs a command, so neither session dies, and the save that is left to run by hand has its text hidden: it
   // dies of nothing.
   test("where a save dies of what was typed", async () => {

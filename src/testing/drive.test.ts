@@ -189,7 +189,7 @@ describe("drive", () => {
     expect(saved).toBe("milk")
   })
 
-  test("a program a parent could hold is driven too: its external and its output are never called", async () => {
+  test("a program a parent could hold is driven too: it calls neither its external, where the scenario tells it nothing, nor its output", async () => {
     type Count = Readonly<{ count: number }>
     const calls = { external: 0, output: 0 }
     const held: Program<{ state: Count; model: number; message: "Inc"; external: "Reset"; output: number }> = {

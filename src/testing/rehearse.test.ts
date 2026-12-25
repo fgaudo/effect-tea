@@ -209,7 +209,7 @@ describe("rehearse", () => {
     expect(subscriptions).toBe(true)
   })
 
-  test("runs a command with the services provided around run", async () => {
+  test("runs a command with the services provided around the call that runs it", async () => {
     const kept: Array<string> = []
     const storage = Storage.of({ store: (text) => Effect.sync(() => void kept.push(text)) })
     // Nothing is provided around `rehearse`: each call gets only what the test gives it, and the subscriptions' services

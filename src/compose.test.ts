@@ -2040,7 +2040,7 @@ describe("what a declaration tells its children", () => {
     expect(thrown(() => stateOf(raising, { condition: "b", ids: [1], bounces: 0 }))).toBeInstanceOf(CompositionDefect)
   })
 
-  test("a tell is asked only of a state where a child of its declaration is there, alone or by id", () => {
+  test("after each message of the parent's, a tell is asked only of a state where a child of its declaration is there, alone or by id", () => {
     type Pages = Readonly<{ page: Opt.Option<string>; tabs: ReadonlyArray<number>; theme: string }>
     const Shown = program<{ state: Pages; message: Partial<Pages> }>()
     const shown = Shown.withChildren({
@@ -2723,7 +2723,9 @@ describe("stateOf", () => {
     )
     // @ts-expect-error: a name that is no child's.
     expect(() => stateOf(rowList, own, { Rows: [] })).toThrow("stateOf: \"Rows\" is no child")
-    expect(() => stateOf(single, { open: false, generation: 0, notes: 0 }, { One: loader.init.state })).toThrow()
+    expect(() => stateOf(single, { open: false, generation: 0, notes: 0 }, { One: loader.init.state })).toThrow(
+      "stateOf: a state for \"One\", which the parent's state does not list"
+    )
     // A program without children has no whole state: its state is its own.
     const alone = program<{ state: Ticks }>().make({ init: { state: noTicks }, makeModel: () => null })
     expect(() => stateOf(alone as never, noTicks)).toThrow("stateOf: a program without children")
@@ -3150,7 +3152,7 @@ describe("steps that add up", () => {
     expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 3, 2])
   })
 
-  test("what a declaration tells reaches the children in order, each to its end, where a handler starts another child of their name", () => {
+  test("what a declaration tells reaches the children that were there in order, each to its end, though a handler starts another child of their name", () => {
     type Locked = Readonly<{ _tag: "Locked"; locked: boolean }>
     const row = program<{ state: null; event: "first" | "second"; external: Locked }>().make({
       init: { state: null },

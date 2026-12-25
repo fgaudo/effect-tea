@@ -566,7 +566,7 @@ describe("school", () => {
       expect(state.own.saved).toBe(0)
     })
 
-    test("a save that ends while its student's page is open shows there, over what the load read", () => {
+    test("a save that ends well while its student's page is open shows there, over what the load read, and one that fails does not", () => {
       const from = atStudent(Student.Load.Loaded({ grades: [{ course: "algebra", score: 60 }] }), [
         { course: "algebra", student: "ada", score: 87, status: "Saving" }
       ])
@@ -576,9 +576,14 @@ describe("school", () => {
           ? page.model.grades.grades.map((grade) => grade.score)
           : []
       }
-      const ended: Message = { _tag: "SaveEnded", work: { course: "algebra", student: "ada" }, outcome: "Saved" }
+      const ended = (outcome: Outcome): Message => ({
+        _tag: "SaveEnded",
+        work: { course: "algebra", student: "ada" },
+        outcome
+      })
       expect(gradesAt(from)).toEqual(["60"])
-      expect(gradesAt(applyAll(school.update, [ended], from).state)).toEqual(["87"])
+      expect(gradesAt(applyAll(school.update, [ended("Saved")], from).state)).toEqual(["87"])
+      expect(gradesAt(applyAll(school.update, [ended("Failed")], from).state)).toEqual(["60"])
     })
   })
 

@@ -1096,7 +1096,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/compose.test.ts",
-        "a tell is asked only of a state where a child of its declaration is there, alone or by id"
+        "after each message of the parent's, a tell is asked only of a state where a child of its declaration is there, alone or by id"
       ]
     ]
   },
@@ -1108,7 +1108,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/compose.test.ts",
-        "a tell is asked only of a state where a child of its declaration is there, alone or by id"
+        "after each message of the parent's, a tell is asked only of a state where a child of its declaration is there, alone or by id"
       ]
     ]
   },
@@ -2703,7 +2703,14 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "(message: Message) => Effect.sync(() => void apply(message, source))",
     to: "(message: Message) => Effect.sync(() => void queueMicrotask(() => void apply(message, source)))",
     killedBy: [
-      ["src/engine.test.ts", "a command's answer and a subscription's message are applied in the call that sends them"]
+      [
+        "src/engine.test.ts",
+        "a subscription's message is applied before what the subscription does next, and a command's answer is applied too"
+      ],
+      [
+        "src/run.test.ts",
+        "update, subscriptions and the options run where the message was sent: a command's fiber, a subscription's, a fiber that dispatches, or none"
+      ]
     ]
   },
   {

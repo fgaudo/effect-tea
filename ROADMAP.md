@@ -54,30 +54,14 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-Step 195 is what is left of what step 190 made of the report of that hunt, which
-`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The commits that this file cites are on the
-local branches `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412`,
-`claude/hunt4-recorder-393180` and `claude/hunt4-examples-62a5df`. These five branches stay until no item of this file
-cites them.
-
-- **Step 195. The tests that say more than they check** (Opus 5.6, `medium`; waits for nothing). The report lists them
-  under that title, with the file and the line, which are those of `ffda7b2`: those of `bridges/` are mended, and so is
-  `src/testing/contract.test.ts:1799`. One rule for all: where another test holds what the name says, the name comes to
-  say what the test checks, or the test goes; where none does, the test is made to reach it. The report names the other
-  test for some of them, and the step looks for that of the rest. The second is due at least for these:
-  - `src/run.test.ts:1837`, `src/testing/contract.test.ts:1963` (six rows) and `src/start.test.ts:84`, `:91` and `:284`:
-    `hunt4/cases.test.ts` of `528806f` has each played to where it would fail.
-  - `examples/form/session.test.ts`, a hidden session that dies of another defect (`trials/same.test.ts` of `d4d79c9`);
-    `examples/timer`, whose folder, which a user copies, must hold the end at no second left to show; and
-    `examples/school`, the score of a save that failed, which a random order meets three times of four.
-  - `src/compose.test.ts:2676`, which any error passes.
-  - `examples/school/school.ts`, the guard of `graded` against a second save, which nothing reaches: it goes, or a test
-    reaches it.
-  - Done when each line of the list is mended or gone, and `typecheck`, `lint`, `test` and `comments` pass.
+No step is open here. What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
+`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
+`claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412` and
+`claude/hunt4-recorder-393180`. These four branches stay until no item of this file cites them.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 195, the leads weighed, where one
-has come since, the trial by an agent that never saw the library (`guide-reader`), and the points from the third on.
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads weighed, where one has come
+since, the trial by an agent that never saw the library (`guide-reader`), and the points from the third on.
 
 ## For the owner
 

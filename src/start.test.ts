@@ -80,11 +80,15 @@ const ended = <A, E>(fiber: Fiber.Fiber<A, E>) => Effect.runPromise(Fiber.await(
 const interrupted = <A, E>(fiber: Fiber.Fiber<A, E>) =>
   Effect.runPromise(Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber)))
 
+// A window of absence: long enough for what a wrong `start` would have started to be in the log.
+const aWhile = () => Effect.runPromise(Effect.sleep("20 millis"))
+
 describe("a program started", () => {
-  test("is made by plain code: its first model is read at once, and nothing of init has started", () => {
+  test("is made by plain code: its first model is read at once, and nothing of init starts", async () => {
     const log: Array<string> = []
     const { app } = start(loader(log, Deferred.makeUnsafe<void>()))
     expect(app.model()).toEqual({ loaded: 0, asked: 1 })
+    await aWhile()
     expect(log).toEqual([])
   })
 
@@ -100,6 +104,7 @@ describe("a program started", () => {
     app.dispatch("More")
     expect(app.model().asked).toBe(2)
     expect(told).toEqual([2])
+    await aWhile()
     expect(log).toEqual(["applied More"])
     const fiber = Effect.runFork(run)
     await begun.all()
@@ -299,7 +304,10 @@ describe("a program started", () => {
     const interruptedBefore = await Effect.runPromise(
       Effect.forkChild(run).pipe(Effect.flatMap((fiber) => Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber))))
     )
+    // Before `Break`, whose death would end a run wrongly begun before its command starts.
+    await aWhile()
     app.dispatch("Up")
+    await aWhile()
     expect(() => app.dispatch("Break")).not.toThrow()
     app.dispatch("Up")
     expect({

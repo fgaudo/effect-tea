@@ -82,6 +82,7 @@ describe("timer", () => {
       const { state } = applyAll(update, [{ _tag: "StartClicked" }], setting)
       expect(update({ _tag: "StartClicked" })(state)).toBe(reject)
       expect(update({ _tag: "MoreClicked" })(state)).toBe(reject)
+      expect(update({ _tag: "LessClicked" })(state)).toBe(reject)
     })
 
     // A tick outside the running phase cannot arrive: the subscription stops with it.
@@ -122,6 +123,13 @@ describe("timer", () => {
       return model._tag === "Running" || model._tag === "Paused" ? model.secondsLeft : undefined
     }
     expect([Phase.Running({ secondsLeft: 90.4 }), Phase.Paused({ secondsLeft: 90.4 })].map(shown)).toEqual([90, 90])
+  })
+
+  test("is over once a tick leaves no second to show, though a part of one is left", () => {
+    const after = (secondsLeft: number) =>
+      applyAll(update, [{ _tag: "Ticked", seconds: 1 }], { ...setting, phase: Phase.Running({ secondsLeft }) })
+    expect(after(1.4)).toMatchObject({ state: { phase: Phase.Finished() }, commands: [Command.Ring()] })
+    expect(after(1.6).state.phase._tag).toBe("Running")
   })
 
   // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
