@@ -166,6 +166,8 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   stop the step (`applyOne`): the one that `update` dies on too, and none that is dropped. It alone hears which command
   an answer is of, the very value that the step decided, which the source of the answer carries (`fromCommand`) and its
   `Origin` does not. It is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
+  A replay (`src/recorder/`) makes no run: it calls the pure functions, and knows a child's command or key by the names
+  that its parent says (`childrenKey` in `compose.ts`).
 - **The run writes no log of its own.** What the program logs is its own. Where the library names a message, in the
   `on` of a defect and in what the tools say, it names it by its tags alone (`describeByTag` in `log.ts`): a wrapped
   `message` or `command` is followed only when it is itself tagged, since a program's own field may hold data.

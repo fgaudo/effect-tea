@@ -1,14 +1,14 @@
 ---
 name: change-api
-description: How to add, change or remove an export of @fgaudo/effect-tea: where the API surface is, the export conditions of the package, the tests, the doc comments and the guide that document it, its changelog entry, and how to check the change as a consumer would see it. Use when changing anything that src/index.ts or src/testing/index.ts exports, its types, its docs or its tests.
+description: How to add, change or remove an export of @fgaudo/effect-tea: where the API surface is, the export conditions of the package, the tests, the doc comments and the guide that document it, its changelog entry, and how to check the change as a consumer would see it. Use when changing anything that src/index.ts, src/testing/index.ts or src/recorder/index.ts exports, its types, its docs or its tests.
 ---
 
 # Change the public API
 
-The API is what [`src/index.ts`](../../../src/index.ts), [`src/testing/index.ts`](../../../src/testing/index.ts) and the
-bridges ([`bridges/`](../../../bridges), the entries `./snabbdom`, `./snabbdom/testing` and `./react`) export. It is
-judged as "What belongs here" in `AGENTS.md` says. An export removed or refused before is in
-[`docs/rejected/api.md`](../../../docs/rejected/api.md), and one deferred in
+The API is what [`src/index.ts`](../../../src/index.ts), [`src/testing/index.ts`](../../../src/testing/index.ts),
+[`src/recorder/index.ts`](../../../src/recorder/index.ts) and the bridges ([`bridges/`](../../../bridges), the entries
+`./snabbdom`, `./snabbdom/testing` and `./react`) export. It is judged as "What belongs here" in `AGENTS.md` says. An
+export removed or refused before is in [`docs/rejected/api.md`](../../../docs/rejected/api.md), and one deferred in
 [`docs/rejected/parked.md`](../../../docs/rejected/parked.md): read both before proposing one.
 
 ## Shape it
@@ -17,8 +17,9 @@ judged as "What belongs here" in `AGENTS.md` says. An export removed or refused 
   with.
 - The tools stay symmetric: what `drive` gets, `rehearse` is asked about.
 - A new entrypoint needs the conditions `bun` (the source), `types` and `default` (`dist/`) in `exports`, an entry in
-  `files` if it is outside `src` and `dist`, and a line in `tools/api-report.ts` and `site/typedoc.json`. A bridge's is
-  built by `bridges/tsconfig.build.json`, with the `DOM` lib, and its renderer is an optional peer.
+  `files` if it is outside `src` and `dist`, and a line in `tools/api-report.ts`, `site/typedoc.json` and
+  `tools/browser/vitest.config.ts`. A bridge's is built by `bridges/tsconfig.build.json`, with the `DOM` lib, and its
+  renderer is an optional peer.
 
 ## Test it
 

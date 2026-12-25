@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a breakin
 version, and everything else, features included, the patch version. Under "Guide" are only the
 rules and the advice that change how to write a program: nothing there changes what the package does.
 
+## 0.13.1 (unreleased)
+
+### Added
+
+- `@fgaudo/effect-tea/recorder`: `record` keeps the messages of a run as a session, `sessionCodec` writes it as JSON,
+  and `replay` plays it again, with no effect, on the same program or on a mended one.
+
 ## 0.13.0 (2026-12-25)
 
 ### Fixed

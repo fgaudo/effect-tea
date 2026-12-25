@@ -566,6 +566,12 @@ type UntypedConfig = Readonly<{
 /** How `stateOf`, of the testing tools, reaches what `make` keeps to itself. */
 export const statesKey = "~@fgaudo/effect-tea/Kept/place"
 
+/** How a replay, of the recorder, tells what a parent wraps for a child from what is its own (`ChildPrograms`). */
+export const childrenKey = "~@fgaudo/effect-tea/Kept/children"
+
+/** What a parent says of its children: the program of each, by its name, which says its own where it is a parent too. */
+export type ChildPrograms = Readonly<Record<string, AnyProgram>>
+
 /** What a parent gives `stateOf`: the whole state made from an own state and the states given for its children. */
 export type Placer = (own: unknown, states: Readonly<Record<string, unknown>>) => unknown
 
@@ -1102,7 +1108,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     ...(ownOutput === undefined ? {} : {
       output: (state: unknown) => ownOutput(ownOf(state), outputsOf((state as Kept<unknown, Slots>).children))
     }),
-    [statesKey]: placer
+    [statesKey]: placer,
+    [childrenKey]: mapOwn(programs, ({ program }) => program)
   }
 }
 

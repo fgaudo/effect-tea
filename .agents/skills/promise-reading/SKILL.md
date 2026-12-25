@@ -89,7 +89,7 @@ site/guide/index.md, and its part of the tutorial (site/tutorial/).
 
 A SENTENCE OF PROMISE says what the library, a testing tool or a bridge does as a program runs, or what the compiler
 refuses or infers for a program. It stands under the "Rules" of a page, under "What you can rely on" in
-site/guide/guarantees.md, or in the doc comment of something that src/index.ts, src/testing/index.ts or a bridge
+site/guide/guarantees.md, or in the doc comment of something that an index.ts of src/ or a bridge
 exports: check that it does. In those places a sentence may say what a user's program must do instead: that is A
 RULE THE PROGRAM KEEPS, which you list apart, with no test. A sentence that is both is in both lists. List neither
 of: a definition, a reason, the code of an example, a sentence that says again one of the same page or comment, a

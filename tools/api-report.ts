@@ -31,6 +31,7 @@ import { Failed, main, repository } from "./cli.ts"
 const entrypoints = [
   { name: "effect-tea", declarations: "dist/index.d.ts", tsconfig: "tsconfig.build.json" },
   { name: "effect-tea-testing", declarations: "dist/testing/index.d.ts", tsconfig: "tsconfig.build.json" },
+  { name: "effect-tea-recorder", declarations: "dist/recorder/index.d.ts", tsconfig: "tsconfig.build.json" },
   { name: "effect-tea-snabbdom", declarations: "dist/bridges/snabbdom.d.ts", tsconfig: "bridges/tsconfig.build.json" },
   {
     name: "effect-tea-snabbdom-testing",

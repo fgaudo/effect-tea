@@ -10,7 +10,7 @@
 // each other in pairs (`crossings`). Each valid case asserts, with `Exactly`, the state, model, messages, commands,
 // events, external messages, flags, services, keys and output read back from the program, and is given to every
 // function that takes a program:
-// `Program<…>` of the expected types, `start`, `drive`, `rehearse`, `child`, `childWhen` and `childById`,
+// `Program<…>` of the expected types, `start`, `drive`, `rehearse`, `record`, `child`, `childWhen` and `childById`,
 // each in a part of its own, which must take it and give back the same types, or refuse it where the table of the
 // differences meant says (`checks`, `formsRefused`). A broken program of `make` must fail to compile
 // where it is made; one written as an object must be refused by each function that checks the piece it breaks, and
@@ -333,12 +333,13 @@ const fieldsOf = (types: Types) => Object.entries(types).map(([key, type]) => `$
 
 // The functions that take a program (step 16, point 3), and `Program<…>`, the type a function that takes one names.
 // Each is given the program, and must take it or refuse it as the table below says, and give back its types.
-type Use = "typed" | "start" | "drive" | "rehearse" | "child" | "childWhen" | "childById"
+type Use = "typed" | "start" | "drive" | "rehearse" | "record" | "child" | "childWhen" | "childById"
 const uses: ReadonlyArray<Use> = [
   "typed",
   "start",
   "drive",
   "rehearse",
+  "record",
   "child",
   "childWhen",
   "childById"
@@ -386,6 +387,8 @@ const checks: Readonly<Record<Use, ReadonlySet<Piece>>> = {
   start: new Set<Piece>([...running, "external", "output"]),
   drive: new Set<Piece>([...running, "external", "output"]),
   rehearse: running,
+  // It takes any program, and gives it back for `start`, which checks it.
+  record: new Set(),
   child: new Set(pieces),
   childWhen: new Set(pieces),
   childById: new Set(pieces)
@@ -565,6 +568,18 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
           event: types.event,
           commandServices: types.commandServices,
           external: types.external
+        })
+      ]
+    case "record":
+      return [
+        `  const recorded = record(${program})`,
+        "  const replayed = () => Opt.map(recorded.session(), (session) => replay(recorded.program, session))",
+        ...read("RecordRead", "recorded", {
+          state: types.state,
+          message: types.message,
+          command: types.command,
+          external: types.external,
+          flags: types.flags
         })
       ]
     case "child":
@@ -1978,12 +1993,13 @@ import {
   type MessageOf, type ModelOf, type OutputOf, type Program, program, reject, start, type StateOf,
   type SubscriptionServicesOf, type Transition, type Update,
 } from '../src/index.ts'
+import { record, replay } from '../src/recorder/index.ts'
 import { applyAll, drive, rehearse } from '../src/testing/index.ts'
 import {
   type Cmd, Db, type DriveRead, type Ev, type Exactly, type Ext, type Feed, feed, type Go, held, idle, inc, type Lock,
   kid, type KidCommand, type KidDb, type KidEvent, type KidFeed, type KidMessage, type KidState, kidF, type KReset,
   type MChild, type MChildById, type MNone, type MPair, other,
-  type OuterOwn, type Own, pal, type PalEvent, type PalMessage, type PalState, type PClear, type RehearseRead,
+  type OuterOwn, type Own, pal, type PalEvent, type PalMessage, type PalState, type PClear, type RecordRead, type RehearseRead,
   type SChild, type SChildById, type SPair, save, saved,
   savedState, type SNone, type StartRead, stray, ticked,
 } from '../tools/inference/prelude.ts'

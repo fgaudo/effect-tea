@@ -117,12 +117,12 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
 ## What belongs here
 
 - **Generic, and only Effect.** The library knows no application and no renderer: views are generic over their node
-  type, and `effect` (v4) is the one dependency of `.` and `./testing`, as a peer. The bridges (`./snabbdom`,
+  type, and `effect` (v4) is the one dependency of `.`, `./testing` and `./recorder`, a peer. The bridges (`./snabbdom`,
   `./snabbdom/testing`, `./react`) alone know a renderer, an optional peer. Oxlint and `lib` (`ES2022`, no `DOM`) refuse
   renderers and browser APIs but in `examples/` and `bridges/`; the bridge to React declares each global it reads.
-- **An API of its own**: what `src/index.ts`, `src/testing/index.ts` and the bridges export, judged by the library's
-  concepts, its examples and its users in general, never by one application. Another project may be named, never as
-  read or compared to decide what this library does.
+- **An API of its own**: what each `src/**/index.ts` and the bridges export, judged by the library's concepts, its
+  examples and its users in general, never by one application. Another project may be named, never as read or compared
+  to decide what this library does.
 - **A type is Effect's or the library's, never half of each.** Effect's is a named alias (`Subscription` is a
   `Channel`), with no function of the library's over it. The library's has a shape it documents, public where written
   by hand (a `Step`), hidden where not (`Rejected`), with the functions over it (`andThen`). A type is the library's

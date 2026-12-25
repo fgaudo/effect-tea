@@ -30,6 +30,8 @@ import {
   type Update
 } from "@fgaudo/effect-tea"
 import * as Library from "@fgaudo/effect-tea"
+import { record, replay, sessionCodec } from "@fgaudo/effect-tea/recorder"
+import * as Recorder from "@fgaudo/effect-tea/recorder"
 import { applyAll, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import * as Testing from "@fgaudo/effect-tea/testing"
 import * as Arr from "effect/Array"
@@ -39,6 +41,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Match from "effect/Match"
 import * as Opt from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
 type CounterState = Readonly<{ count: number }>
@@ -609,6 +612,17 @@ export const unignored = start(app, { onIgnored: () => Effect.log("ignored") }).
 // of their signatures.
 export const library = { ...Library }
 export const testing = { ...Testing }
+export const recorder = { ...Recorder }
+
+// What a run is given, written as JSON and played again.
+export const recordedCounter = record(counter, { limit: 2 })
+export const counterCodec = sessionCodec(counter, {
+  message: Schema.TaggedStruct("Increment", {}),
+  external: Schema.TaggedStruct("Reset", {}),
+  state: Schema.Struct({ count: Schema.Int })
+})
+// @ts-expect-error
+sessionCodec(counter, { message: Schema.TaggedStruct("Increment", {}) })
 
 const main = Effect.gen(function*() {
   const reset = yield* rehearse(
@@ -637,6 +651,11 @@ const main = Effect.gen(function*() {
   assert(counts.join() === "0,1,2,3", `a listener is told of every new state: ${counts.join()}`)
   assert(heard.length === 3, `onApplied hears every accepted message: ${heard.length}`)
   yield* Fiber.interrupt(yield* Effect.forkChild(run))
+  const { app: counted } = start(recordedCounter.program, { onEvent: () => {} })
+  for (let sent = 0; sent < 3; sent++) counted.dispatch({ _tag: "Increment" })
+  const written = JSON.stringify(Schema.encodeSync(counterCodec)(Opt.getOrThrow(recordedCounter.session())))
+  const { alike, state } = replay(counter, Schema.decodeUnknownSync(counterCodec)(JSON.parse(written)))
+  assert(alike && Opt.getOrThrow(state).count === 3, `a session is played again from its JSON: ${written}`)
 })
 
 await Effect.runPromise(main)

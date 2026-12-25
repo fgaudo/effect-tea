@@ -16,6 +16,7 @@ export default defineConfig({
       { find: /^@happy-dom\/global-registrator$/, replacement: path("tools/browser/happy-dom.ts") },
       { find: /^@fgaudo\/effect-tea$/, replacement: path("src/index.ts") },
       { find: /^@fgaudo\/effect-tea\/testing$/, replacement: path("src/testing/index.ts") },
+      { find: /^@fgaudo\/effect-tea\/recorder$/, replacement: path("src/recorder/index.ts") },
       { find: /^@fgaudo\/effect-tea\/snabbdom$/, replacement: path("bridges/snabbdom.ts") },
       { find: /^@fgaudo\/effect-tea\/snabbdom\/testing$/, replacement: path("bridges/snabbdom-testing.ts") },
       { find: /^@fgaudo\/effect-tea\/react$/, replacement: path("bridges/react.ts") }

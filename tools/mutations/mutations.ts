@@ -4629,5 +4629,331 @@ export const mutations: ReadonlyArray<Mutation> = [
         "a recorder is told of the init that Host was given, and of what its first step answers"
       ]
     ]
+  },
+  {
+    name: "a session cut at its limit begins at the state of its start",
+    file: "src/recorder/record.ts",
+    from: "log.beginning = atState(log.half)",
+    to: "log.beginning = atState(log.beginning.state)",
+    killedBy: [["src/recorder/record.test.ts", "past the limit, the last messages, and the state that they began in"]]
+  },
+  {
+    name: "a second cut of a session begins where the first one did",
+    file: "src/recorder/record.ts",
+    from:
+      "        log.entries = log.entries.slice(older)\n        if (log.entries.length === older) log.half = before\n",
+    to: "        log.entries = log.entries.slice(older)\n",
+    killedBy: [["src/recorder/record.test.ts", "past the limit, the last messages, and the state that they began in"]]
+  },
+  {
+    name: "a session of an odd limit is cut where its older half does not end",
+    file: "src/recorder/record.ts",
+    from: "      if (log.entries.length === older) log.half = before\n      if (log.entries.length === limit) {",
+    to: "      if (log.entries.length === limit) {",
+    killedBy: [["src/recorder/record.test.ts", "past the limit, the last messages, and the state that they began in"]]
+  },
+  {
+    name: "a session is of the latest start, though an earlier one is sent the messages",
+    file: "src/recorder/record.ts",
+    from: "      current = log\n      // Where",
+    to: "      // Where",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "the latest one, or an earlier one that was sent a message since, as under StrictMode"
+    ]]
+  },
+  {
+    name: "a session of a program started from another init says that it begins at the start",
+    file: "src/recorder/record.ts",
+    from: "if (start.init !== program.init) return Opt.isSome(step) ? atState(step.value.state) : undefined\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "one from another init begins at its state, and awaits the answers to its commands"
+    ], [
+      "bridges/recorder.test.ts",
+      "of one started from another init: its session begins at the state of that init, before what it was told"
+    ]]
+  },
+  {
+    name: "a session has no first step for what Host told the program as it started",
+    file: "src/recorder/record.ts",
+    from: "if (Opt.isSome(start.told) && Opt.isSome(initial)) {",
+    to: "if (Opt.isSome(start.told) && Opt.isSome(initial) && limit < 0) {",
+    killedBy: [[
+      "bridges/recorder.test.ts",
+      "an init that dies was told nothing, and an external that dies of it is a step that died"
+    ], [
+      "bridges/recorder.test.ts",
+      "of one started from another init: its session begins at the state of that init, before what it was told"
+    ]]
+  },
+  {
+    name: "what Host told a program is said to have been applied, though external died of it",
+    file: "src/recorder/record.ts",
+    from: "arrived: Opt.map(start.first, (first) => ({",
+    to: "arrived: Opt.map(Opt.orElseSome(start.first, () => initial.value), (first) => ({",
+    killedBy: [[
+      "bridges/recorder.test.ts",
+      "an init that dies was told nothing, and an external that dies of it is a step that died"
+    ]]
+  },
+  {
+    name: "an init that died is said to have been told something",
+    file: "src/recorder/record.ts",
+    from: "  } catch {\n    return Opt.none()\n  }",
+    to: "  } catch {\n    return Opt.some({ state: undefined })\n  }",
+    killedBy: [[
+      "bridges/recorder.test.ts",
+      "an init that dies was told nothing, and an external that dies of it is a step that died"
+    ]]
+  },
+  {
+    name: "the commands decided as Host told the program are those of its init too",
+    file: "src/recorder/record.ts",
+    from: "(first.commands ?? []).slice(commands.length)",
+    to: "first.commands ?? []",
+    killedBy: [[
+      "bridges/recorder.test.ts",
+      "of one started from another init: its session begins at the state of that init, before what it was told"
+    ]]
+  },
+  {
+    name: "an answer is said to be of no command that a step decided",
+    file: "src/recorder/record.ts",
+    from: "places.get(source.command)?.shift()",
+    to: "places.get({ ...(source.command as object) })?.shift()",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "each message with who sent it, by the place and the tags of the command or of the key"
+    ]]
+  },
+  {
+    name: "a wrapped command is told by its field instance, and not by the children declared",
+    file: "src/recorder/origin.ts",
+    from: "typeof tag === \"string\" && Object.hasOwn(children, tag) ? children[tag] : undefined",
+    to: "typeof tag === \"string\" && field(value, \"instance\") !== undefined ? children[tag] ?? program : undefined",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "the tags of what a parent wraps for a child, and those of its own that look wrapped"
+    ]]
+  },
+  {
+    name: "a parent does not say its children to a replay",
+    file: "src/compose.ts",
+    from: "    [childrenKey]: mapOwn(programs, ({ program }) => program)\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "a program that numbers its children otherwise is given the messages of its own instances, at each level"
+    ], [
+      "src/recorder/record.test.ts",
+      "the tags of what a parent wraps for a child, and those of its own that look wrapped"
+    ]]
+  },
+  {
+    name: "a replay takes an origin by its place alone",
+    file: "src/recorder/origin.ts",
+    from: "free(place) && tagsOf(program, kind, list[place]) === tags && isOf(",
+    to: "free(place) && isOf(",
+    killedBy: [["src/recorder/replay.test.ts", "where it lists another command before, or no longer another key"]]
+  },
+  {
+    name: "a replay takes a message of a child for one of another",
+    file: "src/recorder/origin.ts",
+    from: "=== tags && isOf(program, kind, list[place], message)",
+    to: "=== tags",
+    killedBy: [["src/recorder/replay.test.ts", "a row's message is never taken for another row's"]]
+  },
+  {
+    name: "a replay looks for an origin at its place alone",
+    file: "src/recorder/origin.ts",
+    from: "fits(at) ? at : list.findIndex((_, place) => fits(place))",
+    to: "fits(at) ? at : -1",
+    killedBy: [["src/recorder/replay.test.ts", "where it lists another command before, or no longer another key"]]
+  },
+  {
+    name: "a replay gives a message the instance that the run gave it",
+    file: "src/recorder/replay.ts",
+    from: "Opt.isSome(sender) ? numbered(program, kind, message, sender.value) : message",
+    to: "message",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "a program that numbers its children otherwise is given the messages of its own instances, at each level"
+    ]]
+  },
+  {
+    name: "a replay answers a command twice",
+    file: "src/recorder/replay.ts",
+    from: "      answered.add(at)\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "nobody sends the answer to a command that no step decided, nor a second answer to one"
+    ], ["src/recorder/replay.test.ts", "where the program lists them at their places"]]
+  },
+  {
+    name: "a replay awaits no answer in the state that a session begins at",
+    file: "src/recorder/replay.ts",
+    from: "origin._tag === \"Command\" && !(fromState && origin.step === 0)",
+    to: "origin._tag === \"Command\"",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "a session that begins at a state awaits there the answers of before it"
+    ]]
+  },
+  {
+    name: "a replay awaits an answer to the first step of any session",
+    file: "src/recorder/replay.ts",
+    from: "!(fromState && origin.step === 0)",
+    to: "origin.step !== 0",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "a session that begins at a state awaits there the answers of before it"
+    ]]
+  },
+  {
+    name: "a replay does not count a step that nobody sends",
+    file: "src/recorder/replay.ts",
+    from: "        decide()\n        outcomes.push(\"Impossible\")\n",
+    to: "        outcomes.push(\"Impossible\")\n",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "the steps after an impossible one, or an ignored one, keep their numbers"
+    ]]
+  },
+  {
+    name: "a replay does not count a step that update rejects",
+    file: "src/recorder/replay.ts",
+    from: "        decide()\n        outcomes.push(\"Ignored\")\n",
+    to: "        outcomes.push(\"Ignored\")\n",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "the steps after an impossible one, or an ignored one, keep their numbers"
+    ]]
+  },
+  {
+    name: "a replay does not say the step that the program died on",
+    file: "src/recorder/replay.ts",
+    from: "        outcomes.push(\"Died\")\n",
+    to: "",
+    killedBy: [["src/recorder/record.test.ts", "a run that dies: the message that update died on, and none after it"]]
+  },
+  {
+    name: "a replay reads no keys of a state in the middle",
+    file: "src/recorder/replay.ts",
+    from: "      state = result.state\n      keys = program.subscriptions(state)\n",
+    to: "      state = result.state\n",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "subscriptions, of the first state or of one in the middle, which ends it as it ends a run"
+    ]]
+  },
+  {
+    name: "a replay makes no model of the last state",
+    file: "src/recorder/replay.ts",
+    from: "    program.makeModel(state)\n",
+    to: "",
+    killedBy: [["src/recorder/replay.test.ts", "the model of the last state alone, which `alike` does not say"]]
+  },
+  {
+    name: "a replay makes the model of each state",
+    file: "src/recorder/replay.ts",
+    from: "      state = result.state\n",
+    to: "      state = result.state\n      program.makeModel(state)\n",
+    killedBy: [["src/recorder/replay.test.ts", "the model of the last state alone, which `alike` does not say"]]
+  },
+  {
+    name: "a replay is alike though it ended before the session",
+    file: "src/recorder/replay.ts",
+    from:
+      "outcomes.length === session.steps.length &&\n      session.steps.every(({ outcome }, index) => outcome === outcomes[index])",
+    to: "outcomes.every((outcome, index) => outcome === session.steps[index]?.outcome)",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "subscriptions, of the first state or of one in the middle, which ends it as it ends a run"
+    ]]
+  },
+  {
+    name: "a session is written, and read, without the fields that no schema names",
+    file: "src/recorder/codec.ts",
+    from: "{ onExcessProperty: \"error\" } as const",
+    to: "{}",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "is refused with a field that no schema names, as it is written and as it is read"
+    ], ["src/recorder/codec.test.ts", "whose state is refused is never read as one that begins at the start"]]
+  },
+  {
+    name: "a session of any format is read",
+    file: "src/recorder/codec.ts",
+    from: "return written === format\n",
+    to: "return written !== undefined\n",
+    killedBy: [["src/recorder/codec.test.ts", "is refused in another format, or in none, with what to do"]]
+  },
+  {
+    name: "record takes any limit",
+    file: "src/recorder/record.ts",
+    from: "!Number.isInteger(limit) || limit < 1",
+    to: "limit === undefined",
+    killedBy: [["src/recorder/record.test.ts", "a limit that is no whole number from 1 is refused"]]
+  },
+  {
+    name: "the commands of a start that Host told something are copies, which no answer is found by",
+    file: "src/recorder/record.ts",
+    from: "Opt.isSome(first) ? (first.value.commands ?? []).slice(0, commands.length) : commands",
+    to: "commands",
+    killedBy: [["bridges/recorder.test.ts", "the commands decided before what it was told, each found by its answer"]]
+  },
+  {
+    name: "a replay reads the keys of the state before what Host told",
+    file: "src/recorder/replay.ts",
+    from: "if (!told) keys",
+    to: "keys",
+    killedBy: [[
+      "bridges/recorder.test.ts",
+      "one whose subscriptions rest on what it was told, which no run asks of the state before"
+    ]]
+  },
+  {
+    name: "a replay reads no keys after what Host told, where the state is the same",
+    file: "src/recorder/replay.ts",
+    from: " && !(told && index === 0)",
+    to: "",
+    killedBy: [[
+      "bridges/recorder.test.ts",
+      "one whose subscriptions rest on what it was told, which no run asks of the state before"
+    ]]
+  },
+  {
+    name: "a replay takes the first command, or key, of the same tags",
+    file: "src/recorder/origin.ts",
+    from: "at < list.length && fits(at) ? at : list",
+    to: "list",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "two commands of the same tags in one step are told apart by their places"
+    ]]
+  },
+  {
+    name: "a replay compares the ids of children by identity",
+    file: "src/recorder/origin.ts",
+    from: "Equal.equals(field(message, \"id\"), field(value, \"id\"))",
+    to: "field(message, \"id\") === field(value, \"id\")",
+    killedBy: [["src/recorder/replay.test.ts", "a row's message is never taken for another row's"]]
+  },
+  {
+    name: "a replay asks of a child's child nothing",
+    file: "src/recorder/origin.ts",
+    from: "    isOf(child, kind, field(value, kind), field(message, \"message\"))\n",
+    to: "    child !== undefined\n",
+    killedBy: [["src/recorder/replay.test.ts", "a row's message is never taken for another row's"]]
+  },
+  {
+    name: "the key of a message is looked for by identity",
+    file: "src/recorder/record.ts",
+    from: "Equal.equals(key, source.key)",
+    to: "key === source.key",
+    killedBy: [["src/recorder/record.test.ts", "a key that each state makes anew is found by its value"]]
   }
 ]

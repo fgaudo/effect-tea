@@ -4,6 +4,7 @@
   "entryPoints": [
     "../src/index.ts",
     "../src/testing/index.ts",
+    "../src/recorder/index.ts",
     "../bridges/snabbdom.ts",
     "../bridges/snabbdom-testing.ts",
     "../bridges/react.ts"

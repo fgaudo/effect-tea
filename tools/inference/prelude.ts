@@ -4,6 +4,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import { type MessageOf, program, reject, type Subscription } from "../../src/index.ts"
+import type { Replay } from "../../src/recorder/index.ts"
 import type { Driver, Rehearsal } from "../../src/testing/index.ts"
 
 // Unlike two `extends`, it tells `any` and `unknown` apart, and a union from one of its members.
@@ -83,6 +84,19 @@ export type RehearseRead<X> = X extends Effect.Effect<
     external: External
   }
   : never
+
+type SessionIn<R> = R extends { readonly session: () => Opt.Option<infer S> } ? S : never
+type Steps<S> = S extends { readonly steps: ReadonlyArray<infer Step> } ? Step : never
+type Told = { readonly origin: { readonly _tag: "Parent" } }
+type MessageIn<Step> = Step extends { readonly message: infer Message } ? Message : never
+type FlagsIn<S> = S extends { readonly flags: infer F } ? F : never
+export type RecordRead<R extends { readonly program: unknown }> = {
+  state: Replay<R["program"]> extends { readonly state: Opt.Option<infer S> } ? S : never
+  command: Replay<R["program"]>["pending"][number]
+  message: MessageIn<Exclude<Steps<SessionIn<R>>, Told>>
+  external: MessageIn<Extract<Steps<SessionIn<R>>, Told>>
+  flags: FlagsIn<SessionIn<R>>
+}
 
 export type KidState = Readonly<{ k: number }>
 export type KInc = Readonly<{ _tag: "KInc" }>
