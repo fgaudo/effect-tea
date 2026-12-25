@@ -19,11 +19,18 @@ step ends in one local commit, with its decisions in the body, and takes itself 
 use of the owner's plan is read where a tool reports it: a step that the rest of the week cannot pay for waits for the
 reset.
 
+An audit, which is a review of the premises, a reading of the promises or a trial, ends otherwise: it fixes nothing, and
+leaves a report and the step that analyses it ([`docs/reports/`](docs/reports/README.md)). That step comes before every
+other, and waits for the owner to name its model and effort. Until the owner has named them, "proceed with the roadmap"
+takes no step at all: the agent says that the report waits, and stops. Once named, they are written on the step, as the
+owner's, and it is the step to take.
+
 ## Open problems
 
-A lead of the search (`bun run interleavings`) goes here with its seed and path, until a fix leaves a deterministic
-test of it. A finding of a review goes here with its `test.failing`, until its fix removes the mark and the item. A
-problem whose fix is due before a step of "Next, in order" leaves this list for a step of its own there.
+A lead of the search (`bun run interleavings`) goes here with its seed and path, until a fix leaves a deterministic test
+of it. A bug that a review or a user met goes here with its `test.failing`, until its fix removes the mark and the item,
+and so does a finding of an audit, once the step that analyses the report has placed it. A problem whose fix is due
+before a step of "Next, in order" leaves this list for a step of its own there.
 
 None is open.
 
@@ -42,8 +49,8 @@ and one not taken then goes to `docs/rejected.md`.
 
 ## Next, in order
 
-0.13.0 was published on 25 December 2026. The readings of the premises and of the promises due before 0.13.1 are done,
-and the next ones start from their commit, "The readings before 0.13.1".
+0.13.0 was published on 25 December 2026. The readings of the premises and of the promises due before 0.13.1 are done.
+They read 3dbcea8, and the next ones start from it, so that they read what came of these too.
 
 No step is open. The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the
 changelog has it under 0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads

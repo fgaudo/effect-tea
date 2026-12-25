@@ -11,18 +11,16 @@ export; [`change-engine`](.agents/skills/change-engine/SKILL.md) for the engine 
 `engine.ts`, `run.ts`, `compose.ts`, `dispatch.ts`, `log.ts`, `recording.ts`), a testing tool (`src/testing/`), their
 tests, `tools/mutations/` or `test/scheduled.test_scheduler.ts`; [`add-example`](.agents/skills/add-example/SKILL.md)
 for an example or a bridge; [`upgrade-effect`](.agents/skills/upgrade-effect/SKILL.md) for a newer Effect or a
-dependency; [`release`](.agents/skills/release/SKILL.md) for the changelog, the version, a release or the site;
-[`premise-review`](.agents/skills/premise-review/SKILL.md) for a review of the premises;
-[`promise-reading`](.agents/skills/promise-reading/SKILL.md) for a reading of the promises against the tests, and of
-the guide's rules against the examples; and [`guide-reader`](.agents/skills/guide-reader/SKILL.md) for a trial of
-the library by an agent that never saw it.
+dependency; [`release`](.agents/skills/release/SKILL.md) for the changelog, the version, a release or the site; and for
+an audit, [`premise-review`](.agents/skills/premise-review/SKILL.md) of the premises,
+[`promise-reading`](.agents/skills/promise-reading/SKILL.md) of the promises and of the examples, or
+[`guide-reader`](.agents/skills/guide-reader/SKILL.md), a trial by an agent that never saw the library.
 
 ## Deciding
 
 The owner leaves the decisions of the project to the agent that does the work, and keeps the few listed below. A
 decision is not put to the owner because it is hard, or because it breaks something: the agent takes it by the values
-of this section, says it in one line in the report of its step and in the commit, and the owner may undo it. So agents
-that read this section, and the precedents it names, decide alike.
+of this section, and the owner may undo it. An audit decides nothing (below).
 
 ### What the library owes, and to whom
 
@@ -87,11 +85,12 @@ functions. A change that leaves it makes another library.
 
 - Whatever leaves this machine: a push of commits or tags; an issue, a pull request, a release or a comment, on GitHub
   or anywhere else; a message to anyone; and publishing to npm. Commits and tags stay local, and the owner pushes them.
+- The model and the effort of the step that analyses the report of an audit.
 - What the project is: its purpose and its users, its model ("What may change"), a dependency or a peer added or
   removed, a new bridge, its licence, and 1.0.
 - What is done of a bug of a dependency, but a workaround that adds no premise and changes no promise
   ([`docs/premises.md`](docs/premises.md), "Reviews and fixes").
-- This section: the values, their order, and this list.
+- This section: the values, their order, the audits, and this list.
 
 ### How a decision is taken and kept
 
@@ -100,9 +99,11 @@ functions. A change that leaves it makes another library.
   Effect. One that rests on reasoning is reopened by an argument that its entry does not answer, too. The proposal names
   the fact, as the "Reopen if" of an entry asks, or the argument.
 - What a task or a review finds that is neither is a lead: a more elegant design, a better name, a suspect in a
-  program of the guide that no test reaches yet. A form that no page shows is none ("What the library owes, and to
-  whom"). A lead is a line of `ROADMAP.md`, under "Leads", and no step of its own: the leads are weighed together
-  before a release (`release`).
+  program of the guide that no test reaches yet. A lead is a line of `ROADMAP.md`, under "Leads", and no step of its
+  own: the leads are weighed together before a release (`release`).
+- **An audit collects, and decides nothing.** Whoever runs one checks what it finds and writes it all in a report, in
+  [`docs/reports/`](docs/reports), whose README says how. By itself it mends only a typo, a broken link or a wrong name
+  in a document. Another step then decides, once the owner has named its level.
 - Write the decision where the next agent will look: one line in the report of the step and in its commit, and an
   entry of `docs/rejected.md` for a design weighed and rejected. A record, in `docs/records/`, is for a decision whose
   reasons do not fit the body of a commit, and is a page at most: most decisions need none.
@@ -112,7 +113,7 @@ functions. A change that leaves it makes another library.
 
 All code, comments, identifiers, commit messages and `.md` files are in **English**. Commits go on `main`, linear, and
 stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <model>` trailer, never
-`Co-Authored-By`. A body says only why, or what the diff and the docs do not, and lists the decisions of a step.
+`Co-Authored-By`. A body says only why, or what the diff and the docs do not.
 
 ## What belongs here
 
@@ -164,10 +165,9 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
   absolute, and names the case where it does not hold, where there is one. Advice of one program is a comment in its
   example's code, and an example never brings the rule that allows it.
 - **A finding of a review becomes a type, the message of a defect or a doc comment first, and a sentence of the guide
-  last**, and only by the test above. It is a finding only of a program written as the guide teaches ("Deciding"),
-  which its report shows. A page of the guide has a ceiling of words, which `bun run comments` holds: a change that
-  passes it cuts a sentence, or raises the ceiling and says why in its commit. What a change reads before its first line
-  has one too, which none raises: it cuts as much from what the same change reads.
+  last**, and only by the test above. A page of the guide has a ceiling of words, which `bun run comments` holds: a
+  change that passes it cuts a sentence, or raises the ceiling and says why in its commit. What a change reads before
+  its first line has one too, which none raises: it cuts as much from what the same change reads.
 - **A doc comment specifies its export, in plain words**: what it is, how it is called, the mistakes it refuses and
   what it throws, in a screen at most. It names the page of the guide that teaches its concept with a line
   `@see The guide, "<page>".`, never a link to the site, and never a section. Where a comment and that page say the

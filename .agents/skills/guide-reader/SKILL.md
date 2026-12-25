@@ -1,6 +1,6 @@
 ---
 name: guide-reader
-description: How @fgaudo/effect-tea is tried by agents that have never seen it. A trial, before each release or when the author asks for a reader's check of the library, of the guide or of the package: one agent writes the requirement of a real need without knowing the library, another builds it from what the package ships, and without the library too where it is a part of an application, and says whether it would adopt it, then what the documentation lacked. And a check of an upgrade: an agent brings an application that exists to the new version from the changelog alone. Then what becomes of a report.
+description: How @fgaudo/effect-tea is tried by agents that have never seen it. A trial, before each release or when the author asks for a reader's check of the library, of the guide or of the package: one agent writes the requirement of a real need without knowing the library, another builds it from what the package ships, and without the library too where it is a part of an application, and says whether it would adopt it, then what the documentation lacked. And a check of an upgrade: an agent brings an application that exists to the new version from the changelog alone. Then the report that the session writes and decides nothing of, and what a later step makes of it.
 ---
 
 # A trial of the library
@@ -8,6 +8,9 @@ description: How @fgaudo/effect-tea is tried by agents that have never seen it. 
 An agent that has never seen the library is given a need, the package and nothing else, and says whether it would adopt
 the library for it, and why. What the documentation lacked comes after: a page that is clear about the wrong thing
 passes a check of the pages. Whoever knows the library stays out of the requirement, or it holds the answer.
+
+A trial is an audit, and so is a check of an upgrade: the session that runs one collects, and decides nothing
+([`docs/reports/`](../../../docs/reports/README.md)).
 
 The agents are Opus 5.6, `medium`: a stronger one makes up for what is missing. A trial takes some ten minutes.
 
@@ -133,10 +136,19 @@ the package alone.
    change with the entry of `CHANGELOG.md` or the doc comment that called for it, or "none"; each entry that it could
    not apply from its text, and what it guessed; and what behaves otherwise and no entry names.
 
-## What becomes of a report
+## What the session does with a report
 
-- **Check each claim before acting on it**, against `src/`, the guide and a run of your own. A bug is fixed as any other
-  (`change-engine`, `change-api`).
+It fixes no bug, and adds nothing to a page.
+
+- **Check each claim**, against `src/`, the guide and a run of your own, and write beside it what the check showed.
+- **Keep the trial**: its project without `node_modules` and the package, on a local branch `trials-<date>`, whose
+  commit gives the verdict and the findings, and add its need to the list of "The requirement".
+- **Write the report** as [`docs/reports/`](../../../docs/reports/README.md) says, with the need, the verdict, and the
+  agent's own report whole.
+
+## What the step that analyses the report does
+
+- **A bug** is fixed as any other (`change-engine`, `change-api`), in a step of its own.
 - **What the library lacked, or had too narrow, is weighed first**, by "Deciding" in
   [`AGENTS.md`](../../../AGENTS.md), after the entries of [`docs/rejected.md`](../../../docs/rejected.md) on it: a
   program that an agent wrote from the documentation and that went wrong is use, and reopens them. It becomes a step of
@@ -145,6 +157,3 @@ the package alone.
 - **A gap of the documentation** goes where `AGENTS.md`, "What belongs here", says that a finding goes: a type, the
   message of a defect or a doc comment first, and a sentence of the guide last. What it promises is checked against a
   test first.
-- **Keep the trial**: its project without `node_modules` and the package, on a local branch `trials-<date>`, whose commit
-  gives the verdict and the findings, and add its need to the list of "The requirement". On `main` goes only what it
-  changes.

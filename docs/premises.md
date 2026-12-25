@@ -210,7 +210,9 @@ A review of the premises ([`premise-review`](../.agents/skills/premise-review/SK
 the changes of the engine, the tools and the bridge to React since the last one, and over all of the code but the bridge
 to snabbdom ([`rejected/bridges.md`](rejected/bridges.md), its first entry) before the library is made known and before
 1.0, by a session that wrote none of them. It reports a finding only once a test reproduces it, or the rule rules it
-out: a reading of the code, or of a dependency's source, is a lead.
+out: a reading of the code, or of a dependency's source, is a lead. It is an audit, which fixes nothing
+([`reports/`](reports/README.md)): of what follows, the step that analyses its report places the bug, and a later step
+fixes it. A bug met otherwise is placed and fixed by whoever meets it.
 
 A bug is placed before it is fixed: the library's, or a dependency's (Effect, a renderer, a browser, the JavaScript
 engine). It is a dependency's only where a test that uses the dependency alone fails against what the dependency

@@ -5,6 +5,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A tool that keeps the table of the functions a user gives** ([`given-functions.md`](../records/given-functions.md)).
   Decided against in step 57, 24 November 2026: the record is history, and what it found is in the guide. _Reopen if_
   an export is found that no page of the guide says how it is called.
+- **An audit that mends what it finds**, as `premise-review`, `promise-reading` and `guide-reader` had it until 25
+  December 2026: the session that gathered the reports also weighed them, fixed the bugs and changed the promises, in
+  one commit. Undone by the owner. Before 0.13.1 that session chose and wrote its fixes in the eleven minutes after the
+  last report, at the effort of a review. The owner doubted it, and the two hardest choices, one of the API and one of
+  the engine, came out otherwise at a higher effort. An audit now writes a report, and a step at the level that the
+  owner names decides ([`reports/`](../reports/README.md)). _Reopen if_ the owner asks for it.
 - **A framework of mutation testing (StrykerJS), or a run of mutants made by a rule before each release.** Reasoned, 15
   November 2026: a score is no promise that a named check has a named killer, the mutants equivalent over Effect would
   each be read by hand, and Stryker has no runner for `bun:test`. A rule was run once, on 23 December 2026, by a script

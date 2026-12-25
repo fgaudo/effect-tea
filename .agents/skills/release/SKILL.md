@@ -49,15 +49,17 @@ with the old and the new spelling and, where the old still compiles, how to find
 1. The leads of `ROADMAP.md`, "Leads", are weighed together, each tried once by what its line says would show it: one
    that a program of the guide shows becomes a step of this release, and any other an entry of `docs/rejected.md`. The
    steps are done before the readings, which so read what they change.
-2. The readings that `ROADMAP.md`, "Next, in order", names as due before this release are done: of the premises
-   ([`premise-review`](../premise-review/SKILL.md)), then of the promises against the tests, and of the guide's rules
-   against the examples ([`promise-reading`](../promise-reading/SKILL.md)), each over the changes since the commit that
-   the roadmap names for it. None covers the bridge to snabbdom, which is kept as it is
-   ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry). Then one trial of the library
-   ([`guide-reader`](../guide-reader/SKILL.md)). Where the release's section of `CHANGELOG.md` has a `**Breaking**`
-   entry, and there is an application on an earlier version, the owner's or one of a trial, a check of an upgrade, of
-   the same skill, reads that section. What each found is fixed, or is in `ROADMAP.md`, and is weighed before the
-   release, the leads that it left too.
+2. The audits are run before each release, on one commit, but those that `ROADMAP.md`, "Next, in order", says are done
+   for it: a review of the premises ([`premise-review`](../premise-review/SKILL.md)), a reading of the promises against
+   the tests, and of the guide's rules against the examples ([`promise-reading`](../promise-reading/SKILL.md)), each
+   over the changes since the commit that the roadmap names for it, and one trial of the library
+   ([`guide-reader`](../guide-reader/SKILL.md)). None covers the bridge to snabbdom, which is kept as it is
+   ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry). Where the release's section of
+   `CHANGELOG.md` has a `**Breaking**` entry, and there is an application on an earlier version, the owner's or one of a
+   trial, a check of an upgrade, of the same skill, reads that section. The session that runs them writes a report and
+   stops: it fixes nothing, and does not go on to the next point ([`docs/reports/`](../../../docs/reports/README.md)).
+   The release goes on once the step that analyses the report is done, with the steps that it leaves for this release,
+   and once the leads that they left are weighed as in point 1.
 3. The checks pass (`bun run typecheck`, `bun run lint`, `bun run test`, `bun run comments`), every mutation is killed
    (`bun run mutations`), and the site builds without warnings. `bun run interleavings` runs too: an order it finds
    goes in `ROADMAP.md`, and is weighed before the release.

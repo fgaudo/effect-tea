@@ -1,6 +1,6 @@
 ---
 name: promise-reading
-description: How the promises of @fgaudo/effect-tea are read against its tests, and the rules of its guide against its examples: readers that change no file list each sentence that says what the library does (under the "Rules" of a page, under "What you can rely on", in the doc comment of an export) and find the test that would fail if it were false, then each rule that a program keeps and each piece of advice, and look for the example that breaks it; then what becomes of a promise that no test holds, of a sentence false of the code, and of an example that breaks a rule. Use before a release, over what changed since the last reading, before the release of 1.0 over all of it, or when the author asks whether the tests hold what the guide promises.
+description: How the promises of @fgaudo/effect-tea are read against its tests, and the rules of its guide against its examples: readers that change no file list each sentence that says what the library does (under the "Rules" of a page, under "What you can rely on", in the doc comment of an export) and find the test that would fail if it were false, then each rule that a program keeps and each piece of advice, and look for the example that breaks it; then the report that the session writes and decides nothing of, and what a later step makes of a promise that no test holds, of a sentence false of the code, and of an example that breaks a rule. Use before a release, over what changed since the last reading, before the release of 1.0 over all of it, or when the author asks whether the tests hold what the guide promises.
 ---
 
 # A reading of the promises against the tests
@@ -16,6 +16,9 @@ This reading looks for both. Its method was run once before it was a skill
 ([`promises-and-tests.md`](../../../docs/records/promises-and-tests.md)), on the guide alone as it was on 21 November
 2026: of 488 sentences, 65 had no test, or one of a part only, and one was false.
 
+It is an audit: the session that runs it collects, and decides nothing
+([`docs/reports/`](../../../docs/reports/README.md)).
+
 ## What is read
 
 The reading has two halves, and each has two sides:
@@ -28,15 +31,15 @@ The reading has two halves, and each has two sides:
 
 **A reading before a release reads what changed since the last one, each side against the whole of the other**: a
 sentence that changed against every test, and a test that changed against every sentence. A sentence and a test that
-both stand as they were read are still a pair, unless they were matched wrongly then. Only a reading of everything
-finds such a match: it is due before the release of 1.0, and where the last reading cannot be named. A line of
-[`ROADMAP.md`](../../../ROADMAP.md), "Next, in order", names the commit of the last reading, and the release that the
-next one is due before. No reading covers the promises of the bridge to snabbdom, "With snabbdom" in "Bridges" and
+both stand as they were read are still a pair, unless they were matched wrongly then. Only a reading of everything finds
+such a match: it is due before the release of 1.0, and where the last reading cannot be named. A line of
+[`ROADMAP.md`](../../../ROADMAP.md), "Next, in order", names the commit that the last reading read, and the release that
+the next one is due before. No reading covers the promises of the bridge to snabbdom, "With snabbdom" in "Bridges" and
 the doc comments of `bridges/snabbdom*.ts`: it is kept as it is
 ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry).
 
 ```sh
-last=<the commit of the last reading>
+last=<the commit that the last reading read>
 git diff $last..main -- site/guide                                   # the guide's sentences
 git diff $last..main -- src bridges/react.ts ':!*.test.ts' ':!*.test_*.ts' # the doc comments, among the code
 git diff $last..main -- api ':!api/*snabbdom*'                       # what the types accept and refuse
@@ -48,7 +51,7 @@ What has changed, on each side:
 
 - **A sentence of promise** that is new, worded otherwise, or moved. A sentence that the diff removes is looked for
   where it went: a doc comment, another page, or nowhere. One that went nowhere is a promise withdrawn, and has its
-  changelog entry, or gets it, where [`release`](../release/SKILL.md) asks for one.
+  changelog entry, where [`release`](../release/SKILL.md) asks for one, or is a finding.
 - **A line of the API's reports** that is removed or narrowed. It is a refusal, which perhaps no sentence states: its
   test of the types is looked for as a sentence's is. The reports are read by their diff alone, in a reading of
   everything too, from the commit or the tag that the roadmap's line names: a check of the types that was there
@@ -65,7 +68,7 @@ What has changed, on each side:
    everything.
 2. The readers are subagents that change no file. They read a copy that nothing else writes
    ([`premise-review`](../premise-review/SKILL.md), "Before it starts", 2): one worktree for all of them, cut from the
-   commit of the reading, which each report names. Before the reports are acted on, `git status --short` shows nothing
+   commit of the reading, which each report names. Once the reports are in, `git status --short` shows nothing
    there. Split the first half by the pages of the guide: a reader takes a page, with the doc comments of `src/` and
    `bridges/react.ts` that name it (`@see The guide, "<page>".`), each read whole by the reader of the page that it
    names first. "Guarantees" has a reader of its own. A doc comment that names no page and a test that changed go to the
@@ -164,15 +167,27 @@ YOUR REPORT, in this order: the table of step 1, each row with the breaks you fo
 files you read and found none in; the comments of step 4, each with its rule; and what you did not read.
 ```
 
-## What to do with the reports
+## What the session does with the reports
+
+It cuts no sentence, words none again, adds no test and changes no example.
 
 - Read each table first: a page, a comment or an example that a reader read in part is a part left unread, and is
-  read before the report is acted on.
+  read before the session writes its own report.
 - Check each gap before it counts: search the tests for it yourself, in the files that the reader did not name. Six
-  gaps of the first reading had a test that its reader had not found.
+  gaps of the first reading had a test that its reader had not found. Such a gap stays in the report, with its test.
 - Settle a match that you doubt by the code: in a worktree, change the code so that the sentence is false, and run
   the test named, which must fail. A check that an invariant rests on has its mutation for this
-  ([`change-engine`](../change-engine/SKILL.md)).
+  ([`change-engine`](../change-engine/SKILL.md)). A test that passes makes the sentence a gap.
+- Write the report as [`docs/reports/`](../../../docs/reports/README.md) says. No branch keeps what these readers found,
+  so it holds all of it but the rows that have a test or no break. It says how many sentences and rules were read, and
+  gives each gap, with its sentence, its place, its kind and the test that would hold it; each sentence false of the
+  code, with what shows it, and never which of the two is wrong; each two places that differ, with both quoted; each
+  break of a rule or of a piece of advice, by file and line; each comment of an example that brings a rule of its own;
+  each promise withdrawn with no changelog entry; each sentence outside the three places that says more than the rules;
+  and each sentence that a reader could not sort.
+
+## What the step that analyses the report does
+
 - **A promise that no test holds** is weighed first as a sentence (`AGENTS.md`, "A sentence stays in the guide only
   where…"): in doubt, a behaviour is unspecified. One that stays gets its test, beside its module, of one of the
   kinds of `AGENTS.md`, "Tests", and seen to fail once as above. A part that none checks is a case added to the test
@@ -193,6 +208,4 @@ files you read and found none in; the comments of step 4, each with its rule; an
   the guide gives"). Code that leaves a piece of advice is fixed too, or the advice names its case.
 - **A comment of an example** whose rule changed is written again. One that brings a rule gives it up to the doc
   comment or the page that should hold it.
-- What the reading's own step does not close is a step of `ROADMAP.md`, which lists each gap left by its sentence.
-  The commit that ends a reading says, in its body, how many sentences were read, the gaps of each kind, and what
-  became of each. The line of `ROADMAP.md` then names that commit by its subject, as `git log --grep` finds it.
+- What this step does not close is a step of `ROADMAP.md`, which lists each gap left by its sentence.

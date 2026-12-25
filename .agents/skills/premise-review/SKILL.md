@@ -1,6 +1,6 @@
 ---
 name: premise-review
-description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then what becomes of its findings, its leads and what it ruled out, and how a finding is fixed. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridge to React and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
+description: How a review of the premises of @fgaudo/effect-tea is done: a reviewer that wrote none of the changes reads the invariants of docs/invariants.md, what they rest on (docs/premises.md) and the guide's "Guarantees" against the code, and reproduces what it finds with a failing test; then the report that the session writes and decides nothing of, and what a later step makes of the findings, the leads and what was ruled out. Use before a release, over the changes of the engine, of the composition, of the testing tools, of the bridge to React and of the examples since the last review; over all of the code before the library is made known and before 1.0; or when the author asks whether an invariant still holds.
 ---
 
 # A review of the premises
@@ -8,27 +8,28 @@ description: How a review of the premises of @fgaudo/effect-tea is done: a revie
 A change of the engine, of a testing tool or of a bridge may take away a premise of an invariant of
 [`docs/invariants.md`](../../../docs/invariants.md) without a test failing, until a run meets the case: commit f415d46
 fixed one, a defect lost as `FiberMap` closes. This review looks for the same, by the rule of
-[`docs/premises.md`](../../../docs/premises.md): a reading gives a lead, and a finding is a test that fails.
+[`docs/premises.md`](../../../docs/premises.md): a reading gives a lead, and a finding is a test that fails. It is an
+audit: the session that runs it collects, and decides nothing ([`docs/reports/`](../../../docs/reports/README.md)).
 
 ## Before it starts
 
 1. Choose what the review reads: the invariants, premises and guarantees that the changes since the last review touch
-   (`git log <the last review's commit>..main`), by the modules they changed and the names those cite, or all of them
-   before the library is made known and before 1.0. A review is due before a release, not after each change. No review
-   or hunt covers the bridge to snabbdom, `./snabbdom` and `./snabbdom/testing`, not even one of all the code: it is
-   kept as it is ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry).
+   (`git log <the commit that the last review read>..main`), by the modules they changed and the names those cite, or
+   all of them before the library is made known and before 1.0. A review is due before a release, not after each change.
+   No review or hunt covers the bridge to snabbdom, `./snabbdom` and `./snabbdom/testing`, not even one of all the code:
+   it is kept as it is ([`docs/rejected/bridges.md`](../../../docs/rejected/bridges.md), its first entry).
 2. The reviewer wrote none of the changes, and reads a copy that nothing else writes: a worktree of its own, cut from
    the last commit. So whoever starts the reviewers may go on with `main`, no reviewer runs a program on the code that
-   another reads, and its failing tests stay off `main` until they are read. A reader that changes no file, as those of
-   [`promise-reading`](../promise-reading/SKILL.md), may share one such worktree with the others. Check the commit of
-   each copy as its reviewer starts (`git rev-parse HEAD` there): a tool that makes the worktree may cut it from another
-   commit than `main`, as from the remote's branch, and did for two reviewers of three on 22 December 2026. Each report
-   names the commit that it read, and its copy is checked before the report is acted on ("What to do with the report").
-   One reviewer reads each area that the changes touch, apart from the others: the engine and the run, the composition,
-   the testing tools, the bridge to React, and the examples with the code written in the guide. Reviews of three areas,
-   with the composition under the engine and no reader of the examples, passed over the bugs of both that the hunt of 22
-   December 2026 found. The types are no area of a review: the tests of the types and `bun run inference` hold them, for
-   the forms of the guide.
+   another reads, and its failing tests stay off `main` until the step that analyses the report brings them. A reader
+   that changes no file, as those of [`promise-reading`](../promise-reading/SKILL.md), may share one such worktree with
+   the others. Check the commit of each copy as its reviewer starts (`git rev-parse HEAD` there): a tool that makes the
+   worktree may cut it from another commit than `main`, as from the remote's branch, and did for two reviewers of three
+   on 22 December 2026. Each report names the commit that it read, and its copy is checked first ("What the session does
+   with the reports"). One reviewer reads each area that the changes touch, apart from the others: the engine and the
+   run, the composition, the testing tools, the bridge to React, and the examples with the code written in the guide.
+   Reviews of three areas, with the composition under the engine and no reader of the examples, passed over the bugs of
+   both that the hunt of 22 December 2026 found. The types are no area of a review: the tests of the types and `bun run
+   inference` hold them, for the forms of the guide.
 3. Fill the brief's two places: what to read, and what is already known (the open problems of
    [`ROADMAP.md`](../../../ROADMAP.md), the `test.failing` cases of `src/testing/contract.test.ts`, and the premises
    that no test reaches yet, listed in `docs/premises.md`), so that the reviewer does not report them again, and what
@@ -140,29 +141,39 @@ YOUR REPORT, the deliverable, in this order:
 Your last message says the branch, the commit and the findings in a few lines.
 ```
 
-## What to do with the report
+## What the session does with the reports
 
-- Check the copy first. In the reviewer's worktree, `git status --short` shows nothing, and
-  `git diff --stat <the commit that the report names> <branch>` names only tests and programs that the reviewer wrote.
-  A report of a copy where anything else changed is not acted on for the rows whose code changed: a reviewer reads
-  them again, in a clean copy.
+It fixes no bug, opens none, and brings nothing of a reviewer's branch to `main`.
+
+- Check the copy first. In the reviewer's worktree, `git status --short` shows nothing, and `git diff --stat <the commit
+  that the report names> <branch>` names only tests and programs that the reviewer wrote. Where anything else changed,
+  the rows whose code changed count as unread: a reviewer reads them again, in a clean copy.
 - Read the report from the branch (`git log -1 --format=%B <branch>`), its table first: a row read in part is a gap,
-  and the reviewer reads it on the same branch before the report is acted on.
-- Run the reviewer's tests yourself, without their `test.failing` mark, and again on the commit of `main` the branch
-  was cut from. A test that fails by an error of its own setup, not at its assertion, proves nothing.
+  and the reviewer reads it on the same branch before the session writes its own report.
+- Run the reviewer's tests yourself, in a copy, without their `test.failing` mark, and again on the commit of `main` the
+  branch was cut from. A test that fails by an error of its own setup, not at its assertion, proves nothing.
+- A lead, or a suspect left unchecked, gets the test that would reproduce it, on the reviewer's branch, where a test can
+  reach it: one that fails makes it a finding, and one that passes rules it out.
+- Write the report as [`docs/reports/`](../../../docs/reports/README.md) says. It holds each finding, each lead, each
+  suspect that no test reached, each place where the code does otherwise than a document says, and each test whose name
+  says more than it checks. For each suspect ruled out, it says by what: a test, with its runs and seeds, or a
+  documentation. The rest of a reviewer's report stays in the commit of its branch, which the session's names.
+
+## What the step that analyses the report does
+
 - A finding is placed first, as the library's or a dependency's (`docs/premises.md`, "Reviews and fixes"): what is
   done of one of a dependency is said there.
 - A finding of the library's is an open problem of `ROADMAP.md`, and its test comes to `main` with its `test.failing`
-  mark. Its fix follows the rule of fixes ([`docs/premises.md`](../../../docs/premises.md#reviews-and-fixes), "Reviews
-  and fixes"), removes the mark and the item in one commit, and names the places it checked: `startWith`, the engine's
-  finalizer, `drive`, `rehearse`, and any added since.
+  mark. The step that fixes it follows the rule of fixes
+  ([`docs/premises.md`](../../../docs/premises.md#reviews-and-fixes), "Reviews and fixes"), removes the mark and the
+  item in one commit, and names the places it checked: `startWith`, the engine's finalizer, `drive`, `rehearse`, and any
+  added since.
 - A fix or a design the report proposes is read against `docs/rejected.md`; one rejected is added there.
 - A suspect ruled out by a test, resting on what Effect or the JavaScript engine does without promising it, is a
   premise, added to `docs/premises.md` with its test. One ruled out by a stable API's documentation is no premise.
-- A lead, or a suspect left unchecked, gets the test that would reproduce it: one that fails makes it a finding, one
-  that passes rules it out. A lead no test can reach yet goes under "Premises that no test reaches yet".
-- A place where the code does otherwise than `AGENTS.md`, `docs/invariants.md` or the guide says is a bug of one or
-  the other.
+- A lead no test can reach yet goes under "Premises that no test reaches yet".
+- A place where the code does otherwise than `AGENTS.md`, `docs/invariants.md` or the guide says is a bug of one or the
+  other, and so is a test whose name says more than it checks.
 - A program that the reviewer wrote to rule a suspect out is read before its branch goes. Where it drew a form of the
   guide that no generator of the search or of a property draws, the form is added to that generator, with its line in
   the test of what the scenarios reach, or is a lead of `ROADMAP.md` that names the branch. A model written apart,
