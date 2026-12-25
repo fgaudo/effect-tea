@@ -227,16 +227,24 @@ export interface Deaths {
   readonly dead: () => boolean
   /** Whether `defect` has been recorded, by its identity, never by `Equal`. */
   readonly has: (defect: unknown) => boolean
+  /**
+   * Gives a recorder each defect recorded so far, then each other as it is recorded, before whoever waits for it: so
+   * that whoever hears of a defect finds the recorder told of it. One recorder hears them, which throws nothing.
+   */
+  readonly heard: (dies: (defect: unknown) => void) => void
 }
 
 // Plain code: a program is started, and its register made, outside any fiber.
 export const makeDeaths = (keeps: (defect: unknown) => boolean): Deaths => {
   let register = Core.noDeaths
   const died = Deferred.makeUnsafe<void>()
+  let hears = (_: unknown): void => undefined
   const record = (cause: Cause.Cause<unknown>) => {
     const before = register
     register = Core.record(register, cause, keeps)
-    if (register !== before) Deferred.doneUnsafe(died, Exit.void)
+    if (register === before) return
+    for (const { defect } of register.slice(before.length)) hears(defect)
+    Deferred.doneUnsafe(died, Exit.void)
   }
   return {
     recorded: (self) =>
@@ -248,6 +256,10 @@ export const makeDeaths = (keeps: (defect: unknown) => boolean): Deaths => {
     died: Deferred.await(died),
     all: () => register,
     dead: () => register.length > 0,
-    has: (defect) => Core.hasDied(register, defect)
+    has: (defect) => Core.hasDied(register, defect),
+    heard: (dies) => {
+      hears = dies
+      for (const { defect } of register) dies(defect)
+    }
   }
 }

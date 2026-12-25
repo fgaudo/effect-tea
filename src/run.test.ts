@@ -1889,6 +1889,7 @@ describe("onApplied", () => {
       start(counter, { onApplied, onIgnored }),
       start(counter, { onApplied: ({ message }) => record(message), onIgnored: ({ message }) => record(message) })
     ]).toHaveLength(2)
+    expectTypeOf<Applied<Count, Message>["commands"]>().toEqualTypeOf<ReadonlyArray<never>>()
   })
 
   test("hears every accepted message in order, with the states around it, before the dispatch returns", async () => {
@@ -3438,9 +3439,10 @@ describe("what a recorder is told as a program starts", () => {
   // A program whose first step is its flags, and dies of a negative one, held by a recorder that lists the starts.
   const recording = () => {
     const starts: Array<Parameters<Recorder>[0]> = []
+    const died: Array<unknown> = []
     const recorder: Recorder = (begun) => {
       starts.push(begun)
-      return () => undefined
+      return { hears: () => undefined, dies: (defect) => void died.push(defect) }
     }
     const counting = program<{ state: number; model: number; message: "Increment"; flags: number; command: "Ping" }>()
       .make({
@@ -3449,7 +3451,7 @@ describe("what a recorder is told as a program starts", () => {
         runCommand: () => Effect.succeedNone,
         makeModel: (state) => state
       })
-    return { starts, counting: { ...counting, [recorderKey]: recorder } }
+    return { starts, died, counting: { ...counting, [recorderKey]: recorder } }
   }
 
   test("its flags, its init and its first step, once for each start", () => {
@@ -3460,15 +3462,33 @@ describe("what a recorder is told as a program starts", () => {
       flags: state,
       init: counting.init,
       told: Opt.none(),
-      first: Opt.some({ state, commands: ["Ping"] })
+      first: Opt.some({ state, decided: [{ _tag: "Command" as const, command: "Ping" }] })
     })
     expect(starts).toEqual([of(3), of(4)])
   })
 
   test("a start whose init threw, with no first step", () => {
-    const { counting, starts } = recording()
-    start(counting, { flags: -1 })
+    const { counting, died, starts } = recording()
+    const { app } = start(counting, { flags: -1 })
     expect(starts).toEqual([{ flags: -1, init: counting.init, told: Opt.none(), first: Opt.none() }])
+    // And what it threw, which whoever reads the model is given.
+    expect(died).toHaveLength(1)
+    expect(thrownBy(app.model)).toBe(died[0])
+  })
+
+  test("each defect that it dies of, once, and before the run has ended with it", async () => {
+    const { counting, died } = recording()
+    const { app, run } = start(counting, { flags: 1 })
+    const [one, other] = [new Error("one"), new Error("other")]
+    app.die(one)
+    app.die(other)
+    const heard = [...died]
+    app.die(one)
+    const exit = await Effect.runPromiseExit(run)
+    expect(heard.map((defect) => (defect as ProgramDefect).cause)).toEqual([one, other])
+    expect(died.slice(0, 2)).toEqual(heard)
+    const reasons = Exit.isFailure(exit) ? exit.cause.reasons : []
+    expect(reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])).toEqual(died)
   })
 
   test("the init of a program started from another first step, which is not the program's own", () => {

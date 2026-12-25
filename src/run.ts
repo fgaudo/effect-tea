@@ -134,7 +134,7 @@ type Made<Model> =
 type Parts<Model, Message, Command, Built> = Readonly<{
   app: App<Model, Message>
   engine: Built | undefined
-  first: ReadonlyArray<Command>
+  first: ReadonlyArray<Core.Decided<Command>>
   end: (deaths: ReadonlyArray<Cause.Die>) => void
 }>
 
@@ -211,7 +211,8 @@ export const partsOf = <
     init = startOf(program.init, flags)
   } catch (thrown) {
     const defect = Engine.recordThrown(deaths, "init", thrown)
-    recorder?.({ ...recorded, first: Opt.none() })
+    const recording = recorder?.({ ...recorded, first: Opt.none() })
+    if (recording !== undefined) deaths.heard(recording.dies)
     thrownToReaders.add(defect)
     const dead: App<Model, Message> = {
       model: () => {
@@ -223,16 +224,19 @@ export const partsOf = <
     }
     return { app: dead, engine: undefined, first: [], end }
   }
+  const started = Core.init(init)
+  const recording = recorder?.({ ...recorded, first: Opt.some(started) })
+  if (recording !== undefined) deaths.heard(recording.dies)
   const engine = make({
     ...runOptions,
     deaths,
     rendered: isThrown,
-    init,
+    init: started,
     // The engine gives each of the two only what its source sends: `external` what the parent tells, `update` the rest.
     update: program.update as Update<State, Message | External, Command, Event>,
     external: externalOf(program) as Update<State, Message | External, Command, Event>,
     subscriptions: program.subscriptions,
-    hears: recorder?.({ ...recorded, first: Opt.some(init) })
+    hears: recording?.hears
   })
   const modelOf = (state: State): Made<Model> => {
     try {
@@ -261,7 +265,7 @@ export const partsOf = <
   return {
     app: { model, subscribe: engine.subscribe, dispatch: engine.dispatch, die },
     engine,
-    first: Core.init(init).commands,
+    first: started.decided,
     end
   }
 }

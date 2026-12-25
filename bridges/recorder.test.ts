@@ -1,17 +1,27 @@
 // The recorder (`@fgaudo/effect-tea/recorder`) under `Host` of the bridge to React, whose `tell` is part of the first
 // step of the program, and which React starts twice under StrictMode.
-import { defect, type Program, program } from "@fgaudo/effect-tea"
+import { defect, type Program, program, type ProgramDefect } from "@fgaudo/effect-tea"
 import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
-import { act, Component, createElement, type ReactNode, StrictMode } from "react"
+import {
+  act,
+  Activity,
+  Component,
+  createElement,
+  type ReactNode,
+  startTransition,
+  StrictMode,
+  Suspense,
+  use,
+  useState
+} from "react"
 
 // React DOM reads the DOM when it is loaded: the bridge and React DOM are loaded once there is one.
 let Host: typeof import("./react.ts").Host
@@ -144,7 +154,7 @@ test(
         async (tells, strict, limit) => {
           const recorder = record(panel, { limit })
           const drawn = await hosted(recorder.program, strict, tells)
-          const session = Opt.getOrThrow(recorder.session())
+          const session = Opt.getOrThrow(recorder.latest())
           expect(session.steps.length).toBeLessThanOrEqual(limit)
           if (session._tag === "FromState") seen.cut++
           else {
@@ -185,7 +195,7 @@ test(
         async (tells, strict, limit) => {
           const recorder = record(buggy, { limit })
           await hosted(recorder.program, strict, tells)
-          const session = throughJson(Opt.getOrThrow(recorder.session()))
+          const session = throughJson(Opt.getOrThrow(recorder.latest()))
           const { died } = replay(buggy, session)
           if (Opt.isNone(died)) return
           const small = throughJson(Opt.getOrThrow(shrink(buggy, session)))
@@ -210,49 +220,160 @@ test(
   Infinity
 )
 
-// "Recording a run", "An example": the session is read around the run that `fork` is given.
-test("the session of a run that dies under Host is whole where `fork` hears of the death", async () => {
-  type Click = Readonly<{ _tag: "Clicked" }>
-  const twice = program<{ state: number; model: Click; message: Click }>().make({
-    init: { state: 0 },
-    update: () => (state) => state === 1 ? defect("a second click") : { state: state + 1 },
-    makeModel: () => ({ _tag: "Clicked" })
-  })
-  const recorder = record(twice)
-  const read: Array<ReturnType<typeof recorder.session>> = []
-  const { reportError } = globalThis
-  globalThis.reportError = () => {}
-  const root = createRoot(document.body.appendChild(document.createElement("div")), { onCaughtError: () => {} })
-  let click = () => {}
-  const node = createElement(Host<number, Click, Click, never, never, never, never, never, never>, {
-    program: recorder.program,
-    view: (model, dispatch) => {
-      click = () => dispatch(model)
-      return null
-    },
-    fork: (run) =>
-      Effect.runFork(
-        Effect.onErrorIf(
-          run,
-          (cause) => !Cause.hasInterruptsOnly(cause),
-          () => Effect.sync(() => read.push(recorder.session()))
-        )
-      )
-  })
-  try {
-    await act(async () => root.render(createElement(Boundary, null, node)))
-    await act(async () => {
-      click()
-      click()
+// "Recording a run": the session of a crash is asked for by what the run died of, around the run that `fork` is given or
+// in an error boundary. One `record` serves every `Host` of the page, and each start that React makes.
+describe("the session of a run that dies under Host is its own", () => {
+  type Said = Readonly<{ _tag: "Typed"; text: string }> | Readonly<{ _tag: "SaveClicked" }>
+  type Shown = Readonly<{ text: string }>
+  const typed = (text: string): Said => ({ _tag: "Typed", text })
+  const saveClicked: Said = { _tag: "SaveClicked" }
+
+  // A panel of a customer, whose save the test ends, and whose run is told to leave what it holds as it ends.
+  const customers = () => {
+    const failed = Promise.withResolvers<void>()
+    const left = Promise.withResolvers<void>()
+    const joined = Promise.withResolvers<void>()
+    const customer = program<{ state: Shown; message: Said; command: "Save"; flags: string; key: "presence" }>().make({
+      init: (text) => ({ state: { text: text === "" ? defect("no customer") : text } }),
+      update: (message) => (state) =>
+        message._tag === "SaveClicked"
+          ? { state, commands: ["Save"] }
+          : message.text === ""
+          ? defect("no text")
+          : { state: { text: message.text } },
+      runCommand: () =>
+        Effect.andThen(Effect.promise(() => failed.promise), Effect.die(new Error("no disk"))).pipe(
+          Effect.onInterrupt(() =>
+            Effect.andThen(Effect.promise(() => left.promise), Effect.die(new Error("no leave")))
+          )
+        ),
+      subscriptions: () => ["presence"],
+      listen: () =>
+        Channel.unwrap(
+          Effect.as(
+            Effect.acquireRelease(Effect.sync(() => joined.resolve()), () => Effect.promise(() => left.promise)),
+            Channel.never
+          )
+        ),
+      makeModel: (state) => state
     })
-    await settled()
-    await act(async () => root.unmount())
-  } finally {
-    globalThis.reportError = reportError
+    const recorder = record(customer)
+    // Each crash, told by the run (`fork`) and by React.
+    const read = { run: [] as Array<unknown>, react: [] as Array<unknown> }
+    const messagesOf = (died: Parameters<typeof recorder.session>[0]) =>
+      Opt.map(recorder.session(died), (session) => ({
+        flags: session._tag === "FromStart" ? session.flags : undefined,
+        messages: session.steps.map(({ message }) => message)
+      }))
+    const sends = new Map<string, (message: Said) => void>()
+    const panel = (flags: string, inside?: ReactNode) =>
+      createElement(
+        Host<Shown, Shown, Said, "Save", never, never, string, "presence">,
+        {
+          key: flags,
+          program: recorder.program,
+          options: { flags },
+          view: (_, dispatch) => {
+            sends.set(flags, dispatch)
+            return inside ?? null
+          },
+          fork: (run) =>
+            Effect.runFork(Effect.onError(run, (cause) => Effect.sync(() => void read.run.push(messagesOf(cause)))))
+        }
+      )
+    const { reportError } = globalThis
+    globalThis.reportError = () => {}
+    const root = createRoot(document.body.appendChild(document.createElement("div")), {
+      onCaughtError: (thrown) => void read.react.push(messagesOf(thrown as ProgramDefect))
+    })
+    return {
+      latest: recorder.latest,
+      read,
+      /** Once the run of the first panel holds what it releases as it ends. */
+      joins: () => act(() => joined.promise),
+      panel,
+      draw: (node: ReactNode) => act(async () => root.render(createElement(Boundary, null, node))),
+      send: (flags: string, message: Said) => act(async () => sends.get(flags)?.(message)),
+      fails: () => act(async () => failed.resolve()),
+      leaves: () => act(async () => left.resolve()),
+      ends: async () => {
+        left.resolve()
+        await act(async () => root.unmount())
+        await settled()
+        globalThis.reportError = reportError
+      }
+    }
   }
-  expect(read.map((session) => Opt.getOrThrow(session).steps.map(({ outcome }) => outcome))).toEqual([
-    ["Applied", "Died"]
-  ])
+  const session = (flags: string, ...messages: ReadonlyArray<Said>) => Opt.some({ flags, messages })
+
+  test("told by `fork` and by React alike, whole", async () => {
+    const { draw, ends, leaves, panel, read, send } = customers()
+    await draw(panel("Ada"))
+    await send("Ada", typed("Adam"))
+    await send("Ada", typed(""))
+    await leaves()
+    await settled()
+    const whole = session("Ada", typed("Adam"), typed(""))
+    expect(read).toEqual({ run: [whole], react: [whole] })
+    await ends()
+  })
+
+  test("where it dies as Host first renders, which React alone tells", async () => {
+    const { draw, ends, panel, read } = customers()
+    await draw(panel(""))
+    expect(read).toEqual({ run: [], react: [session("")] })
+    await ends()
+  })
+
+  test("where another customer is opened, and sent messages, before the run that died has released what it holds", async () => {
+    const { draw, ends, joins, leaves, panel, read, send } = customers()
+    await draw(panel("Ada"))
+    await joins()
+    await send("Ada", typed(""))
+    await draw(createElement(Boundary, { key: "another" }, panel("Bea")))
+    await send("Bea", typed("Bob"))
+    expect(read.run).toEqual([])
+    await leaves()
+    await settled()
+    expect(read.run).toEqual([session("Ada", typed(""))])
+    await ends()
+  })
+
+  test("where React has started the program for a render that it threw away", async () => {
+    const { draw, ends, fails, leaves, panel, read, send } = customers()
+    const loading = new Promise<void>(() => {})
+    const Photo = (): ReactNode => use(loading) as never
+    let open = (_: string) => {}
+    const Page = (): ReactNode => {
+      const [opened, setOpened] = useState("Ada")
+      open = (flags) => startTransition(() => setOpened(flags))
+      return opened === "Ada" ? panel(opened) : panel(opened, createElement(Photo))
+    }
+    await draw(createElement(Suspense, { fallback: "Loading" }, createElement(Page)))
+    await send("Ada", typed("Adam"))
+    await send("Ada", saveClicked)
+    await act(async () => open("Bea"))
+    await fails()
+    await leaves()
+    await settled()
+    expect(read.run).toEqual([session("Ada", typed("Adam"), saveClicked)])
+    await ends()
+  })
+
+  test("where <Activity> has started the program again before the first run dies of its release", async () => {
+    const { draw, ends, latest, leaves, panel, read, send } = customers()
+    const shown = (mode: "visible" | "hidden") => createElement(Activity, { mode, children: panel("Ada") })
+    await draw(shown("visible"))
+    await send("Ada", saveClicked)
+    await draw(shown("hidden"))
+    await settled()
+    await draw(shown("visible"))
+    expect(Opt.map(latest(), ({ steps }) => steps)).toEqual(Opt.some([]))
+    await leaves()
+    await settled()
+    expect(read.run).toEqual([session("Ada", saveClicked)])
+    await ends()
+  })
 })
 
 describe("the first step of a program that Host tells something", () => {
@@ -264,7 +385,7 @@ describe("the first step of a program that Host tells something", () => {
       init: (_: string) => ({ state: kept, commands: [{ _tag: "Load", what: "customer" }] as const })
     }
     const drawn = await hosted(again, false, [{ locked: true, waits: true }])
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session).toMatchObject({ _tag: "FromState", state: kept })
     expect(session.steps).toEqual([
       { message: { _tag: "LockChanged", locked: true }, origin: { _tag: "Parent" }, outcome: "Applied" },
@@ -285,7 +406,7 @@ describe("the first step of a program that Host tells something", () => {
   test("the commands decided before what it was told, each found by its answer", async () => {
     const recorder = record(panel)
     const drawn = await hosted(recorder.program, false, [{ locked: true, waits: true }])
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session.steps.map(({ origin }) => origin)).toEqual([
       { _tag: "Parent" },
       { _tag: "Command", step: 0, at: 1, tags: "Load" },
@@ -313,7 +434,7 @@ describe("the first step of a program that Host tells something", () => {
     await act(async () => root.render(node))
     await settled()
     await act(async () => root.unmount())
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session.steps.map(({ message }) => message)).toEqual(["a", "Heard"])
     const played = replay(chat, session)
     expect([played.alike, played.died]).toEqual([true, Opt.none()])
@@ -349,7 +470,7 @@ describe("the first step of a program that Host tells something", () => {
         { program: recorder.program, options: { flags: "a" }, tell: "Locked", view: () => null }
       )
       await act(async () => root.render(createElement(Boundary, null, node)))
-      const session = Opt.getOrThrow(recorder.session())
+      const session = Opt.getOrThrow(recorder.latest())
       expect(session).toEqual({
         _tag: "FromStart",
         flags: "a",

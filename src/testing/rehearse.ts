@@ -13,7 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import type * as Scope from "effect/Scope"
-import { endedWith, fromCommand, fromDispatch, fromParent, type Generation, type Source } from "../core.ts"
+import { type Decided, endedWith, fromDispatch, fromParent, type Generation, type Source } from "../core.ts"
 import * as Engine from "../engine.ts"
 import { type AnyProgram, type FlagsOption, type Program, runCommandOf } from "../program.ts"
 import { partsOf, readEach } from "../run.ts"
@@ -194,8 +194,9 @@ const rehearsing = Effect.fnUntraced(function*<
   readEach(app, () => undefined)
   yield* call(() => Effect.void)
   const runCommand = runCommandOf(program)
+  const pendingOf = () => Ledger.pendingOf(ledger).map(({ command }) => command)
   // Written by the thunks of the calls alone, each in one transition (`ledger.ts`).
-  let ledger = Ledger.owe(Ledger.start<Command>(), first)
+  let ledger = Ledger.owe(Ledger.start<Decided<Command>>(), first)
   // Added to in place, and copied as they are read: a copy at each message would make a long test quadratic.
   const events: Array<Event> = []
   const ignored: Array<Message | External> = []
@@ -230,7 +231,7 @@ const rehearsing = Effect.fnUntraced(function*<
         break
       case "Applied":
         events.push(...step.events)
-        ledger = Ledger.owe(ledger, step.commands)
+        ledger = Ledger.owe(ledger, step.decided)
     }
     return Opt.getOrElse(failed(), () => Effect.void)
   }
@@ -282,8 +283,7 @@ const rehearsing = Effect.fnUntraced(function*<
   }
   // The answer of a command, applied in a thunk of its own once the command's scope has closed. The store checks the
   // register as it applies: an answer that comes once the program has died is applied by nobody.
-  const answer = (command: Command) => (message: Message) =>
-    Effect.suspend(() => applying(fromCommand(command), message))
+  const answer = (decided: Decided<Command>) => (message: Message) => Effect.suspend(() => applying(decided, message))
   // Runs the effect that `runCommand` returned for `command` as the run's fiber of a command runs it (`commandFiber`),
   // in a fiber of its own: in a scope of its own, dying in `'command'`, its answer applied once the scope has closed.
   // Only the rehearsal stops that fiber, with the run's mark (`stopping`), as only the run stops a fiber of the
@@ -313,11 +313,12 @@ const rehearsing = Effect.fnUntraced(function*<
   ): Effect.Effect<Opt.Option<Command>, never, CommandNeeds> =>
     Effect.uninterruptibleMask((restore) =>
       call(() => {
-        const taking = Ledger.take(ledger, select)
+        const taking = Ledger.take(ledger, ({ command }) => select(command))
         if (Opt.isNone(taking)) return Effect.succeedNone
-        const [command, taken] = taking.value
+        const [decided, taken] = taking.value
+        const { command } = decided
         ledger = taken
-        return inOwnFiber(command, commandFiber(register, calling(() => runCommand(command)), answer(command)), restore)
+        return inOwnFiber(command, commandFiber(register, calling(() => runCommand(command)), answer(decided)), restore)
       })
     )
   const run = (select: (command: Command) => boolean) =>
@@ -326,9 +327,7 @@ const rehearsing = Effect.fnUntraced(function*<
       Opt.match({
         onNone: () =>
           Effect.die(
-            failure(({ tags }) =>
-              `No pending command matches (pending: ${describeAll(tags, Ledger.pendingOf(ledger))})`
-            )
+            failure(({ tags }) => `No pending command matches (pending: ${describeAll(tags, pendingOf())})`)
           ),
         onSome: (command) => Effect.succeed(command)
       })
@@ -345,7 +344,7 @@ const rehearsing = Effect.fnUntraced(function*<
     model: call(() => Effect.succeed(app.model())),
     send,
     tell: (message) => call(() => applying(fromParent, message)),
-    pending: Effect.sync(() => Ledger.pendingOf(ledger)),
+    pending: Effect.sync(pendingOf),
     run,
     runAll,
     hear,
@@ -362,7 +361,7 @@ const rehearsing = Effect.fnUntraced(function*<
     Effect.flatMap(Effect.exit(restore(scenario(rehearsal))), (ended) => endedWith(register.all(), ended))
   )
   // A command of a message applied before the end fails the rehearsal: its answer would still arrive.
-  const pending = Ledger.pendingOf(ledger)
+  const pending = pendingOf()
   if (pending.length > 0) {
     return yield* Effect.die(
       failure(({ tags }) => `Commands still pending when the scenario ended: ${describeAll(tags, pending)}`)

@@ -131,7 +131,7 @@ const format = 1
  *
  * - Give a parent the schemas of its own messages and of its own state, and those of each child in `children`, by its
  *   name: its own messages, its own state, and its `children`, with the `id` for children by id. What the parent wraps
- *   them in, and the flags or the `key` of each child, are the library's to write.
+ *   them in is the library's to write, and the flags or the `key` of each child take no schema.
  * - The types refuse a schema that leaves out a case or a field. An optional field left out deeper, inside a field, is
  *   an error as a session that has it is written, and so is a value that the schema refuses and the types do not see, as
  *   `1.5` for `Schema.Int`.

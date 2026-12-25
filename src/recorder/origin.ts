@@ -10,17 +10,20 @@ import { type AnyProgram, externalOf } from "../program.ts"
 import type { Update } from "../update.ts"
 import type { AnyStep } from "./session.ts"
 
+/** What is read of a program beside its `init`: a recorder keeps no more of it. */
+export type Pieces = Omit<AnyProgram, "init">
+
 /** What a list holds: the commands of a step, or the keys of a state. It is the field that a parent wraps each in. */
 export type Kind = "command" | "key"
 
 const field = (value: unknown, name: string): unknown => Predicate.hasProperty(value, name) ? value[name] : undefined
 
 /** What a parent says of its children, by name, or nothing of a program without children. */
-export const childrenOf = (program: AnyProgram): Readonly<Record<string, ChildSaid>> | undefined =>
+export const childrenOf = (program: Pieces): Readonly<Record<string, ChildSaid>> | undefined =>
   (program as Readonly<{ [childrenKey]?: Readonly<Record<string, ChildSaid>> }>)[childrenKey]
 
 /** The program of the child that a parent wrapped `value` for, or nothing where it is the program's own. */
-const childOf = (program: AnyProgram, value: unknown): AnyProgram | undefined => {
+const childOf = (program: Pieces, value: unknown): Pieces | undefined => {
   const children = childrenOf(program)
   const tag = field(value, "_tag")
   return children !== undefined && typeof tag === "string" && Object.hasOwn(children, tag)
@@ -29,7 +32,7 @@ const childOf = (program: AnyProgram, value: unknown): AnyProgram | undefined =>
 }
 
 /** The tags of a command or of a key, as `Page › Load`: a string is its own, and a value with no tag is its type. */
-export const tagsOf = (program: AnyProgram, kind: Kind, value: unknown): string => {
+export const tagsOf = (program: Pieces, kind: Kind, value: unknown): string => {
   if (typeof value === "string") return value
   const tag = field(value, "_tag")
   if (typeof tag !== "string") return typeof value
@@ -39,7 +42,7 @@ export const tagsOf = (program: AnyProgram, kind: Kind, value: unknown): string 
 
 // Whether a command, or a key, is of the child that a message names, by its name and its id at each level. Its instance
 // is not asked: a mended program may number its children otherwise.
-const isOf = (program: AnyProgram, kind: Kind, value: unknown, message: unknown): boolean => {
+const isOf = (program: Pieces, kind: Kind, value: unknown, message: unknown): boolean => {
   const child = childOf(program, value)
   return child === undefined || (
     field(message, "_tag") === field(value, "_tag") &&
@@ -57,7 +60,7 @@ export const placeNear = (list: ReadonlyArray<unknown>, at: number, fits: (place
  * the first that does, since a mended program may list others before it. `free` says which places may be taken.
  */
 export const placeOf = (
-  program: AnyProgram,
+  program: Pieces,
   kind: Kind,
   list: ReadonlyArray<unknown>,
   { at, tags }: Readonly<{ at: number; tags: string }>,
@@ -71,7 +74,7 @@ export const placeOf = (
   )
 
 /** The message with the instances of what sent it here, in the place of those that the run gave them. */
-export const numbered = (program: AnyProgram, kind: Kind, message: unknown, sender: unknown): unknown => {
+export const numbered = (program: Pieces, kind: Kind, message: unknown, sender: unknown): unknown => {
   const child = childOf(program, sender)
   return child === undefined ? message : {
     ...(message as object),
@@ -81,7 +84,7 @@ export const numbered = (program: AnyProgram, kind: Kind, message: unknown, send
 }
 
 /** A command, or a key, with no number of an instance, by which a part of a session finds that of another instance. */
-export const unnumbered = (program: AnyProgram, kind: Kind, value: unknown): unknown => {
+export const unnumbered = (program: Pieces, kind: Kind, value: unknown): unknown => {
   const child = childOf(program, value)
   return child === undefined
     ? value
@@ -89,7 +92,7 @@ export const unnumbered = (program: AnyProgram, kind: Kind, value: unknown): unk
 }
 
 /** The message of a view with the instances that are there in `state`, in the place of those that it names. */
-export const renumbered = (program: AnyProgram, message: unknown, state: unknown): unknown => {
+export const renumbered = (program: Pieces, message: unknown, state: unknown): unknown => {
   const child = childOf(program, message)
   if (child === undefined) return message
   const slot = field(field(state, "children"), field(message, "_tag") as string)
@@ -107,6 +110,6 @@ export const renumbered = (program: AnyProgram, message: unknown, state: unknown
 
 /** What answers a message: `external` what the parent tells, and `update` the rest. */
 export const answering = (
-  program: AnyProgram,
+  program: Pieces,
   { _tag }: AnyStep["origin"]
 ): Update<unknown, unknown, unknown, unknown> => _tag === "Parent" ? externalOf(program as never) : program.update

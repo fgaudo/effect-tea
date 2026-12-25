@@ -43,11 +43,11 @@ export const notes = program<{ state: State; message: Message; command: Command 
 })
 
 // #region start
-/**
- * Starts the notes from `init`. After a crash, `session` gives what led to it, and `again` the step to start them from.
- */
+/** Keeps what each run was given: after a crash, `session` gives what led to it. */
+export const recorder = record(notes)
+
+/** Starts the notes from `init`. After a crash, `again` gives the step to start them from. */
 export const startNotes = (init: Step<State, Command>) => {
-  const recorder = record(notes)
   let last = init.state
   const { app, run } = start({ ...recorder.program, init }, {
     onApplied: ({ after }) => {
@@ -59,6 +59,6 @@ export const startNotes = (init: Step<State, Command>) => {
     // The answer to the last run's save never comes here, so the save is asked again.
     commands: last._tag === "Saving" ? [{ _tag: "Save", text: last.text }] : []
   })
-  return { app, run, session: recorder.session, again }
+  return { app, run, again }
 }
 // #endregion start

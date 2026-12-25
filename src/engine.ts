@@ -24,7 +24,7 @@ import { describeByTag } from "./log.ts"
 import type { Hears } from "./recording.ts"
 import { commandFiber, type Deaths, startFiber, stopping } from "./shell.ts"
 import type { Listen, Subscriptions } from "./subscription.ts"
-import type { Step, Update } from "./update.ts"
+import type { Update } from "./update.ts"
 
 /**
  * Where a message came from: a dispatch, a command, a subscription, or the program's parent, which is whoever started
@@ -181,7 +181,7 @@ const originOf = <K>(source: Core.Source<K>): Origin => {
 type Job<Command, K> = Readonly<{
   gone: ReadonlyArray<readonly [K, Core.Generation]>
   fresh: ReadonlyArray<readonly [K, Core.Generation]>
-  commands: ReadonlyArray<Command>
+  decided: ReadonlyArray<Core.Decided<Command>>
   done?: () => void
 }>
 
@@ -305,7 +305,7 @@ export type Config<State, Message, Command, K, Event = unknown> =
      * thrown, and are taken as they are: those of a model, which `start` records where it is read. By default, none.
      */
     rendered?: (defect: unknown) => boolean
-    init: Step<State, Command>
+    init: Core.Started<State, Command>
     update: Update<State, Message, Command, Event>
     /** Answers what the parent tells, in the place of `update`. By default, nothing is told. */
     external?: Update<State, Message, Command, Event>
@@ -338,7 +338,7 @@ const assemble = <State, Message, Command, K, Event>(
   const {
     deaths,
     rendered = () => false,
-    init: first,
+    init: started,
     update,
     external = absurd as Update<State, Message, Command, Event>,
     subscriptions,
@@ -348,9 +348,8 @@ const assemble = <State, Message, Command, K, Event>(
     hears
   } = config
   const { recorded, died, dead } = deaths
-  // The first step, read by the body of this function alone, as `firstKeys` is: the closures below live as long as the
-  // engine, and one that read either would keep the first state and its commands for the whole run.
-  const started = Core.init(first)
+  // The first step, `started`, is read by the body of this function alone, as `firstKeys` is: the closures below live as
+  // long as the engine, and one that read either would keep the first state and its commands for the whole run.
   // What the thunk reads and writes, on the caller's stack: no fiber runs between its operations.
   let current = started.state
   // The keys of the current state, made true of it in the thunk that makes it: a subscription's message is dropped as
@@ -433,7 +432,7 @@ const assemble = <State, Message, Command, K, Event>(
   // Decided from the step alone: a step that stops, starts and commands nothing leaves the fiber of effects nothing to
   // do, and costs no job.
   const queue = (job: Job<Command, K>) => {
-    if (performed && (job.gone.length > 0 || job.fresh.length > 0 || job.commands.length > 0)) waiting.push(job)
+    if (performed && (job.gone.length > 0 || job.fresh.length > 0 || job.decided.length > 0)) waiting.push(job)
   }
   // A listener that throws is a defect of the renderer's; the others are still told. The copy keeps a listener added
   // during a notice for the next one, so one that subscribes on every notice cannot loop; the check skips one that an
@@ -471,7 +470,7 @@ const assemble = <State, Message, Command, K, Event>(
         return arrived
       }
       case "Applied": {
-        const { next, changed, commands, events } = step
+        const { next, changed, commands, decided, events } = step
         const applied: Applied<State, Message, Command> = {
           message,
           origin: originOf(source),
@@ -482,7 +481,7 @@ const assemble = <State, Message, Command, K, Event>(
         if (Opt.isNone(attempt("onApplied", () => onApplied(applied)))) return Opt.none()
         // The very same state is the current one already, and has the keys it had.
         if (!changed) {
-          queue({ gone: [], fresh: [], commands })
+          queue({ gone: [], fresh: [], decided })
           raise(events)
           return arrived
         }
@@ -494,7 +493,7 @@ const assemble = <State, Message, Command, K, Event>(
         const { gone, fresh, active: keys } = reconciled.value
         current = next
         active = keys
-        queue({ gone, fresh, commands })
+        queue({ gone, fresh, decided })
         tell()
         raise(events)
         return arrived
@@ -537,7 +536,7 @@ const assemble = <State, Message, Command, K, Event>(
   if (Opt.isSome(firstKeys)) {
     active = firstKeys.value.active
     // The job of the first state, the first one done.
-    queue({ gone: [], fresh: firstKeys.value.fresh, commands: started.commands })
+    queue({ gone: [], fresh: firstKeys.value.fresh, decided: started.decided })
   }
   const store: Store<State, Message, K, Command, Event> = {
     current: () => current,
@@ -588,14 +587,14 @@ const assemble = <State, Message, Command, K, Event>(
       )
       // `runCommand` and `listen` are called by the job, inside the fiber it forks (`commandFiber`, `startFiber`), so
       // that a defect in them is the command's, or the subscription's, with its key.
-      const start = (command: Command) =>
-        commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand(command))).pipe(
+      const start = (decided: Core.Decided<Command>) =>
+        commandFiber(deaths, Effect.suspend(() => runCommand(decided.command)), sending(decided)).pipe(
           Effect.provideContext(context),
           FiberSet.run(fibers)
         )
       // The stops of a job are awaited together, before any start of that job or a later one: a key that comes back
       // finds its old subscription released. The next message does not wait for them: the effects of the next state do.
-      const perform = Effect.fnUntraced(function*({ gone, fresh, commands, done }: Job<Command, K>) {
+      const perform = Effect.fnUntraced(function*({ gone, fresh, decided, done }: Job<Command, K>) {
         yield* Effect.forEach(
           gone,
           ([, generation]) =>
@@ -610,7 +609,7 @@ const assemble = <State, Message, Command, K, Event>(
             FiberMap.run(subscriptionFibers, generation)
           )
         }
-        yield* Effect.forEach(commands, start, { discard: true })
+        yield* Effect.forEach(decided, start, { discard: true })
         if (done !== undefined) done()
       })
       // The fork, its assignment and the queue given are one step nothing interrupts: interrupted between the fork and
@@ -643,7 +642,7 @@ const assemble = <State, Message, Command, K, Event>(
       died: dying,
       run,
       after: (done: () => void) => {
-        waiting.push({ gone: [], fresh: [], commands: [], done })
+        waiting.push({ gone: [], fresh: [], decided: [], done })
         owe(offer)
       },
       owe

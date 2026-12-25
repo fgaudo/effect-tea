@@ -33,7 +33,7 @@
           "allowImportNames": [
             "endedWith",
             "fromDispatch",
-            "fromCommand",
+            "Decided",
             "fromParent",
             "Generation",
             "Source"
@@ -62,7 +62,7 @@
           "allowImportNames": [
             "endedWith",
             "fromDispatch",
-            "fromCommand",
+            "Decided",
             "fromParent",
             "Generation",
             "Source"

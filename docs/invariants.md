@@ -163,9 +163,11 @@ tool reads it whole. Two pages beside it are read by what a change touches:
 - **A recorder hears what the program was given, whoever started it** (`recording.ts`): a member of the program that a
   spread keeps, read as the program starts (`partsOf` in `run.ts`), so by the run, by `Host` and by each tool alike. It
   is told of each start, one whose `init` threw too, then of each message in its thunk, before the options, which may
-  stop the step (`applyOne`): the one that `update` dies on too, and none that is dropped. It alone hears which command
-  an answer is of, the very value that the step decided, which the source of the answer carries (`fromCommand`) and its
-  `Origin` does not. It is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
+  stop the step (`applyOne`): the one that `update` dies on too, and none that is dropped. It is told of each defect as
+  the register has it, before what waits on a death wakes (`heard` in `shell.ts`): so whoever is given a defect finds
+  the session of the run that died of it. It alone hears which command an answer is of: each that a step decides is an
+  object of its own (`Decided` in `core.ts`), which is the source of its answer, and so two equal commands are two. It
+  is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
   - A program was started elsewhere where its `init` is not the one that `make` gave it, which a spread keeps apart
     (`madeKey`), whether it was recorded before or after.
   - A replay (`src/recorder/`), of a session or of a part that `shrink` tries, makes no run: it calls the pure
@@ -390,7 +392,9 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
     closure that lives as long as the run reads that step, nor its keys, since it would keep them as a constant that
     nothing replaces: only the bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program,
-    whose `init` may hold a first step that nothing else holds (`{ ...program, init }`).
+    whose `init` may hold a first step that nothing else holds (`{ ...program, init }`), nor one of `record`, which
+    keeps two states and the entries of its session, until a cut (`recorder/record.ts`). A session outlives its run
+    while its defect is held, or no other has started.
   - A bridge reads the model again at each new state while it draws: the bridge to snabbdom in the draw that each notice
     asks for, which replaces the model and the tree of the draw before, and `Host` in each notice, for as long as its
     run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event found, and

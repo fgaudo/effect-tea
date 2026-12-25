@@ -1,5 +1,5 @@
 // The form with a bug, which a user's double click finds: recorded as it dies, shrunk, and played on the form without it.
-import { program, reject } from "@fgaudo/effect-tea"
+import { program, reject, start } from "@fgaudo/effect-tea"
 import { record, replay, type Session, shrink } from "@fgaudo/effect-tea/recorder"
 import { drive } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
@@ -9,12 +9,17 @@ import * as Exit from "effect/Exit"
 import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
-import { Command, form, type Message, type State, update } from "./form.ts"
+import { Command, form, type Message, type Model, type State, update } from "./form.ts"
 import { codec, reportOf } from "./session.ts"
 import { Storage, StorageError } from "./storage.ts"
 
 const typed = (value: string): Message => ({ _tag: "NameTyped", value })
 const clicked: Message = { _tag: "SaveClicked" }
+
+// What the model of a form that is not saving holds: what is typed, filled as the view fills it, and Save.
+const typing = (value: string) => ({ editor }: Model): Opt.Option<Message> =>
+  editor._tag === "Saving" ? Opt.none() : Opt.some({ ...editor.typed, value })
+const saving = ({ editor }: Model): Opt.Option<Message> => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
 
 const formWith = (
   { makeModel = form.makeModel, update: change = update }: Partial<Pick<typeof form, "makeModel" | "update">>
@@ -39,16 +44,23 @@ const crashed = async (program: typeof form, where = "update"): Promise<Session<
   const exit = await Effect.runPromiseExit(
     drive(
       recorder.program,
-      Effect.fnUntraced(function*({ send, waitFor }) {
-        for (const message of [typed("A"), typed("Ada"), clicked]) yield* send(() => Opt.some(message))
+      Effect.fnUntraced(function*({ dispatch, send, waitFor }) {
+        for (const select of [typing("A"), typing("Ada"), saving]) yield* send(select)
         yield* waitFor(({ saved }) => saved.length > 0 ? Opt.some(saved) : Opt.none())
-        for (const message of [typed("B"), typed("Bo"), clicked, clicked]) yield* send(() => Opt.some(message))
+        for (const select of [typing("B"), typing("Bo")]) yield* send(select)
+        const save = yield* waitFor(saving)
+        // Two clicks on one drawing, in one call: the first save has not begun as the second click comes.
+        yield* Effect.sync(() => {
+          dispatch(save)
+          dispatch(save)
+        })
         return yield* Effect.never
       })
     ).pipe(Effect.provideService(Storage, Storage.of({ save: () => Effect.void })))
   )
-  expect(Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined).toMatchObject({ where })
-  return Opt.getOrThrow(recorder.session())
+  const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty
+  expect(Cause.squash(cause)).toMatchObject({ where })
+  return Opt.getOrThrow(recorder.session(cause))
 }
 
 // #region pinned
@@ -88,7 +100,10 @@ test("the session of a run that dies is shrunk to those two clicks, and dies on 
   const part = Opt.getOrThrow(shrink(savesTwice, read))
   expect(Schema.encodeSync(codec)(part)).toEqual(twoClicks)
   expect(Opt.isSome(replay(savesTwice, part).died)).toBe(true)
-  expect(replay(form, read).died).toEqual(Opt.none())
+  // The whole of it, on the form without the bug: the second click does nothing, and its save is never asked.
+  const { died, outcomes } = replay(form, read)
+  expect(died).toEqual(Opt.none())
+  expect(outcomes.slice(-4)).toEqual(["Applied", "Ignored", "Applied", "Impossible"])
 })
 
 describe("a report says that its session no longer ends as the run did", () => {
@@ -110,7 +125,8 @@ describe("a report says that its session no longer ends as the run did", () => {
     expect(sent(drawsNoBo, session)).toMatchObject({ alike: true, died: Opt.none(), same: false })
   })
 
-  // The hidden session dies of the same defect, and by another history.
+  // The hidden session dies of the same defect, and by another history. This `update` rejects a message by its value, as
+  // no program should, and so it hears what is hidden otherwise.
   test("where `update` ignored what was typed", async () => {
     const ignoresB = formWith({
       update: (message) => message._tag === "NameTyped" && message.value === "B" ? () => reject : savingTwice(message)
@@ -119,6 +135,24 @@ describe("a report says that its session no longer ends as the run did", () => {
     const { alike, died, same } = sent(ignoresB, session)
     expect(String(died)).toBe(String(replay(ignoresB, session).died))
     expect([alike, same]).toEqual([false, false])
+  })
+
+  // No replay runs a command, so neither session dies, and the save that is left to run by hand has its text hidden: it
+  // dies of nothing.
+  test("where a save dies of what was typed", async () => {
+    const storage = Storage.of({
+      save: (name) => name === "Bo" ? Effect.die(new Error("a bug of a name")) : Effect.void
+    })
+    const recorder = record(form)
+    const { app, run } = start(recorder.program)
+    app.dispatch(typed("Bo"))
+    app.dispatch(clicked)
+    const exit = await Effect.runPromiseExit(Effect.provideService(run, Storage, storage))
+    const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty
+    expect(Cause.squash(cause)).toMatchObject({ where: "command" })
+    const { pending, same } = sent(form, Opt.getOrThrow(recorder.session(cause)))
+    expect(pending).toEqual([Command.Save({ name: "xx" })])
+    expect(same).toBe(false)
   })
 })
 
@@ -136,15 +170,16 @@ test("what is hidden changes nothing of what the form does, and no text is left"
     await Effect.runPromise(
       drive(
         recorder.program,
-        Effect.fnUntraced(function*({ send, waitFor }) {
+        Effect.fnUntraced(function*({ dispatch, waitFor }) {
           for (const message of messages) {
-            yield* send(() => Opt.some(message))
+            // Those that the form ignores too, as a click on Save with a blank name.
+            yield* Effect.sync(() => dispatch(message))
             yield* waitFor(({ editor }) => editor._tag === "Saving" ? Opt.none() : Opt.some(editor))
           }
         })
       ).pipe(Effect.provideService(Storage, storage))
     )
-    const written = Schema.encodeSync(codec)(Opt.getOrThrow(recorder.session()))
+    const written = Schema.encodeSync(codec)(Opt.getOrThrow(recorder.latest()))
     const session = Schema.decodeSync(codec)(written)
     const { alike, died } = replay(form, session)
     expect([alike, died]).toEqual([true, Opt.none()])

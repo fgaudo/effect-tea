@@ -305,10 +305,13 @@ describe("the keys of a new state, against those before", () => {
 })
 
 describe("the start of a program", () => {
-  test("starts from its first state, with the commands of its first step", () => {
+  test("starts from its first state, with the commands of its first step, each an object of its own", () => {
     const state = { n: 0 }
-    expect(init({ state, commands: ["Load"] })).toEqual({ state, commands: ["Load"] })
-    expect(init({ state }).commands).toEqual([])
+    const { decided, ...started } = init({ state, commands: ["Load", "Load"] })
+    expect(started).toEqual({ state })
+    expect(decided).toEqual([{ _tag: "Command", command: "Load" }, { _tag: "Command", command: "Load" }])
+    expect(decided[0]).not.toBe(decided[1])
+    expect(init({ state }).decided).toEqual([])
   })
 })
 
@@ -342,6 +345,7 @@ describe("a message against the state", () => {
       next: { n: 1 },
       changed: true,
       commands: ["Save"],
+      decided: [{ _tag: "Command", command: "Save" }],
       events: ["Saved"]
     })
     expect(calls.count).toBe(1)
@@ -350,7 +354,8 @@ describe("a message against the state", () => {
   test("the very same state is no new state, and its commands still run", () => {
     const { update } = counting()
     const arrived = arrive(update, current, noneActive, { _tag: "Command", command: "asked" }, "Stay")
-    expect(arrived).toEqual({ _tag: "Applied", next: current, changed: false, commands: ["Save"], events: [] })
+    const decided = [{ _tag: "Command", command: "Save" }] as const
+    expect(arrived).toEqual({ _tag: "Applied", next: current, changed: false, commands: ["Save"], decided, events: [] })
     expect(arrived._tag === "Applied" && arrived.next).toBe(current)
   })
 
@@ -358,7 +363,7 @@ describe("a message against the state", () => {
     const update: Update<number, "Stay"> = () => () => ({ state: Number.NaN })
     const nan = Number.NaN
     const arrived = arrive(update, nan, noneActive, fromDispatch, "Stay")
-    expect(arrived).toEqual({ _tag: "Applied", next: nan, changed: false, commands: [], events: [] })
+    expect(arrived).toEqual({ _tag: "Applied", next: nan, changed: false, commands: [], decided: [], events: [] })
     expect(arrived._tag === "Applied" && arrived.next).toBe(Number.NaN)
   })
 

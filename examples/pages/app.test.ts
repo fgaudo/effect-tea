@@ -52,7 +52,7 @@ const state: fc.Arbitrary<State> = fc
 const Time = Schema.Option(Schema.DateTimeUtc)
 const Format = Schema.Literals(["Iso", "Unix"])
 
-// Each page gives the schemas of its own messages and state, and the app those of its pages, by their names.
+// The schemas of the own messages and state of each page, which the app takes by their names.
 const clock = {
   message: Schema.TaggedUnion({
     Ticked: { now: Schema.DateTimeUtc },
@@ -266,18 +266,22 @@ describe("pages", () => {
       const shown = await Effect.runPromise(drive(
         recorder.program,
         Effect.fnUntraced(function*({ model, send, waitFor }) {
+          const openAbout = ({ page }: Model): Opt.Option<Message> =>
+            page._tag === "Clock" ? Opt.some({ _tag: "Clock", message: page.model.openAbout }) : Opt.none()
+          const goBack = ({ page }: Model): Opt.Option<Message> =>
+            page._tag === "About" ? Opt.some({ _tag: "About", message: page.model.back }) : Opt.none()
           const saying = waitFor(({ page }) => page._tag === "About" ? page.model.saying : Opt.none())
           yield* waitFor(({ page }) => page._tag === "Clock" && page.model.time !== "" ? Opt.some(page) : Opt.none())
-          yield* send(() => Opt.some(aboutClicked))
+          yield* send(openAbout)
           yield* saying
-          yield* send(() => Opt.some(backClicked))
-          yield* send(() => Opt.some(aboutClicked))
+          yield* send(goBack)
+          yield* send(openAbout)
           yield* saying
           return yield* model
         }),
         { patience: "3 seconds" }
       ))
-      const session = Opt.getOrThrow(recorder.session())
+      const session = Opt.getOrThrow(recorder.latest())
       expect(session._tag).toBe(limit === 2 ? "FromState" : "FromStart")
       const read = Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
       const { alike, state } = replay(app, read)

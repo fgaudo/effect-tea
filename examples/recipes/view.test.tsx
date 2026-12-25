@@ -8,13 +8,14 @@ import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
-import { act, type ReactNode, StrictMode } from "react"
+import { act, type ReactNode, startTransition, StrictMode, Suspense, use, useState } from "react"
 import { using } from "../page.test_dom.ts"
 import { Booking, type Client } from "./booking.tsx"
 import { Checkout } from "./checkout.tsx"
 import { type Customer, Customers } from "./customer.tsx"
 import { Menu } from "./menu.tsx"
 import { copying } from "./notice.ts"
+import { type Customer as Recorded, type Message, Panel } from "./recorded.tsx"
 
 let createRoot: typeof import("react-dom/client").createRoot
 
@@ -307,5 +308,106 @@ describe("the panel of a customer, saved by the application around it", () => {
     open(undefined)
     expect(page.textContent).toBe("AdaAlan")
     leave()
+  })
+})
+
+describe("a panel that crashes is reported with the session of its own run", () => {
+  const ada = { id: "1", name: "Ada" }
+  const bea = { id: "2", name: "Bea" }
+  const typed = (value: string): Message => ({ _tag: "NameTyped", value })
+  const saved: Message = { _tag: "SaveClicked" }
+
+  /** The panel of the customer opened, in a page that opens another in a transition, whose photo never loads. */
+  const opened = async (first: Recorded) => {
+    const reports: Array<unknown> = []
+    // Each save waits for the test, and then dies.
+    const lost = Promise.withResolvers<void>()
+    const store = { save: () => Effect.andThen(Effect.promise(() => lost.promise), Effect.die(new Error("No disk"))) }
+    let open = (_: Recorded) => {}
+    const loading = new Promise<void>(() => {})
+    const Photo = ({ of }: Readonly<{ of: Recorded }>) => {
+      if (of === bea) use(loading)
+      return null
+    }
+    const Page = () => {
+      const [customer, setCustomer] = useState(first)
+      open = (other) => startTransition(() => setCustomer(other))
+      return (
+        <>
+          <Panel
+            key={customer.id}
+            customer={customer}
+            store={store}
+            report={(session) =>
+              reports.push({
+                flags: session._tag === "FromStart" ? session.flags : undefined,
+                messages: session.steps.map(({ message }) => message)
+              })}
+          />
+          <Photo of={customer} />
+        </>
+      )
+    }
+    const page = document.body.appendChild(document.createElement("div"))
+    const root = createRoot(page, { onCaughtError: () => {} })
+    await act(async () =>
+      root.render(
+        <StrictMode>
+          <Suspense>
+            <Page />
+          </Suspense>
+        </StrictMode>
+      )
+    )
+    const type = (value: string) =>
+      act(async () => {
+        const input = page.querySelector("input") as HTMLInputElement
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    return {
+      page,
+      reports,
+      type,
+      save: () => act(async () => page.querySelector("button")?.click()),
+      loses: () => act(async () => lost.resolve()),
+      open: (other: Recorded) => act(async () => open(other)),
+      leave: () => act(async () => root.unmount())
+    }
+  }
+
+  // `Host` gives it what each run died of.
+  const { reportError } = globalThis
+  beforeAll(() => void Object.assign(globalThis, { reportError: () => {} }))
+  afterAll(() => void Object.assign(globalThis, { reportError }))
+
+  test("of its first step, before any run", async () => {
+    const nameless = { id: "3", name: "" }
+    const { leave, page, reports } = await opened(nameless)
+    expect(page.textContent).toBe("This panel has crashed.")
+    expect(reports).toEqual([{ flags: nameless, messages: [] }])
+    await leave()
+  })
+
+  test("of a message, once, though the run and React both tell of it", async () => {
+    const { leave, page, reports, type } = await opened(ada)
+    await type("Adam")
+    await type("")
+    expect(page.textContent).toBe("This panel has crashed.")
+    expect(reports).toEqual([{ flags: ada, messages: [typed("Adam"), typed("")] }])
+    await leave()
+  })
+
+  // Its save dies once React has started the program for another customer. React holds the crash page back meanwhile,
+  // so the run alone tells the crash.
+  test("though React has started that of another customer, for a render that it threw away", async () => {
+    const { leave, loses, open, page, reports, save, type } = await opened(ada)
+    await type("Adam")
+    await save()
+    await open(bea)
+    expect(page.querySelector("input")?.value).toBe("Adam")
+    await loses()
+    expect(reports).toEqual([{ flags: ada, messages: [typed("Adam"), saved] }])
+    await leave()
   })
 })

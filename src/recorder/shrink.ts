@@ -72,14 +72,15 @@ const sameDefect = (one: unknown, other: unknown) =>
 /**
  * Finds a shorter part of a session that dies of the same defect: a few steps to read, and to make a test of.
  *
- * It leaves steps out, and plays the rest on the program as `replay` does, with no effect. In the part that it gives,
- * no step can be left out alone, and each plays as it is written: `replay` of it is `alike`.
+ * It leaves steps out, and plays the rest on the program as `replay` does, with no effect. Each step of the part that it
+ * gives plays as it is written: `replay` of it is `alike`. None can be left out alone: the rest would not die of that
+ * defect, or would have an answer to a command, or a message of a key, that holds other data than it did in the run.
  *
  * - Give it the program that died, not the mended one. It gives `None` where a replay of the session dies of nothing,
  *   as after a defect of a command, of a subscription, of an option or of a renderer.
  * - Two defects are the same where they have the same `name` and the same `message`.
  * - It is quick where few steps are needed, however long the session is. Its time grows with the square of the steps that
- *   are: up to a minute for a part of two thousand.
+ *   are, in most programs: some seconds for a part of two thousand whose steps are quick.
  * - The part begins where the session does, with its `flags` or its `state`. The instances of the children, and the
  *   steps that the origins name, have the numbers of the part.
  * - The mended program may die of the part too, where the session begins at a state and the cause came before it.
@@ -101,7 +102,7 @@ export const shrink = <P extends AnyProgram>(program: P, session: Session<NoInfe
   if (Opt.isNone(whole.died)) return Opt.none()
   const { value: defect } = whole.died
   let best = partOf(whole)
-  // Leaves out `size` steps from `at` where the rest dies of the same defect, with what does nothing without them.
+  // Leaves out the `size` steps from `at` where the rest dies of the same defect, with what does nothing without them.
   const leavesOut = (at: number, size: number): boolean => {
     const part = [...best.slice(0, at), ...best.slice(at + size)]
     const stepOf = (step: number) => step <= at ? step : step > at + size ? step - size : -1
@@ -110,10 +111,12 @@ export const shrink = <P extends AnyProgram>(program: P, session: Session<NoInfe
     best = partOf(played)
     return true
   }
-  // By halves, then one step at a time, until a pass leaves out none: a step that goes may let an earlier one go.
+  // By halves, then one step at a time, until a pass leaves out none. Each pass goes from the last step to the first: a
+  // step often needs those before it, so one that goes lets an earlier one go in the same pass, and not in one more. What
+  // comes before `at` plays the same whatever goes after it, so its steps keep their places.
   for (let size = Math.ceil(best.length / 2);;) {
     const { length } = best
-    for (let at = 0; at < best.length;) if (!leavesOut(at, size)) at += size
+    for (let end = best.length; end > 0; end -= size) leavesOut(Math.max(0, end - size), Math.min(size, end))
     if (size > 1) size = Math.ceil(size / 2)
     else if (best.length === length) break
   }

@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
@@ -11,7 +13,7 @@ import type { AnyProgram, Program, StateOf } from "../program.ts"
 import { start } from "../run.ts"
 import { drive } from "../testing/drive.ts"
 import { rehearse } from "../testing/rehearse.ts"
-import type { Step } from "../update.ts"
+import { reject, type Step } from "../update.ts"
 import { sessionCodec } from "./codec.ts"
 import {
   type Act,
@@ -32,6 +34,7 @@ import {
 import { record } from "./record.ts"
 import { replay } from "./replay.ts"
 import type { Session } from "./session.ts"
+import { shrink } from "./shrink.ts"
 
 const counter = program<{ state: number; message: "Up" | "Down" }>().make({
   init: { state: 0 },
@@ -183,7 +186,7 @@ describe("what a session holds", () => {
       const { app } = start(recorder.program)
       for (let sent = 1; sent <= 30; sent++) {
         app.dispatch("Up")
-        const session = Opt.getOrThrow(recorder.session())
+        const session = Opt.getOrThrow(recorder.latest())
         expect(session.steps.length).toBeLessThanOrEqual(limit)
         expect(session.steps.length).toBeGreaterThanOrEqual(Math.min(sent, Math.floor(limit / 2) + 1))
         expect(session._tag).toBe(sent > limit ? "FromState" : "FromStart")
@@ -203,7 +206,7 @@ describe("what a session holds", () => {
     const { tell } = start(recorder.program)
     tell("a")
     tell("b")
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session.steps.map(({ message, origin }) => [message, origin._tag])).toEqual([["a", "Parent"], [
       "b",
       "Parent"
@@ -221,7 +224,7 @@ describe("what a session holds", () => {
     const { app, run } = start(recorder.program)
     for (const message of ["Up", "Broke", "Up"] as const) app.dispatch(message)
     await Effect.runPromiseExit(run)
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session.steps.map(({ outcome }) => outcome)).toEqual(["Applied", "Died"])
     const played = replay(fragile, session)
     expect([played.alike, said(played.died)]).toEqual([true, "broken"])
@@ -236,17 +239,101 @@ describe("what a session holds", () => {
     })
     const recorder = record(flagged)
     start(recorder.program, { flags: "" })
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session).toEqual({ _tag: "FromStart", flags: "", steps: [] })
     const played = replay(flagged, session)
     expect([played.alike, said(played.died), played.state]).toEqual([true, "no text", Opt.none()])
   })
 })
 
-describe("which start a session is of", () => {
+describe("the session of a run that died is asked for by what it died of", () => {
+  const fragile = program<{ state: number; message: "Up" | "Broke" }>().make({
+    init: { state: 0 },
+    update: (message) => (count) => message === "Broke" ? defect(`broken at ${count}`) : { state: count + 1 },
+    makeModel: (count) => count
+  })
+  const messagesOf = Opt.map(({ steps }: Session<typeof fragile>) => steps.map(({ message }) => message))
+
+  test("by its cause, or by a defect of it, whichever start was sent a message last", async () => {
+    const recorder = record(fragile)
+    const [first, second] = [start(recorder.program), start(recorder.program)]
+    first.app.dispatch("Up")
+    first.app.dispatch("Broke")
+    second.app.dispatch("Broke")
+    start(recorder.program).app.dispatch("Up")
+    for (const [{ run }, messages] of [[first, ["Up", "Broke"]], [second, ["Broke"]]] as const) {
+      const cause = await Effect.runPromise(Effect.flip(Effect.sandbox(run)))
+      // Beside what else the application around the run ended with.
+      const beside = Cause.combine(Cause.die(new Error("a layer")), cause)
+      for (const died of [cause, beside, Cause.squash(cause) as ProgramDefect]) {
+        expect(messagesOf(recorder.session(died))).toEqual(Opt.some([...messages]))
+      }
+    }
+    expect(messagesOf(recorder.latest())).toEqual(Opt.some(["Up"]))
+  })
+
+  test("by a defect that is told before the run ends, and with nothing that came after it", async () => {
+    const recorder = record(counter)
+    const { app, run } = start(recorder.program)
+    app.dispatch("Up")
+    app.die(new Error("a renderer"))
+    app.dispatch("Up")
+    const cause = await Effect.runPromise(Effect.flip(Effect.sandbox(run)))
+    expect(Opt.map(recorder.session(cause), ({ steps }) => steps.length)).toEqual(Opt.some(1))
+  })
+
+  test("by whoever its death wakes, on the stack that records it", async () => {
+    const recorder = record(counter)
+    const { app, run } = start(recorder.program)
+    const read: Array<number> = []
+    const ended = Effect.runPromiseExit(Effect.onError(run, (cause) =>
+      Effect.sync(() => {
+        read.push(...Opt.toArray(Opt.map(recorder.session(cause), ({ steps }) => steps.length)))
+      })))
+    app.dispatch("Up")
+    app.die(new Error("a renderer"))
+    await ended
+    expect(read).toEqual([1])
+    // As `runPromise` rejects, too.
+    const again = start(recorder.program)
+    again.app.die(new Error("a renderer"))
+    const thrown = await Effect.runPromise(again.run).then(() => undefined, (rejected: unknown) => rejected)
+    expect(Opt.map(recorder.session(thrown as ProgramDefect), ({ steps }) => steps)).toEqual(Opt.some([]))
+  })
+
+  test("none of a run that was stopped, of a defect of another program, nor of what its defect wraps", async () => {
+    const recorder = record(fragile)
+    const other = record(fragile)
+    const stopped = await Effect.runPromise(
+      Effect.flip(Effect.sandbox(Effect.raceFirst(start(recorder.program).run, Effect.interrupt)))
+    )
+    const { app, run } = start(other.program)
+    app.dispatch("Broke")
+    const cause = await Effect.runPromise(Effect.flip(Effect.sandbox(run)))
+    const { cause: thrown } = Cause.squash(cause) as ProgramDefect
+    for (const died of [stopped, cause, Cause.squash(cause) as ProgramDefect, Cause.die(thrown), Cause.die("a text")]) {
+      expect(recorder.session(died)).toEqual(Opt.none())
+    }
+    expect(Opt.isSome(other.session(cause))).toBe(true)
+  })
+
+  // Never called: what a run died of is always given, as the run or React gives it.
+  void ((exit: Exit.Exit<never>, thrown: unknown) => {
+    const { session } = record(fragile)
+    // @ts-expect-error -- with no argument, it would be the session of whichever run
+    session()
+    // @ts-expect-error -- an exit, whose cause it is that a run died of
+    session(exit)
+    // @ts-expect-error -- whatever an error boundary is given, which may be no defect of a program
+    session(thrown)
+    return thrown instanceof ProgramDefect ? session(thrown) : Opt.none()
+  })
+})
+
+describe("which start the latest session is of", () => {
   test("none before a start, nor of a recorded child of the program that is started", () => {
     const recorder = record(counter)
-    expect(recorder.session()).toEqual(Opt.none())
+    expect(recorder.latest()).toEqual(Opt.none())
     const parent = program<{ state: object }>().withChildren({ Counter: child(recorder.program) }).make({
       init: { state: {} },
       makeModel: (_, children) => children.Counter()
@@ -254,7 +341,7 @@ describe("which start a session is of", () => {
     const { app } = start(parent)
     app.dispatch({ _tag: "Counter", message: "Up" })
     expect(app.model()).toBe(1)
-    expect(recorder.session()).toEqual(Opt.none())
+    expect(recorder.latest()).toEqual(Opt.none())
   })
 
   test("the latest one, or an earlier one that was sent a message since, as under StrictMode", () => {
@@ -262,11 +349,11 @@ describe("which start a session is of", () => {
     const first = start(recorder.program)
     first.app.dispatch("Up")
     const second = start(recorder.program)
-    expect(Opt.getOrThrow(recorder.session()).steps).toEqual([])
+    expect(Opt.getOrThrow(recorder.latest()).steps).toEqual([])
     first.app.dispatch("Up")
-    expect(Opt.getOrThrow(recorder.session()).steps.length).toBe(2)
+    expect(Opt.getOrThrow(recorder.latest()).steps.length).toBe(2)
     second.app.dispatch("Down")
-    expect(Opt.getOrThrow(recorder.session()).steps.map(({ message }) => message)).toEqual(["Down"])
+    expect(Opt.getOrThrow(recorder.latest()).steps.map(({ message }) => message)).toEqual(["Down"])
   })
 
   test("one from another init begins at its state, and awaits the answers to its commands", async () => {
@@ -278,7 +365,7 @@ describe("which start a session is of", () => {
     const running = Effect.runPromiseExit(Effect.timeout(run, "20 millis"))
     app.dispatch({ _tag: "Typed", text: "more" })
     await running
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session).toEqual({
       _tag: "FromState",
       state: { text: "kept", saving: 1, saved: [] },
@@ -303,7 +390,7 @@ describe("which start a session is of", () => {
     }
     for (const [recorder, given] of from(counter, 4)) {
       start(given).app.dispatch("Up")
-      const session = Opt.getOrThrow(recorder.session())
+      const session = Opt.getOrThrow(recorder.latest())
       expect(session).toMatchObject({ _tag: "FromState", state: 4 })
       expectPlaysAgain(counter, session, 5)
     }
@@ -311,7 +398,7 @@ describe("which start a session is of", () => {
     const added = watches.update({ _tag: "AddClicked" })(watches.init.state) as Step<StateOf<typeof watches>, never>
     for (const [recorder, given] of from(watches, added.state)) {
       start(given).app.dispatch({ _tag: "Watch", id: 1, message: { _tag: "Toggled" } })
-      const session = Opt.getOrThrow(recorder.session())
+      const session = Opt.getOrThrow(recorder.latest())
       expect(session._tag === "FromState" ? session.state : undefined).toBe(added.state)
       expect(replay(watches, session)).toMatchObject({ alike: true, outcomes: ["Applied"], died: Opt.none() })
     }
@@ -320,7 +407,7 @@ describe("which start a session is of", () => {
   test("none of one from another init that threw, whose state nobody knows", () => {
     const recorder = record(note)
     start({ ...recorder.program, init: (_: string) => defect("another init") }, { flags: "a" })
-    expect(recorder.session()).toEqual(Opt.none())
+    expect(recorder.latest()).toEqual(Opt.none())
   })
 })
 
@@ -349,13 +436,45 @@ test("a recorded program runs under start, drive and rehearse as the program doe
         yield* rehearsal.runAll
         states.push(yield* rehearsal.model)
       }), { flags: "" }))
-    return { states, sessions: recorders.map(({ session }) => session()) }
+    return { states, sessions: recorders.map(({ latest }) => latest()) }
   }))
   const [recorded, plain] = sessions
   expect(recorded?.states).toEqual(plain?.states as never)
   const [first, ...others] = recorded?.sessions ?? []
   expect(Opt.getOrThrow(first ?? Opt.none()).steps.length).toBe(3)
   for (const other of others) expect(other).toEqual(first as never)
+})
+
+test("two commands that are equal, or the very same object, are told apart, though one was decided before the session", async () => {
+  const load = { _tag: "Load" } as const
+  for (const command of ["Load", load] as const) {
+    // The first load answers once the second is under way, which then dies.
+    const answered = Deferred.makeUnsafe<void>()
+    const lost = Deferred.makeUnsafe<void>()
+    const loads = [Deferred.await(answered), Effect.andThen(Deferred.await(lost), Effect.die("no network"))]
+    const loading = program<{ state: number; message: "Clicked" | "Moved" | "Loaded"; command: typeof command }>().make(
+      {
+        init: { state: 0 },
+        update: (message) => (state) => ({ state: state + 1, commands: message === "Clicked" ? [command] : [] }),
+        runCommand: () => Effect.as(Effect.suspend(() => loads.shift() ?? Effect.void), Opt.some("Loaded" as const)),
+        makeModel: (state) => state
+      }
+    )
+    const recorder = record(loading, { limit: 2 })
+    const { app, run } = start(recorder.program, {
+      onApplied: ({ message }) => {
+        if (message === "Loaded") Deferred.doneUnsafe(lost, Exit.void)
+      }
+    })
+    for (const message of ["Clicked", "Moved", "Moved", "Clicked"] as const) app.dispatch(message)
+    Deferred.doneUnsafe(answered, Exit.void)
+    const cause = await Effect.runPromise(Effect.flip(Effect.sandbox(run)))
+    const session = Opt.getOrThrow(recorder.session(cause))
+    expect(session.steps.map(({ message }) => message)).toEqual(["Clicked", "Loaded"])
+    expect(session.steps[1]?.origin).toMatchObject({ _tag: "Command", step: 0 })
+    const { alike, pending } = replay(loading, session)
+    expect([alike, pending]).toEqual([true, [command]])
+  }
 })
 
 test("a defect that no replay meets is told by the run alone, and the command that died is pending", async () => {
@@ -376,9 +495,58 @@ test("a defect that no replay meets is told by the run alone, and the command th
   const thrown = await Effect.runPromise(Effect.sandbox(run).pipe(Effect.flip, Effect.map(Cause.squash)))
   expect(thrown).toBeInstanceOf(ProgramDefect)
   expect(thrown).toHaveProperty("where", "command")
-  const played = replay(sending, Opt.getOrThrow(recorder.session()))
+  const played = replay(sending, Opt.getOrThrow(recorder.latest()))
   expect([played.alike, played.died]).toEqual([true, Opt.none()])
   expect(played.pending).toContainEqual({ _tag: "Send", to: 2 })
+})
+
+describe("a defect that no replay meets: the replay dies of nothing, and there is no part of it to find", () => {
+  type Defect = "a subscription" | "onApplied" | "onIgnored" | "a renderer, by die" | "a listener"
+  const broken = () => {
+    throw new Error("broken")
+  }
+  test.each<[Defect, string]>([
+    ["a subscription", "subscription"],
+    ["onApplied", "onApplied"],
+    ["onIgnored", "onIgnored"],
+    ["a renderer, by die", "render"],
+    ["a listener", "render"]
+  ])("of %s", async (dies, where) => {
+    const clock = program<{ state: number; message: "Up" | "Refused"; key: "clock" }>().make({
+      init: { state: 0 },
+      update: (message) => (count) => message === "Up" ? { state: count + 1 } : reject,
+      subscriptions: (count) => count === 1 ? ["clock"] : [],
+      listen: () => dies === "a subscription" ? Channel.die(new Error("broken")) : Channel.never,
+      makeModel: (count) => count
+    })
+    const recorder = record(clock)
+    const { app, run } = start(recorder.program, {
+      ...(dies === "onApplied" ? { onApplied: broken } : {}),
+      ...(dies === "onIgnored" ? { onIgnored: broken } : {})
+    })
+    if (dies === "a listener") app.subscribe(broken)
+    app.dispatch("Up")
+    app.dispatch("Refused")
+    if (dies === "a renderer, by die") app.die(new Error("broken"))
+    const thrown = await Effect.runPromise(Effect.sandbox(run).pipe(Effect.flip, Effect.map(Cause.squash)))
+    expect(thrown).toHaveProperty("where", where)
+    const session = Opt.getOrThrow(recorder.latest())
+    expect(session.steps.length).toBeGreaterThan(0)
+    const { alike, died } = replay(clock, session)
+    expect([alike, died]).toEqual([true, Opt.none()])
+    expect(shrink(clock, session)).toEqual(Opt.none())
+  })
+})
+
+test("with no limit given, a session holds 10,000 messages, and is cut by the one after them", () => {
+  const recorder = record(counter)
+  const { app } = start(recorder.program)
+  for (let sent = 0; sent < 10_000; sent++) app.dispatch("Up")
+  const { _tag, steps } = Opt.getOrThrow(recorder.latest())
+  expect([_tag, steps.length]).toEqual(["FromStart", 10_000])
+  app.dispatch("Up")
+  const cut = Opt.getOrThrow(recorder.latest())
+  expect([cut._tag, cut.steps.length]).toEqual(["FromState", 5001])
 })
 
 test("a limit that is no whole number from 1 is refused", () => {

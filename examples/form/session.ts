@@ -1,5 +1,6 @@
 // The session of a run of the form, as a crash report holds it: as JSON, and without what the user typed.
 import { replay, type Session, sessionCodec } from "@fgaudo/effect-tea/recorder"
+import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import { form } from "./form.ts"
@@ -31,10 +32,14 @@ export const codec = sessionCodec(form, {
 // #endregion codec
 
 // #region report
-/** What a crash report holds of a session. `same` says whether it still ends as the run did, with the texts hidden. */
+/**
+ * What a crash report holds of a session. `same` says whether a replay of it still dies as one of the run does, with the
+ * texts hidden: it is `false` where no replay meets the defect, as that of a save, which may be of a text too.
+ */
 export const reportOf = (program: typeof form, session: Session<typeof form>) => {
   const written = Schema.encodeSync(codec)(session)
   const { alike, died } = replay(program, Schema.decodeSync(codec)(written))
-  return { session: written, same: alike && String(died) === String(replay(program, session).died) }
+  const same = alike && Opt.isSome(died) && String(died) === String(replay(program, session).died)
+  return { session: written, same }
 }
 // #endregion report

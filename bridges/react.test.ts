@@ -2212,7 +2212,10 @@ describe("Host, whose component is the parent of the program", () => {
       const later: Array<string> = []
       const recorder: Recorder = (begun) => {
         starts.push(begun)
-        return ({ message, source }) => void later.push(`${(message as Role)._tag} from ${source._tag}`)
+        return {
+          hears: ({ message, source }) => void later.push(`${(message as Role)._tag} from ${source._tag}`),
+          dies: () => undefined
+        }
       }
       const recorded = { ...panel, [recorderKey]: recorder }
       const root = await hostInto(wrap(panelFor({ id: "a", canEdit: true, program: recorded })))
@@ -2225,7 +2228,7 @@ describe("Host, whose component is the parent of the program", () => {
           flags: { id: "a" },
           init: panel.init,
           told: Opt.some(role(true)),
-          first: Opt.some({ state, commands: [] })
+          first: Opt.some({ state, decided: [] })
         })
       }
       expect(later).toEqual(["RoleChanged from Parent"])
@@ -2235,7 +2238,7 @@ describe("Host, whose component is the parent of the program", () => {
       const starts: Array<Parameters<Recorder>[0]> = []
       const recorder: Recorder = (begun) => {
         starts.push(begun)
-        return () => undefined
+        return { hears: () => undefined, dies: () => undefined }
       }
       const recorded = { ...echo, [recorderKey]: recorder }
       await hostInto(wrap(host({

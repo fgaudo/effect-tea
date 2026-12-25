@@ -3,7 +3,7 @@ import * as Channel from "effect/Channel"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
-import { type MessageOf, program, reject, type Subscription } from "../../src/index.ts"
+import { type MessageOf, program, type ProgramDefect, reject, type Subscription } from "../../src/index.ts"
 import type { Replay } from "../../src/recorder/index.ts"
 import type { Driver, Rehearsal } from "../../src/testing/index.ts"
 
@@ -85,7 +85,7 @@ export type RehearseRead<X> = X extends Effect.Effect<
   }
   : never
 
-type SessionIn<R> = R extends { readonly session: () => Opt.Option<infer S> } ? S : never
+type SessionIn<R> = R extends { readonly session: (died: ProgramDefect) => Opt.Option<infer S> } ? S : never
 type Steps<S> = S extends { readonly steps: ReadonlyArray<infer Step> } ? Step : never
 type Told = { readonly origin: { readonly _tag: "Parent" } }
 type MessageIn<Step> = Step extends { readonly message: infer Message } ? Message : never

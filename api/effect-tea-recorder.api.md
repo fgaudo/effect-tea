@@ -4,9 +4,12 @@
 
 ```ts
 
+import * as Cause from 'effect/Cause';
 import type * as HashMap from 'effect/HashMap';
 import * as Opt from 'effect/Option';
 import * as Schema from 'effect/Schema';
+import { VoidIfEmpty } from 'effect/Types';
+import { YieldableError } from 'effect/Cause';
 
 // @public
 type AnyProgram = {
@@ -25,9 +28,20 @@ type CommandOf<P> = P extends {
 } ? C : never;
 
 // @public
+type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "render";
+
+// @public
 type ExternalOf<P> = P extends {
     readonly external: (message: infer E) => any;
 } ? E : never;
+
+// @public (undocumented)
+type Fields = Readonly<{
+    where: DefectSite;
+    cause: unknown;
+    key?: unknown;
+    on?: unknown;
+}>;
 
 // @public
 type FlagsOf<P> = P extends {
@@ -100,6 +114,20 @@ type Partly<T> = {
     readonly "a schema of every value, with its optional fields": T;
 };
 
+// @public
+class ProgramDefect extends ProgramDefect_base<Fields & Readonly<{
+    message: string;
+}>> {
+    constructor(fields: Fields & {
+        readonly "only the run makes a ProgramDefect": never;
+    });
+}
+
+// @public (undocumented)
+const ProgramDefect_base: new <A extends Record<string, any> = {}>(args: VoidIfEmpty<    { readonly [P in keyof A as P extends "_tag" ? never : P]: A[P]; }>) => YieldableError & {
+    readonly _tag: "ProgramDefect";
+} & Readonly<A>;
+
 // @public (undocumented)
 type ProgramSchemas<P> = Schemas<StateOf<P>, MessageOf<P>> & ([ExternalOf<P>] extends [never] ? object : {
     readonly external: Schema.Codec<ExternalOf<P>, any>;
@@ -112,7 +140,8 @@ export const record: <P extends AnyProgram>(program: P, input?: {
     readonly limit?: number;
 }) => {
     readonly program: P;
-    readonly session: () => Opt.Option<Session<P>>;
+    readonly session: (died: Cause.Cause<unknown> | ProgramDefect) => Opt.Option<Session<P>>;
+    readonly latest: () => Opt.Option<Session<P>>;
 };
 
 // @public

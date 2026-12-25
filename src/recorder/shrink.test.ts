@@ -403,6 +403,20 @@ describe("an answer in a part", () => {
   })
 })
 
+test("the message of a subscription of a part is never of a key of other data", () => {
+  type Key = Readonly<{ _tag: "Tick"; every: number }>
+  const clock = program<{ state: number; message: "Faster" | "Ticked"; key: Key }>().make({
+    init: { state: 2 },
+    update: (message) => (every) => message === "Faster" ? { state: every - 1 } : defect("ticked is broken"),
+    subscriptions: (every) => [{ _tag: "Tick", every }],
+    listen: () => Channel.never,
+    makeModel: (every) => every
+  })
+  const ticked = { message: "Ticked", origin: { _tag: "Subscription", at: 0, tags: "Tick" }, outcome: "Died" } as const
+  const session: Session<typeof clock> = { _tag: "FromStart", steps: [clicked("Faster"), ticked] }
+  expect(shrunk(clock, session, "ticked is broken")).toEqual(["Faster", "Ticked"])
+})
+
 describe("what a part is asked", () => {
   test("to die of nothing else, at a state in the middle too", async () => {
     // Its subscriptions die at `B` where no `A` came before it.
@@ -474,6 +488,26 @@ describe("what a part is asked", () => {
     const session = await sent(door, ["Opened", "Opened", "Closed", "Broke"])
     expect(shrunk(door, session, "broken")).toEqual(["Broke"])
   })
+
+  test("to have no step that can go, though one goes only once an earlier one has", async () => {
+    // It breaks of a lock with no key otherwise, so a key goes only once the lock before it has.
+    const locked = program<
+      { state: ReadonlyArray<string>; message: "Started" | "Locked" | "KeyFound" | "Broke" }
+    >().make({
+      init: { state: [] },
+      update: (message) => (state) =>
+        message !== "Broke"
+          ? { state: [...state, message] }
+          : !state.includes("Started")
+          ? defect("not started")
+          : state.includes("Locked") && !state.includes("KeyFound")
+          ? defect("no key")
+          : defect("broken"),
+      makeModel: (state) => state.length
+    })
+    const session = await sent(locked, ["Started", "Locked", "KeyFound", "Broke"])
+    expect(shrunk(locked, session, "broken")).toEqual(["Started", "Broke"])
+  })
 })
 
 test("a long part whose commands all change value as a step goes is found in a time of its square, not of its cube", () => {
@@ -516,6 +550,60 @@ test("a long part whose commands all change value as a step goes is found in a t
   expect(compared).toBeLessThan(updates * 3)
 })
 
+// An event of the feed goes only once those after it have gone, and a click is needed between each two.
+test("a part whose steps go one after the other, from the last, is found in a time of its square, not of its cube", () => {
+  type Message = Readonly<{ _tag: "Clicked" }> | Readonly<{ _tag: "Heard"; number: number }>
+  const updatesFor = (most: number): number => {
+    let updates = 0
+    const feed = program<{ state: Readonly<{ heard: number; clicks: number }>; message: Message; key: "feed" }>().make({
+      init: { state: { heard: 0, clicks: 0 } },
+      update: (message) => (state) => {
+        updates++
+        if (message._tag === "Clicked") {
+          return state.clicks + 1 === most
+            ? defect("clicked is broken")
+            : { state: { ...state, clicks: state.clicks + 1 } }
+        }
+        return message.number === state.heard + 1
+          ? { state: { ...state, heard: message.number } }
+          : defect("an event of the feed was lost")
+      },
+      subscriptions: () => ["feed"],
+      listen: () => Channel.never,
+      makeModel: (state) => state
+    })
+    const heard = { origin: { _tag: "Subscription", at: 0, tags: "feed" }, outcome: "Applied" } as const
+    const steps = Array.from({ length: most }, (_, index) =>
+      [
+        { ...heard, message: { _tag: "Heard", number: index + 1 } },
+        { ...clicked({ _tag: "Clicked" } as const), outcome: index + 1 === most ? "Died" : "Applied" }
+      ] as const).flat()
+    const messages = shrunk(feed, { _tag: "FromStart", steps }, "clicked is broken")
+    expect(messages.map(({ _tag }) => _tag)).toEqual(Array.from({ length: most }, () => "Clicked" as const))
+    return updates
+  }
+  // Twice the steps are four times the work, where a cube is eight.
+  expect(updatesFor(80) / updatesFor(40)).toBeLessThan(5)
+})
+
+test("a long session of which one step is needed is played a few times, and not once for each step", () => {
+  let updates = 0
+  const door = program<{ state: number; message: "Up" | "Broke" }>().make({
+    init: { state: 0 },
+    update: (message) => (count) => {
+      updates++
+      return message === "Broke" ? defect("broken") : { state: count + 1 }
+    },
+    makeModel: (count) => count
+  })
+  const steps = [
+    ...Array.from({ length: 10_000 }, () => clicked("Up")),
+    { ...clicked("Broke"), outcome: "Died" } as const
+  ]
+  expect(shrunk(door, { _tag: "FromStart", steps }, "broken")).toEqual(["Broke"])
+  expect(updates).toBeLessThan(5 * steps.length)
+})
+
 describe("a run that died elsewhere than in update", () => {
   test("in a model that was read, and never in one that was not", () => {
     const door = program<{ state: string; message: "Opened" | "Closed" | "Broke" }>().make({
@@ -537,7 +625,7 @@ describe("a run that died elsewhere than in update", () => {
     })
     const recorder = record(flagged)
     start(recorder.program, { flags: "" })
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(shrink(flagged, session)).toEqual(Opt.some({ _tag: "FromStart", flags: "", steps: [] }))
   })
 

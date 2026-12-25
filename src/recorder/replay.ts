@@ -32,8 +32,9 @@ export type Replay<P> = {
    */
   readonly died: Opt.Option<unknown>
   /**
-   * The commands that the steps of the session decided, the first step included, and that have no answer at the end, in
-   * order. None is of before the `state` that a session begins at.
+   * The commands that the steps of the session decided, and that have no answer at the end, in order. Those of `init` come
+   * first where the session is `FromStart`. Where it begins at a `state`, none is of before it, nor of the first step that
+   * the program was started from.
    */
   readonly pending: ReadonlyArray<CommandOf<P>>
 }
@@ -44,8 +45,10 @@ export type Replay<P> = {
  *
  * Play it on the program that was recorded to see how a run died, and on the mended one to see that it no longer does.
  *
- * - A message plays only where somebody could send it. On a program whose steps list other commands, or whose states
- *   list other keys, an origin is searched by its tags, and a message that nobody sends is `Impossible`.
+ * - An answer, or a message of a subscription, plays only where somebody sends it. On a program whose steps list other
+ *   commands, or whose states list other keys, an origin is searched by its tags, and a message that nobody sends is
+ *   `Impossible`. What a view sent, or whoever started the program, plays in every state, and so does an answer to a
+ *   command decided before the `state` that a session begins at.
  * - `makeModel` is called on the last state alone: a model of a state in the middle may never have been read.
  * - A defect of a command, of a subscription, of an option or of a renderer is not met here: `died` is `None`. The
  *   command that a run died in is in `pending`, where a step of the session decided it.

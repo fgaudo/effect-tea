@@ -329,6 +329,7 @@ does not hold.
 
 - Hide what users typed before a session leaves the device
 - A parent's codec takes the schemas of each child
+- Ask for a session with what the run died of
 - A session keeps the last messages of a run
 - Shrink a session on the program that died, and test it on the mended one
 - A test pins the outcomes too

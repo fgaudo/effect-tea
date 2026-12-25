@@ -391,20 +391,21 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   - **Options for `start`**, with a third that hears the message that `update` dies on. Reasoned: `rehearse` takes the
     flags alone, a user's own `onApplied` written after the recorder's would take its place in silence, and the third is
     a concept more. _Reopen if_ a user's devtools must hear that message.
-  - **No session past the limit**, so that none needs a schema of the state. Undone by the owner: `examples/bounce`
-    passes the limit in a minute and a half. _Reopen if_ users cannot write the schema of their state.
+  - **No session past the limit**, so that none needs a schema of the state. Undone by the owner: `bounce` passes it in
+    a minute and a half. _Reopen if_ users cannot write the schema of their state.
   - **A schema of a parent's whole state, written by the user, and a codec that may go without one.** Written, and
     undone before a release (run): the shape of `Kept` became a promise, a wrong schema of what a child started from
-    compiled, to throw only as the session of a long run was written, and a codec without one took nothing that `record`
-    gives. _Reopen if_ a child's schemas cannot be given apart from its parent's.
-  - **A map over a session, to hide what users typed.** It goes through the shape of `Kept` too, where a schema of the
-    text hides it in one place. _Reopen if_ a schema cannot tell what to hide.
+    compiled, to throw as the session of a long run was written, and a codec without one took nothing of `record`'s.
+    _Reopen if_ a child's schemas cannot be given apart from its parent's.
+  - **A map over a session, to hide what users typed.** It goes through the shape of `Kept` too: a schema hides a text
+    in one place. _Reopen if_ a schema cannot tell what to hide.
   - **A session with no step that did nothing**, or with no stretch that came back to an earlier state. Run
     (`recorder/compact.ts`): it keeps 197 of 11,421 messages of `bounce`, and all of `list`, whose states never come
-    back. _Reopen if_ sessions are too large to send.
-  - **A function that writes the source of a test.** Run (`recorder/write-test.ts`): a template, tied to a test runner
-    and to the paths of a project, where the guide's test says the same (value 3). _Reopen if_ users get that test
-    wrong.
+    back. _Reopen if_ sessions are too large.
+  - **A function that writes the source of a test.** Run (`recorder/write-test.ts`): a template, tied to a runner
+    and to a project's paths. _Reopen if_ users get the guide's test wrong.
+  - **A `session()` that takes nothing**, or a callback at a death: the record. _Reopen if_ a crash comes without its
+    defect.
 - **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
   (`trials/probes/rows.test.tsx` of the local branch `trials-2026-12-24`): 1000 rows are drawn at a key without it, and
   one with it. It is a `WeakMap` of JavaScript, and knows nothing of a program, so it is a recipe of the guide

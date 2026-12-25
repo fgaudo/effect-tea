@@ -10,12 +10,12 @@ A run that dies says what it died of, and where. It does not say how it came the
 that as data: a **session**, the messages that the program was given, in order. A developer plays it again on the
 program, with no effect, cuts it down to a few messages, and makes a test of them.
 
-| Function                         | What it is for                                                                            |
-| -------------------------------- | ----------------------------------------------------------------------------------------- |
-| `record(program)`                | gives the program to start in the place of yours, and `session()`, what its run was given |
-| `sessionCodec(program, schemas)` | writes a session as JSON, and reads it                                                    |
-| `replay(program, session)`       | plays a session on a program, and says what each message came to and what it died of      |
-| `shrink(program, session)`       | finds a few messages of a session that die of the same defect                             |
+| Function                         | What it is for                                                                                |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `record(program)`                | gives the program to start in the place of yours, and `session(died)`, what its run was given |
+| `sessionCodec(program, schemas)` | writes a session as JSON, and reads it                                                        |
+| `replay(program, session)`       | plays a session on a program, and says what each message came to and what it died of          |
+| `shrink(program, session)`       | finds a few messages of a session that die of the same defect                                 |
 
 ## An example
 
@@ -28,9 +28,6 @@ The codec is made of the schemas of the form's messages and of its state, and hi
 (`examples/form/session.ts`):
 
 {@includeCode ../../examples/form/session.ts#codec}
-
-With React, make the `record` outside the component, give `Host` its `program`, and read the session in `fork`, around
-the run that it is given.
 
 A user clicked twice on Save, on a form with a bug. The developer takes the program that died, and reads, shrinks and
 prints the session of the report:
@@ -52,15 +49,25 @@ What it prints is the data of a test, which fails until the form is mended (`exa
 nothing hides it for you. Give each such text a schema that writes it hidden, as `Typed` above.
 
 What you hide may be what the run died of. So play what you send on the device too: it still serves where it is `alike`,
-and dies of the same defect as the session itself. Send whether it does beside it:
+and dies of the same defect as the session itself. Where neither dies, as after a defect of a command, nothing says that
+it serves. Send whether it does beside it:
 
 {@includeCode ../../examples/form/session.ts#report}
 
 **A parent's codec takes the schemas of each child**, in `children`, by its name: the child's own messages and state,
-its `children`, and the `id` for children by id. So each module gives those of its own program, as in
-[`pages`](../../examples/pages/app.test.ts):
+its `children`, and the `id` for children by id, as in [`pages`](../../examples/pages/app.test.ts):
 
 {@includeCode ../../examples/pages/app.test.ts#codec}
+
+**Ask for a session with what the run died of**: the cause that it ended with, or the `ProgramDefect` that an error
+boundary is given. It is that very run's, whatever has started since. Under `Host`, ask in `fork`, around the run, and
+in the error boundary, which alone hears of a first step that throws. Both hear of a run that dies, of one defect
+(`examples/recipes/recorded.tsx`):
+
+{@includeCode ../../examples/recipes/recorded.tsx#panel}
+
+What a view throws under React is no defect of the program: it has no session, and `latest()`, which is for a test, may
+give that of another run.
 
 **A session keeps the last messages of a run**, at most 10,000 unless `record` is given another `limit`, and half as
 many just after it is full. That of a longer run is `FromState`: it begins at a state, as does that of a program started

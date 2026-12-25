@@ -1757,7 +1757,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a death recorded signals nobody",
     guarantees: ["Nothing ends in silence"],
     file: "src/shell.ts",
-    from: "    if (register !== before) Deferred.doneUnsafe(died, Exit.void)\n",
+    from: "    Deferred.doneUnsafe(died, Exit.void)\n",
     to: "",
     killedBy: [
       ["src/run.test.ts", "a defect in a command ends the run, which dies with it and with where it happened"],
@@ -2139,9 +2139,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a job starts its commands before it stops its gone keys",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
-    from: "  const perform = Effect.fnUntraced(function*({ gone, fresh, commands, done }: Job<Command, K>) {\n",
-    to: "  const perform = Effect.fnUntraced(function*({ gone, fresh, commands, done }: Job<Command, K>) {\n"
-      + "    yield* Effect.forEach(commands, runCommand, { discard: true })\n",
+    from: "  const perform = Effect.fnUntraced(function*({ gone, fresh, decided, done }: Job<Command, K>) {\n",
+    to: "  const perform = Effect.fnUntraced(function*({ gone, fresh, decided, done }: Job<Command, K>) {\n"
+      + "    yield* Effect.forEach(decided, ({ command }) => runCommand(command), { discard: true })\n",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -2164,7 +2164,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step that only starts commands offers no job",
     guarantees: ["Nothing outlives what acquired it"],
     file: "src/engine.ts",
-    from: "job.fresh.length > 0 || job.commands.length > 0",
+    from: "job.fresh.length > 0 || job.decided.length > 0",
     to: "job.fresh.length > 0",
     killedBy: [
       ["src/engine.test.ts", "its commands still run"],
@@ -2721,8 +2721,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a job that only tells, asked in a step, is done before the job of that step",
     file: "src/engine.ts",
-    from: "        waiting.push({ gone: [], fresh: [], commands: [], done })\n",
-    to: "        waiting.unshift({ gone: [], fresh: [], commands: [], done })\n",
+    from: "        waiting.push({ gone: [], fresh: [], decided: [], done })\n",
+    to: "        waiting.unshift({ gone: [], fresh: [], decided: [], done })\n",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -2757,8 +2757,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a store keeps a job for each step, which nothing does",
     file: "src/engine.ts",
-    from: "performed && (job.gone.length > 0 || job.fresh.length > 0 || job.commands.length > 0)",
-    to: "(job.gone.length > 0 || job.fresh.length > 0 || job.commands.length > 0)",
+    from: "performed && (job.gone.length > 0 || job.fresh.length > 0 || job.decided.length > 0)",
+    to: "(job.gone.length > 0 || job.fresh.length > 0 || job.decided.length > 0)",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -3051,8 +3051,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a runCommand that throws before its effect in the run is no defect of its command",
     file: "src/engine.ts",
-    from: "commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand(command)))",
-    to: "commandFiber(deaths, runCommand(command), sending(Core.fromCommand(command)))",
+    from: "commandFiber(deaths, Effect.suspend(() => runCommand(decided.command)), sending(decided))",
+    to: "commandFiber(deaths, runCommand(decided.command), sending(decided))",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -3187,7 +3187,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse forgets the commands of a step",
     file: "src/testing/rehearse.ts",
-    from: "        ledger = Ledger.owe(ledger, step.commands)\n",
+    from: "        ledger = Ledger.owe(ledger, step.decided)\n",
     to: "",
     killedBy: [
       [
@@ -3199,8 +3199,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse forgets the commands of the first step",
     file: "src/testing/rehearse.ts",
-    from: "  let ledger = Ledger.owe(Ledger.start<Command>(), first)\n",
-    to: "  let ledger = Ledger.start<Command>()\n",
+    from: "  let ledger = Ledger.owe(Ledger.start<Decided<Command>>(), first)\n",
+    to: "  let ledger = Ledger.start<Decided<Command>>()\n",
     killedBy: [
       ["src/testing/rehearse.test.ts", "runAll runs the commands that the commands it runs start"]
     ]
@@ -4576,8 +4576,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the engine does not say to a recorder which command an answer is of",
     file: "src/engine.ts",
-    from: "sending(Core.fromCommand(command)))",
-    to: "sending(Core.fromCommand(undefined)))",
+    from: "sending(decided))",
+    to: "sending({ ...decided }))",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -4588,8 +4588,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "rehearse does not say to a recorder which command an answer is of",
     file: "src/testing/rehearse.ts",
-    from: "applying(fromCommand(command), message)",
-    to: "applying(fromCommand(undefined), message)",
+    from: "applying(decided, message)",
+    to: "applying({ ...decided }, message)",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -4600,8 +4600,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a recorder is not told of a start whose init threw",
     file: "src/run.ts",
-    from: "    recorder?.({ ...recorded, first: Opt.none() })\n",
-    to: "",
+    from: "const recording = recorder?.({ ...recorded, first: Opt.none() })",
+    to: "const recording: ReturnType<Recorder> | undefined = undefined",
     killedBy: [
       ["src/run.test.ts", "a start whose init threw, with no first step"]
     ]
@@ -4666,7 +4666,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a session of a program started from another init says that it begins at the start",
     file: "src/recorder/record.ts",
     from:
-      "  if (start.init !== (program as Recorded)[madeKey]) {\n    return Opt.isSome(step) ? atState(step.value.state) : undefined\n  }\n",
+      "  if (start.init !== (program as Recorded)[madeKey]) {\n    return Opt.isSome(initial) ? atState(initial.value.state) : undefined\n  }\n",
     to: "",
     killedBy: [[
       "src/recorder/record.test.ts",
@@ -4674,16 +4674,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ], [
       "bridges/recorder.test.ts",
       "of one started from another init: its session begins at the state of that init, before what it was told"
-    ]]
-  },
-  {
-    name: "a program recorded once it was started elsewhere says that it begins at the start",
-    file: "src/recorder/record.ts",
-    from: "start.init !== (program as Recorded)[madeKey]",
-    to: "start.init !== program.init",
-    killedBy: [[
-      "src/recorder/record.test.ts",
-      "one recorded once it was started elsewhere begins at its state, as one started elsewhere once recorded"
     ]]
   },
   {
@@ -4739,8 +4729,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the commands decided as Host told the program are those of its init too",
     file: "src/recorder/record.ts",
-    from: "(first.commands ?? []).slice(commands.length)",
-    to: "first.commands ?? []",
+    from: "first.decided.slice(decided.length)",
+    to: "first.decided",
     killedBy: [[
       "bridges/recorder.test.ts",
       "of one started from another init: its session begins at the state of that init, before what it was told"
@@ -4749,8 +4739,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "an answer is said to be of no command that a step decided",
     file: "src/recorder/record.ts",
-    from: "places.get(source.command)?.shift()",
-    to: "places.get({ ...(source.command as object) })?.shift()",
+    from: "places.get(source)",
+    to: "places.get({ ...source })",
     killedBy: [[
       "src/recorder/record.test.ts",
       "each message with who sent it, by the place and the tags of the command or of the key"
@@ -4969,8 +4959,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the commands of a start that Host told something are copies, which no answer is found by",
     file: "src/recorder/record.ts",
-    from: "Opt.isSome(first) ? (first.value.commands ?? []).slice(0, commands.length) : commands",
-    to: "commands",
+    from: "Opt.isSome(first) ? first.value.decided.slice(0, decided.length) : decided",
+    to: "decided",
     killedBy: [["bridges/recorder.test.ts", "the commands decided before what it was told, each found by its answer"]]
   },
   {
@@ -5156,7 +5146,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "else break",
     killedBy: [[
       "src/recorder/shrink.test.ts",
-      "to have no step that can go, though one goes only once a later one has"
+      "to have no step that can go, though one goes only once an earlier one has"
     ]]
   },
   {
@@ -5167,6 +5157,108 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [[
       "src/recorder/shrink.test.ts",
       "is of the instance that is there, where the step of its own command goes"
+    ]]
+  },
+  {
+    name: "a recorder keeps the program that it was given, with its first step",
+    file: "src/recorder/record.ts",
+    from: "latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(pieces, log) as Session<P>)",
+    to: "latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(program, log) as Session<P>)",
+    killedBy: [["src/recorder/memory.test.ts", "of a program that is started elsewhere, then recorded"]]
+  },
+  {
+    name: "a recorder keeps every message of the run",
+    file: "src/recorder/record.ts",
+    from: "log.entries = log.entries.slice(older)",
+    to: "Object.assign(log, { gone: [(log as any).gone, log.entries] }).entries = log.entries.slice(older)",
+    killedBy: [
+      ["src/recorder/memory.test.ts", "of a program that is recorded"],
+      ["src/recorder/memory.test.ts", "of a program that is recorded, then started elsewhere"],
+      ["src/recorder/memory.test.ts", "of a program that is started elsewhere, then recorded"]
+    ]
+  },
+  {
+    name: "a part is searched from its first step to its last",
+    file: "src/recorder/shrink.ts",
+    from: "for (let end = best.length; end > 0; end -= size) leavesOut(Math.max(0, end - size), Math.min(size, end))",
+    to: "for (let at = 0; at < best.length;) if (!leavesOut(at, size)) at += size",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "a part whose steps go one after the other, from the last, is found in a time of its square, not of its cube"
+    ]]
+  },
+  {
+    name: "a part is searched one step at a time from the start",
+    file: "src/recorder/shrink.ts",
+    from: "let size = Math.ceil(best.length / 2);;",
+    to: "let size = 1;;",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "a long session of which one step is needed is played a few times, and not once for each step"
+    ]]
+  },
+  {
+    name: "a session holds another number of messages by default",
+    file: "src/recorder/record.ts",
+    from: "limit = 10_000",
+    to: "limit = 9_000",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "with no limit given, a session holds 10,000 messages, and is cut by the one after them"
+    ]]
+  },
+  {
+    name: "a recorder is not told of a defect recorded before it hears",
+    file: "src/shell.ts",
+    from: "      for (const { defect } of register) dies(defect)\n",
+    to: "",
+    killedBy: [["src/run.test.ts", "a start whose init threw, with no first step"]]
+  },
+  {
+    name: "a recorder is told of a defect once whoever waits for it has woken",
+    file: "src/shell.ts",
+    from:
+      "    for (const { defect } of register.slice(before.length)) hears(defect)\n    Deferred.doneUnsafe(died, Exit.void)\n",
+    to:
+      "    Deferred.doneUnsafe(died, Exit.void)\n    for (const { defect } of register.slice(before.length)) hears(defect)\n",
+    killedBy: [["src/recorder/record.test.ts", "by whoever its death wakes, on the stack that records it"]]
+  },
+  {
+    name: "a recorder is told again of the defects that it was told of",
+    file: "src/shell.ts",
+    from: "register.slice(before.length)",
+    to: "register",
+    killedBy: [["src/run.test.ts", "each defect that it dies of, once, and before the run has ended with it"]]
+  },
+  {
+    name: "the session of a run that died is the latest one",
+    file: "src/recorder/record.ts",
+    from: "diedOf.set(defect, log)",
+    to: "diedOf.set(defect, current ?? log)",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "by its cause, or by a defect of it, whichever start was sent a message last"
+    ]]
+  },
+  {
+    name: "an answer is of the last command of its value",
+    file: "src/recorder/record.ts",
+    from: "const places = new Map<unknown, Readonly<{ step: number; at: number }>>()",
+    to:
+      "const byValue = new Map<any, any>(); const places = { set: (one: any, place: any) => byValue.set(one.command, place), get: (one: any) => byValue.get(one.command) }",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "two commands that are equal, or the very same object, are told apart, though one was decided before the session"
+    ]]
+  },
+  {
+    name: "a recorder keeps the session of each run that died",
+    file: "src/recorder/record.ts",
+    from: "const diedOf = new WeakMap<object, Log>()",
+    to: "const diedOf = new Map<object, Log>()",
+    killedBy: [[
+      "src/recorder/memory.test.ts",
+      "a recorder lets go of the runs that are over, but of the latest, and of one whose defect someone holds"
     ]]
   }
 ]

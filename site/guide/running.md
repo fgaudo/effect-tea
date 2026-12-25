@@ -100,7 +100,8 @@ const { app, run } = start(draft, { flags: saved })
 `onApplied` or `onIgnored` heard of it, the state it replaced and that state's model, a command or a subscription that
 ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no longer
 lists. The JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your program
-holds. A program that is [recorded](./recording-a-run.md) keeps the last messages of its run.
+holds. A program that is [recorded](./recording-a-run.md) keeps the last messages of its run, with their commands, and
+two of its states.
 
 ### Options
 

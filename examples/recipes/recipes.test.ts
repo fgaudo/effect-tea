@@ -18,7 +18,7 @@ import * as fc from "fast-check"
 import { copying } from "./notice.ts"
 import { type Cursor, type Filter, Orders, orders, Rest } from "./orders.ts"
 import { reservation, Seat, Seats } from "./reservation.ts"
-import { Disk, notes, startNotes, State } from "./restart.ts"
+import { Disk, notes, recorder, startNotes, State } from "./restart.ts"
 import { Catalogue, Results, search } from "./search.ts"
 import { Save, star, Stars } from "./star.ts"
 
@@ -301,12 +301,14 @@ describe("a program started again after a crash", () => {
     first.app.dispatch({ _tag: "TextTyped", value: "Milk" })
     first.app.dispatch({ _tag: "SaveClicked" })
     const exit = await crashed
-    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
+    const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty
+    expect(Cause.hasDies(cause)).toBe(true)
     expect(asked).toEqual(["Milk"])
     // A replay runs no command, so it dies of nothing: the command that the run died in is among those with no answer.
-    const died = replay(notes, Opt.getOrThrow(first.session()))
-    expect(died).toMatchObject({ alike: true, died: Opt.none(), pending: [{ _tag: "Save", text: "Milk" }] })
-    const { app, run, session } = startNotes(first.again())
+    const played = () => replay(notes, Opt.getOrThrow(recorder.session(cause)))
+    const died = { alike: true, died: Opt.none(), pending: [{ _tag: "Save", text: "Milk" }] }
+    expect(played()).toMatchObject(died)
+    const { app, run } = startNotes(first.again())
     expect(app.model()).toEqual({ _tag: "Saving", text: "Milk" })
     const saved = new Promise<void>((resolve) => app.subscribe(resolve))
     const fiber = Effect.runFork(
@@ -316,10 +318,11 @@ describe("a program started again after a crash", () => {
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(written).toEqual(["Milk"])
     expect(app.model()).toMatchObject({ _tag: "Open", text: "Milk" })
-    // The session of the second run begins at the state that it was started from.
-    const second = Opt.getOrThrow(session())
+    // The session of the second run begins at the state that it was started from, and that of the crash is still there.
+    const second = Opt.getOrThrow(recorder.latest())
     expect(second).toMatchObject({ _tag: "FromState", state: State.Saving({ text: "Milk" }) })
     expect(replay(notes, second)).toMatchObject({ alike: true, state: Opt.some(State.Open({ text: "Milk" })) })
+    expect(played()).toMatchObject(died)
   })
 
   test("asks for nothing where nothing was under way", () => {

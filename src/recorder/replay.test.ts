@@ -11,6 +11,7 @@ import { recordRun } from "./programs.test_helper.ts"
 import { record } from "./record.ts"
 import { replay } from "./replay.ts"
 import type { Session } from "./session.ts"
+import { shrink } from "./shrink.ts"
 
 const said = (thrown: Opt.Option<unknown>) => (Opt.getOrThrow(thrown) as Error).message
 
@@ -215,7 +216,7 @@ describe("an origin in a child is found by the children that the parent declares
     }
     const recorder = record(app(false))
     await Effect.runPromiseExit(start(recorder.program).run)
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     expect(session.steps).toEqual([{
       message: { _tag: "Site", instance: 1, message: { _tag: "Page", instance: 1, message: "Loaded" } },
       origin: { _tag: "Command", step: 0, at: 0, tags: "Site › Page › Load" },
@@ -251,6 +252,34 @@ describe("an origin in a child is found by the children that the parent declares
     expect(played.alike).toBe(true)
     expect(played.pending).toEqual([{ _tag: "Page", instance: 1, command: { _tag: "Load" } }])
   })
+})
+
+test("the commands with no answer are in the order in which the steps decided them, and none is run", () => {
+  const ran: Array<string> = []
+  type Command = Readonly<{ _tag: "Save"; count: number }>
+  const saver = program<{ state: number; message: "Clicked" | "Broke"; command: Command; key: "clock" }>().make({
+    init: { state: 0, commands: [{ _tag: "Save", count: 0 }] },
+    update: (message) => (count) =>
+      message === "Broke"
+        ? defect("broken")
+        : { state: count + 1, commands: [{ _tag: "Save", count: count + 1 }, { _tag: "Save", count: -count - 1 }] },
+    runCommand: ({ count }) => {
+      ran.push(`save ${count}`)
+      return Effect.succeedNone
+    },
+    subscriptions: () => ["clock"],
+    listen: (key) => {
+      ran.push(key)
+      return Channel.never
+    },
+    makeModel: (count) => count
+  })
+  const broke = { message: "Broke", origin: { _tag: "Dispatch" }, outcome: "Died" } as const
+  const steps = [clicked("Clicked"), clicked("Clicked")]
+  const { pending } = replay(saver, { _tag: "FromStart", steps })
+  expect(pending.map(({ count }) => count)).toEqual([0, 1, -1, 2, -2])
+  expect(Opt.isSome(shrink(saver, { _tag: "FromStart", steps: [...steps, broke] }))).toBe(true)
+  expect(ran).toEqual([])
 })
 
 describe("what a program dies of in a replay", () => {

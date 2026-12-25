@@ -13,7 +13,7 @@ recorder that keeps the messages of a run as data, which a developer plays again
 
 ## Decided
 
-**An entry `./recorder` with four functions: `record(program, { limit? })` gives `{ program, session }`,
+**An entry `./recorder` with four functions: `record(program, { limit? })` gives `{ program, session, latest }`,
 `sessionCodec(program, schemas)` writes a session as JSON, `replay(program, session)` plays it, and
 `shrink(program, session)` finds a shorter part that dies of the same defect.**
 
@@ -30,10 +30,16 @@ recorder that keeps the messages of a run as data, which a developer plays again
   `codec.test.ts`). The library writes what it keeps around them, but for the flags or the `key` that each child was
   started from: a replay finds them in the state of its parent. A schema of the state is always asked, since what
   `record` gives may begin at one, and a session says by its `_tag` whether it does.
+- **A session is asked for with what the run died of**, `session(died)` (**changed**, `record.test.ts` and
+  `bridges/recorder.test.ts`). It took nothing, and was of the latest start: a crash was reported with the session of
+  another customer, where React had started the program again, or for a render that it threw away. A `record` for each
+  component kept them apart by a rule that nothing checks, and not under `<Activity>`. Two more were weighed: the start
+  that died last, told as its run ends, before a layer around it is released, which lets another start in (**run**); and
+  a callback that `record` calls at a death, with a site and an entry of its own, which hears of renders that React
+  threw away (reasoned). `latest()` is what it was, for a test.
 - **What `Host` tells as the program starts is the first step of a session** (**run**, `host.test.tsx`). A recorded
   program started from another `init`, as the guide's recipe starts one again after a crash, has a session that begins
   at that state (`restart.test.ts`), recorded before it was started elsewhere or after (**changed**, `record.test.ts`).
-  `session()` is of the latest start, or of an earlier one that applied a message since, as under StrictMode.
 - **An origin is a place and a name, never a value** (**run**, `reviewed.test.ts`): the step that decided the command
   and its place there, or the place of the key in the state's list, with their tags. On a mended program, whose lists
   may differ, the replay looks for the same tags, of the child that the message names, and gives the message the number
@@ -71,14 +77,14 @@ recorder that keeps the messages of a run as data, which a developer plays again
 - Where the cause came before the state that a session begins at, the mended program may die too. On the form, with 60
   deaths for each limit, it did in 60 at a limit of 2, in 2 at 8, and in none at 32 (**run**, `false-deaths.ts`).
 - A session that begins at a state plays on a program of the same declarations of children.
-- `session()` plays the run once more, to find the places: 1.3 s for 10,000 messages of 500 running children, 0.2 s of
-  100 (**run**, by the review).
-- A program's own commands of the same tags in one step, or two such keys, are told apart by their place alone, and
-  commands that are the same string by their order. A dispatch that names an instance keeps its number in a replay.
+- `session` plays the run once more, to find the places: 1.3 s for 10,000 messages of 500 running children, 0.2 s of 100
+  (**run**, by the review).
+- A program's own commands of the same tags in one step, or two such keys, are told apart by their place alone. A
+  dispatch that names an instance keeps its number in a replay.
 - Ids that the parent's own state counts stay as they are, so the list of the examples keeps 7 steps where 5 would do
   (**run**).
-- Two defects are the same when their names and messages are. A dispatch is possible in every state, as an outdated click
-  is, even where no model showed its message.
+- Two defects are the same when their names and messages are. A dispatch is possible in every state, as an outdated
+  click is, even where no model showed its message.
 
 ## On `examples/bounce`
 

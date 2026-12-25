@@ -35,15 +35,20 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-None is open.
+- **`Host` gives what its view throws to `app.die`**, as the bridge to snabbdom does, so that such a crash has its
+  session: it has none now, and `latest()` may give another customer's. A prototype of twelve lines, on the local branch
+  `lead-host-view-errors`, gives it, and fails one test of the bridge, whose promise it changes: a `**Breaking**` change
+  of `./react`. StrictMode, `<Suspense>`, hydration, React Native and `Draw` alone are to be tried.
 
 ## Next, in order
 
-0.13.0 was published on 25 December 2026. The next readings of the premises and of the promises start from
-a2d6836, the commit that closed step 185.
+0.13.0 was published on 25 December 2026. The readings of the premises and of the promises due before 0.13.1 are done,
+and the next ones start from their commit, "The readings before 0.13.1".
 
 No step is open. The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the
-changelog has it under 0.13.1, which comes out once the owner asks for it (`release`).
+changelog has it under 0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads
+weighed, where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the points
+from the third on.
 
 ## For the owner
 
@@ -72,6 +77,14 @@ for Opus, `medium`, but where it says otherwise.
   plays each history by `start` too. It found nothing in some 200,000 histories, and fails on each of the two bugs of
   the order of `tell` that 0.13.0 fixes. It would take the place of the model there, typed, or go to
   `docs/rejected/checks.md`.
+- **The recorder checked over histories of any shape** (Opus 5.6, `high`). The readings before 0.13.1 wrote four
+  programs, on local branches and not typed for `main`: trees of three levels, run and played again
+  (`src/recorder/wide.test.ts` of `review-0.13.1-composition`); what `latest()` says at every step, which it calls
+  `session()`, against an oracle written apart (`src/recorder/review-record.test.ts` of `review-0.13.1-codec`); random
+  mounts under `Host` (`bridges/recorder-review.test.ts` of `review-0.13.1-react`); and a recorder in the search
+  (`trial/search-recorder.patch` of `review-0.13.1-engine`). They found nothing on the code as it is but what that
+  commit fixes. The first missed four of ten faults put in by hand, which it names, and the others fail on those tried.
+  Each takes the place of a property of `main`, typed, or goes to `docs/rejected/checks.md`.
 - **A benchmark that runs in the CI.** Many children, many messages per second, to keep what a message costs the event
   that sends it, and a model made only when it is read, from regressing. `bun run bench`
   (`tools/bench/subscriptions.ts`) measures a parent's subscriptions only, and `tools/bench/writes.ts`, run by hand,

@@ -321,12 +321,15 @@ describe("whoever starts a program, its parent, in the run and in each tool that
     const recording = () => {
       const lines: Array<string> = []
       const decided: Array<unknown> = []
-      const recorder: Recorder = () => ({ arrived, message, source }) => {
-        const step = Opt.getOrUndefined(arrived)
-        if (step?._tag === "Applied") decided.push(...step.commands)
-        const from = source._tag === "Command" ? `${source._tag} ${decided.indexOf(source.command)}` : source._tag
-        lines.push(`${(message as Edit | Role)._tag} from ${from}: ${step?._tag ?? "nothing"}`)
-      }
+      const recorder: Recorder = () => ({
+        hears: ({ arrived, message, source }) => {
+          const step = Opt.getOrUndefined(arrived)
+          if (step?._tag === "Applied") decided.push(...step.decided)
+          const from = source._tag === "Command" ? `${source._tag} ${decided.indexOf(source)}` : source._tag
+          lines.push(`${(message as Edit | Role)._tag} from ${from}: ${step?._tag ?? "nothing"}`)
+        },
+        dies: () => undefined
+      })
       return { lines, recorder }
     }
     const ofRun = recording()
@@ -382,7 +385,7 @@ describe("whoever starts a program, its parent, in the run and in each tool that
     expect(ofRehearse.lines).toEqual(heard)
   })
 
-  // As "Running" says: what the parent told is folded by `external`, the rest by `update`.
+  // As the doc comment of `applyAll` says: what the parent told is folded by `external`, the rest by `update`.
   test("a session that holds what the parent told plays again with applyAll, one message at a time", async () => {
     const { applied, model } = await Effect.runPromise(played)
     const { external, init, update } = panel()

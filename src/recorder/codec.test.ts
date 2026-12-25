@@ -23,6 +23,7 @@ import {
 import { record } from "./record.ts"
 import { replay } from "./replay.ts"
 import type { Session } from "./session.ts"
+import { shrink } from "./shrink.ts"
 
 const clicked = <const Message>(message: Message) =>
   ({ message, origin: { _tag: "Dispatch" }, outcome: "Applied" }) as const
@@ -130,7 +131,7 @@ describe("a session as JSON", () => {
       })
       for (let sent = 0; sent < 3; sent++) app.dispatch({ _tag: "About", message: "Read" })
       tell({ _tag: "Left" })
-      const session = Opt.getOrThrow(recorder.session())
+      const session = Opt.getOrThrow(recorder.latest())
       expect(session._tag).toBe(limit === 2 ? "FromState" : "FromStart")
       expectPlaysAgain(pages, read(pagesCodec, text(pagesCodec, session)), last)
     }
@@ -270,9 +271,15 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   sessionCodec(polled, { ...polledSchemas, flags })
   // @ts-expect-error -- a session may begin at a state
   sessionCodec(note, { message, flags })
+  // @ts-expect-error -- what a program is told, of one that is told nothing
+  sessionCodec(note, { ...noteSchemas, external: Schema.String })
+  // @ts-expect-error -- a field of the state left out
+  sessionCodec(note, { message, state: Schema.Struct({ text: Schema.String, saving: Schema.Int }), flags })
   const cases = { Typed: { text: Schema.String }, SaveClicked: {}, Saved: { text: Schema.String } }
   // @ts-expect-error -- a message left out: a run that was sent it could not be written
   sessionCodec(note, { message: Schema.TaggedUnion(cases), state, flags })
+  // @ts-expect-error -- a field of one message left out
+  sessionCodec(note, { message: Schema.TaggedUnion({ ...cases, Failed: {} }), state, flags })
   // @ts-expect-error -- a message that the program does not take
   sessionCodec(note, { message: Schema.Union([message, Schema.TaggedStruct("Gone", {})]), state, flags })
   // @ts-expect-error -- a case of the state left out
@@ -292,6 +299,28 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   sessionCodec(moving, { message: Schema.TaggedStruct("Moved", { x }), state: Schema.Struct({ x, y }) })
   // @ts-expect-error -- the one of the state left out
   sessionCodec(moving, { message: Schema.TaggedStruct("Moved", { x, y }), state: Schema.Struct({ x }) })
+
+  // An optional field of one message of several.
+  type Stopped = Readonly<{ _tag: "Stopped" }>
+  const stopping = program<{ state: Readonly<{ x: number; y?: number }>; message: Moved | Stopped }>().make({
+    init: moving.init,
+    update: () => (state) => ({ state }),
+    makeModel: moving.makeModel
+  })
+  const place = Schema.Struct({ x, y })
+  sessionCodec(stopping, { message: Schema.TaggedUnion({ Moved: { x, y }, Stopped: {} }), state: place })
+  // @ts-expect-error -- it is left out
+  sessionCodec(stopping, { message: Schema.TaggedUnion({ Moved: { x }, Stopped: {} }), state: place })
+
+  // The session of another program, and of one recorded once it was given another `init`, whose types have no flags.
+  replay(note, session)
+  // @ts-expect-error -- a session of another program, played
+  replay(polled, session)
+  // @ts-expect-error -- and shrunk
+  shrink(polled, session)
+  const elsewhere = Opt.getOrThrow(record({ ...note, init: { state: { text: "", saving: 0, saved: [] } } }).latest())
+  // @ts-expect-error -- the codec of the program refuses it
+  Schema.encodeSync(sessionCodec(note, noteSchemas))(elsewhere)
 
   // What it is told, by a program that is told something.
   type Lock = Readonly<{ _tag: "LockChanged"; locked: boolean }>

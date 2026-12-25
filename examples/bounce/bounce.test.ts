@@ -372,8 +372,9 @@ describe("bounce", () => {
       return frame * dt
     }))
     const exit = await Effect.runPromiseExit(Effect.provideService(run, Screen, Screen.of({ frames })))
-    expect(Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined).toMatchObject({ where: "update" })
-    const session = throughJson(Opt.getOrThrow(recorder.session()))
+    const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty
+    expect(Cause.squash(cause)).toMatchObject({ where: "update" })
+    const session = throughJson(Opt.getOrThrow(recorder.session(cause)))
     expect(session._tag).toBe("FromState")
     expect(session.steps.length).toBeGreaterThan(5000)
     const part = throughJson(Opt.getOrThrow(shrink(buggy, session)))

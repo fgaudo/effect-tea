@@ -244,7 +244,7 @@ export const recordRun = <P extends AnyProgram, Message>(
       }
     }
     yield* Fiber.interrupt(fiber)
-    const session = Opt.getOrThrow(recorder.session())
+    const session = Opt.getOrThrow(recorder.latest())
     const said = session.steps.filter(({ outcome }) => outcome !== "Died")
       .map(({ message, origin, outcome }) => ({ message, origin: origin._tag, outcome }))
     // Each key is found in the state that its message came to, though its list is made anew.

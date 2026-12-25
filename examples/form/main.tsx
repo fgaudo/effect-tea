@@ -2,7 +2,7 @@ import { start } from "@fgaudo/effect-tea"
 import { Draw } from "@fgaudo/effect-tea/react"
 import { record } from "@fgaudo/effect-tea/recorder"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
-import * as Cause from "effect/Cause"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import { createRoot } from "react-dom/client"
@@ -31,18 +31,18 @@ const storage = Storage.of({
 const recorder = record(form)
 const { app, run } = start(recorder.program)
 
-// Beside the crash, what led to it: an application sends both to whoever mends it.
-const logSession = Effect.suspend(() =>
-  Opt.match(recorder.session(), {
+// Beside the crash, what led to it: an application sends both to whoever mends it. A run that is stopped died of nothing,
+// and has no session here.
+const logSession = (cause: Cause.Cause<never>) =>
+  Opt.match(recorder.session(cause), {
     onNone: () => Effect.void,
     onSome: (session) => Effect.logError(JSON.stringify(reportOf(form, session)))
   })
-)
 Effect.runFork(
   run.pipe(
     Effect.provideService(Storage, storage),
     logCrash,
-    Effect.onErrorIf((cause) => !Cause.hasInterruptsOnly(cause), () => logSession)
+    Effect.onError(logSession)
   )
 )
 // #endregion run

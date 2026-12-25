@@ -573,9 +573,9 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
     case "record":
       return [
         `  const recorded = record(${program})`,
-        "  const replayed = () => Opt.map(recorded.session(), (session) => replay(recorded.program, session))",
-        "  const shrunk = () => Opt.flatMap(recorded.session(), (session) => shrink(recorded.program, session))",
-        "  const again = () => Opt.map(shrunk(), (small) => replay(recorded.program, small))",
+        "  const replayed = () => Opt.map(recorded.latest(), (session) => replay(recorded.program, session))",
+        "  const shrunk = (died: ProgramDefect) => Opt.flatMap(recorded.session(died), (session) => shrink(recorded.program, session))",
+        "  const again = (died: ProgramDefect) => Opt.map(shrunk(died), (small) => replay(recorded.program, small))",
         ...read("RecordRead", "recorded", {
           state: types.state,
           message: types.message,
@@ -1992,7 +1992,7 @@ import * as HashMap from 'effect/HashMap'
 import * as Opt from 'effect/Option'
 import {
   andThen, child, childById, childWhen, type CommandOf, forwardTo, type CommandServicesOf, type EventOf, type ExternalOf, type FlagsOf, type Instance, type Kept, type KeyOf,
-  type MessageOf, type ModelOf, type OutputOf, type Program, program, reject, start, type StateOf,
+  type MessageOf, type ModelOf, type OutputOf, type Program, program, type ProgramDefect, reject, start, type StateOf,
   type SubscriptionServicesOf, type Transition, type Update,
 } from '../src/index.ts'
 import { record, replay, shrink } from '../src/recorder/index.ts'

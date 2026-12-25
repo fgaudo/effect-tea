@@ -202,23 +202,32 @@ export const reconcile = <K>(active: Active<K>, listed: ReadonlyArray<K>): Recon
 }
 
 /**
- * Where a message comes from: a dispatch, a command, which is the very value that the step decided, a subscription,
- * with its key and the start it comes from, or the program's parent, which is whoever started it.
+ * A command that a step decided, as its answer comes from it: an object of its own for each, made as the step decides
+ * it, so that a recorder tells an answer's from another command of the same value.
+ */
+export type Decided<Command> = Readonly<{ _tag: "Command"; command: Command }>
+
+const nothing: ReadonlyArray<never> = []
+
+const decided = <Command>(commands: ReadonlyArray<Command> = nothing): ReadonlyArray<Decided<Command>> =>
+  commands.length === 0 ? nothing : commands.map((command) => ({ _tag: "Command", command }))
+
+/**
+ * Where a message comes from: a dispatch, a command, which is the very one that the step decided, a subscription, with
+ * its key and the start it comes from, or the program's parent, which is whoever started it.
  */
 export type Source<K> =
   | Readonly<{ _tag: "Dispatch" }>
-  | Readonly<{ _tag: "Command"; command: unknown }>
+  | Decided<unknown>
   | Readonly<{ _tag: "Subscription"; key: K; generation: Generation }>
   | Readonly<{ _tag: "Parent" }>
 
 export const fromDispatch: Source<never> = { _tag: "Dispatch" }
 
-export const fromCommand = (command: unknown): Source<never> => ({ _tag: "Command", command })
-
 export const fromParent: Source<never> = { _tag: "Parent" }
 
 /** What a program starts from: its first state, and the commands of its first step. */
-export type Started<State, Command> = Readonly<{ state: State; commands: ReadonlyArray<Command> }>
+export type Started<State, Command> = Readonly<{ state: State; decided: ReadonlyArray<Decided<Command>> }>
 
 /**
  * The start of a program, from its first step, which is data: whoever makes the step from the flags (`startOf`)
@@ -227,7 +236,7 @@ export type Started<State, Command> = Readonly<{ state: State; commands: Readonl
  */
 export const init = <State, Command>(step: Step<State, Command>): Started<State, Command> => ({
   state: step.state,
-  commands: step.commands ?? []
+  decided: decided(step.commands)
 })
 
 /**
@@ -243,6 +252,8 @@ export type Arrived<State, Command, Event> =
     next: State
     changed: boolean
     commands: ReadonlyArray<Command>
+    /** The commands, each as its answer comes from it. */
+    decided: ReadonlyArray<Decided<Command>>
     events: ReadonlyArray<Event>
   }>
 
@@ -272,6 +283,7 @@ export const arrive = <State, Message, Command, Event, K>(
     next: changed ? result.state : current,
     changed,
     commands: result.commands ?? [],
+    decided: decided(result.commands),
     events: result.events ?? []
   }
 }

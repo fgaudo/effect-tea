@@ -2,7 +2,7 @@
 // sent it. The recorder is held by the program itself, under a key that a spread keeps, so that whatever starts the
 // program, `start`, a bridge or a testing tool, records it with no option of its own.
 import type * as Opt from "effect/Option"
-import type { Arrived, Source } from "./core.ts"
+import type { Arrived, Source, Started } from "./core.ts"
 import type { Step } from "./update.ts"
 
 /** The first step of a program, or what makes it from the flags, as the program's `init` is. */
@@ -16,7 +16,7 @@ type AnyInit = Step<unknown, unknown> | ((flags: any) => Step<unknown, unknown>)
 export type Hears = (
   heard: Readonly<{
     message: unknown
-    /** Who sent it: an answer says its command, which the `Origin` that the options hear does not. */
+    /** Who sent it: an answer says its very command, which the `Origin` that the options hear does not. */
     source: Source<unknown>
     /** What it came to, and nothing where it died. */
     arrived: Opt.Option<Arrived<unknown, unknown, unknown>>
@@ -25,7 +25,14 @@ export type Hears = (
   }>
 ) => void
 
-/** Hears each start of the program that holds it, and gives what hears the messages of that start. */
+/** What a recorder hears of one start, each part the library's own code as `Hears` is. */
+export type Recording = Readonly<{
+  hears: Hears
+  /** Hears each defect that the start dies of, as the cause of its run has it, before anyone else does. */
+  dies: (defect: unknown) => void
+}>
+
+/** Hears each start of the program that holds it, and gives what hears the rest of that start. */
 export type Recorder = (
   start: Readonly<{
     flags: unknown
@@ -37,9 +44,9 @@ export type Recorder = (
      */
     told: Opt.Option<unknown>
     /** Its first step, what it was told included, and nothing where the step died. */
-    first: Opt.Option<Step<unknown, unknown>>
+    first: Opt.Option<Started<unknown, unknown>>
   }>
-) => Hears
+) => Recording
 
 /** Where a recorded program holds its recorder. */
 export const recorderKey = "~@fgaudo/effect-tea/Program/recorder"

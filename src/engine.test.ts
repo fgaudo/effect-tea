@@ -88,7 +88,7 @@ describe("a dispatch applies its message at once", () => {
   const make = (deaths: Deaths, heard: Array<string>) =>
     Engine.make<{ count: number }, Message, never, never, never>({
       deaths,
-      init: { state: { count: 0 } },
+      init: Core.init({ state: { count: 0 } }),
       runCommand: absurd,
       update: (message) => (state) => message === "Same" ? { state } : counter(state.count)(message),
       subscriptions: () => [],
@@ -193,7 +193,7 @@ describe("a dispatch applies its message at once", () => {
       const woken = new Set<() => void>()
       const engine = yield* Engine.make<{ count: number }, Message, never, never, never>({
         deaths,
-        init: { state: { count: 0 } },
+        init: Core.init({ state: { count: 0 } }),
         runCommand: absurd,
         update: (message) => (state) => counter(state.count)(message),
         subscriptions: () => [],
@@ -232,7 +232,7 @@ describe("a dispatch applies its message at once", () => {
         string
       >({
         deaths,
-        init: { state: { listening: false, heard: [] } },
+        init: Core.init({ state: { listening: false, heard: [] } }),
         runCommand: identity,
         update: (message) => (state) =>
           message === "Listen"
@@ -274,7 +274,7 @@ describe("a rejected message", () => {
   ) =>
     Engine.make<{ count: number }, Message, Execution<Message, never>, never, never>({
       deaths,
-      init: { state: { count: 0 }, commands },
+      init: Core.init({ state: { count: 0 }, commands }),
       runCommand: identity,
       update: (message) => (state) => message === "Same" ? { state } : counter(state.count)(message),
       subscriptions: () => [],
@@ -329,7 +329,7 @@ describe("subscriptions follow their keys, in the order of the states", () => {
     let starts = 0
     return Engine.make<Listening, Listening, never, never, string>({
       deaths,
-      init: { state: { names: [] } },
+      init: Core.init({ state: { names: [] } }),
       runCommand: absurd,
       update: (next) => () => ({ state: next }),
       subscriptions: ({ names }) => Array.from(names),
@@ -433,7 +433,7 @@ describe("subscriptions follow their keys, in the order of the states", () => {
         readonly [string, number]
       >({
         deaths,
-        init: { state: { names: [], bumps: 0 } },
+        init: Core.init({ state: { names: [], bumps: 0 } }),
         runCommand: identity,
         update: (message) => (state) =>
           message === "Listen"
@@ -471,7 +471,7 @@ describe("the very same state", () => {
   const make = (deaths: Deaths, asked: Array<number> = []) =>
     Engine.make<{ count: number }, Signal, "Bump", never, never>({
       deaths,
-      init: { state: { count: 0 } },
+      init: Core.init({ state: { count: 0 } }),
       runCommand: () => Effect.succeedSome<Signal>("Increment"),
       update: (signal) => (state) =>
         signal === "Increment"
@@ -528,7 +528,7 @@ describe("subscriptions that end", () => {
   const make = (deaths: Deaths, starts: Array<number>) =>
     Engine.make<Heard, Signal, Execution<never, never>, never, string>({
       deaths,
-      init: { state: { listening: false, heard: [], bumps: 0 } },
+      init: Core.init({ state: { listening: false, heard: [], bumps: 0 } }),
       runCommand: identity,
       update: (signal) => (state) =>
         signal._tag === "Listened"
@@ -607,7 +607,7 @@ describe("the fiber of effects", () => {
   const gated = (deaths: Deaths, log: ReturnType<typeof journal>, release: Effect.Effect<void>) =>
     Engine.make<Gated, "Open" | "Work", number, never, string>({
       deaths,
-      init: { state: { gated: true, works: 0 } },
+      init: Core.init({ state: { gated: true, works: 0 } }),
       runCommand: (n) => Effect.as(Effect.sync(() => log.push(`command ${n}`)), Opt.none()),
       update: (message) => (state) =>
         message === "Open"
@@ -683,7 +683,7 @@ describe("drop by start, against the keys of the current state", () => {
   ) =>
     Engine.make<Watch, WatchMessage, never, never, "gate" | "ticks">({
       deaths,
-      init: { state: { gated: true, ticking: false, ticks: 0 } },
+      init: Core.init({ state: { gated: true, ticking: false, ticks: 0 } }),
       runCommand: absurd,
       update: (message) => (state) =>
         message === "Tick"
@@ -746,7 +746,7 @@ describe("commands and scopes", () => {
       const answered = yield* Deferred.make<void>()
       const engine = yield* Engine.make<{ done: boolean }, "Run" | "Done", "Work", Scope.Scope, never>({
         deaths,
-        init: { state: { done: false } },
+        init: Core.init({ state: { done: false } }),
         runCommand: () =>
           Effect.acquireRelease(Effect.sync(() => log.push("acquire")), () => Effect.sync(() => log.push("release")))
             .pipe(
@@ -814,7 +814,7 @@ describe("commands and scopes", () => {
     }
     const engine = yield* Engine.make<boolean, Signal, Signal, Scope.Scope, string>({
       deaths,
-      init: { state: false },
+      init: Core.init({ state: false }),
       update: (signal) => (listening) =>
         signal === "Listen"
           ? { state: true }
@@ -947,7 +947,7 @@ describe("defects in the thunk", () => {
   ) =>
     Engine.make<{ n: number; listening: boolean }, Sent, Execution<Sent, never>, never, string>({
       deaths,
-      init: { state: { n: 0, listening: false } },
+      init: Core.init({ state: { n: 0, listening: false } }),
       runCommand: identity,
       update: (message) => (state) => {
         calls.push(`update ${message}`)
@@ -1021,7 +1021,7 @@ describe("defects in the thunk", () => {
     const exit = await Effect.runPromise(ended(Effect.fnUntraced(function*(deaths: Deaths) {
       const engine = yield* Engine.make<{ n: number }, "Work" | "Done", Execution<"Done", never>, never, never>({
         deaths,
-        init: { state: { n: 0 } },
+        init: Core.init({ state: { n: 0 } }),
         runCommand: identity,
         update: (message) => (state) =>
           message === "Work"
@@ -1043,7 +1043,7 @@ describe("defects in the thunk", () => {
     const exit = await Effect.runPromise(ended(Effect.fnUntraced(function*(deaths: Deaths) {
       const engine = yield* Engine.make<{ n: number }, "Up", never, never, never>({
         deaths,
-        init: { state: { n: 0 } },
+        init: Core.init({ state: { n: 0 } }),
         runCommand: absurd,
         update: () => (state) => ({ state: { n: state.n + 1 } }),
         subscriptions: () => [],
@@ -1070,7 +1070,7 @@ describe("defects in the thunk", () => {
       yield* ended(Effect.fnUntraced(function*(deaths: Deaths) {
         const engine = yield* Engine.make<{ n: number }, "Up", never, never, never>({
           deaths,
-          init: { state: { n: 0 } },
+          init: Core.init({ state: { n: 0 } }),
           runCommand: absurd,
           update: () => (state) => ({ state: { n: state.n + 1 } }),
           subscriptions: () => [],
@@ -1100,7 +1100,7 @@ describe("defects in the thunk", () => {
         const asked = yield* Deferred.make<void>()
         const engine = yield* Engine.make<{ listening: boolean }, "Listen" | "Boom" | "Late", never, never, string>({
           deaths: makeDeaths(() => true),
-          init: { state: { listening: false } },
+          init: Core.init({ state: { listening: false } }),
           runCommand: absurd,
           update: (message) => (state) => {
             calls.push(message)
@@ -1137,7 +1137,7 @@ describe("defects in the thunk", () => {
         string
       >({
         deaths,
-        init: { state: { gated: true } },
+        init: Core.init({ state: { gated: true } }),
         runCommand: identity,
         update: (message) => (state) => {
           if (message === "Boom") throw "boom"
@@ -1183,7 +1183,7 @@ describe("after the first defect", () => {
         }))
         const engine = yield* Engine.make<{ n: number }, "Hit", never, never, string>({
           deaths: makeDeaths(() => true),
-          init: { state: { n: 0 } },
+          init: Core.init({ state: { n: 0 } }),
           runCommand: absurd,
           update: (message) => (state) => {
             if (message === "Hit") calls.n += 1
@@ -1207,7 +1207,7 @@ describe("the sites of the fibers of effects", () => {
     const exit = await Effect.runPromise(ended((deaths) =>
       Engine.make<{ n: number }, "Up", never, never, never>({
         deaths,
-        init: { state: { n: 0 } },
+        init: Core.init({ state: { n: 0 } }),
         runCommand: absurd,
         update: () => (state) => ({ state }),
         subscriptions: () => {
@@ -1223,7 +1223,7 @@ describe("the sites of the fibers of effects", () => {
     const exit = await Effect.runPromise(ended(Effect.fnUntraced(function*(deaths: Deaths) {
       const engine = yield* Engine.make<{ n: number }, "Work", "Boom", never, never>({
         deaths,
-        init: { state: { n: 0 } },
+        init: Core.init({ state: { n: 0 } }),
         runCommand: () => Effect.die("command threw"),
         update: () => (state) => ({ state, commands: ["Boom"] }),
         subscriptions: () => [],
@@ -1236,7 +1236,7 @@ describe("the sites of the fibers of effects", () => {
     const subscribed = await Effect.runPromise(ended(Effect.fnUntraced(function*(deaths: Deaths) {
       const engine = yield* Engine.make<{ on: boolean }, "On", never, never, string>({
         deaths,
-        init: { state: { on: false } },
+        init: Core.init({ state: { on: false } }),
         runCommand: absurd,
         update: () => () => ({ state: { on: true } }),
         subscriptions: ({ on }) => on ? ["k"] : [],
@@ -1263,7 +1263,7 @@ describe("the end of the engine", () => {
       yield* Effect.scoped(Effect.gen(function*() {
         const engine = yield* Engine.make<{ n: number }, "Up", never, never, never>({
           deaths,
-          init: { state: { n: 0 } },
+          init: Core.init({ state: { n: 0 } }),
           runCommand: absurd,
           update: () => (state) => ({ state: { n: state.n + 1 } }),
           subscriptions: () => [],
@@ -1284,7 +1284,7 @@ describe("the end of the engine", () => {
     const deaths = makeDeaths(() => true)
     const store = Engine.store<{ n: number }, { readonly _tag: "Up" }, never, never>({
       deaths,
-      init: { state: { n: 0 } },
+      init: Core.init({ state: { n: 0 } }),
       update: () => ({ n }) => ({ state: { n: n + 1 } }),
       subscriptions: () => []
     })
@@ -1317,7 +1317,7 @@ describe("the end of the engine", () => {
       const scope = yield* Scope.make()
       const engine = yield* Engine.make<Readonly<{ step: number }>, "Next", Execution<never, never>, never, string>({
         deaths,
-        init: { state: { step: 0 } },
+        init: Core.init({ state: { step: 0 } }),
         runCommand: identity,
         update: () => (state) => ({
           state: { step: state.step + 1 },
@@ -1351,7 +1351,7 @@ describe("the end of the engine", () => {
       const scope = yield* Scope.make()
       yield* Engine.make<number, "Go", "Hold", Scope.Scope, string>({
         deaths,
-        init: { state: 0, commands: ["Hold"] },
+        init: Core.init({ state: 0, commands: ["Hold"] }),
         update: () => (n) => ({ state: n + 1 }),
         runCommand: () =>
           Effect.acquireRelease(Effect.void, () =>
@@ -1385,7 +1385,7 @@ describe("the end of the engine", () => {
       const holding = yield* Deferred.make<void>()
       yield* Engine.make<number, "Go", "Hold", never, never>({
         deaths,
-        init: { state: 0, commands: ["Hold"] },
+        init: Core.init({ state: 0, commands: ["Hold"] }),
         update: () => (n) => ({ state: n + 1 }),
         runCommand: () =>
           Deferred.succeed(holding, undefined).pipe(
@@ -1413,7 +1413,7 @@ describe("the end of the engine", () => {
       const closing = yield* Deferred.make<Fiber.Fiber<void>>()
       const engine = yield* Engine.make<number, "Go", "Hold", never, never>({
         deaths,
-        init: { state: 0 },
+        init: Core.init({ state: 0 }),
         update: () => (n) => ({ state: n + 1, commands: ["Hold"] }),
         runCommand: () => {
           Deferred.doneUnsafe(closing, Effect.succeed(fork(Scope.close(scope, Exit.void))))
@@ -1440,7 +1440,7 @@ describe("the end of the engine", () => {
       const closing = yield* Deferred.make<Fiber.Fiber<void>>()
       const engine = yield* Engine.make<number, "Go", never, never, string>({
         deaths,
-        init: { state: 0 },
+        init: Core.init({ state: 0 }),
         update: () => (n) => ({ state: n + 1 }),
         runCommand: absurd,
         subscriptions: (n) => n === 1 ? ["k"] : [],
@@ -1489,7 +1489,7 @@ describe("what a testing tool, and drive, are given", () => {
       const told: Array<string> = []
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: ["a"], works: 0 } },
+        init: Core.init({ state: { keys: ["a"], works: 0 } }),
         runCommand: () => Effect.succeedNone,
         update,
         subscriptions: ({ keys }) => keys,
@@ -1544,7 +1544,7 @@ describe("what a testing tool, and drive, are given", () => {
           const exit = yield* ended(Effect.fnUntraced(function*(deaths: Deaths) {
             const engine = yield* Engine.make<Seen, Order, number, never, string>({
               deaths,
-              init: { state: { keys: [], works: 0 } },
+              init: Core.init({ state: { keys: [], works: 0 } }),
               runCommand: () => Effect.succeedNone,
               update: (order) => (state) => {
                 updates += 1
@@ -1593,7 +1593,7 @@ describe("what a testing tool, and drive, are given", () => {
       const deaths = makeDeaths(() => true)
       const engine = Engine.build<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: [], works: 0 }, commands: [0] },
+        init: Core.init({ state: { keys: [], works: 0 }, commands: [0] }),
         runCommand: (n) =>
           n === 1 && dies
             ? Effect.die("the command died")
@@ -1655,7 +1655,7 @@ describe("what a testing tool, and drive, are given", () => {
       const opened = yield* Deferred.make<void>()
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: ["gate"], works: 0 } },
+        init: Core.init({ state: { keys: ["gate"], works: 0 } }),
         runCommand: (n) => Effect.as(Effect.sync(() => log.push(`command ${n}`)), Opt.none()),
         update,
         subscriptions: ({ keys }) => keys,
@@ -1698,7 +1698,7 @@ describe("what a testing tool, and drive, are given", () => {
       const log: Array<string> = []
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: [], works: 0 } },
+        init: Core.init({ state: { keys: [], works: 0 } }),
         update,
         runCommand: () => Effect.succeedNone,
         subscriptions: ({ keys }) => keys,
@@ -1725,7 +1725,7 @@ describe("what a testing tool, and drive, are given", () => {
       const log: Array<string> = []
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: [], works: 0 } },
+        init: Core.init({ state: { keys: [], works: 0 } }),
         update,
         runCommand: () => Effect.succeedNone,
         subscriptions: ({ keys }) => keys,
@@ -1753,7 +1753,7 @@ describe("what a testing tool, and drive, are given", () => {
       const heard: Array<string> = []
       const engine = yield* Engine.make<Seen, Order, number, never, string>({
         deaths,
-        init: { state: { keys: ["a"], works: 0 } },
+        init: Core.init({ state: { keys: ["a"], works: 0 } }),
         runCommand: () => Effect.succeedNone,
         update,
         subscriptions: ({ keys }) => keys,
@@ -1776,7 +1776,7 @@ describe("what a testing tool, and drive, are given", () => {
     const heard: Array<string> = []
     const store = Engine.store<Seen, Order, number, string>({
       deaths,
-      init: { state: { keys: ["a"], works: 0 }, commands: [0] },
+      init: Core.init({ state: { keys: ["a"], works: 0 }, commands: [0] }),
       update,
       subscriptions: ({ keys }) => keys,
       onApplied: ({ origin }) => void heard.push(origin._tag)
@@ -1801,7 +1801,7 @@ describe("what a testing tool, and drive, are given", () => {
     async () => {
       const store = Engine.store<Seen, Order, number, string>({
         deaths: makeDeaths(() => true),
-        init: { state: { keys: [], works: 0 } },
+        init: Core.init({ state: { keys: [], works: 0 } }),
         update: (order) => (state) =>
           order._tag === "Work"
             ? { state: { keys: [`key ${state.works + 1}`], works: state.works + 1 }, commands: [state.works + 1] }
@@ -1839,7 +1839,7 @@ describe("what a recorder hears", () => {
     }
     const store = Engine.store<number, Told, Asked, string>({
       deaths: makeDeaths(() => true),
-      init: { state: 0 },
+      init: Core.init({ state: 0 }),
       update: (message) => (state) => {
         switch (message) {
           case "Asked":
@@ -1905,10 +1905,9 @@ describe("what a recorder hears", () => {
 
   test("the command of an answer, which its origin does not say to the options", () => {
     const { origins, sources, store } = recording()
-    const command: Asked = { _tag: "Asked" }
-    store.send("Asked", Core.fromCommand(command))
-    const [source] = sources
-    expect(source?._tag === "Command" && source.command).toBe(command)
+    const command: Core.Decided<Asked> = { _tag: "Command", command: { _tag: "Asked" } }
+    store.send("Asked", command)
+    expect(sources[0]).toBe(command)
     expect(origins).toEqual([{ _tag: "Command" }])
   })
 })
