@@ -50,12 +50,24 @@ and one not taken then goes to `docs/rejected.md`.
 ## Next, in order
 
 0.13.0 was published on 25 December 2026. The readings of the premises and of the promises due before 0.13.1 are done.
-They read 3dbcea8, and the next ones start from it, so that they read what came of these too.
+That of the promises read 3dbcea8. That of the premises was done again on the same day, over all of the code, as the
+owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
+that it reads what came of it too.
 
-No step is open. The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the
-changelog has it under 0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads
-weighed, where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the points
-from the third on.
+- **Step 190. The report of the hunt of 25 December 2026 is analysed**
+  ([`2026-12-25-premise-review.md`](docs/reports/2026-12-25-premise-review.md)). **It waits for the owner to name its
+  model and effort**, and no other step begins before it. Proposed: Opus 5.6, `high`. Each finding has a test that
+  fails, and most are small, while the bridge to React and the costs of the composition ask to weigh a mechanism against
+  a promise. The step does what [`docs/reports/README.md`](docs/reports/README.md) says: it decides each item of the
+  report, plans by cause, and deletes the report. The local branches that the report names stay until then, since they
+  hold the tests. Done when nothing of the report is left without a decision, its findings, its leads, the bug of
+  Effect, the documents that differ from the code, the promises that no test holds, the weak tests and what nobody
+  checked, and `bun run typecheck`, `lint`, `test` and `comments` pass.
+
+The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 190 and the steps that it leaves,
+the leads weighed, where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the
+points from the third on.
 
 ## For the owner
 
