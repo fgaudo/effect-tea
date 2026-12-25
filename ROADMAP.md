@@ -52,9 +52,18 @@ from the commit that closes step 185.
 
 (Opus 5.6, `high`) It depends on no step.
 
-1. The review of the fixes of fee7abd is the body of the last commit of the local branch `review-0.13-d-fix`. What holds
-   of it is fixed. Where the branch is not there, an agent that wrote none of it reviews fee7abd again: the effect of
-   `Host` (`running` in `bridges/react.ts`), `sync` in `src/compose.ts`, `attempt` in `src/engine.ts`.
+1. What the review of fee7abd found, whose report and failing tests are the last commit of the local branch
+   `review-0.13-d-fix`. Its first finding, the order of the test files, is fixed by `--isolate`. The others are open:
+   - `examples/recipes/customer.tsx` loses a name still where `CustomerPage` itself is left and opened again during a
+     save, since the saves are its state, and where `store` ends before the application has read the customers again.
+     Keep the saves above what can be left, or say both conditions beside the code and in "Bridges";
+   - with a `fork` whose `ManagedRuntime` is not built yet, a `Host` unmounted before its run begins still loses a
+     defect in silence: the fiber is interrupted while the layer is built. Fix it, or say the exception in `Fork`, the
+     changelog and `docs/invariants/bridges.md`, which state the promise with none;
+   - `Host` keeps what an ended program died of until another death, or until it is unmounted;
+   - the mutation "the React bridge's Host leaves a program that it unmounted before its run running" interrupts every
+     run, so its killer shows nothing of what its name says: rename it, or drop it with the reason;
+   - two paragraphs are badly wrapped: the comment above `hosted` in `bridges/react.ts`, and an entry of `CHANGELOG.md`.
 2. An agent that wrote none of it reads the commit after fee7abd too: the recipes written again (`star`, `customer`,
    `menu`, `orders`, `restart`, `reservation`), their tests, and the sentences of "Bridges", "Testing" and "Recipes".
 3. Three parts of a promise have no test in `bun run test`, each seen by making it false:
@@ -86,9 +95,13 @@ pass.
 ### Step 186: the release of 0.13.0
 
 (Opus 5.6, `high`) It depends on step 185. Points 3 to 5 of "Releasing": `bun run mutations`, whole, which has not run
-since fee7abd, `bun run interleavings`, `bun run smoke`, `bun run test:browsers`, `bun run test:react-native`, the site
-with no warning, then the date in the changelog, the commit and the tag. It is done when the tag `v0.13.0` is on `main`,
-for the owner to push.
+since fee7abd, `bun run interleavings` (see below), `bun run smoke`, `bun run test:browsers`, `bun run
+test:react-native`, the site with no warning, then the date in the changelog, the commit and the tag. It is done when
+the tag `v0.13.0` is on `main`, for the owner to push.
+
+One run of the search failed at fee7abd, on a loaded machine, and its seed is lost: "from the first defect on, the run
+applies no message". It did not come back in 33 runs of the file, nor in 300,000 scenarios of five seeds. The property
+is searched again before the tag, with the whole output kept: a failure is an open problem, with its seed.
 
 ### Step 172: what the recorder of a run is, decided from a prototype
 
