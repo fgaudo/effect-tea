@@ -39,7 +39,7 @@ None is open.
 
 ## Next, in order
 
-0.13.0 is prepared and tagged ("For the owner"). The next readings of the premises and of the promises start from
+0.13.0 was published on 25 December 2026. The next readings of the premises and of the promises start from
 a2d6836, the commit that closed step 185.
 
 No step is open. The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the
@@ -50,10 +50,8 @@ changelog has it under 0.13.1, which comes out once the owner asks for it (`rele
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-- **0.13.0** is tagged `v0.13.0`, on the commit `release 0.13.0` of 25 December 2026, and waits for the owner to push
-  the commits and the tag, and to publish the package. The tag deploys the site. Two tests of `fridgy` fail on it: they
-  call `Draw` as a function under a `useSyncExternalStore` of their own, and so rest on the hooks that it uses. The
-  tests of `effect-tea-persistent` pass as they are.
+- **`fridgy` on 0.13.0.** Two of its tests fail: they call `Draw` as a function under a `useSyncExternalStore` of their
+  own, and so rest on the hooks that it uses. The tests of `effect-tea-persistent` pass as they are.
 
 ## Any time
 
