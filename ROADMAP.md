@@ -42,62 +42,52 @@ None is open.
 0.13.0 is prepared and tagged ("For the owner"). The next readings of the premises and of the promises start from
 a2d6836, the commit that closed step 185.
 
-### Step 172: what the recorder of a run is, decided from a prototype
-
-(Opus 5.6, `high`) It depends on no step, and changes no code of the package. It comes after the release: it serves
-whoever has a crash to send.
-
-The owner asked for it on 24 December 2026. A run that dies tells its `ProgramDefect`, and not how it came there. The
-recorder keeps the last messages of a run as data, which an application may send. A developer plays them again on the
-program with no renderer and no service, shrinks them to the few that matter, and gets the source of a test. It is an
-entry of this package, `./recorder`, since it rests on what the engine promises and adds no dependency. A panel that
-shows the states one by one is no part of it.
-
-The local branch `spike/recorder` holds a prototype over the public API alone (`recorder/recorder.ts`), and its commit
-says what it measured. The design keeps what it showed:
-
-- **A replay needs the sender of each message**, and `applyAll` has none. Once a bug is mended, a message that was
-  applied may be rejected, and the answer of its command then never comes: a replay passes over it. A shrinking with no
-  senders ends in a history that no run can have.
-- **Whoever starts a program may tell it something**, since step 177: such a message has the origin `Parent`, is
-  answered by `external` and not by `update`, and is part of a session. The prototype is of before, and has none. What
-  the `tell` of `Host` gives at the start is in the first step, which no option hears.
-- **A sender needs no schema of a command or of a key**: the step that decided the command and its place in that step's
-  list, or the place of the key in what `subscriptions` gives, are read again by the replay. So a session needs the
-  schema of a message, and that of a state only where its first steps were dropped.
-- **`onApplied` and `onIgnored` do not hear the message that `update` dies on**, so the prototype wraps `update`, and
-  `runCommand` and `listen` for the senders.
-
-What it decides, each with a test tried on the prototype:
-
-- Where the sender comes from. The prototype tells an answer by its identity, which a message that is a string has not:
-  `Origin` tells it for each message but the last.
-- What a test that the recorder wrote says once its history has become impossible for another reason than the fix. It
-  passes today.
-- How a session with children by id shrinks where a start taken out gives the others another `instance`, or whether
-  that is left as a limit.
-- Whether a session that dropped its first steps is refused for a parent, whose state holds the library's own numbers.
-- How an application hides what its users typed, and how it learns that the hidden session no longer replays alike.
-- Which version of a session's format is read, and what is said of one that is not.
-- Which exports go in `./recorder`, which runs in production, and which in `./testing`, with names from the glossary.
-- What it says of a defect that no replay meets, that of a command or of a subscription.
-
-It is done when a record of a page, `docs/records/recorder.md`, holds each decision with its reason, step 173 is written
-again from it, and what was weighed and refused is in [`docs/rejected.md`](docs/rejected.md).
-
 ### Step 173: a run that died is played again, shrunk and made a test
 
-(Opus 5.6, `high`) It depends on step 172, and on the tag `v0.13.0`: the entry is not part of that release.
+(Opus 5.6, `high`) It depends on no step. It is not part of 0.13.0.
 
-It builds the entry as the record of step 172 says, by [`change-api`](.agents/skills/change-api/SKILL.md). It is done
-when:
+The owner asked for it on 24 December 2026: a run that dies tells its `ProgramDefect`, and not how it came there. It
+builds the entry `./recorder` as [`recorder.md`](docs/records/recorder.md) decided, by
+[`change-api`](.agents/skills/change-api/SKILL.md) and, for its hook, by
+[`change-engine`](.agents/skills/change-engine/SKILL.md). The local branch `spike/recorder-0.13` holds the prototype,
+its tests, and the hook in `src/` and `bridges/react.ts`. The code is written again from it, not merged. A panel that
+shows the states one by one is no part of it.
 
-- a property plays random runs of a program with commands, and of one with children by id and subscriptions, through
-  JSON, and finds the state and the outcomes of each run again;
-- a recorded program runs under `start`, the `Host` of the bridge to React, `drive` and `rehearse` as the program does;
+- **The exports** are `record`, `sessionCodec`, `replay` and `shrink`, with the types that they take and give. A session
+  says `origin`, as `onApplied` does, where the prototype says `sender`. It has `flags` where the program has them, and
+  not an `Option`. "Session" and "replay" go in the glossary.
+- **The hook** is called in the thunk of a step, for each message but a dropped one, and throws nothing. The source of an
+  answer holds its command, and the `Origin` that the options hear does not ([`rejected/api.md`](docs/rejected/api.md)).
+  Each check has its mutation: the message that `update` dies on is heard, a dropped one is not, what `Host` tells as it
+  starts is the first step, dead where `external` dies of it, and another `init` leaves no session.
+- **A replay and a shrinking tell a child's command and key by the names of the children that the parent declares**, and
+  not by a field `instance`, as the prototype does: a command of the program's own may have one. A composed program does
+  not say those names yet: it takes a hidden member of `src/compose.ts`, as `statesKey` is, which names a child that is
+  a parent too.
+- **The codec** holds the format itself, and refuses, as it writes, a field that its schemas do not name. The prototype
+  does both around it (`writeWith` in `recorder/codec.ts`).
+- **The doc comments say** that the program recorded is the one that is started, never a child of it; that two starts at
+  once, as of two `Host`, take a `record` each; that `session()` is read before the program starts again; and when it is
+  `None`: before a start, past `limit`, and for a program started from another first step.
+- **"Running" says otherwise today**, and is changed with it: that a session is recorded with `onApplied` and played
+  with `applyAll`, that what `Host` tells as it starts is in no session, and, in "What is done does not pile up", that
+  the run lets go of each message.
+
+It is done when:
+
+- a property plays random runs of a program with commands, of one with children by id and subscriptions, and of one
+  whose messages are strings that a view and a subscription both send, through JSON, and finds the state and the
+  outcomes of each run again;
+- a property shrinks random runs that die: each part found plays as it is written and dies alike, and neither it nor
+  the whole session dies on the program without the bug;
+- each case of `recorder/reviewed.test.ts`, on that branch, has a test, since the properties may not meet it;
+- a recorded program runs under `start`, the `Host` of the bridge to React, StrictMode and `tell` included, `drive` and
+  `rehearse` as the program does;
 - a test of an example records a run that dies, and its shrunk session dies on the program with the bug alone;
-- the guide teaches it, with what a session holds of a user's data, and `CHANGELOG.md` has its entry;
-- the checks of `AGENTS.md` pass, with those that `change-api` asks of a new entrypoint.
+- the guide teaches it: what a session holds of a user's data, how an application hides it and learns that it no longer
+  plays alike, the test that pins the outcomes, and what to do of a defect that no replay meets. `CHANGELOG.md` has its
+  entry;
+- the checks of `AGENTS.md` pass, with those that the two skills ask, a new entrypoint included.
 
 ## For the owner
 

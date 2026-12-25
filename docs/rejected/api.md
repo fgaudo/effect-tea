@@ -384,8 +384,23 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `onApplied` says which command answered. Tried on 23 December 2026 (`trial/log.ts` and `trial/tie.ts` of the local
   branch `leads-2026-12-23-2`): a program started with its `runCommand` wrapped, as "Running" says of work that must
   wait, logs each command beside its answer, since the answer that the wrap sees is the very message that `onApplied`
-  hears. The field would be a second way to that line (value 3). _Reopen if_ a user's log, or a reader's, cannot be
-  written so. (In full: `98c9168`.)
+  hears. The field would be a second way to that line (value 3). A message that is a string is not told apart so, as the
+  recorder found on 25 December 2026: it reads the command from the engine, and the field waits for a log that needs it.
+  _Reopen if_ a user's log, or a reader's, cannot be written so. (In full: `98c9168`.)
+- **The recorder of a run, in other forms** ([`recorder.md`](../records/recorder.md)). Weighed on 25 December 2026:
+  - **Made over the public API alone**, by wrapping `update`, `runCommand` and `listen`. Spiked, and refuted by
+    `recorder/old-senders.test.ts` of the local branch `spike/recorder-0.13`: a message that is a string, as the
+    counter's are, is said to come from another sender. _Reopen if_ a message comes to carry its origin.
+  - **Options for `start`**, `onApplied` and `onIgnored` with a third that hears the message that `update` dies on.
+    Reasoned: `rehearse` takes the flags alone, a user's own `onApplied` written after the recorder's would take its place in
+    silence, and the third is a concept more. _Reopen if_ a user's devtools must hear that message.
+  - **A session of the last messages, from the state they began in.** Spiked on a program without children
+    (`recorder/try-form.ts` of `spike/recorder`), and refuted for a parent, whose state does not come back from JSON. It
+    adds a schema of the state, and an origin for the answers of commands decided before it, for programs without
+    children alone. _Reopen if_ users' runs die past the limit of a session, with a design that serves a parent too.
+  - **A function that writes the source of a test.** Spiked (`recorder/write-test.ts`): it is a template, tied to a test
+    runner and to the paths of a project, and the guide's test with the JSON pasted in it says the same (value 3).
+    _Reopen if_ users get that test wrong.
 - **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
   (`trials/probes/rows.test.tsx` of the local branch `trials-2026-12-24`): 1000 rows are drawn at a key without it, and
   one with it. It is a `WeakMap` of JavaScript, and knows nothing of a program, so it is a recipe of the guide
