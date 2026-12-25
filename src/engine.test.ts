@@ -323,15 +323,15 @@ describe("a rejected message", () => {
 describe("subscriptions follow their keys, in the order of the states", () => {
   // The state lists the names to listen to. Each start notes itself, and its release is held by a gate of the test's,
   // where the test gives one.
-  type Listening = Readonly<{ names: ReadonlyArray<string> }>
+  type Listening = Readonly<{ names: ReadonlyArray<string>; command?: string }>
 
   const listening = (deaths: Deaths, log: ReturnType<typeof journal>, releases: Map<string, Effect.Effect<void>>) => {
     let starts = 0
-    return Engine.make<Listening, Listening, never, never, string>({
+    return Engine.make<Listening, Listening, string, never, string>({
       deaths,
       init: Core.init({ state: { names: [] } }),
-      runCommand: absurd,
-      update: (next) => () => ({ state: next }),
+      runCommand: (command) => Effect.as(Effect.sync(() => log.push(`run ${command}`)), Opt.none()),
+      update: (next) => () => ({ state: next, commands: next.command === undefined ? [] : [next.command] }),
       subscriptions: ({ names }) => Array.from(names),
       listen: (name) =>
         Channel.unwrap(Effect.suspend(() => {
@@ -349,7 +349,7 @@ describe("subscriptions follow their keys, in the order of the states", () => {
     })
   }
 
-  test("the stops of a state are awaited before any start of that state or a later one, and a key that comes back finds its old one released", async () => {
+  test("the stops of a state are awaited before any subscription or command of that state or a later one starts, and a key that comes back finds its old one released", async () => {
     const lines = await run(Effect.fnUntraced(function*(deaths: Deaths) {
       const log = journal()
       const opened = yield* Deferred.make<void>()
@@ -360,16 +360,28 @@ describe("subscriptions follow their keys, in the order of the states", () => {
       ]])
       const engine = yield* listening(deaths, log, releases)
       engine.dispatch({ names: ["a"] })
-      engine.dispatch({ names: ["b"] })
-      engine.dispatch({ names: ["a"] })
+      engine.dispatch({ names: ["b"], command: "one" })
+      engine.dispatch({ names: ["a"], command: "two" })
       yield* Deferred.await(releasing)
+      // A window of absence, where a wrong engine would start what waits for the release: read on the stack of the
+      // release itself, the log would hold nothing yet, whatever the engine.
+      yield* Effect.sleep("20 millis")
       log.push("opened")
       yield* Deferred.succeed(opened, undefined)
-      // The last start is the witness that every job before it is done.
-      yield* log.reached("start a#3")
+      // The last command is the witness that every job before it is done.
+      yield* log.reached("run two")
       return [...log.lines]
     }))
-    expect(lines).toEqual(["start a#1", "opened", "released a#1", "start b#2", "released b#2", "start a#3"])
+    expect(lines).toEqual([
+      "start a#1",
+      "opened",
+      "released a#1",
+      "start b#2",
+      "run one",
+      "released b#2",
+      "start a#3",
+      "run two"
+    ])
   })
 
   test("the next message does not wait for a release, which the effects of the next state do", async () => {
@@ -387,6 +399,8 @@ describe("subscriptions follow their keys, in the order of the states", () => {
       yield* Deferred.await(releasing)
       engine.dispatch({ names: ["c"] })
       const applied = engine.current().names
+      // A window of absence, as above.
+      yield* Effect.sleep("20 millis")
       const startedBeforeRelease = log.lines.includes("start c#2")
       yield* Deferred.succeed(opened, undefined)
       yield* log.reached("start c#2")

@@ -243,7 +243,9 @@ describe("Effect.interruptible, entered by an interrupted fiber where it is unin
 })
 
 describe("one channel runs afresh each time it is run, one run after another or several at once", () => {
-  // Of the forms the guide and the examples give `listen` as one value for every start.
+  // Of the forms the guide and the examples give `listen` as one value for every start. The stream is one for every run
+  // too, as one that a service holds.
+  const numbers = Stream.fromIterable([1, 2, 3])
   const channels = {
     "Channel.fromIterator, then Channel.concatWith": Channel.fromIterator(() => [1, 2][Symbol.iterator]()).pipe(
       Channel.concatWith(() => Channel.succeed(3))
@@ -251,7 +253,7 @@ describe("one channel runs afresh each time it is run, one run after another or 
     "Channel.forever over Channel.fromIterator": Channel.forever(Channel.fromIterator(() => [1, 2][Symbol.iterator]())),
     "Channel.unwrap of Stream.toChannel, Channel.flattenArray, Channel.map and Channel.mapDone": Channel.unwrap(
       Effect.sync(() =>
-        Stream.toChannel(Stream.fromIterable([1, 2, 3])).pipe(
+        Stream.toChannel(numbers).pipe(
           Channel.flattenArray,
           Channel.map((n) => n * 10),
           Channel.mapDone(() => 0)
@@ -364,43 +366,82 @@ describe("a Queue keeps nothing of a value taken from it", () => {
     // Held to the end: a queue nobody holds keeps nothing, whatever it does.
     expect(Queue.sizeUnsafe(queue)).toBe(0)
   })
+
+  // Offered in batches of five, then one at a time, then one more, and all but that one taken. No array holds more than
+  // five of the values: a stale slot of the stack that held one of them all would keep them all.
+  const offered = (queue: Queue.Queue<object>, count: number) => {
+    const values = Array.from({ length: count }, () => ({}))
+    if (count === 1) Queue.offerUnsafe(queue, values[0] ?? {})
+    else Queue.offerAllUnsafe(queue, values)
+    return values.map((value) => new WeakRef<object>(value))
+  }
+  const takenBeforeTheLast = (queue: Queue.Queue<object>) => {
+    const refs = Array.from({ length: 600 }, (_, index) => offered(queue, index < 100 ? 5 : 1)).flat()
+    Queue.offerUnsafe(queue, {})
+    while (Queue.sizeUnsafe(queue) > 1) Queue.takeUnsafe(queue)
+    return refs
+  }
+
+  test("of a thousand values taken, a few collections leave a few at most, while the queue holds the one after them", async () => {
+    const queue = Effect.runSync(Queue.unbounded<object>())
+    const refs = takenBeforeTheLast(queue)
+    expect(refs).toHaveLength(1_000)
+    expect(await leftAfterCollections(refs)).toBeLessThanOrEqual(10)
+    expect(Queue.sizeUnsafe(queue)).toBe(1)
+  })
 })
 
 describe("Effect keeps nothing of a fiber that has ended, nor of what its scope released", () => {
   // Each fiber makes a scope of its own, acquires into it, closes it with its exit, and ends with a value, as a command
-  // or a subscription of the engine does, in a set that removes it once it ends. Made by a function of its own, whose
-  // frame is gone when collecting.
-  const ran = Effect.fnUntraced(function*(set: FiberSet.FiberSet<object>, count: number) {
+  // or a subscription of the engine does, in a set, or in a map under a key of its own, that removes it once it ends.
+  // Made by a function of its own, whose frame is gone when collecting.
+  const ran = Effect.fnUntraced(function*(
+    run: (index: number, effect: Effect.Effect<object>) => Effect.Effect<Fiber.Fiber<object>>,
+    count: number
+  ) {
     const refs: Array<WeakRef<object>> = []
     const hold = <A extends object>(target: A): A => {
       refs.push(new WeakRef(target))
       return target
     }
     for (let index = 0; index < count; index++) {
-      const fiber = yield* Effect.flatMap(Scope.make(), (scope) =>
-        Effect.acquireRelease(
-          Effect.sync(() => hold({})),
-          (acquired) => Effect.sync(() => void acquired)
-        ).pipe(
-          Scope.provide(scope),
-          Effect.exit,
-          Effect.flatMap((exit) => Effect.andThen(Scope.close(scope, exit), exit)),
-          Effect.map(() => hold({}))
-        )).pipe(FiberSet.run(set))
+      const fiber = yield* run(
+        index,
+        Effect.flatMap(Scope.make(), (scope) =>
+          Effect.acquireRelease(
+            Effect.sync(() => hold({})),
+            (acquired) => Effect.sync(() => void acquired)
+          ).pipe(
+            Scope.provide(scope),
+            Effect.exit,
+            Effect.flatMap((exit) => Effect.andThen(Scope.close(scope, exit), exit)),
+            Effect.map(() => hold({}))
+          ))
+      )
       hold(fiber)
       yield* Fiber.await(fiber)
     }
     return refs
   })
 
-  test("of a thousand fibers ended, a few collections leave a few at most, with what they acquired and ended with", async () => {
+  test("of a thousand fibers of a FiberSet ended, a few collections leave a few at most, with what they acquired and ended with", async () => {
     const scope = Scope.makeUnsafe()
     const set = Effect.runSync(Scope.provide(FiberSet.make<object>(), scope))
-    const refs = await Effect.runPromise(ran(set, 1_000))
+    const refs = await Effect.runPromise(ran((_, effect) => FiberSet.run(set, effect), 1_000))
     expect(refs).toHaveLength(3_000)
     expect(await leftAfterCollections(refs)).toBeLessThanOrEqual(10)
     // Held to the end, open: a set nobody holds keeps nothing, whatever it does.
     expect(Effect.runSync(FiberSet.size(set))).toBe(0)
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+  })
+
+  test("of a thousand fibers of a FiberMap ended, a few collections leave a few at most, with what they acquired and ended with", async () => {
+    const scope = Scope.makeUnsafe()
+    const map = Effect.runSync(Scope.provide(FiberMap.make<number, object>(), scope))
+    const refs = await Effect.runPromise(ran((index, effect) => FiberMap.run(map, index, effect), 1_000))
+    expect(refs).toHaveLength(3_000)
+    expect(await leftAfterCollections(refs)).toBeLessThanOrEqual(10)
+    expect(Effect.runSync(FiberMap.size(map))).toBe(0)
     await Effect.runPromise(Scope.close(scope, Exit.void))
   })
 })

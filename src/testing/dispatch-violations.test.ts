@@ -201,6 +201,15 @@ describe("dispatchViolations, of the candidates", () => {
       .toEqual([{ _tag: "Missing", message: typed("milk") }])
   })
 
+  test("asks withheld by the message and the state it checks in", () => {
+    // Typing is withheld only while the text is empty, which the state after its step no longer has.
+    const whileEmpty = (message: FormMessage, state: Form) => message._tag === "Typed" && state.text === ""
+    const asked = { held: [], candidates: [typed("milk")], withheld: whileEmpty }
+    expect(dispatchViolations(updateForm, { state: idle, ...asked })).toEqual([])
+    expect(dispatchViolations(updateForm, { state: { ...idle, text: "tea" }, ...asked }))
+      .toEqual([{ _tag: "Missing", message: typed("milk") }])
+  })
+
   test("leaves out a candidate whose step does nothing: the same state by Equal, a copy included", () => {
     expect(dispatchViolations(updateForm, { state: idle, held: [], candidates: [typed(""), copied] })).toEqual([])
   })

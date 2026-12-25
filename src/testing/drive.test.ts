@@ -809,6 +809,28 @@ describe("drive's waits, woken by one state, the first of which sends", () => {
     ))
     expect(seen).toEqual(Exit.succeed(1))
   })
+
+  // The one that sent waits anew, for any model, while the other has still to read the one that woke both.
+  test("a new wait begins at the current model, though another wait has still to read one made before it", async () => {
+    const seen = await Effect.runPromise(drive(
+      row,
+      Effect.fnUntraced(function*(driver) {
+        const sending = yield* Effect.forkChild(
+          driver.send(({ count }) => count === 1 ? Opt.some<"Up">("Up") : Opt.none()).pipe(
+            Effect.andThen(driver.waitFor(Opt.some))
+          ),
+          { startImmediately: true }
+        )
+        const waiting = yield* Effect.forkChild(
+          driver.waitFor(({ count }) => count === 1 ? Opt.some(count) : Opt.none()),
+          { startImmediately: true }
+        )
+        yield* Effect.sync(() => driver.dispatch("Up"))
+        return [yield* Fiber.join(sending), yield* Fiber.join(waiting)]
+      })
+    ))
+    expect(seen).toEqual([{ count: 2 }, 1])
+  })
 })
 
 // `drive` keeps the models a wait has still to read, so that it reads each in order: those that no wait will read

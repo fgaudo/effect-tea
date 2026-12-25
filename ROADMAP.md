@@ -54,37 +54,17 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-Steps 194 and 195 are what is left of what step 190 made of the report of that hunt, which
-`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The commits that the steps cite are on the
+Step 195 is what is left of what step 190 made of the report of that hunt, which
+`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The commits that this file cites are on the
 local branches `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412`,
 `claude/hunt4-recorder-393180` and `claude/hunt4-examples-62a5df`. These five branches stay until no item of this file
 cites them.
 
-- **Step 194. The promises that no test holds** (Opus 5.6, `high`; waits for nothing). The code is right in each
-  of them, and nothing would say so if it stopped: the report has them under "What the code keeps and no test holds".
-  Each was taken out in a copy, and the test of a reviewer that failed is the one to bring, typed and in the file of its
-  module.
-  - **T1**, the subscriptions that a step stops have released before those of the step start: `hunt4/cases.test.ts` of
-    `528806f`, "no subscription and no command of a state…". Its mutation forks the stops at once, starts the new keys,
-    and awaits the stops after: the one there now begins its fork a moment late, and hides the fault.
-  - **T2**, a recorder is told of every defect: two defects of one command, from the same file, and the defects of
-    `drive` and of `rehearse` in `src/testing/contract.test.ts`, "a recorder hears the same of the run…".
-  - **T3**, from `src/compose-gaps.test.ts` of `793c876` and `src/testing/hunt4-gaps.test.ts` of `32eef5c`: all of them
-    are kept. The first three of the report have no mutation, and get one. That `stateOf` keeps the flags, or the key,
-    that a child started from has no test to bring, and gets one in `src/compose.test.ts`. And one is no test: that the
-    scenario of `drive` does not begin once the first state has died decides only under a schedule that preempts. So the
-    check goes, if the run is seen to end first by its construction, or `docs/invariants.md` says why it has no
-    mutation.
-  - **The premises** (`test/premises.test.ts`): a `Queue` that still holds a value, for what was taken before it, since
-    the test of now empties the queue, and passes with a `MutableList.take` that clears nothing; a `FiberMap` beside the
-    `FiberSet`; and a stream made once under `Channel.unwrap`. `docs/premises.md` then says what each fails with.
-  - Done when each test has been seen to fail without what it checks, and `typecheck`, `lint`, `test`, `test:node`,
-    `mutations` and `comments` pass.
-- **Step 195. The tests that say more than they check** (Opus 5.6, `medium`; after 194). The report lists them under
-  that title, with the file and the line: those of `bridges/` are mended. One rule for all: where another test holds
-  what the name says, the name comes to say what the test checks, or the test goes; where none does, the test is made to
-  reach it. The report names the other test for some of them, and the step looks for that of the rest. The second is due
-  at least for these:
+- **Step 195. The tests that say more than they check** (Opus 5.6, `medium`; waits for nothing). The report lists them
+  under that title, with the file and the line, which are those of `ffda7b2`: those of `bridges/` are mended, and so is
+  `src/testing/contract.test.ts:1799`. One rule for all: where another test holds what the name says, the name comes to
+  say what the test checks, or the test goes; where none does, the test is made to reach it. The report names the other
+  test for some of them, and the step looks for that of the rest. The second is due at least for these:
   - `src/run.test.ts:1837`, `src/testing/contract.test.ts:1963` (six rows) and `src/start.test.ts:84`, `:91` and `:284`:
     `hunt4/cases.test.ts` of `528806f` has each played to where it would fail.
   - `examples/form/session.test.ts`, a hidden session that dies of another defect (`trials/same.test.ts` of `d4d79c9`);
@@ -96,9 +76,8 @@ cites them.
   - Done when each line of the list is mended or gone, and `typecheck`, `lint`, `test` and `comments` pass.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 194 and 195, the leads weighed,
-where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the points from the
-third on.
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 195, the leads weighed, where one
+has come since, the trial by an agent that never saw the library (`guide-reader`), and the points from the third on.
 
 ## For the owner
 
@@ -136,7 +115,7 @@ for Opus, `medium`, but where it says otherwise.
   the bug of `shrink`. Beside it, `src/recorder/hunt-starts.test.ts` starts one recorder several times at once, and
   `bridges/hunt-recorder.test.ts` of `f99e27e` mounts it under `Host`. Each takes the place of a property of `main`,
   typed, or goes to `docs/rejected/checks.md`.
-- **What the search does not draw** (Opus 5.6, `high`; after 194). `src/interleaving.test.ts` draws no first step with
+- **What the search does not draw** (Opus 5.6, `high`). `src/interleaving.test.ts` draws no first step with
   commands, no two commands in one step, no command that answers as it starts, no option that sends, and in 1091
   scenarios that went quiet no step that stops one subscription and starts another. And its property on lost answers
   checks little: of 60 scenarios, 0 to 6 go quiet with a command started, so it passes on 17 seeds of 20 where every

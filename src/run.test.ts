@@ -3492,6 +3492,18 @@ describe("what a recorder is told as a program starts", () => {
     expect(reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])).toEqual(died)
   })
 
+  test("each of the two defects that one command dies of at once", async () => {
+    const { counting, died } = recording()
+    const [running, releasing] = [new Error("running"), new Error("releasing")]
+    // The scope is the command's own: what it releases dies in the very cause of what ran.
+    const dying = () =>
+      Effect.scoped(Effect.andThen(Effect.addFinalizer(() => Effect.die(releasing)), Effect.die(running)))
+    const exit = await Effect.runPromiseExit(start({ ...counting, runCommand: dying }, { flags: 1 }).run)
+    expect(new Set(died.map((defect) => (defect as ProgramDefect).cause))).toEqual(new Set([running, releasing]))
+    const reasons = Exit.isFailure(exit) ? exit.cause.reasons : []
+    expect(reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])).toEqual(died)
+  })
+
   test("the init of a program started from another first step, which is not the program's own", () => {
     const { starts, counting } = recording()
     const init = { state: 7 }

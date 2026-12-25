@@ -455,6 +455,32 @@ describe("rehearse", () => {
     expect(ignored).toEqual([late, { _tag: "Saved", text: "old" }])
   })
 
+  test("what ignored gave does not change as a later message is ignored", async () => {
+    const read = await Effect.runPromise(rehearse(
+      three,
+      Effect.fnUntraced(function*(rehearsal) {
+        yield* rehearsal.send(() => Opt.some("Go"))
+        yield* rehearsal.run((command) => command === "A")
+        yield* rehearsal.run((command) => command === "B")
+        const before = yield* rehearsal.ignored
+        yield* rehearsal.runAll
+        return [before, yield* rehearsal.ignored]
+      })
+    ))
+    expect(read).toEqual([["Done"], ["Done", "Done"]])
+  })
+
+  test("a message that the test sends and update rejects is not in ignored: its send fails the test", async () => {
+    const seen = await Effect.runPromise(withStorage(rehearse(
+      editor,
+      Effect.fnUntraced(function*(rehearsal) {
+        const sent = yield* Effect.exit(rehearsal.send(typing("a\nb")))
+        return { failed: Exit.isFailure(sent), ignored: yield* rehearsal.ignored }
+      })
+    )))
+    expect(seen).toEqual({ failed: true, ignored: [] })
+  })
+
   test("a subscription's message is heard while its key is in the state, and fails the test otherwise", async () => {
     const pings = await Effect.runPromise(withStorage(rehearse(
       editor,

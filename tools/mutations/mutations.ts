@@ -181,7 +181,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/core.test.ts", "a kept key keeps its start, and a gone key stops with its start"],
       [
         "src/engine.test.ts",
-        "the stops of a state are awaited before any start of that state or a later one, and a key that comes back finds its old one released"
+        "the stops of a state are awaited before any subscription or command of that state or a later one starts, and a key that comes back finds its old one released"
       ]
     ]
   },
@@ -749,6 +749,19 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "the last message of a child's subscription names no instance",
+    guarantees: ["An answer reaches the instance that asked for it, or is rejected"],
+    file: "src/compose.ts",
+    from: "Channel.mapDone(wrap)",
+    to: "Channel.mapDone(wrapMessage(place, undefined as never))",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "the message that a child's subscription ends with carries its name, its id and its instance, as the others do"
+      ]
+    ]
+  },
+  {
     name: "an answer for another instance at the place reaches the instance there",
     guarantees: ["An answer reaches the instance that asked for it, or is rejected"],
     file: "src/compose.ts",
@@ -1155,6 +1168,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "stateOf forgets the flags, or the key, that a child started from",
+    file: "src/compose.ts",
+    from: "putAt(gathered, place, { ...entry, state: childState })",
+    to: "putAt(gathered, place, { ...entry, key: undefined, state: childState })",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a child put in the state given is the one started from its flags, or its key, which a step that gives them again keeps"
+      ]
+    ]
+  },
+  {
     name: "stateOf tells no child what its declaration gives",
     file: "src/compose.ts",
     from: "    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)\n"
@@ -1359,6 +1384,20 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "    const same = false\n",
     killedBy: [
       ["src/compose.test.ts", "a step that changes nothing leaves the very same state"]
+    ]
+  },
+  {
+    name: "an external message that changes nothing makes a new state of the parent told",
+    guarantees: ["A model is made only when it is read"],
+    file: "src/compose.ts",
+    from: "        return close(gathered, state)\n      }\n    }),\n",
+    to:
+      "        return { ...close(gathered, state), state: { ...close(gathered, state).state as object } }\n      }\n    }),\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "an external message that changes nothing leaves the very same state, of the parent told and of the one that told it"
+      ]
     ]
   },
   {
@@ -1695,7 +1734,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/testing/contract.test.ts", "in the run, the subscription whose key went away is interrupted"],
       [
         "src/engine.test.ts",
-        "the stops of a state are awaited before any start of that state or a later one, and a key that comes back finds its old one released"
+        "the stops of a state are awaited before any subscription or command of that state or a later one starts, and a key that comes back finds its old one released"
       ],
       ["src/engine.test.ts", "the next message does not wait for a release, which the effects of the next state do"]
     ]
@@ -1783,6 +1822,18 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "examples/pages/app.test.ts",
         "the model holds what update accepts, all of it, and each acts once when sent twice"
+      ]
+    ]
+  },
+  {
+    name: "dispatchViolations asks withheld by the state that the candidate leads to",
+    file: "src/testing/dispatch-violations.ts",
+    from: "!withheld(message, state)",
+    to: "!withheld(message, step.state)",
+    killedBy: [
+      [
+        "src/testing/dispatch-violations.test.ts",
+        "asks withheld by the message and the state it checks in"
       ]
     ]
   },
@@ -2172,12 +2223,50 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the fiber of effects starts the keys of a job before its gone keys are released",
     guarantees: ["Subscriptions follow their keys", "Nothing outlives what acquired it"],
     file: "src/engine.ts",
-    from: "onSome: stopping }))",
-    to: "onSome: (fiber) => Effect.forkDetach(stopping(fiber)) }))",
+    // The stops begin at once, and are awaited before the commands: only what starts meanwhile tells it.
+    from: "          { concurrency: \"unbounded\", discard: true }\n        )\n"
+      + "        for (const [key, generation] of fresh) {\n"
+      + "          yield* startFiber(deaths, key, () => listen(key), sending({ _tag: \"Subscription\", key, generation })).pipe(\n"
+      + "            Effect.provideContext(context),\n"
+      + "            FiberMap.run(subscriptionFibers, generation)\n"
+      + "          )\n"
+      + "        }\n",
+    to: "          { concurrency: \"unbounded\", discard: true }\n"
+      + "        ).pipe(Effect.forkChild({ startImmediately: true }), Effect.flatMap((stops) => Effect.gen(function*() {\n"
+      + "        for (const [key, generation] of fresh) {\n"
+      + "          yield* startFiber(deaths, key, () => listen(key), sending({ _tag: \"Subscription\", key, generation })).pipe(\n"
+      + "            Effect.provideContext(context),\n"
+      + "            FiberMap.run(subscriptionFibers, generation)\n"
+      + "          )\n"
+      + "        }\n"
+      + "          yield* Effect.callback<void>((resume) => void stops.addObserver(() => resume(Effect.void)))\n"
+      + "        })))\n",
     killedBy: [
       [
         "src/engine.test.ts",
-        "the stops of a state are awaited before any start of that state or a later one, and a key that comes back finds its old one released"
+        "the stops of a state are awaited before any subscription or command of that state or a later one starts, and a key that comes back finds its old one released"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "in the run, a subscription whose key appears meanwhile sends only once the release has ended"
+      ]
+    ]
+  },
+  {
+    name: "the fiber of effects awaits no release of the gone keys of a job",
+    guarantees: ["Subscriptions follow their keys", "Nothing outlives what acquired it"],
+    file: "src/engine.ts",
+    from: "onSome: stopping }))",
+    to: "onSome: (fiber) => Effect.forkDetach(stopping(fiber), { startImmediately: true }) }))",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "the stops of a state are awaited before any subscription or command of that state or a later one starts, and a key that comes back finds its old one released"
+      ],
+      ["src/engine.test.ts", "the next message does not wait for a release, which the effects of the next state do"],
+      [
+        "src/testing/contract.test.ts",
+        "in the run, it is applied at once, and its commands start once the release has ended"
       ]
     ]
   },
@@ -2518,6 +2607,18 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/dispatch.test.ts",
         "gives the same dispatch for the id of a collected one each time, before the collected one's entry has gone"
+      ]
+    ]
+  },
+  {
+    name: "forwardTo gives the dispatch of one child for another",
+    file: "src/dispatch.ts",
+    from: "  let byId = byName.get(name)\n",
+    to: "  let byId = byName.values().next().value\n",
+    killedBy: [
+      [
+        "src/dispatch.test.ts",
+        "gives each of two children a dispatch of its own, alone, at one id, and at one number of an instance"
       ]
     ]
   },
@@ -3266,6 +3367,30 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "ignored gives the list that a rehearsal adds to",
+    file: "src/testing/rehearse.ts",
+    from: "[...ignored] as ReadonlyArray<Message>",
+    to: "ignored as ReadonlyArray<Message>",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "what ignored gave does not change as a later message is ignored"
+      ]
+    ]
+  },
+  {
+    name: "a message that the test sends and update rejects is listed in ignored",
+    file: "src/testing/rehearse.ts",
+    from: "        if (rejected !== undefined) return rejected()\n        ignored.push(message)\n",
+    to: "        ignored.push(message)\n        if (rejected !== undefined) return rejected()\n",
+    killedBy: [
+      [
+        "src/testing/rehearse.test.ts",
+        "a message that the test sends and update rejects is not in ignored: its send fails the test"
+      ]
+    ]
+  },
+  {
     name: "rehearse forgets the commands of a step",
     file: "src/testing/rehearse.ts",
     from: "        ledger = Ledger.owe(ledger, step.decided)\n",
@@ -3387,6 +3512,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "a wait of drive begins at the oldest model kept",
+    file: "src/testing/drive.ts",
+    from: "const held = { at: oldest + models.length - 1 }",
+    to: "const held = { at: oldest }",
+    killedBy: [
+      [
+        "src/testing/drive.test.ts",
+        "a new wait begins at the current model, though another wait has still to read one made before it"
+      ]
+    ]
+  },
+  {
     name: "drive keeps every model it reads",
     file: "src/testing/drive.ts",
     from: "    models.push(model)\n    trim()\n",
@@ -3447,6 +3584,18 @@ export const mutations: ReadonlyArray<Mutation> = [
         "drive fails, as rehearse does, on a first state that dies, alone: the scenario that would catch it never begins"
       ],
       ["src/testing/contract.test.ts", "in drive, through the run's dispatch, it reaches no update"]
+    ]
+  },
+  {
+    name: "drive begins its scenario though the first state died",
+    file: "src/testing/drive.ts",
+    from: "if (!deaths.dead()) Deferred.doneUnsafe(running, Effect.void)",
+    to: "Deferred.doneUnsafe(running, Effect.void)",
+    killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "the scenario of drive never begins on a first state that died, though each fiber yields at each operation"
+      ]
     ]
   },
   {
@@ -5405,6 +5554,22 @@ export const mutations: ReadonlyArray<Mutation> = [
     to:
       "    Deferred.doneUnsafe(died, Exit.void)\n    for (const { defect } of register.slice(before.length)) hears(defect)\n",
     killedBy: [["src/recorder/record.test.ts", "by whoever its death wakes, on the stack that records it"]]
+  },
+  {
+    name: "a recorder is told of the first defect of a cause alone",
+    file: "src/shell.ts",
+    from: "register.slice(before.length)",
+    to: "register.slice(before.length, before.length + 1)",
+    killedBy: [
+      [
+        "src/run.test.ts",
+        "each of the two defects that one command dies of at once"
+      ],
+      [
+        "src/testing/contract.test.ts",
+        "a recorder is told of each defect that the run, drive and rehearse die of, the very ones of their cause"
+      ]
+    ]
   },
   {
     name: "a recorder is told again of the defects that it was told of",

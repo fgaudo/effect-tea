@@ -1152,6 +1152,25 @@ describe("the instance of a child", () => {
     expect(single.update(heard)(opened)).not.toBe(reject)
     expect(single.update(heard)(singleAfter("Opened", "Closed", "Opened").state)).toBe(reject)
   })
+
+  test("the message that a child's subscription ends with carries its name, its id and its instance, as the others do", () => {
+    const download = program<{ state: boolean; message: "Finished"; key: "download" }>().make({
+      init: { state: false },
+      update: () => () => ({ state: true }),
+      subscriptions: (finished) => finished ? [] : ["download"],
+      listen: () => Channel.end("Finished" as const),
+      makeModel: (finished) => finished
+    })
+    const page = program<{ state: Readonly<{ ids: ReadonlyArray<number> }> }>().withChildren({
+      Main: child(download),
+      Row: childById(download, { ids: (state) => state.ids })
+    }).make({ init: { state: { ids: [7] } }, makeModel: () => null })
+    const last = page.subscriptions(page.init.state).map((key) => Effect.runSync(Channel.runDrain(page.listen(key))))
+    expect(last).toEqual([
+      { _tag: "Main", instance: 1, message: "Finished" },
+      { _tag: "Row", id: 7, instance: 2, message: "Finished" }
+    ])
+  })
 })
 
 describe("the children that the library keeps", () => {
@@ -2635,6 +2654,26 @@ describe("the very same objects", () => {
     expect(accepted(rowList.update({ _tag: "Kept" })(before)).state).toBe(before)
   })
 
+  test("an external message that changes nothing leaves the very same state, of the parent told and of the one that told it", () => {
+    const leaf = program<{ state: number; external: "Asked" }>().make({
+      init: { state: 0 },
+      external: () => (state) => ({ state }),
+      makeModel: (state) => state
+    })
+    const middle = program<{ state: object; external: "Asked" }>().withChildren({ Leaf: child(leaf) }).make({
+      init: { state: {} },
+      external: (message) => (state) => ({ state, tell: [{ _tag: "Leaf", message }] }),
+      makeModel: () => null
+    })
+    const top = program<{ state: object; message: "Asked" }>().withChildren({ Middle: child(middle) }).make({
+      init: { state: {} },
+      update: (message) => (state) => ({ state, tell: [{ _tag: "Middle", message }] }),
+      makeModel: () => null
+    })
+    expect(middle.external("Asked")(middle.init.state).state).toBe(middle.init.state)
+    expect(accepted(top.update("Asked")(top.init.state)).state).toBe(top.init.state)
+  })
+
   test("a child's step leaves its parent's own state, and the other instances, the very same objects", () => {
     const before = after(added(1), added(2)).state
     const { state } = applyAll(rowList.update, [{ _tag: "Row", id: 2, message: { _tag: "Bumped" } }], before)
@@ -2664,6 +2703,17 @@ describe("stateOf", () => {
     const state = stateOf(rowList, own, { Row: [[6, { label: "f", count: 3 }]] })
     expect(rowList.makeModel(state)).toEqual([{ label: "e", count: 0 }, { label: "f", count: 3 }])
     expect([instanceAt(state, 5), instanceAt(state, 6)]).toEqual([Opt.some(1), Opt.some(2)])
+  })
+
+  // Started again, it would lose the state given, at the first step of the parent that lists another child.
+  test("a child put in the state given is the one started from its flags, or its key, which a step that gives them again keeps", () => {
+    const own: Rows = { rows: [{ id: 6, label: "f" }], onLeft: "heard", quiet: false }
+    const rows = stateOf(rowList, own, { Row: [[6, { label: "f", count: 3 }]] })
+    const withAnother = accepted(rowList.update(added(7))(rows)).state
+    expect([instanceAt(withAnother, 6), countAt(withAnother, 6)]).toEqual([Opt.some(1), Opt.some(3)])
+    const opened = stateOf(single, { open: true, generation: 4, notes: 0 }, { One: { label: "one", count: 3 } })
+    const noted = accepted(single.update({ _tag: "Noted" })(opened)).state
+    expect([instanceOf(noted), stateAt(noted.children.One).count]).toEqual([Opt.some(1), 3])
   })
 
   test("it throws for a state of a child that the own state does not list, or under a name that is no child's, and for a program without children", () => {

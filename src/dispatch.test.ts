@@ -91,6 +91,28 @@ describe("forwardTo", () => {
     ])
   })
 
+  test("gives each of two children a dispatch of its own, alone, at one id, and at one number of an instance", () => {
+    type Side<Name> = Readonly<{ _tag: Name; instance?: number; message: "Tick" }>
+    type Cell<Name> = Readonly<{ _tag: Name; id: number; message: "Inc" }>
+    const sent: Array<unknown> = []
+    const dispatch: Dispatch<Side<"Left"> | Side<"Right"> | Cell<"Row"> | Cell<"Column">> = (message) =>
+      void sent.push(message)
+    forwardTo(dispatch, "Left")("Tick")
+    forwardTo(dispatch, "Right")("Tick")
+    forwardTo(dispatch, "Row", 7)("Inc")
+    forwardTo(dispatch, "Column", 7)("Inc")
+    forwardTo(dispatch, { _tag: "Left", instance: 1 })("Tick")
+    forwardTo(dispatch, { _tag: "Right", instance: 1 })("Tick")
+    expect(sent).toEqual([
+      { _tag: "Left", message: "Tick" },
+      { _tag: "Right", message: "Tick" },
+      { _tag: "Row", id: 7, message: "Inc" },
+      { _tag: "Column", id: 7, message: "Inc" },
+      { _tag: "Left", instance: 1, message: "Tick" },
+      { _tag: "Right", instance: 1, message: "Tick" }
+    ])
+  })
+
   test("gives one function for an instance every time it is asked for, and another for another instance or for none", () => {
     const { sent, dispatch } = recording()
     const second = forwardTo(dispatch, { _tag: "Row", id: 1, instance: 2 })

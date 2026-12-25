@@ -88,24 +88,26 @@ run afresh) is none of its own.
   key comes back. The library's code makes no channel that runs twice: the form the guide gives rests on it. Taken in
   step 57 over asking every `listen` for a new channel ([`rejected/engine.md`](rejected/engine.md)). The JSDoc does not
   say whether a value runs more than once; that each run makes its state anew is read in the source (`toTransform`). Its
-  tests, of `Channel.fromIterator` with `Channel.concatWith`, `Channel.forever` and `Stream.toChannel` under
-  `Channel.unwrap`, fail with an iterator made once for all runs. By the model, and not asked: a value of Effect
-  describes a computation, and each run of it is another, as the JSDoc of `Channel.failSync` supposes ("computed each
-  time the channel runs").
+  tests of `Channel.fromIterator` with `Channel.concatWith` and of `Channel.forever` fail with an iterator made once for
+  all runs. That of `Channel.unwrap` over `Stream.toChannel` of one stream made once, as one that a service holds, fails
+  with a channel of one value (`Channel.fromEffect`) that remembers from one run to the next that it gave it. By the
+  model, and not asked: a value of Effect describes a computation, and each run of it is another, as the JSDoc of
+  `Channel.failSync` supposes ("computed each time the channel runs").
 - **A collection reclaims what nobody holds, and a `FinalizationRegistry` then calls back for each target it
   reclaimed**: so the cache of `forwardTo` forgets the ids nobody shows (`forgotten` in `dispatch.ts`), and what a
   parent keeps of a child is let go (`keptByEntry` and `wrapped` in `compose.ts`). ECMAScript requires neither. Its
   test, on Bun and on Node, fails with a callback that never runs.
 - **A `Queue` keeps nothing of a value taken from it**: so the queue of the jobs, which lives as long as the run, lets
   go of the jobs done. The JSDoc says what is taken, not what is kept. Agreed by the owner on 21 November 2026. Its
-  test, on Bun and on Node, fails with a `MutableList.take` that keeps what it takes. By the model, and not asked: a
-  fall would be a leak, which Effect fixes as a bug.
+  tests, on Bun and on Node, are of a queue that was emptied, which fails with a `MutableList.take` that keeps apart
+  what it takes, and of one that still holds a value, which fails with one that leaves what it took in its place in the
+  list too. By the model, and not asked: a fall would be a leak, which Effect fixes as a bug.
 - **Effect keeps nothing of a fiber that has ended, nor of what its scope released**: so a command or a subscription
   that ended leaves nothing in a run that goes on, once its `FiberSet` or `FiberMap` has removed it, as their JSDoc
   says; and a command that a testing tool ran leaves nothing in the fiber of the scenario, whose child its fiber was
   (`runFirst`), as `Effect.forkChild` does not say. Agreed by the owner on 21 November 2026, for the sets. Its tests,
-  one for each form, on Bun and on Node, fail with a fiber kept as it is made. By the model, and not asked, as that of a
-  `Queue`.
+  one for each of a `FiberSet`, a `FiberMap` and a child, on Bun and on Node, fail with a fiber kept as it is made, and
+  those of the first two with one left in its container as it ends. By the model, and not asked, as that of a `Queue`.
 - **snabbdom reuses an `<input>` with no key in the same place, where the siblings on one side of it are drawn as they
   were, and no other `<input>` comes or goes among them**: so a controlled element of the bridge to snabbdom keeps its
   focus, caret and selection while the program changes its value, and the guide asks for a `key` elsewhere. snabbdom's

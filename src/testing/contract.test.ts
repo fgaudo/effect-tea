@@ -385,6 +385,47 @@ describe("whoever starts a program, its parent, in the run and in each tool that
     expect(ofRehearse.lines).toEqual(heard)
   })
 
+  test("a recorder is told of each defect that the run, drive and rehearse die of, the very ones of their cause", async () => {
+    const recording = () => {
+      const died: Array<unknown> = []
+      const recorder: Recorder = () => ({ hears: () => undefined, dies: (defect) => void died.push(defect) })
+      // The command dies of two defects at once: its own, and that of what it releases.
+      const breaking: Program<{ state: number; model: number; message: "Break"; command: "break" }> = {
+        init: { state: 0 },
+        update: () => (state) => ({ state: state + 1, commands: ["break"] }),
+        runCommand: () =>
+          Effect.scoped(Effect.andThen(Effect.addFinalizer(() => Effect.die("releasing")), Effect.die("running"))),
+        subscriptions: () => [],
+        makeModel: (state) => state
+      }
+      return { died, breaking: { ...breaking, [recorderKey]: recorder } }
+    }
+    const sending = () => Opt.some("Break" as const)
+    const plays = {
+      "the run": ({ breaking }: ReturnType<typeof recording>) => {
+        const { app, run } = start(breaking)
+        app.dispatch("Break")
+        return run
+      },
+      drive: ({ breaking }: ReturnType<typeof recording>) =>
+        drive(breaking, (driver) => Effect.andThen(driver.send(sending), Effect.never)),
+      rehearse: ({ breaking }: ReturnType<typeof recording>) =>
+        rehearse(breaking, (rehearsal) => Effect.andThen(rehearsal.send(sending), rehearsal.runAll))
+    }
+    for (const [tool, play] of Object.entries(plays)) {
+      const told = recording()
+      const exit = await Effect.runPromiseExit(play(told))
+      const defects = Exit.isFailure(exit)
+        ? exit.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
+        : []
+      expect([tool, new Set(defects.map((defect) => (defect as ProgramDefect).cause))]).toEqual([
+        tool,
+        new Set(["running", "releasing"])
+      ])
+      expect([tool, told.died.length, told.died.every((defect, at) => defect === defects[at])]).toEqual([tool, 2, true])
+    }
+  })
+
   // As the doc comment of `applyAll` says: what the parent told is folded by `external`, the rest by `update`.
   test("a session that holds what the parent told plays again with applyAll, one message at a time", async () => {
     const { applied, model } = await Effect.runPromise(played)
@@ -1331,6 +1372,23 @@ describe("a defect of makeModel", () => {
     expect(reasons(await rehearsed(keyless))).toEqual(["subscriptions"])
     expect(reasons(await driven(keyless))).toEqual(["subscriptions"])
   })
+
+  // The run finds the death as it begins to wait, before the job that would begin the scenario, unless its fiber yields
+  // in between: Effect's own scheduler is made to yield each fiber at each operation, as in the sweep below.
+  test("the scenario of drive never begins on a first state that died, though each fiber yields at each operation", async () => {
+    const driven = async (program: typeof modeling) => {
+      let begun = 0
+      const scenario = Effect.sync(() => {
+        begun += 1
+      })
+      const exit = await Effect.runPromiseExit(
+        drive(program, () => scenario).pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, 1))
+      )
+      return { begun, reasons: reasons(exit) }
+    }
+    expect(await driven(modeling)).toEqual({ begun: 0, reasons: ["render"] })
+    expect(await driven(keyless)).toEqual({ begun: 0, reasons: ["subscriptions"] })
+  })
 })
 
 // The end of a tool, as the end of the run: once `drive` has ended, what a fiber of the test's that the scenario did
@@ -1805,6 +1863,8 @@ describe("a message applied while a release holds the effects of the step before
           yield* driver.send(() => Opt.some<HeldMessage>("Stop"))
           yield* Deferred.await(given.releasing)
           yield* driver.send(() => Opt.some<HeldMessage>("Go"))
+          // A window of absence, where a wrong run would start the command: here the release has only begun.
+          yield* Effect.sleep("20 millis")
           const meanwhile = { count: (yield* driver.model).count, started: [...given.log] }
           yield* Deferred.succeed(given.gate, undefined)
           yield* Deferred.await(given.noted)
@@ -1838,6 +1898,8 @@ describe("a message applied while a release holds the effects of the step before
         Effect.fnUntraced(function*(driver) {
           yield* driver.send(() => Opt.some<HeldMessage>("Swap"))
           yield* Deferred.await(given.releasing)
+          // A window of absence, as above.
+          yield* Effect.sleep("20 millis")
           const meanwhile = [(yield* driver.model).count, [...given.log]]
           yield* Deferred.succeed(given.gate, undefined)
           return [...meanwhile, yield* driver.waitFor(({ count }) => count === 1 ? Opt.some(count) : Opt.none())]
