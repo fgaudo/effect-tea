@@ -55,11 +55,14 @@ shows the states one by one is no part of it.
 
 - **The exports** are `record`, `sessionCodec`, `replay` and `shrink`, with the types that they take and give. A session
   says `origin`, as `onApplied` does, where the prototype says `sender`. It has `flags` where the program has them, and
-  not an `Option`. "Session" and "replay" go in the glossary.
-- **The hook** is called in the thunk of a step, for each message but a dropped one, and throws nothing. The source of an
-  answer holds its command, and the `Origin` that the options hear does not ([`rejected/api.md`](docs/rejected/api.md)).
-  Each check has its mutation: the message that `update` dies on is heard, a dropped one is not, what `Host` tells as it
-  starts is the first step, dead where `external` dies of it, and another `init` leaves no session.
+  not an `Option`. It is one of two, `{ flags?, steps, state?: never }` or `{ state, steps }`: with no `state?: never`,
+  the second would pass for the first of a program without flags. "Session" and "replay" go in the glossary.
+- **The hook** is called in the thunk of a step, for each message but a dropped one, and throws nothing. The source of
+  an answer holds its command, and the `Origin` that the options hear does not
+  ([`rejected/api.md`](docs/rejected/api.md)). It gives the state after the step too, of which the recorder keeps one
+  more than the first. Each check has its mutation: the message that `update` dies on is heard, a dropped one is not,
+  what `Host` tells as it starts is the first step, dead where `external` dies of it, and another `init` begins the
+  session at its state.
 - **A replay and a shrinking tell a child's command and key by the names of the children that the parent declares**, and
   not by a field `instance`, as the prototype does: a command of the program's own may have one. A composed program does
   not say those names yet: it takes a hidden member of `src/compose.ts`, as `statesKey` is, which names a child that is
@@ -67,11 +70,12 @@ shows the states one by one is no part of it.
 - **The codec** holds the format itself, and refuses, as it writes, a field that its schemas do not name. The prototype
   does both around it (`writeWith` in `recorder/codec.ts`).
 - **The doc comments say** that the program recorded is the one that is started, never a child of it; that two starts at
-  once, as of two `Host`, take a `record` each; that `session()` is read before the program starts again; and when it is
-  `None`: before a start, past `limit`, and for a program started from another first step.
+  once, as of two `Host`, take a `record` each; that `session()` is read before the program starts again, and is `None`
+  before a start alone; and that a session past `limit` needs the schema of the state to be written.
 - **"Running" says otherwise today**, and is changed with it: that a session is recorded with `onApplied` and played
-  with `applyAll`, that what `Host` tells as it starts is in no session, and, in "What is done does not pile up", that
-  the run lets go of each message.
+  with `applyAll`, that what `Host` tells as it starts is in no session, that a parent does not start from what JSON
+  gives back, which it may by a schema of its whole state on the same declarations, and, in "What is done does not pile
+  up", that the run lets go of each message.
 
 It is done when:
 
@@ -80,13 +84,19 @@ It is done when:
   outcomes of each run again;
 - a property shrinks random runs that die: each part found plays as it is written and dies alike, and neither it nor
   the whole session dies on the program without the bug;
+- both properties run with small limits too, odd ones among them, on a parent through JSON, and on a program with
+  commands under way as the session is cut, and so does `Host`. A session cut so may die on the program without the bug,
+  where the cause came before its state, and is not asked of it;
+- `examples/bounce` records a death past the default limit, and its shrunk session dies on the program with the bug
+  alone; the recipe that starts a program again has a session;
 - each case of `recorder/reviewed.test.ts`, on that branch, has a test, since the properties may not meet it;
 - a recorded program runs under `start`, the `Host` of the bridge to React, StrictMode and `tell` included, `drive` and
   `rehearse` as the program does;
 - a test of an example records a run that dies, and its shrunk session dies on the program with the bug alone;
-- the guide teaches it: what a session holds of a user's data, how an application hides it and learns that it no longer
-  plays alike, the test that pins the outcomes, and what to do of a defect that no replay meets. `CHANGELOG.md` has its
-  entry;
+- the guide teaches it: what a session holds of a user's data, its state included, that a mended program may die too
+  where the cause came before that state, the lines that read, shrink and print a session, how an application hides it
+  and learns that it no longer plays alike, the test that pins the outcomes, and what to do of a defect that no replay
+  meets. `CHANGELOG.md` has its entry;
 - the checks of `AGENTS.md` pass, with those that the two skills ask, a new entrypoint included.
 
 ## For the owner

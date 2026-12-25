@@ -392,12 +392,15 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     `recorder/old-senders.test.ts` of the local branch `spike/recorder-0.13`: a message that is a string, as the
     counter's are, is said to come from another sender. _Reopen if_ a message comes to carry its origin.
   - **Options for `start`**, `onApplied` and `onIgnored` with a third that hears the message that `update` dies on.
-    Reasoned: `rehearse` takes the flags alone, a user's own `onApplied` written after the recorder's would take its place in
-    silence, and the third is a concept more. _Reopen if_ a user's devtools must hear that message.
-  - **A session of the last messages, from the state they began in.** Spiked on a program without children
-    (`recorder/try-form.ts` of `spike/recorder`), and refuted for a parent, whose state does not come back from JSON. It
-    adds a schema of the state, and an origin for the answers of commands decided before it, for programs without
-    children alone. _Reopen if_ users' runs die past the limit of a session, with a design that serves a parent too.
+    Reasoned: `rehearse` takes the flags alone, a user's own `onApplied` written after the recorder's would take its
+    place in silence, and the third is a concept more. _Reopen if_ a user's devtools must hear that message.
+  - **No session past the limit**, so that none needs a schema of the state. Decided, and undone by the owner the same
+    day on a second review: `examples/bounce` passes 10,000 messages in a minute and a half, and the state of a parent,
+    said not to come back from JSON, does by a schema (`recorder/parent-state.ts`). _Reopen if_ users cannot write the
+    schema of their state.
+  - **A session with no step that did nothing**, or with no stretch that came back to an earlier state. Run
+    (`recorder/compact.ts`): it keeps 197 of 11,421 messages of `bounce`, and all of `list` and of a parent of timers,
+    whose states never come back. It writes again what the user did. _Reopen if_ sessions are too large to send.
   - **A function that writes the source of a test.** Spiked (`recorder/write-test.ts`): it is a template, tied to a test
     runner and to the paths of a project, and the guide's test with the JSON pasted in it says the same (value 3).
     _Reopen if_ users get that test wrong.
