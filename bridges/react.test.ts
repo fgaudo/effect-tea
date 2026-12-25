@@ -2773,6 +2773,79 @@ describe("Host, whose component is the parent of the program", () => {
       expect([element("#app").textContent, reported]).toEqual(["Closed", ["render: Error: No such customer"]])
     })
 
+    // The run of each begins only once a layer is built, which never is.
+    test.each(["in the task that mounted it", "two microtasks later", "as Activity starts it again"] as const)(
+      named("a defect met before a run that never begins is reported once, unmounted %s"),
+      async (when) => {
+        const runtime = ManagedRuntime.make(Layer.effectDiscard(Effect.never))
+        let close = () => {}
+        let throws = when !== "as Activity starts it again"
+        const Page = ({ mode }: Readonly<{ mode: "visible" | "hidden" }>): ReactNode => {
+          const [open, setOpen] = useState(true)
+          close = () => flushSync(() => setOpen(false))
+          return open
+            ? createElement(Activity, {
+              mode,
+              children: host({
+                program: echo,
+                tell: 1,
+                onEvent: () => {
+                  if (!throws) return
+                  if (when === "as Activity starts it again") close()
+                  throw new Error("No such customer")
+                },
+                fork: runtime.runFork,
+                view: echoView
+              })
+            })
+            : "Closed"
+        }
+        const reported = await reportedIn(async () => {
+          const root = rootIn(page())
+          const show = (mode: "visible" | "hidden") => flushSync(() => root.render(wrap(createElement(Page, { mode }))))
+          show("visible")
+          if (when === "two microtasks later") {
+            await Promise.resolve()
+            await Promise.resolve()
+          }
+          if (when === "as Activity starts it again") {
+            await started()
+            show("hidden")
+            await started()
+            throws = true
+            show("visible")
+          } else close()
+          await started()
+        })
+        expect([element("#app").textContent, reported]).toEqual(["Closed", ["render: Error: No such customer"]])
+        await runtime.dispose()
+      }
+    )
+
+    test(
+      named("unmounted before its run begins, a program that met no defect reports none, and runs nothing"),
+      async () => {
+        const log: Array<string> = []
+        const runtime = ManagedRuntime.make(Layer.effectDiscard(Effect.never))
+        const reported = await reportedIn(async () => {
+          const root = await hostInto(wrap(host({
+            program: panelOf(log),
+            options: { flags: { id: "1" } },
+            tell: role(true),
+            onEvent: () => {},
+            fork: runtime.runFork,
+            view: panelView
+          })))
+          await acting(() => button("Save").click())
+          await started()
+          await acting(() => root.render(null))
+          await started()
+        })
+        expect([log, reported]).toEqual([[], []])
+        await runtime.dispose()
+      }
+    )
+
     test(
       named("an onEvent that throws on the first step of a program that Activity starts again is reported once"),
       async () => {

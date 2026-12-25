@@ -245,12 +245,13 @@ builds a larger application the same way, a step at a time.
 
 ## Examples
 
-[`examples/`](examples) holds complete programs, each with its tests. Each is drawn with React, and two of them,
-`counter` and `form`, with [snabbdom](https://github.com/snabbdom/snabbdom) too, in the same run, and with React
-Native in [`examples/react-native`](examples/react-native). Try one in the browser, or run it: `bun run build`, then
+[`examples/`](examples) holds complete programs, each with its tests. Each but [`recipes`](examples/recipes), the small
+programs that the guide shows, is drawn with React, and two of them, `counter` and `form`, with
+[snabbdom](https://github.com/snabbdom/snabbdom) too, in the same run, and with React Native in
+[`examples/react-native`](examples/react-native). Try one in the browser, or run it: `bun run build`, then
 `bun examples/<name>/index.html`. They are drawn with the package's bridges, `@fgaudo/effect-tea/snabbdom` and
-`@fgaudo/effect-tea/react`, whose sources are in [`bridges/`](bridges). [`examples/README.md`](examples/README.md)
-says where to start.
+`@fgaudo/effect-tea/react`, whose sources are in [`bridges/`](bridges). [`examples/README.md`](examples/README.md) says
+where to start.
 
 | Example                                 | What it is                                  | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Try it                                                          |
 | --------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |

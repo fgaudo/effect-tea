@@ -14,10 +14,10 @@ each bridge's to promise (see [view](./view.md#rules)).
 
 ## What you can rely on
 
-- **One message at a time, in the order they were sent.** A message is applied in the call that sends it: a
-  dispatch's as it is sent, a subscription's as it is emitted, and a command's answer as the command ends, once its
-  scope has closed. A message sent while another is being applied, as a renderer's listener sends one, is applied
-  right after it.
+- **One message at a time, in the order they were sent.** A message is applied in the call that sends it: a dispatch's
+  and one that `tell` tells as it is sent, a subscription's as it is emitted, and a command's answer as the command
+  ends, once its scope has closed. A message sent while another is being applied, as a renderer's listener sends one, is
+  applied right after it.
   - The step of a message is its `update`, or its `external` where the program is told it, then `onApplied` or
     `onIgnored`, then the listeners of the `App`, once the new state is current, then `onEvent`, for each event of the
     step, in order.
@@ -26,8 +26,8 @@ each bridge's to promise (see [view](./view.md#rules)).
     commands may not have started yet.
 - **Outdated clicks are harmless.** A message that `update` rejects is ignored: the state stays as it was, however many
   messages came in between.
-- **A parent's children are those its own state lists.** The library keeps them, starts each one that a step lists
-  anew, with its first commands, and drops each one that the state no longer lists. It gives the parent no child's
+- **A parent's children are those its own state lists.** The library keeps them, starts each one that a step lists anew,
+  with its first commands, and drops each one that the state no longer lists. It gives the parent's functions no child's
   state. When a child is there, and when it starts again, is in [composition](./composition.md#when-a-child-is-there).
 - **An answer reaches the instance that asked for it, or is rejected.** Each start of a child is an instance of its
   own, and its commands and its subscriptions name it. Where that instance is no longer there, its answer is rejected,
@@ -55,7 +55,7 @@ each bridge's to promise (see [view](./view.md#rules)).
   ends the run. The run dies with it, as a `ProgramDefect` that says where it happened (see
   [running](./running.md#when-a-defect-happens)).
   - A listener of the `App` that throws, a `makeModel` that throws, and what a renderer gives `die` are defects too, in
-    `'render'`.
+    `'render'`. So is an option of `start` that throws, each in its own name.
   - A command or a subscription that the program interrupts is a defect too: one that interrupts itself (with
     `Effect.interrupt`, or by joining an interrupted fiber), or that another fiber of the program interrupts. Only the
     run, and whoever runs it, interrupt them. Whether one that interrupts itself, or that another fiber of the
@@ -78,12 +78,11 @@ each bridge's to promise (see [view](./view.md#rules)).
   - The run applies every message as it is sent, starts every command, and queues the effects of every state, however
     many wait. So the effects may lag behind the state without a bound, and when they start is unspecified: a step's
     commands may start after messages that came after it, and a subscription may start, and be stopped, for a key that
-    is already gone. This follows from one message at a time, and from subscriptions that follow their keys (see
-    [what you can rely on](#what-you-can-rely-on)).
+    is already gone.
   - A message that a listener of the `App` sends is applied right after the step that told it (see
-    [what you can rely on](#what-you-can-rely-on)). So a listener that answers each new state with a message that
-    makes another never lets the call return, and no defect says so. Only code that calls `app.subscribe` itself, as a
-    bridge does, and an `onEvent` can loop so within one call.
+    [what you can rely on](#what-you-can-rely-on)). So a listener that answers each new state with a message that makes
+    another never lets the call return, and no defect says so. Only code that calls `app.subscribe` itself, as a bridge
+    does, and an option that sends can loop so within one call.
   - The run waits for each release for as long as it takes, as it ends too (see
     [how the run ends](./running.md#how-the-run-ends)). One that never ends holds up the program, and the defects that
     the run would die with, and no defect says so.
@@ -138,10 +137,10 @@ each bridge's to promise (see [view](./view.md#rules)).
 
 ## How the tests check them
 
-The library's tests check each guarantee. [`src/interleaving.test.ts`][interleaving] checks most of them at once,
-under random orders of clicks, texts typed into a controlled element, command answers, subscription messages and ends,
-releases, defects, interruptions by the program, and stops by whoever runs it. What a screen then shows of a
-controlled element is the business of the bridges, and their tests check it in a DOM (see
+The library's tests check each guarantee. [`src/interleaving.test.ts`][interleaving] checks most of them at once, under
+random orders of clicks, texts typed into a controlled element, external messages told, command answers, subscription
+messages and ends, releases, defects, interruptions by the program, and stops by whoever runs it. What a screen then
+shows of a controlled element is the business of the bridges, and their tests check it in a DOM (see
 [tests to start from](./writing-a-bridge.md#tests-to-start-from)).
 
 [interleaving]: https://github.com/fgaudo/effect-tea/tree/main/src/interleaving.test.ts

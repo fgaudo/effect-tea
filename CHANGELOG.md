@@ -27,8 +27,9 @@ rules and the advice that change how to write a program: nothing there changes w
   keeps it, where the view gives it a `key`. In Chromium and Firefox a row that moves keeps its scroll too; in WebKit
   the rows around the field lose it.
 - `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, where a
-  transition of the application waited as the run died, and where it was unmounted in the task that mounted it: now it
-  runs its program there too, and interrupts it at once.
+  transition of the application waited as the run died, and where it was unmounted before its run began, in the task
+  that mounted it or while `fork` was still building a layer: now it reports it there too. A program unmounted in the
+  task that mounted it is run, and interrupted at once.
 - `Draw` and `Host`, of `./react`, drew late a message sent just after the first paint, where a second key took the
   place of the first. Now it is drawn at once, and the effects of the render that mounts them run before that paint.
 - `Host`, of `./react`, under StrictMode, in development, started its program anew as `<Suspense>` showed it again: it
@@ -36,8 +37,8 @@ rules and the advice that change how to write a program: nothing there changes w
   interrupts its run a microtask after React unmounts it, and no more in the same call, and a part that `<Activity>`
   hides and shows again at once, before any microtask, goes on too.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
-  model too, until the next read. Now it lets go of them as it does of any other step, and
-  `Host`, of `./react`, of the props of its first render.
+  model too, until the next read. Now it lets go of them as it does of any other step, and `Host`, of `./react`,
+  of the props of its first render and of what a run that has ended died of.
 - A model that throws was made again, and gave a second defect that the run's cause did not hold, where whoever
   runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect, also where
   `onApplied` or `onIgnored` reads it.

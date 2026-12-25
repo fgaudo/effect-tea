@@ -1,5 +1,5 @@
-// The panel of one customer in an application in React, which keeps the customers and saves them. A page may be left, and
-// opened again, while its save is under way.
+// The panel of one customer in an application in React, which keeps the customers and saves them. The panel may be left,
+// and opened again, while its save is under way.
 import { type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import * as Data from "effect/Data"
@@ -17,6 +17,8 @@ const Message = Data.taggedEnum<Message>()
 type PanelChanged = Readonly<{ _tag: "PanelChanged"; canEdit: boolean; isSaving: boolean }>
 type SaveRequested = Readonly<{ _tag: "SaveRequested"; id: string; name: string }>
 
+const canSave = (name: string): boolean => name.trim() !== ""
+
 export const panel = program<
   { state: State; message: Message; external: PanelChanged; event: SaveRequested; flags: Customer }
 >().make({
@@ -27,10 +29,9 @@ export const panel = program<
   update: (message) => (state) => {
     if (state._tag === "Locked") return reject
     const { id, name } = state
-    return message._tag === "NameTyped"
-      ? { state: State.Open({ id, name: message.value }) }
-      // The application locks the panel, by `tell`, before the user's next act.
-      : { state, events: [{ _tag: "SaveRequested", id, name }] }
+    if (message._tag === "NameTyped") return { state: State.Open({ id, name: message.value }) }
+    // The application locks the panel, by `tell`, before the user's next act.
+    return canSave(name) ? { state, events: [{ _tag: "SaveRequested", id, name }] } : reject
   },
   makeModel: ({ _tag, name }) =>
     _tag === "Locked"
@@ -39,7 +40,7 @@ export const panel = program<
         _tag,
         name,
         typed: { _tag: "NameTyped" },
-        save: name.trim() === "" ? Opt.none() : Opt.some(Message.SaveClicked())
+        save: canSave(name) ? Opt.some(Message.SaveClicked()) : Opt.none()
       } as const
 })
 // #endregion program
@@ -59,30 +60,37 @@ export const view: View<ModelOf<typeof panel>, Message> = (model, dispatch) =>
       </>
     )
 
-type PageProps = Readonly<{
+// #region page
+type CustomersProps = Readonly<{
   canEdit: boolean
-  customer: Customer
-  store: (id: string, name: string) => Promise<void>
+  /** The customers as the server gave them. Those of the first render count: read again, they come with another `key`. */
+  read: ReadonlyArray<Customer>
+  /** The id of the one whose panel is open, or none. */
+  opened: string | undefined
+  /** Saves a customer, and gives what the server then holds. It says a failure itself, and never rejects. */
+  store: (customer: Customer) => Promise<Customer>
 }>
 
-// #region page
-export const CustomerPage = ({ canEdit, customer, store }: PageProps) => {
-  const [saves, setSaves] = useState<ReadonlyArray<SaveRequested>>([])
-  const save = async (asked: SaveRequested) => {
-    setSaves((saves) => [...saves, asked])
-    await store(asked.id, asked.name) // it says a failure itself, and never rejects
-    setSaves((saves) => saves.filter((other) => other !== asked))
+export const Customers = ({ canEdit, opened, read, store }: CustomersProps) => {
+  const [customers, setCustomers] = useState(() => read.map((customer) => ({ customer, isSaving: false })))
+  const put = (customer: Customer, isSaving: boolean) =>
+    setCustomers((all) => all.map((one) => (one.customer.id === customer.id ? { customer, isSaving } : one)))
+  const save = async ({ id, name }: SaveRequested) => {
+    put({ id, name }, true)
+    put(await store({ id, name }), false)
   }
-  const underWay = saves.find(({ id }) => id === customer.id)
-  return (
-    <Host
-      key={customer.id}
-      program={panel}
-      options={{ flags: underWay ?? customer }}
-      tell={{ _tag: "PanelChanged", canEdit, isSaving: underWay !== undefined }}
-      onEvent={save}
-      view={view}
-    />
-  )
+  const open = customers.find(({ customer }) => customer.id === opened)
+  return open === undefined
+    ? <ul>{customers.map(({ customer: { id, name } }) => <li key={id}>{name}</li>)}</ul>
+    : (
+      <Host
+        key={open.customer.id}
+        program={panel}
+        options={{ flags: open.customer }}
+        tell={{ _tag: "PanelChanged", canEdit, isSaving: open.isSaving }}
+        onEvent={save}
+        view={view}
+      />
+    )
 }
 // #endregion page

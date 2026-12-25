@@ -12,11 +12,13 @@ import type { Fork } from "./react.ts"
 
 let bridge: typeof import("./react.ts")
 let root: Root
+let flushSync: typeof import("react-dom").flushSync
 
 beforeAll(async () => {
   GlobalRegistrator.register()
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   bridge = await import("./react.ts")
+  flushSync = (await import("react-dom")).flushSync
   const { createRoot } = await import("react-dom/client")
   root = createRoot(document.body.appendChild(document.createElement("main")))
 })
@@ -81,6 +83,48 @@ describe("what Host lets go of", () => {
   kept("each message told, the one of the first step too, once others are told", async () => {
     const { told } = await left(["visible", "visible", "visible", "visible", "visible"])
     for (const kept of told.slice(0, 3)) expect(kept).toBeLessThan(few)
+  })
+
+  kept("what an ended program died of, once the next one goes on", async () => {
+    const errors: Array<WeakRef<Error>> = []
+    let fails = true
+    const fragile = program<{ state: number; external: PriceChanged }>().make({
+      init: { state: 0 },
+      external: () => (state) => {
+        if (!fails) return { state }
+        const error = new Error("No price")
+        errors.push(new WeakRef(error))
+        throw error
+      },
+      makeModel: (state) => state
+    })
+    const nodes = (mode: "visible" | "hidden", price: number): ReactNode =>
+      Array.from({ length: many }, (_, key) =>
+        createElement(Activity, {
+          key,
+          mode,
+          children: createElement(
+            bridge.Host<number, number, never, never, never, never, never, never, PriceChanged>,
+            { program: fragile, ...(price > 0 && { tell: { _tag: "PriceChanged", price } }), fork, view: () => null }
+          )
+        }))
+    const reportError = globalThis.reportError
+    globalThis.reportError = () => {}
+    // Told, and hidden, in the task that mounts each: its run dies as it begins, and no boundary gets what it died of.
+    await act(async () => {
+      flushSync(() => root.render(nodes("visible", 0)))
+      flushSync(() => root.render(nodes("visible", 1)))
+      flushSync(() => root.render(nodes("hidden", 1)))
+    })
+    globalThis.reportError = reportError
+    fails = false
+    for (const price of [2, 3, 4]) await act(async () => root.render(nodes("visible", price)))
+    for (let collections = 0; collections < 8; collections += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      collectGarbage()
+    }
+    expect(errors).toHaveLength(many)
+    expect(errors.filter((error) => error.deref() !== undefined).length).toBeLessThan(few)
   })
 
   kept("the program that Activity ended, once the next one goes on", async () => {

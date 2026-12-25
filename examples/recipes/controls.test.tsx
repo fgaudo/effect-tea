@@ -45,15 +45,13 @@ test("the customer's field and button send what the panel accepts, and no blank 
         ? [{ ...model.typed, value: over(name) }, ...Opt.toArray(model.save)]
         : []
       expect(sentBy(customerView, model)).toEqual(held)
-      // `tell` locks the panel once the application has heard of the save, before the user's next act. A save of a
-      // blank name is not shown, and `update` leaves the value of a message to the view.
+      // `tell` locks the panel once the application has heard of the save, before the user's next act.
       const saves = { _tag: "SaveClicked" } as const
       expect(dispatchViolations(panel.update, {
         state,
         held,
         candidates: [{ _tag: "NameTyped", value: over(name) }, saves],
-        repeatable: ({ _tag }) => _tag === "SaveClicked",
-        withheld: ({ _tag }) => _tag === "SaveClicked" && name.trim() === ""
+        repeatable: ({ _tag }) => _tag === "SaveClicked"
       })).toEqual([])
     }
   }

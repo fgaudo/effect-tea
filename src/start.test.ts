@@ -484,9 +484,10 @@ describe("whoever starts a program, its parent", () => {
     const log: Array<string> = []
     const heard: Array<unknown> = []
     const { app, run, tell } = start(tally(log), {
-      onEvent: (event) => void log.push(event),
+      onEvent: (event) => void log.push(`${event}, at ${app.model().canCount}`),
       onApplied: (applied) => void heard.push(applied)
     })
+    app.subscribe(() => log.push("listener"))
     tell({ _tag: "Role", canCount: false })
     expect(app.model()).toEqual({ count: 0, canCount: false })
     expect(heard).toEqual([{
@@ -497,10 +498,11 @@ describe("whoever starts a program, its parent", () => {
       commands: ["Save"]
     }])
     // Its command waits for the run, as that of a dispatch does.
-    expect(log).toEqual(["told false"])
+    const step = ["listener", "told false, at false"]
+    expect(log).toEqual(step)
     const fiber = Effect.runFork(run)
-    await Effect.runPromise(Effect.repeat(Effect.yieldNow, { until: () => log.length > 1 }))
-    expect(log).toEqual(["told false", "command"])
+    await Effect.runPromise(Effect.repeat(Effect.yieldNow, { until: () => log.length > step.length }))
+    expect(log).toEqual([...step, "command"])
     await interrupted(fiber)
   })
 
@@ -567,6 +569,36 @@ describe("whoever starts a program, its parent", () => {
     expect(app.model().count).toBe(1)
     const exit = await interrupted(fiber)
     expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
+  })
+
+  test("gives an async function, whose promise it does not wait for", () => {
+    const heard: Array<string> = []
+    const { app, tell } = start(tally(), {
+      onEvent: (event) => {
+        heard.push(event)
+        return new Promise<void>(() => {})
+      }
+    })
+    app.dispatch("Go")
+    tell({ _tag: "Role", canCount: false })
+    expect(heard).toEqual(["first", "second", "told false"])
+    expect(app.model()).toEqual({ count: 1, canCount: false })
+  })
+
+  test("hears a message ignored before the next is applied, in the order sent", () => {
+    const log: Array<string> = []
+    const { app } = start(tally(), {
+      onEvent: () => undefined,
+      onApplied: ({ message }) => void log.push(`applied ${JSON.stringify(message)}`),
+      onIgnored: ({ message }) => void log.push(`ignored ${JSON.stringify(message)}`)
+    })
+    const stop = app.subscribe(() => {
+      stop()
+      app.dispatch("Refuse")
+      app.dispatch("Stay")
+    })
+    app.dispatch("Go")
+    expect(log).toEqual(["applied \"Go\"", "ignored \"Refuse\"", "applied \"Stay\""])
   })
 
   test("tells nobody a program whose init threw", async () => {

@@ -127,9 +127,9 @@ program, and the call that sent the message. A defect in one of them ends the ru
 
 A defect anywhere in the program ends the run, which dies with a `ProgramDefect`. Its `cause` is the defect itself: an
 `InvariantDefect` for one thrown with `defect`. Its `where` says where it happened, which only the run knows
-(`DefectSite` lists each place), and `on` names the message of a defect in `update` by its tags, never its data. A
-command or a subscription dies when its effect ends with a defect, or when what its scope releases dies, once the
-scope has released all it holds.
+(`DefectSite` lists each place), and `on` names the message of a defect in `update`, one told included, by its tags,
+never its data. A command or a subscription dies when its effect ends with a defect, or when what its scope releases
+dies, once the scope has released all it holds.
 
 From the defect on, the run applies no message, and every defect of the program is in the cause, each with where it
 happened, with one exception (see [the defects in the cause](#the-defects-in-the-cause)).
@@ -143,13 +143,14 @@ next, are the job of the app around the run. The screen keeps what was drawn las
 
 ### What the run still does after a defect
 
-A defect of `update`, `onApplied`, `onIgnored` or `subscriptions` stops its step before the new state is the current
-one: the state stays as it was, and no listener is told of the new one. A message that the run does not apply starts
-no command and no subscription, and `onApplied` does not hear it. So the run still does, at most, the step under way:
+A defect of `update`, `external`, `onApplied`, `onIgnored` or `subscriptions` stops its step before the new state is the
+current one: the state stays as it was, and no listener is told of the new one. A message that the run does not apply
+starts no command and no subscription, and `onApplied` does not hear it. So the run still does, at most, the step under
+way:
 
-- A message for which the run called `update` before the defect may still start its commands and the subscriptions of
-  its new keys, until the end stops the run. So `onApplied` may have heard a step whose model is never drawn and whose
-  commands never start.
+- A message for which the run called `update` or `external` before the defect may still start its commands and the
+  subscriptions of its new keys, until the end stops the run. So `onApplied` may have heard a step whose model is never
+  drawn and whose commands never start.
 - That bound is nothing `update` can count on: for `update`, a command that died is a command that has not answered
   yet. What a command or a subscription does once it has started is the program's business, until the run interrupts
   it.

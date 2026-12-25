@@ -180,9 +180,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   it alone reads the old value, and a text field whose only handler is of another event takes no key, as with React. No
   page shows either. _Reopen if_ a user's view reports so. (In full: `98c9168`.)
 - **Removing the listener of `examples/react-native/App.tsx` as Fast Refresh evaluates it again.** A lead of the review
-  of a187bd1, and no fault. Read in Metro's source on 23 December 2026: a module is evaluated again in place only up to
-  one whose exports are all components. `App.tsx` exports `pressBack`, and `index.js` exports nothing, so a change that
-  reaches either reloads the whole application, with no older listener. _Reopen if_ a second `notes` is seen.
+  of a187bd1, and no fault. Read in Metro's source on 23 December 2026: a change that reaches `App.tsx` finds no module
+  of components alone, there or above, and reloads the application. _Reopen if_ a second `notes` is seen.
 - **A `messagesSentBy` for a view of React**, in an entry `./react/testing`, as snabbdom has one. Removed on 14 November
   2026 ([`boundary.md`](../records/boundary.md), item 1), and decided against again in step 84, 25 November, after a
   spike ([`react-view-tests.md`](../records/react-view-tests.md)). A walk that calls no component misses in silence what
@@ -213,9 +212,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   end.
 - **Leaving unsent a report to WebKit of a select that sends no `change`.** Decided by the owner on 22 December 2026,
   since the tracker asks for more than the bug is worth to the library, and undone by the owner the same day: the report
-  is [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), with its test case, in plain DOM code. With the keys,
-  WebKit sends neither `input` nor `change` for a choice that it reported last, though a script has changed the value
-  since. It is seen in no Safari.
+  is [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), with its test case, in plain DOM code. It is seen in
+  no Safari.
 - **The bridge to snabbdom working around that select of WebKit.** Left by the owner on 24 December 2026, as the bridge
   is kept as it is. A prototype sends the `change` itself as a key is released, where the select shows neither the value
   drawn last nor the one reported last (`bridges/review-decisions/snabbdom-reporting.ts` of the local branch

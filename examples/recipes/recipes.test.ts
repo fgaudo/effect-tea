@@ -134,13 +134,28 @@ describe("a change shown before its answer", () => {
     expect(star.makeModel(failed)).toMatchObject({ starred: false, failed: true })
   })
 
+  const saves = (...starred: ReadonlyArray<boolean>) => starred.map((starred) => ({ _tag: "Save", starred }) as const)
+
+  test("a click made during a save is saved as that save ends", () => {
+    const { commands, state } = applyAll(
+      star.update,
+      [clicked(true), clicked(false), { _tag: "Saved" }],
+      star.init.state
+    )
+    expect(commands).toEqual(saves(true, false))
+    expect(star.makeModel(state)).toMatchObject({ starred: false, failed: false })
+    // The server has confirmed the first by then: the star goes back to it.
+    const { state: failed } = applyAll(star.update, [{ _tag: "SaveFailed" }], state)
+    expect(star.makeModel(failed)).toMatchObject({ starred: true, failed: true })
+  })
+
   test("a save that fails once the user wants the other value is followed by another, and nothing is said", () => {
     const { commands, state } = applyAll(
       star.update,
       [clicked(true), clicked(false), { _tag: "SaveFailed" }],
       star.init.state
     )
-    expect(commands).toEqual([{ _tag: "Save", starred: true }, { _tag: "Save", starred: false }])
+    expect(commands).toEqual(saves(true, false))
     expect(star.makeModel(state)).toMatchObject({ starred: false, failed: false })
   })
 
@@ -240,6 +255,12 @@ describe("the pages of a list", () => {
     expect(model.orders).toEqual(["Closed 1", "Closed 2"])
   })
 
+  test("the rows of the filter before are gone as another is picked", () => {
+    const loaded = { _tag: "Loaded", page: pageOf("Open", Opt.none()) } as const
+    const { state } = applyAll(orders.update, [loaded, { _tag: "FilterPicked", filter: "Closed" }], orders.init.state)
+    expect(orders.makeModel(state)).toMatchObject({ orders: [], rest: "Loading" })
+  })
+
   test("a request that fails is a failure, and not the end of the list", async () => {
     const service = Orders.of({ page: () => Effect.fail("Unreachable" as const) })
     const { sent } = await Effect.runPromise(
@@ -259,6 +280,7 @@ describe("the pages of a list", () => {
       orders.init.state
     )
     expect(failed).toMatchObject({ orders: ["Open 1", "Open 2"], rest: Rest.Failed({ from: Opt.some("2") }) })
+    expect(orders.makeModel(failed).rest).toBe("Failed")
     const { state } = applyAll(orders.update, [{ _tag: "MoreClicked" }], failed)
     expect(orders.subscriptions(state)).toEqual([{ filter: "Open", from: Opt.some("2") }])
   })
@@ -269,13 +291,17 @@ describe("a program started again after a crash", () => {
     const written: Array<string> = []
     const first = startNotes({ state: State.Open({ text: "" }) })
     // The disk has a bug, which ends the first run while it saves.
-    const crashed = Effect.runPromiseExit(
-      Effect.provideService(first.run, Disk, Disk.of({ write: () => Effect.die(new Error("a bug of the disk")) }))
-    )
+    const asked: Array<string> = []
+    const write = (text: string) => {
+      asked.push(text)
+      return Effect.die(new Error("a bug of the disk"))
+    }
+    const crashed = Effect.runPromiseExit(Effect.provideService(first.run, Disk, Disk.of({ write })))
     first.app.dispatch({ _tag: "TextTyped", value: "Milk" })
     first.app.dispatch({ _tag: "SaveClicked" })
     const exit = await crashed
     expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
+    expect(asked).toEqual(["Milk"])
     const { app, run } = startNotes(first.again())
     expect(app.model()).toEqual({ _tag: "Saving", text: "Milk" })
     const saved = new Promise<void>((resolve) => app.subscribe(resolve))
@@ -327,6 +353,16 @@ describe("a command that takes too long, and whose late answer matters", () => {
     )
     expect(model).toMatchObject({ _tag: "Reserved", id: "seat 2" })
     expect(givenUp).toEqual(["seat 1"])
+  })
+
+  test("only a seat that is awaited has a wait, and one given up is no failure", () => {
+    const reserving = [{ _tag: "ReserveClicked" }] as const
+    const reserved = [...reserving, { _tag: "Reserved", attempt: 1, id: "1A" }] as const
+    const states = [[], reserving, reserved, [...reserved, { _tag: "GiveUpClicked", id: "1A" } as const]].map(
+      (messages) => applyAll(reservation.update, messages, reservation.init.state).state
+    )
+    expect(states.map(reservation.subscriptions)).toEqual([[], [{ attempt: 1 }], [], []])
+    expect(states.at(-1)?.seat).toEqual(Seat.None({ failed: false }))
   })
 
   test("a wait lasts 15 seconds", async () => {
@@ -414,13 +450,13 @@ describe("each program, in any of its states", () => {
   })
 
   test("the star", async () => {
-    const states = fc.record({ wanted: fc.boolean(), saves: fc.boolean(), kept: fc.boolean(), fails: fc.boolean() })
-      .map(
-        ({ fails, kept, saves, wanted }) =>
-          saves
-            ? { wanted, kept, save: Save.Saving({ starred: !kept }) }
-            : { wanted: kept, kept, save: fails ? Save.Failed() : Save.Done() }
-      )
+    const saving = fc.record({
+      wanted: fc.boolean(),
+      kept: fc.boolean(),
+      save: fc.boolean().map((starred) => Save.Saving({ starred }))
+    })
+    const over = fc.record({ kept: fc.boolean(), save: fc.constantFrom(Save.Done(), Save.Failed()) })
+    const states = fc.oneof(saving, over.map(({ kept, save }) => ({ wanted: kept, kept, save })))
     await holds(star, states, ({ click }) => [click], [
       { _tag: "StarClicked", starred: true },
       { _tag: "StarClicked", starred: false }

@@ -362,14 +362,13 @@ type Listed<T> = T extends { readonly events?: infer L } ? Items<L> : never
 type Items<L> = L extends ReadonlyArray<infer I> ? I : never
 // `never` for the message, which any function of a message takes: one of a program that names no messages takes
 // nothing else.
-/** The events that the steps of `update`, or of `external`, list. */
-type Raised<P, Piece extends "update" | "external"> = P extends
-  { readonly [K in Piece]: (message: never) => (state: any) => infer T } ? Listed<T> : never
+/** The events that the steps of `update` list: its type names every event of the program. */
+type Raised<P> = P extends { readonly update: (message: never) => (state: any) => infer T } ? Listed<T> : never
 
 /**
- * The events a program's `update` and `external` return for its parent.
+ * The events that a program raises for its parent.
  *
- * It is `never` for a program that returns none.
+ * It is `never` for a program that raises none.
  *
  * @example
  * ```ts
@@ -380,7 +379,7 @@ type Raised<P, Piece extends "update" | "external"> = P extends
  */
 // Inferred through a tuple: a union that is the body of an alias prints as that alias, with the whole program for its
 // argument, in every error and hover that names it. The smoke test's `misprint.ts` bounds it.
-export type EventOf<P> = [Raised<P, "update"> | Raised<P, "external">] extends [infer E] ? E : never
+export type EventOf<P> = [Raised<P>] extends [infer E] ? E : never
 /**
  * The services a program's commands need: those its `runCommand` requires.
  *

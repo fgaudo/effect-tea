@@ -41,60 +41,16 @@ None is open.
 
 ### 0.13.0
 
-Points 1 and 2 of [`release`](.agents/skills/release/SKILL.md), "Releasing", are done but for step 185. The premises
-were reviewed at 05954e6, and the promises and the examples read at fee7abd, on 25 December 2026. The trial is on the
-local branch `trials-2026-12-25`. No application uses what a **Breaking** entry changes, so no agent upgraded one: the
-tests of `effect-tea-persistent` pass on the new version as they are, and two of `fridgy` fail, which call `Draw` as a
-function under a `useSyncExternalStore` of their own, and so rest on the hooks that it uses. The next readings start
-from the commit that closes step 185.
-
-### Step 185: what the readings before 0.13.0 left
-
-(Opus 5.6, `high`) It depends on no step.
-
-1. What the review of fee7abd found, whose report and failing tests are the last commit of the local branch
-   `review-0.13-d-fix`. Its first finding, the order of the test files, is fixed by `--isolate`. The others are open:
-   - `examples/recipes/customer.tsx` loses a name still where `CustomerPage` itself is left and opened again during a
-     save, since the saves are its state, and where `store` ends before the application has read the customers again.
-     Keep the saves above what can be left, or say both conditions beside the code and in "Bridges";
-   - with a `fork` whose `ManagedRuntime` is not built yet, a `Host` unmounted before its run begins still loses a
-     defect in silence: the fiber is interrupted while the layer is built. Fix it, or say the exception in `Fork`, the
-     changelog and `docs/invariants/bridges.md`, which state the promise with none;
-   - `Host` keeps what an ended program died of until another death, or until it is unmounted;
-   - the mutation "the React bridge's Host leaves a program that it unmounted before its run running" interrupts every
-     run, so its killer shows nothing of what its name says: rename it, or drop it with the reason;
-   - two paragraphs are badly wrapped: the comment above `hosted` in `bridges/react.ts`, and an entry of `CHANGELOG.md`.
-2. An agent that wrote none of it reads the commit after fee7abd too: the recipes written again (`star`, `customer`,
-   `menu`, `orders`, `restart`, `reservation`), their tests, and the sentences of "Bridges", "Testing" and "Recipes".
-3. Three parts of a promise have no test in `bun run test`, each seen by making it false:
-   - a step that `tell` makes tells the listeners before `onEvent` hears ("Guarantees", "One message at a time…"). The
-     search alone holds it. In `start.test.ts`, "tells it a message that external answers…": a listener that logs, and
-     an `onEvent` that reads the model;
-   - the run does not wait for the promise of `onEvent` ("Running", "Options"). In `start.test.ts`, "gives an async
-     function, whose promise is its own…": a promise that never settles, then a dispatch and a `tell`, applied at once;
-   - `onIgnored` is called before the next message ("Running"). A listener sends a rejected message, then an accepted
-     one, and one log of the two options shows the rejected one first.
-4. `EventOf` reads `external` as well as `update`, which no test holds and no form of the guide needs: cut it, or test
-   it.
-5. Sentences that leave out what `start` does since it takes `onEvent` and gives `tell`:
-   - "Guarantees": the ways in which a message is applied (what is told), the defects outside the program's functions
-     (an option that throws), "It gives the parent no child's state" (true of a parent made with `program`, not of
-     whoever starts one), what the search draws, and "Only code that calls `app.subscribe` itself… can loop so", which
-     an `onApplied` that sends does too;
-   - "Running", "What the run still does after a defect": a defect of `external` stops its step too;
-   - the glossary: `external` in "Step", and where "Event" and "External message" say that whoever starts a program
-     hears and tells, a link to "Running";
-   - `on` of `ProgramDefect` (`src/defect.ts`): the message may be one that `external` was given.
-6. "Commands", "Commands cannot be cancelled": "What it was still taking then is given up by a service" is worded as
-   what the library does, and is what the program must do.
-7. README.md, "Examples": "Each is drawn with React", and how to run one, are not true of `recipes`, which has no page.
-
-It is done when each point is closed, with the reason in the commit where nothing changes, and the checks of `AGENTS.md`
-pass.
+Points 1 and 2 of [`release`](.agents/skills/release/SKILL.md), "Releasing", are done. The premises were reviewed at
+05954e6, and the promises and the examples read at fee7abd, on 25 December 2026. The trial is on the local branch
+`trials-2026-12-25`. No application uses what a **Breaking** entry changes, so no agent upgraded one: the tests of
+`effect-tea-persistent` pass on the new version as they are, and two of `fridgy` fail, which call `Draw` as a function
+under a `useSyncExternalStore` of their own, and so rest on the hooks that it uses. The next readings start from the
+commit that closed step 185.
 
 ### Step 186: the release of 0.13.0
 
-(Opus 5.6, `high`) It depends on step 185. Points 3 to 5 of "Releasing": `bun run mutations`, whole, which has not run
+(Opus 5.6, `high`) It depends on no step. Points 3 to 5 of "Releasing": `bun run mutations`, whole, which has not run
 since fee7abd, `bun run interleavings` (see below), `bun run smoke`, `bun run test:browsers`, `bun run
 test:react-native`, the site with no warning, then the date in the changelog, the commit and the tag. It is done when
 the tag `v0.13.0` is on `main`, for the owner to push.

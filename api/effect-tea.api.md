@@ -202,7 +202,7 @@ export type DefectSite = "init" | "update" | "subscriptions" | "subscription" | 
 export type Dispatch<Message> = (message: Message) => void;
 
 // @public
-export type EventOf<P> = [Raised<P, "update"> | Raised<P, "external">] extends [infer E] ? E : never;
+export type EventOf<P> = [Raised<P>] extends [infer E] ? E : never;
 
 // @public
 export type EventsOption<Event> = [Event] extends [never] ? object : {
@@ -564,8 +564,8 @@ type ProgramTypes = Readonly<{
 }>;
 
 // @public
-type Raised<P, Piece extends "update" | "external"> = P extends {
-    readonly [K in Piece]: (message: never) => (state: any) => infer T;
+type Raised<P> = P extends {
+    readonly update: (message: never) => (state: any) => infer T;
 } ? Listed<T> : never;
 
 // @public (undocumented)

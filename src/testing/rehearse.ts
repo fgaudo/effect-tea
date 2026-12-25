@@ -75,8 +75,8 @@ export type Rehearsal<
    */
   readonly tell: (message: External) => Effect.Effect<void>
   /**
-   * The commands the program started that have not run yet, oldest first. A message's commands are pending once the call
-   * that applied it returns.
+   * The commands the program started that have not run yet, oldest first. A message's commands are pending once the
+   * call that applied it returns.
    *
    * @see The guide, "Testing tools".
    */

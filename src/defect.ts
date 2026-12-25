@@ -53,7 +53,10 @@ type Fields = Readonly<{
   cause: unknown
   /** The subscription's key, for a defect in a subscription. */
   key?: unknown
-  /** The message `update` was given, by its tags (`Home › Products › Deleted`), for a defect in `update`. */
+  /**
+   * The message that `update`, or `external`, was given, by its tags (`Home › Products › Deleted`), for a defect in
+   * `update`.
+   */
   on?: unknown
 }>
 

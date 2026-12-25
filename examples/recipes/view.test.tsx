@@ -8,11 +8,11 @@ import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
-import { act, type ReactNode, StrictMode, useState } from "react"
+import { act, type ReactNode, StrictMode } from "react"
 import { using } from "../page.test_dom.ts"
 import { Booking, type Client } from "./booking.tsx"
 import { Checkout } from "./checkout.tsx"
-import { CustomerPage } from "./customer.tsx"
+import { type Customer, Customers } from "./customer.tsx"
 import { Menu } from "./menu.tsx"
 import { copying } from "./notice.ts"
 
@@ -177,6 +177,15 @@ describe("a part that holds a seat", () => {
     expect(givenUp).toEqual(["1A", "2B"])
   })
 
+  test("says that none was reserved where the request fails", async () => {
+    const { click, leave, page } = drawn(
+      <Booking client={{ reserve: () => Promise.reject(new Error("Unreachable")), giveUp: async () => {} }} />
+    )
+    click()
+    await until(() => page.textContent === "No seat was reserved. Reserve a seat")
+    leave()
+  })
+
   test("the page knows the seat it holds, and that it holds none once it has left", async () => {
     const { answer, called, client } = clientOf()
     const { click, draw, leave, page } = drawn(<Checkout client={client} needsSeat />)
@@ -204,59 +213,99 @@ describe("a part that holds a seat", () => {
 })
 
 describe("the panel of a customer, saved by the application around it", () => {
-  /** The application: one customer on the page at a time, and the names of the server, read again as a save ends. */
+  /** The application, with the panel of one customer open, or the list, and a server that answers once told to. */
   const opened = () => {
     const server = new Map([["1", "Ada"], ["2", "Alan"]])
-    let end = () => {}
-    let open = (_: string) => {}
-    const Application = () => {
-      const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map(server))
-      const [id, setId] = useState("1")
-      open = setId
-      const store = async (id: string, name: string) => {
-        await new Promise<void>((resolve) => void (end = resolve))
+    const read = Array.from(server, ([id, name]) => ({ id, name }))
+    const ends = new Map<string, (as: "saved" | "failed") => void>()
+    const store = async ({ id, name }: Customer) => {
+      if (await new Promise<"saved" | "failed">((resolve) => void ends.set(id, resolve)) === "saved") {
         server.set(id, name)
-        setNames(new Map(server))
       }
-      return <CustomerPage canEdit customer={{ id, name: names.get(id) ?? "" }} store={store} />
+      return { id, name: server.get(id) ?? "" }
     }
-    const { click, leave, page } = drawn(<Application />)
+    const shows = (id: string | undefined, canEdit = true) => (
+      <Customers canEdit={canEdit} opened={id} read={read} store={store} />
+    )
+    const { click, draw, leave, page } = drawn(shows("1"))
     const field = () => page.querySelector("input") as HTMLInputElement
     return {
       server,
-      field,
+      page,
+      shown: () => [field().value, field().readOnly ? "locked" : "open"],
       type: (text: string) => act(() => using(() => text)(field())),
       save: click,
-      open: (id: string) => act(() => open(id)),
-      end: () => act(async () => end()),
+      open: (id: string | undefined, canEdit?: boolean) => draw(shows(id, canEdit)),
+      end: (as: "saved" | "failed" = "saved", id = "1") => act(async () => ends.get(id)?.(as)),
       leave
     }
   }
 
   test("shows the name saved where the save ends while another customer is on the page", async () => {
-    const { end, field, leave, open, save, server, type } = opened()
+    const { end, leave, open, save, server, shown, type } = opened()
     type("Ada Lovelace")
     save()
     open("2")
-    expect([field().value, field().readOnly]).toEqual(["Alan", false])
+    expect(shown()).toEqual(["Alan", "open"])
     await end()
     open("1")
-    expect([field().value, field().readOnly, server.get("1")]).toEqual(["Ada Lovelace", false, "Ada Lovelace"])
+    expect([shown(), server.get("1")]).toEqual([["Ada Lovelace", "open"], "Ada Lovelace"])
     leave()
   })
 
-  test("opened again while the save is under way, shows the name being saved, and saves no older one", async () => {
-    const { end, field, leave, open, save, server, type } = opened()
+  test.each([["another customer", "2"], ["the list", undefined]] as const)(
+    "left for %s, and opened again while the save is under way, shows the name being saved, and saves no older one",
+    async (_, other) => {
+      const { end, leave, open, save, server, shown, type } = opened()
+      type("Ada Lovelace")
+      save()
+      open(other)
+      open("1")
+      expect(shown()).toEqual(["Ada Lovelace", "locked"])
+      await end()
+      expect(shown()).toEqual(["Ada Lovelace", "open"])
+      save()
+      await end()
+      expect(server.get("1")).toBe("Ada Lovelace")
+      leave()
+    }
+  )
+
+  test("two customers saved at once are each locked until their own save ends", async () => {
+    const { end, leave, open, save, server, shown, type } = opened()
     type("Ada Lovelace")
     save()
     open("2")
-    open("1")
-    expect([field().value, field().readOnly]).toEqual(["Ada Lovelace", true])
-    await end()
-    expect([field().value, field().readOnly]).toEqual(["Ada Lovelace", false])
+    type("Alan Turing")
     save()
-    await end()
-    expect(server.get("1")).toBe("Ada Lovelace")
+    await end("saved", "1")
+    expect(shown()).toEqual(["Alan Turing", "locked"])
+    open("1")
+    expect(shown()).toEqual(["Ada Lovelace", "open"])
+    await end("saved", "2")
+    open("2")
+    expect([shown(), ...server.values()]).toEqual([["Alan Turing", "open"], "Ada Lovelace", "Alan Turing"])
+    leave()
+  })
+
+  test("is locked while the user may not edit, and keeps what is typed", () => {
+    const { leave, open, shown, type } = opened()
+    type("Ada Lovelace")
+    open("1", false)
+    expect(shown()).toEqual(["Ada Lovelace", "locked"])
+    open("1", true)
+    expect(shown()).toEqual(["Ada Lovelace", "open"])
+    leave()
+  })
+
+  test("a save that fails leaves what the user typed, and the list shows the name that the server holds", async () => {
+    const { end, leave, open, page, save, shown, type } = opened()
+    type("Ada Lovelace")
+    save()
+    await end("failed")
+    expect(shown()).toEqual(["Ada Lovelace", "open"])
+    open(undefined)
+    expect(page.textContent).toBe("AdaAlan")
     leave()
   })
 })

@@ -94,15 +94,17 @@ engine does not.
     first events are heard before its run.
 - **`Host` keeps one run under StrictMode** (`bridges/react.ts`): a microtask after its effect, and after its cleanup,
   it starts the run or interrupts it, by which came last (`follow`). A program whose effect ended before is run all the
-  same, and interrupted at once: only a run tells its defects. The effect is a function apart (`running`), since React
-  keeps its cleanup, and all that it closes over, while `Host` is mounted. StrictMode runs both in one task: as `Host`
-  mounts, so the commands of `init` start once ([`store-and-effects.md`](../records/store-and-effects.md), "Decided",
-  4), and as `<Suspense>` shows it again, so the run goes on. The guide leaves StrictMode unspecified, as a premise of
-  React.
+  same, and interrupted by the microtask of its cleanup: only a run tells its defects. So `Host` ends a program whose
+  run it interrupted before it began, as while `fork` built a layer (`settle`): given a defect of `Host`'s own, by
+  `die`, it is run with no `fork`, and ends of its first defect, which needs no service. `die` throws where the run has
+  ended. The effect is a function apart (`running`), since React keeps its cleanup, and all that it closes over, while
+  `Host` is mounted. StrictMode runs both in one task: as `Host` mounts, so the commands of `init` start once
+  ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and as `<Suspense>` shows it again, so the
+  run goes on. The guide leaves StrictMode unspecified, as a premise of React.
 - **`Host` reports a death once, where the run ends** (`bridges/react.ts`): the fiber that awaits the one `fork`
   returned gives it to `reportError`, whatever React does with a render. `Host` throws it too, in each render, for an
-  error boundary to draw its page, until it interrupts that run: the state keeps the death with a flag of the run, which
-  `follow` alone writes, since `<Activity>` keeps the state of a `Host` that it hides, and that starts anew. Nothing
+  error boundary to draw its page, until it interrupts that run: the state keeps the run, and the run its death, which
+  `follow` takes away, since `<Activity>` keeps the state of a `Host` that it hides, and that starts anew. Nothing
   marks whether a boundary got what a render threw: each mark that `Host` kept lost a death
   ([`rejected/bridges.md`](../rejected/bridges.md), "A death of `Host`'s run told once"). A defect of `makeModel` is
   told as the run ends, by that death alone: the model that `Draw` reads never throws past the first, which is read
