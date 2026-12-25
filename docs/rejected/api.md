@@ -372,10 +372,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   grandchild by a path. Weighed on 2 December 2026, on a program that an agent wrote from the package alone, a school's
   console of twenty pages: what repeats costs one line for each child at each level, and a page added takes about seven
   edits in two files, as Elm's pages do. Each design would save those lines with a second way to do what `onEvent`,
-  `makeModel` or a literal does (value 3). Measured the same day, a tree of children costs no more than a list: a
-  message to one of 10,000 rows costs 73 µs of `subscriptions` where they are under 100 sections, and 440 µs in one list
-  (`bun run bench`). _Reopen if_ a user's program pays more than a line for each child at each level, or a tree of
-  children costs more than its keys. (In full: `98c9168`.)
+  `makeModel` or a literal does (value 3). A message to one of 10,000 rows cost 73 µs of
+  `subscriptions` that day under 100 sections, and 440 µs in one list; each level above a list of 1000 adds some 50 µs
+  to 142 (25 December 2026). _Reopen if_ a user's program pays more than a line for each child at each level, or meets
+  the cost of a level. (In full: `98c9168`.)
 - **The command in the `Origin` of its answer**, as the key is in that of a subscription's message, so that a log of
   `onApplied` says which command answered. Tried on 23 December 2026 (`trial/log.ts` and `trial/tie.ts` of the local
   branch `leads-2026-12-23-2`): a program started with its `runCommand` wrapped, as "Running" says of work that must

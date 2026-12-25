@@ -130,9 +130,7 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     (`Core.reconcile`), and from there on knows a start by its generation, in every register of a start: the messages it
     sends, and the fiber the engine keeps for it. A `FiberMap` keyed by the keys would call the program's `Equal` and
     `Hash` again at each `get` and `run`, for what the generation says already
-    ([`rejected/engine.md`](rejected/engine.md), "The fibers of the subscriptions kept by their key"). Nothing of the
-    engine is built for an `Equal` or a `Hash` that throws, which the guide leaves undefined, and no premise is held for
-    one (`premises.md`, "The rule").
+    ([`rejected/engine.md`](rejected/engine.md), "The fibers of the subscriptions kept by their key").
 - **Commands are data; only `runCommand` runs them.** Never let a command carry its effect, or a description kept in
   step with one: a test and `onApplied` read the command itself.
 - **Commands cannot be cancelled**, a choice of design.
@@ -370,11 +368,13 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 
 ## What the engine keeps for itself
 
-- **A child's model and its lifted keys are kept by its instance** (`models` and `lifted` in `compose.ts`), for as
-  long as that object lives: they rely on `makeModel` and `subscriptions` being pure and on states never mutated. The
-  instance is at one place, and replaced with the child's state, so its keys carry its place and its number with no
-  check, and an instance kept with the very same state keeps the very same model, whatever value the state is. A lifted
-  key holds no subscription.
+- **What a parent makes of a child is kept by its instance**: its model, its lifted keys and its output (`keptByEntry`
+  in `compose.ts`), for as long as that object lives, since the functions of a program are pure. The instance is at one
+  place, and replaced with the child's state, so what is kept needs no check, and the very same state keeps the very
+  same model.
+  - A key that is an object keeps, weakly, what its parent last wrapped it in (`wrapped`), so a message of one row makes
+    one key anew at each level above its list. It is used only for the name, the id and the instance it was made for,
+    since lists that start from one state share their rows' keys, and remake them in turn.
 - **A state that changes no key costs a lookup for each key** (`reconcile` in `core.ts`): where no key appeared and
   every active key was found, none went either, and the active ones are left the very same. Whether a key is active is
   asked once, for that shortcut and for the starts, so that no check stands in front of another. A key that stays is
@@ -387,8 +387,7 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   - A state is replaced by the next (`current` in `engine.ts`), and the model read last goes at the next state, read
     again or not (`last` in `run.ts`). A message leaves `pending`, and a job `waiting` and then the queue. A command's
     or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it nor of
-    what its scope released (`premises.md`). A listener stopped leaves `listeners`. A child's model and dispatch are
-    kept weakly.
+    what its scope released (`premises.md`). A listener stopped leaves `listeners`.
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
     closure that lives as long as the run reads that step, nor its keys, since it would keep them as a constant that
     nothing replaces: only the bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program,

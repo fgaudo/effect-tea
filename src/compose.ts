@@ -494,11 +494,8 @@ type Entry = Instance<unknown>
 type Slot = Opt.Option<Entry> | HashMap.HashMap<unknown, Entry>
 type Slots = Readonly<Record<string, Slot>>
 
-/**
- * The keys of a child's subscriptions as its parent lists them, `{ _tag: <child>, instance, key }`, with its `id` for a
- * child by id.
- */
-type Lifted = ReadonlyArray<unknown>
+/** A key of a child's subscription as its parent lists it, with its `id` for a child by id. */
+type WrappedKey = Readonly<{ _tag: string; id?: unknown; instance: number; key: unknown }>
 
 // What one call of `update`, `external`, `init` or `stateOf` gathers: the parts of the state as they are replaced, and
 // the commands and the events of every step taken in it. It never leaves the call.
@@ -610,6 +607,20 @@ const makeProgram = (config: UntypedProgramConfig): unknown => ({
   ...(config.output === undefined ? {} : { output: config.output })
 })
 
+// What is made of a child's entry, kept for as long as the entry lives: an entry is at one place, and is replaced with
+// the child's state, and what a program makes of a state is pure, so the very same state gives the very same value. In
+// an object, since the value may be `undefined`.
+const keptByEntry = <A>(make: (place: Place, entry: Entry) => A) => {
+  const kept = new WeakMap<Entry, Readonly<{ made: A }>>()
+  return (place: Place, entry: Entry): A => {
+    const found = kept.get(entry)
+    if (found !== undefined) return found.made
+    const made = make(place, entry)
+    kept.set(entry, { made })
+    return made
+  }
+}
+
 // A parent: its state is its own, and the children that the library keeps for it.
 const makeParent = (children: Readonly<Record<string, Declared>>, config: UntypedConfig): unknown => {
   const programs = mapOwn(children, (child) => child[declaration])
@@ -627,12 +638,22 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     instance,
     message
   })
-  const wrapKey = (place: Place, instance: number) => (key: unknown) => ({
-    _tag: place.name,
-    ...at(place),
-    instance,
-    key
-  })
+  // For each key of a child, the wrapped key that this parent last made of it. A child whose state changed lists again
+  // the very same keys of its own children that did not, and each is then wrapped in the very same key, at every level
+  // above. Children that start from one state share its keys, so a wrapped key is taken only at the place and the
+  // instance it was made for. Held weakly: a key of a first state lives as long as the program, and would keep the id
+  // of a child that has gone.
+  const wrapped = new WeakMap<object, WeakRef<WrappedKey>>()
+  const wrapKey = (place: Place, instance: number) => (key: unknown): WrappedKey => {
+    const found = Predicate.isObject(key) ? wrapped.get(key)?.deref() : undefined
+    if (
+      found !== undefined && found._tag === place.name && found.instance === instance &&
+      Equal.equals(found.id, place.id)
+    ) return found
+    const made: WrappedKey = { _tag: place.name, ...at(place), instance, key }
+    if (Predicate.isObject(key)) wrapped.set(key, new WeakRef(made))
+    return made
+  }
   const wrapCommand = (place: Place, instance: number) => (command: unknown) => ({
     _tag: place.name,
     ...at(place),
@@ -672,8 +693,8 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // The very same state where nothing of it was replaced, so that it makes no new model.
   const close = (gathered: Gathered, before: unknown): Step<unknown, unknown, unknown> => {
     const was = before as Kept<unknown, Slots>
-    const same = Object.is(gathered.own, was.own) && gathered.children === was.children &&
-      gathered.starts === was.starts
+    // A start counts one more, and replaces the children too.
+    const same = Object.is(gathered.own, was.own) && gathered.children === was.children
     return {
       state: same ? before : { own: gathered.own, starts: gathered.starts, children: gathered.children },
       commands: gathered.commands,
@@ -938,28 +959,17 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       commands: gathered.commands
     }
   }
-  // A child's keys, lifted under its instance: kept by the object that the library keeps the instance in, which is at
-  // one place, and is replaced with the child's state. Only keys: a child's subscription is lifted where it starts.
-  const lifted = new WeakMap<Entry, Lifted>()
-  const liftedAt = (place: Place, entry: Entry): Lifted => {
-    const found = lifted.get(entry)
-    if (found !== undefined) return found
-    const keys = Arr.map(
+  // A child's keys, lifted under its instance. Only keys: a child's subscription is lifted where it starts.
+  const liftedAt = keptByEntry((place, entry): ReadonlyArray<WrappedKey> =>
+    Arr.map(
       childOf(place.name).program.subscriptions(entry.state) as ReadonlyArray<unknown>,
       wrapKey(place, entry.instance)
     )
-    lifted.set(entry, keys)
-    return keys
-  }
-  // A child's model, kept by its instance as its keys are: `makeModel` is pure, so the very same state has the very same
-  // model. `has`, since a model may be `undefined`.
-  const models = new WeakMap<Entry, unknown>()
-  const modelOf = (place: Place, entry: Entry) => {
-    if (models.has(entry)) return models.get(entry)
-    const model = childOf(place.name).program.makeModel(entry.state)
-    models.set(entry, model)
-    return model
-  }
+  )
+  const modelOf = keptByEntry((place, entry) => childOf(place.name).program.makeModel(entry.state))
+  const outputOf = keptByEntry((place, entry) =>
+    (childOf(place.name).program as unknown as Readonly<{ output: (state: unknown) => unknown }>).output(entry.state)
+  )
   const there = (place: Place, entry: Opt.Option<Entry>, what: "model" | "output" | "instance"): Entry =>
     Opt.getOrThrowWith(entry, () => defectAt(place, `The ${what} of "${place.name}", which is not in this state`))
   // A child's model or output, or the number of its instance, read from the children of `slots`: a value for a child
@@ -979,8 +989,6 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
         const entry = entryAt(slots, { name, id: undefined })
         return Opt.isSome(entry) ? Opt.some(read({ name, id: undefined }, entry.value)) : Opt.none()
       }
-  const outputOf = (place: Place, entry: Entry) =>
-    (childOf(place.name).program as unknown as Readonly<{ output: (state: unknown) => unknown }>).output(entry.state)
   const instanceOf = (_: Place, entry: Entry) => entry.instance
   const readable = Arr.filter(
     names,

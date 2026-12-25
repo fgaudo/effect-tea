@@ -14,6 +14,11 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ### Fixed
 
+- A message of one row of a long list cost four to nine times as much once the list was the child of a page, and more at
+  each level above. Now a level adds little: with 1000 rows that all listen, 142 µs become 201 on Bun, where they became
+  670.
+- The `output` of a child was computed again at each read, though the child had not changed, and more often at each
+  level of a tree that reads it. Now it is computed once for each state of the child, as its model is.
 - `Host`, of `./react`, showed the page of error in the place of a program started anew, where `<Activity>` hid it as
   its program died, with the error boundary inside `<Activity>`. Now the program starts anew as it is shown again.
 - `Host`, of `./react`, told and sent messages to a program that it had ended, where `<Activity>` hid it and showed it

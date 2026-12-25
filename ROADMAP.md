@@ -32,7 +32,7 @@ of it. A bug that a review or a user met goes here with its `test.failing`, unti
 and so does a finding of an audit, once the step that analyses the report has placed it. A problem whose fix is due
 before a step of "Next, in order" leaves this list for a step of its own there.
 
-Each has a step of its own, under "Next, in order", which names its tests: steps 192 and 193.
+Each has a step of its own, under "Next, in order", which names its tests: step 193.
 
 ## Leads
 
@@ -54,38 +54,14 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-Steps 192 to 195 are what is left of what step 190 made of the report of that hunt, which
-`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The first two have a prototype, at `a321ae2`,
+Steps 193 to 195 are what is left of what step 190 made of the report of that hunt, which
+`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The first has a prototype, at `a321ae2`,
 the tip of the local branch `step-190-prototypes`. One that wrote none of it reviewed it, on Fable 5.2 at `high`, and
 what it found is mended there. It is not typed whole, nor documented, and a step takes from it what holds. The other
 commits that the steps cite are on the local branches `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`,
 `claude/hunt4-testing-a92412`, `claude/hunt4-recorder-393180` and `claude/hunt4-examples-62a5df`. These six branches
 stay until no item of this file cites them.
 
-- **Step 192. What a parent makes of a child is kept by its instance** (Opus 5.6, `high`; waits for nothing). A list of
-  a thousand stopwatches costs four to nine times as much once a page is put above it, and an output is computed again
-  at each read though its child has not changed.
-  - The cause of both: the library keeps by the instance the model of a child and its keys, and neither its output nor
-    what a level above wraps the keys in.
-  - The design (`src/compose.ts` of the prototype). One function, `keptByEntry`, keeps the model, the keys and the
-    output. A key that is an object keeps what its parent wraps it in, which is used only where its name, its id, by
-    `Equal`, and its instance are those asked for: two children that start from one state share the keys of their own
-    children. It is kept weakly at both ends, since a key of a first state lives as long as the program, and would keep
-    the id of a child that has gone. `src/shared-start.test.ts` holds the ids and the memory, and
-    `src/wrapped-keys.test.ts` has a test that fails without each of the three comparisons alone. Both come to `main`
-    typed. Two instances that share a first state take the place from each other, which costs what it costs today, for
-    the rows that no message has reached yet.
-  - Measured (`src/time-keys.ts`), a message of one of 1000 rows, by the levels above the list, from none to three: 141,
-    656, 975 and 1407 µs on Bun become 138, 203, 246 and 290; 176, 1526, 2309 and 3796 on Node become 186, 255, 323 and
-    400.
-  - With it, `gathered.starts === was.starts` goes from `close`: the line before says the same.
-  - Its tests: the three `test.failing` at the end of `src/compose.test.ts` lose their mark, and each of the three
-    comparisons gets its mutation.
-  - The documents: `docs/invariants.md`, "A child's model and its lifted keys are kept by its instance";
-    `docs/rejected/api.md`, "A declaration of the composition of a large program", and the item on a benchmark below,
-    which say that a tree costs no more than a list; and the changelog, under "Fixed".
-  - Done when the marks are gone, and `typecheck`, `lint`, `test`, `test:node`, `interleavings`, `mutations` and
-    `comments` pass.
 - **Step 193. The recorder: a part with no step too many, and no first step kept** (Opus 5.6, `high`; waits for
   nothing). Two clicks on Refresh and a load that fails leave four steps in a part where two do, and 400 loads at once
   leave 800. And a recorded run keeps its first step for as long as it goes on, where `init` is a step.
@@ -112,7 +88,7 @@ stay until no item of this file cites them.
   - The documents: `docs/invariants.md`, "A recorder hears what the program was given" and "A run that goes on keeps
     nothing of the steps it has done". No changelog entry: `./recorder` is not published yet.
   - Done when the marks are gone, and `typecheck`, `lint`, `test`, `test:node`, `mutations` and `comments` pass.
-- **Step 194. The promises that no test holds** (Opus 5.6, `high`; after 192 and 193, which change the same files). The
+- **Step 194. The promises that no test holds** (Opus 5.6, `high`; after 193, which changes the same files). The
   code is right in each of them, and nothing would say so if it stopped: the report has them under "What the code keeps
   and no test holds". Each was taken out in a copy, and the test of a reviewer that failed is the one to bring, typed
   and in the file of its module.
@@ -148,7 +124,7 @@ stay until no item of this file cites them.
   - Done when each line of the list is mended or gone, and `typecheck`, `lint`, `test` and `comments` pass.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 192 to 195, the leads weighed,
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 193 to 195, the leads weighed,
 where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the points from the
 third on.
 
@@ -205,7 +181,7 @@ for Opus, `medium`, but where it says otherwise.
   a step of a parent's own costs its children by id, by the form of `flags`; none runs in the CI. A CI machine's times
   vary, so what fails is a count that does not: how often `makeModel` runs, how many keys one message reconciles.
   What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md), the last
-  item): a start for its cases. A tree of children costs no more than a list of as many
+  item): a start for its cases. What a level above a list adds to a message was measured by hand too
   ([`rejected/api.md`](docs/rejected/api.md), "A declaration of the composition of a large program").
 - **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }`, and a run
   played again by `record` and `replay`.

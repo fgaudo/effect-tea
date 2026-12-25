@@ -4931,6 +4931,98 @@ describe("a chain of events and tells in one step", () => {
   })
 })
 
+// A list starts from its `init`, the very same state at each start, so the lists of a parent share the keys of their
+// rows until a message reaches one: what the parent wraps such a key in is one list's alone.
+describe("the keys that a parent wraps, of children that start from the very same state", () => {
+  type Id = Readonly<{ page: string }>
+  type Turned = Readonly<{ _tag: "Turned"; to: ReadonlyArray<Id> }>
+
+  const row = program<{ state: number; message: "Ticked"; key: "ticks" }>().make({
+    init: { state: 0 },
+    update: () => (ticks) => ({ state: ticks + 1 }),
+    subscriptions: () => ["ticks"],
+    listen: () => Channel.never,
+    makeModel: (ticks) => ticks
+  })
+  const table = program<{ state: ReadonlyArray<number> }>().withChildren({
+    Row: childById(row, { ids: (state) => state })
+  }).make({ init: { state: [1, 2] }, makeModel: () => null })
+  const Pages = program<{ state: ReadonlyArray<Id>; message: Turned }>()
+  const pagesOf = (listening: (state: ReadonlyArray<Id>) => ReadonlyArray<Id>) =>
+    Pages.withChildren({ Page: childById(table, { ids: (state) => state, listening }) }).make({
+      init: { state: [] },
+      update: ({ to }) => () => ({ state: to }),
+      makeModel: () => null
+    })
+  type Pages = ReturnType<typeof pagesOf>
+  const turned = (pages: Pages, state: StateOf<Pages>, ...ids: ReadonlyArray<string>) =>
+    accepted(pages.update({ _tag: "Turned", to: ids.map((page) => ({ page })) })(state)).state
+  /** The page, its instance and the row of each key. */
+  const keysOf = (pages: Pages, state: StateOf<Pages>) =>
+    pages.subscriptions(state).map(({ id, instance, key }) => [id.page, instance, key.id])
+
+  test("are each under the id of its own list, in two runs of one program that open another page first", () => {
+    const pages = pagesOf((state) => state)
+    const a = turned(pages, pages.init.state, "a")
+    const b = turned(pages, pages.init.state, "b")
+    expect(keysOf(pages, a)).toEqual([["a", 1, 1], ["a", 1, 2]])
+    expect(keysOf(pages, b)).toEqual([["b", 1, 1], ["b", 1, 2]])
+  })
+
+  test("are each under the instance of its own list, as a page is closed and opened again", () => {
+    const pages = pagesOf((state) => state)
+    const first = turned(pages, pages.init.state, "a")
+    expect(keysOf(pages, first)).toEqual([["a", 1, 1], ["a", 1, 2]])
+    const again = turned(pages, turned(pages, first), "a")
+    expect(keysOf(pages, again)).toEqual([["a", 2, 1], ["a", 2, 2]])
+  })
+
+  test("are each under the name of its own list, in two states where another of two children is there", () => {
+    type Side = "left" | "right"
+    const sides = program<{ state: Side; message: Side; flags: Side }>().withChildren({
+      Left: childWhen(table, { there: (state) => state === "left" }),
+      Right: childWhen(table, { there: (state) => state === "right" })
+    }).make({ init: (state) => ({ state }), update: (state) => () => ({ state }), makeModel: () => null })
+    const namesIn = (side: Side) =>
+      sides.subscriptions(startOf(sides.init, side).state).map(({ _tag, instance }) => [_tag, instance])
+    expect(namesIn("left")).toEqual([["Left", 1], ["Left", 1]])
+    expect(namesIn("right")).toEqual([["Right", 1], ["Right", 1]])
+  })
+
+  test("are the very same for the rows that a message leaves as they were, where listening makes each id anew", () => {
+    const pages = pagesOf((state) => state.map(({ page }) => ({ page })))
+    let state = turned(pages, pages.init.state, "a")
+    for (let round = 0; round < 3; round++) {
+      const before = new Set<unknown>(pages.subscriptions(state))
+      const ticked = { _tag: "Page", id: { page: "a" }, message: { _tag: "Row", id: 1, message: "Ticked" } } as const
+      state = accepted(pages.update(ticked)(state)).state
+      expect(pages.subscriptions(state).filter((key) => !before.has(key))).toHaveLength(1)
+    }
+  })
+
+  test("keep no id of a page that has gone, though the program, and so the keys of a first state, go on", async () => {
+    // A program each: a key keeps at most the last id that it was wrapped under.
+    const programs = Arr.makeBy(1_000, () => pagesOf((state) => state))
+    const opened = () =>
+      programs.map((pages) => {
+        const id: Id = { page: "a" }
+        const { state } = accepted(pages.update({ _tag: "Turned", to: [id] })(pages.init.state))
+        expect(pages.subscriptions(state)).toHaveLength(2)
+        expect(pages.subscriptions(turned(pages, state))).toHaveLength(0)
+        return new WeakRef(id)
+      })
+    const ids = opened()
+    const left = () => ids.filter((id) => id.deref() !== undefined).length
+    // As for the models that are let go with their state, above.
+    for (let collection = 0; collection < 10 && left() > 10; collection++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      collectGarbage()
+    }
+    expect(left()).toBeLessThanOrEqual(10)
+    expect(programs.every((pages) => pages.init.state.starts === 0)).toBe(true)
+  })
+})
+
 // What a message costs a parent, counted and never timed: what is made again for the children that it leaves the very
 // same.
 describe("what a message makes a parent do again for the children that it leaves as they were", () => {
@@ -4977,12 +5069,12 @@ describe("what a message makes a parent do again for the children that it leaves
     expect([10, 100].map((rows) => madeAnew(watches(rows).list, ticked))).toEqual([1, 1])
   })
 
-  test.failing("a message of one row makes anew the key of that row alone, in a list that is the child of a page", () => {
+  test("a message of one row makes anew the key of that row alone, in a list that is the child of a page", () => {
     const ticked = { _tag: "List", message: { _tag: "Stopwatch", id: 1, message: "Ticked" } } as const
     expect([10, 100].map((rows) => madeAnew(watches(rows).page, ticked))).toEqual([1, 1])
   })
 
-  test.failing("a message of one child asks again for no output of the rows of its sibling, which is the very same", () => {
+  test("a message of one child asks again for no output of the rows of its sibling, which is the very same", () => {
     const readsOf = (rows: number): number => {
       let reads = 0
       const row = program<{ state: Readonly<{ running: boolean }>; output: boolean }>().make({
@@ -5019,7 +5111,7 @@ describe("what a message makes a parent do again for the children that it leaves
     expect([10, 100].map(readsOf)).toEqual([0, 0])
   })
 
-  test.failing("an output that each level of a tree reads twice is not asked of the leaf twice as often at each level", () => {
+  test("an output that each level of a tree reads twice is not asked of the leaf twice as often at each level", () => {
     let reads = 0
     type Said = Readonly<{ busy: boolean; count: number }>
     const leaf = program<{ state: Said; output: Said }>().make({

@@ -545,31 +545,121 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a child's model is made anew for a state it was made for",
-    guarantees: ["A model is made only when it is read"],
+    name: "a child's model, its keys and its output are made anew for a state they were made for",
+    guarantees: ["A model is made only when it is read", "Subscriptions follow their keys"],
     file: "src/compose.ts",
-    from: "    if (models.has(entry)) return models.get(entry)\n",
+    from: "    if (found !== undefined) return found.made\n",
     to: "",
     killedBy: [
       [
         "src/compose.test.ts",
         "a child's model is the same object while its instance keeps its state, through a step of another child too, and a child started again makes its own"
       ],
-      ["src/compose.test.ts", "in a run, a nested child that did not change keeps its model from one state to the next"]
+      [
+        "src/compose.test.ts",
+        "in a run, a nested child that did not change keeps its model from one state to the next"
+      ],
+      [
+        "src/compose.test.ts",
+        "a child's keys are kept while its instance is the same object, and made again for a new state"
+      ]
     ]
   },
   {
     name: "a child's makeModel is called for a state whose model is kept",
     guarantees: ["A model is made only when it is read"],
     file: "src/compose.ts",
-    from: "    if (models.has(entry)) return models.get(entry)\n"
-      + "    const model = childOf(place.name).program.makeModel(entry.state)\n",
-    to: "    const model = childOf(place.name).program.makeModel(entry.state)\n"
-      + "    if (models.has(entry)) return models.get(entry)\n",
+    from: "    if (found !== undefined) return found.made\n"
+      + "    const made = make(place, entry)\n",
+    to: "    const made = make(place, entry)\n"
+      + "    if (found !== undefined) return found.made\n",
     killedBy: [
       [
         "src/compose.test.ts",
         "a child's makeModel is called once for each state of the child, however many times its model is read"
+      ]
+    ]
+  },
+  {
+    name: "a child's output is computed at each read",
+    file: "src/compose.ts",
+    from: "const outputOf = keptByEntry((place, entry) =>",
+    to: "const outputOf = ((place: Place, entry: Entry) =>",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a message of one child asks again for no output of the rows of its sibling, which is the very same"
+      ],
+      [
+        "src/compose.test.ts",
+        "an output that each level of a tree reads twice is not asked of the leaf twice as often at each level"
+      ]
+    ]
+  },
+  {
+    name: "a child's key is wrapped anew at each state of the child",
+    file: "src/compose.ts",
+    from: "    if (Predicate.isObject(key)) wrapped.set(key, new WeakRef(made))\n",
+    to: "",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a message of one row makes anew the key of that row alone, in a list that is the child of a page"
+      ],
+      [
+        "src/compose.test.ts",
+        "are the very same for the rows that a message leaves as they were, where listening makes each id anew"
+      ]
+    ]
+  },
+  {
+    name: "a key wrapped for one child is taken for a child of another name",
+    guarantees: ["Subscriptions follow their keys"],
+    file: "src/compose.ts",
+    from: "found._tag === place.name && found.instance",
+    to: "found.instance",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "are each under the name of its own list, in two states where another of two children is there"
+      ]
+    ]
+  },
+  {
+    name: "a key wrapped for one instance is taken for another",
+    guarantees: ["Subscriptions follow their keys"],
+    file: "src/compose.ts",
+    from: "found._tag === place.name && found.instance === instance &&",
+    to: "found._tag === place.name &&",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "are each under the instance of its own list, as a page is closed and opened again"
+      ]
+    ]
+  },
+  {
+    name: "a key wrapped for one id is taken for another",
+    guarantees: ["Subscriptions follow their keys"],
+    file: "src/compose.ts",
+    from: "found.instance === instance &&\n      Equal.equals(found.id, place.id)\n",
+    to: "found.instance === instance\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "are each under the id of its own list, in two runs of one program that open another page first"
+      ]
+    ]
+  },
+  {
+    name: "a parent holds the keys that it wrapped strongly",
+    file: "src/compose.ts",
+    from: "wrapped.set(key, new WeakRef(made))",
+    to: "wrapped.set(key, { deref: () => made } as never)",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "keep no id of a page that has gone, though the program, and so the keys of a first state, go on"
       ]
     ]
   },
@@ -608,19 +698,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/compose.test.ts",
         "a child that the children object inherits is no child: it is not kept, and has no model and no subscriptions"
-      ]
-    ]
-  },
-  {
-    name: "a child's lifted keys are made again for the instance they were made for",
-    guarantees: ["Subscriptions follow their keys"],
-    file: "src/compose.ts",
-    from: "    if (found !== undefined) return found\n",
-    to: "",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a child's keys are kept while its instance is the same object, and made again for a new state"
       ]
     ]
   },
@@ -1278,8 +1355,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step that changes nothing makes a new state",
     guarantees: ["A model is made only when it is read"],
     file: "src/compose.ts",
-    from: "    const same = Object.is(gathered.own, was.own) && gathered.children === was.children &&\n",
-    to: "    const same = false && gathered.children === was.children &&\n",
+    from: "    const same = Object.is(gathered.own, was.own) && gathered.children === was.children\n",
+    to: "    const same = false\n",
     killedBy: [
       ["src/compose.test.ts", "a step that changes nothing leaves the very same state"]
     ]
