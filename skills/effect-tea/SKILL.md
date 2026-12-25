@@ -1,6 +1,6 @@
 ---
 name: effect-tea
-description: How to write, compose, run and test programs with @fgaudo/effect-tea, the Elm architecture on Effect v4, from the guide, the tutorial and the examples of the version installed. Use when code imports @fgaudo/effect-tea or @fgaudo/effect-tea/testing, or when a program, a view, a bridge to a renderer, or the tests of a program are to be written with it.
+description: How to write, compose, run and test programs with @fgaudo/effect-tea, the Elm architecture on Effect v4, from the guide, the tutorial and the examples of the version installed. Use when code imports @fgaudo/effect-tea or one of its entries, such as @fgaudo/effect-tea/testing or @fgaudo/effect-tea/recorder, or when a program, a view, a bridge to a renderer, or the tests of a program are to be written with it.
 ---
 
 # @fgaudo/effect-tea
@@ -27,6 +27,8 @@ before you rely on it.
 - **The API**: the declarations in `dist/`, with their doc comments. A doc comment says what the export is, how it is
   called, what does not compile, and the defect it throws. Its line `@see The guide, "<page>".` names the page that
   teaches its concept.
+- **The testing tools**, in the entry `@fgaudo/effect-tea/testing`, and **the recorder** of a run, in
+  `@fgaudo/effect-tea/recorder`. The guide, "Testing tools", and "Recording a run".
 - **The bridges**, entries of the package. The library draws nothing: a bridge connects it to a renderer, which is
   installed beside the package, in the range that [`package.json`](../../package.json) gives.
   - `@fgaudo/effect-tea/snabbdom` ([`bridges/snabbdom.ts`](../../bridges/snabbdom.ts)), with `drawInto`, and
@@ -52,6 +54,7 @@ before you rely on it.
 | hold what an element holds or reports       | "What an element gives"                       |
 | find how to write a common need             | "Recipes"                                     |
 | start the program and handle its defects    | "Running"                                     |
+| find out how a run died                     | "Recording a run"                             |
 | test it                                     | "Testing", "Testing tools"                    |
 | draw with snabbdom, React or React Native   | "Bridges"                                     |
 | connect another renderer                    | "Writing a bridge"                            |
@@ -321,6 +324,15 @@ does not hold.
 
 - Give slow work to a queue
 - Work that must wait goes to the effects of the program
+
+### [Recording a run](../../site/guide/recording-a-run.md), "Rules"
+
+- Hide what users typed before a session leaves the device
+- Give the codec a schema of the state
+- Shrink a session on the program that died, and test it on the mended one
+- A test pins the outcomes too
+- The mended program may still die
+- Some defects are met by no replay
 
 ### [Bridges](../../site/guide/bridges.md), "Rules"
 

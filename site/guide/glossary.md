@@ -70,7 +70,7 @@ rules where a line here says less.
 | **Output**                   | What a child declares of its state for its parent to read, as whether a stopwatch runs                                                                                                                                                 | [outputs](./events-and-external-messages.md#outputs)                                               |
 | **`CompositionDefect`**      | The defect of a broken composition, such as an external message to a child that is not there                                                                                                                                           | [composition](./composition.md), [events and external messages](./events-and-external-messages.md) |
 
-## In a test
+## In a test, and after a crash
 
 | Word           | What it is                                                                                                                                               | Defined in                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -80,3 +80,5 @@ rules where a line here says less.
 | **Inert**      | The messages a model holds on purpose though their step does nothing                                                                                     | [testing tools](./testing-tools.md#dispatchviolations) |
 | **Scenario**   | What a user does, played by a test: by `rehearse` without running the program, and by `drive` on the running program                                     | [testing tools](./testing-tools.md#rehearse)           |
 | **Rehearsal**  | What `rehearse` gives the scenario to act with, such as `send`, `run` and `hear`. Its `run` runs a pending command: it is not the run that `start` gives | [testing tools](./testing-tools.md#rehearse)           |
+| **Session**    | What a run was given, as data: its messages, in order, each with who sent it and what it came to, after the flags or the state that they follow          | [recording a run](./recording-a-run.md)                |
+| **Replay**     | A session played on a program with no effect, by `replay`: what each message came to, and what the program died of                                       | [recording a run](./recording-a-run.md)                |

@@ -93,7 +93,7 @@ const sameDefect = (one: unknown, other: unknown) =>
  * const steps = Opt.map(shrink(app, session), ({ steps }) => steps.map(({ message }) => message))
  * ```
  *
- * @see The guide, "Running".
+ * @see The guide, "Recording a run".
  */
 export const shrink = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>): Opt.Option<Session<P>> => {
   const beginning = session as AnySession

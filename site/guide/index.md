@@ -14,6 +14,7 @@ children:
   - ./structuring-a-program.md
   - ./recipes.md
   - ./running.md
+  - ./recording-a-run.md
   - ./bridges.md
   - ./guarantees.md
   - ./testing.md
@@ -108,6 +109,8 @@ A larger program:
 Running and testing it:
 
 - [Running](./running.md): how you start a program, what your renderer reads, and what to do when the run dies.
+- [Recording a run](./recording-a-run.md): how to keep the messages of a run that dies, play them again, and make a test
+  of them.
 - [Bridges](./bridges.md): the package's bridges to snabbdom and to React: what each does, and what it leaves out.
 - [Guarantees](./guarantees.md): what the library promises about a running program, and what it leaves to you.
 - [Testing](./testing.md): how a program is tested. Most of a program is pure, so most tests need no runtime.

@@ -75,17 +75,15 @@ browser calls, made, as the bridge to snabbdom does.
 **A program starts elsewhere from another first step**: `{ ...program, init: { state } }`, with the step's commands,
 if any. A parent's state is one that this program made, as one that `onApplied` heard in a run of it (see
 [what is left to you](./guarantees.md#what-is-left-to-you)). A test gives such a program to `drive` and `rehearse`
-the same way, and plays a session recorded with `onApplied` again with `applyAll`. `applyAll` folds one function, so
-a session that holds what the program was told is played one message at a time: `applyAll(program.external, [message],
-state)` for an external message, and `applyAll(program.update, [message], state)` for any other. What `Host` tells the
-program as it starts is in the first step, and in no session.
+the same way.
 
 **A state does not say what is under way, and a parent's is not plain data.** No state says which commands are still to
 answer. So a program started from one asks again, in the commands of its first step, for what its state waits for.
 Otherwise it waits for ever. The work may be done already, so asking twice must do no harm. The whole state of a parent
-is the library's value: do not start from what JSON gives back of it. What goes to disk is a value of the program's own,
-which its model holds, given back as flags. A parent makes it from the outputs of its children, and gives each child its
-part as flags.
+is the library's value, and `JSON.parse` does not give it back. A schema of the whole of it does, as the one that
+`sessionCodec` takes, for a program with the same declarations of children. A release of your application may change
+them. So what goes to disk is a value of the program's own, which its model holds, given back as flags. A parent makes
+it from the outputs of its children, and gives each child its part as flags.
 
 ```ts
 type Saved = Readonly<{ name: string; isSaving: boolean }>
@@ -103,7 +101,7 @@ const { app, run } = start(draft, { flags: saved })
 `onApplied` or `onIgnored` heard of it, the state it replaced and that state's model, a command or a subscription that
 ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no longer
 lists. The JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your program
-holds.
+holds. A program that is [recorded](./recording-a-run.md) keeps the last messages of its run.
 
 ### Options
 
@@ -114,7 +112,7 @@ holds.
   that it sends or tells is applied once the step is done.
 - **`onApplied`** hears every message that `update` accepts, and every one that the program is told: where it came from
   (`origin`: a dispatch, a command, a subscription with its key, or the program's parent), the state before and after
-  it, and its commands. It is for devtools, or to record a session.
+  it, and its commands. It is for devtools. To play a run again, [record it](./recording-a-run.md).
 - **`onIgnored`** hears every message that `update` rejects, with where it came from and the state it did not apply in.
   It only watches: the message stays ignored. It is for devtools, or to count the taps that did nothing.
 
@@ -136,7 +134,8 @@ happened, with one exception (see [the defects in the cause](#the-defects-in-the
 
 **The run never recovers from a defect, and does not log it.** Reporting the defect, and choosing what the user sees
 next, are the job of the app around the run. The screen keeps what was drawn last: show a crash screen, or
-[start the program again](./recipes.md#a-program-started-again-after-a-crash).
+[start the program again](./recipes.md#a-program-started-again-after-a-crash). To learn how the run came to its defect,
+[record it](./recording-a-run.md).
 
 **The app around the run chooses what leaves the device.** The `cause` is whatever was thrown. The `key` of a
 `ProgramDefect` and the `id` of a `CompositionDefect` are the program's own values, as they are, and may hold data.

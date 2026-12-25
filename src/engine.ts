@@ -53,9 +53,9 @@ export type Origin =
  *
  * @example
  * ```ts
- * const session: Array<Message> = []
+ * const heard: Array<Message> = []
  * const onApplied = ({ message }: Applied<State, Message, Command>) => {
- *   session.push(message)
+ *   heard.push(message)
  * }
  * ```
  *
@@ -105,7 +105,7 @@ export type Ignored<State, Message> = {
  * ```ts
  * start(program, {
  *   onApplied: ({ message }) => {
- *     session.push(message)
+ *     heard.push(message)
  *   }
  * })
  * ```

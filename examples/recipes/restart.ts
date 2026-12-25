@@ -1,5 +1,6 @@
 // Notes that go on after a crash, from the last state that a message made.
 import { defect, type Execution, program, reject, start, type Step } from "@fgaudo/effect-tea"
+import { record } from "@fgaudo/effect-tea/recorder"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -42,10 +43,13 @@ export const notes = program<{ state: State; message: Message; command: Command 
 })
 
 // #region start
-/** Starts the notes from `init`. `again` gives the step to start them from after a crash. */
+/**
+ * Starts the notes from `init`. After a crash, `session` gives what led to it, and `again` the step to start them from.
+ */
 export const startNotes = (init: Step<State, Command>) => {
+  const recorder = record(notes)
   let last = init.state
-  const { app, run } = start({ ...notes, init }, {
+  const { app, run } = start({ ...recorder.program, init }, {
     onApplied: ({ after }) => {
       last = after
     }
@@ -55,6 +59,6 @@ export const startNotes = (init: Step<State, Command>) => {
     // The answer to the last run's save never comes here, so the save is asked again.
     commands: last._tag === "Saving" ? [{ _tag: "Save", text: last.text }] : []
   })
-  return { app, run, again }
+  return { app, run, session: recorder.session, again }
 }
 // #endregion start

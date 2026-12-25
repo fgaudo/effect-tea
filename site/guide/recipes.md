@@ -89,8 +89,8 @@ A run that died is over, and the program can start again from the last state tha
 
 {@includeCode ../../examples/recipes/restart.ts#start}
 
-The commands of the last run never answer. So the first step asks again for what its state waits for, and asking twice
-must do no harm (see [running](./running.md#rules)).
+The first step asks again for what its state waits for, and asking twice must do no harm (see
+[running](./running.md#rules)). To see how a run died, [play its session again](./recording-a-run.md).
 
 This is for a program with no children. A parent cannot read what a child waits for, and a child started again in the
 middle of a save would wait for ever. Start a parent again from the outputs of its children, given back as flags, as

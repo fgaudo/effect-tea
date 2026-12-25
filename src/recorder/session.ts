@@ -58,7 +58,7 @@ type FromState<P> = Steps<P> & { readonly state: StateOf<P> }
  *   session.steps.filter(({ origin }) => origin._tag === 'Dispatch').length
  * ```
  *
- * @see The guide, "Running".
+ * @see The guide, "Recording a run".
  */
 export type Session<P> = FromStart<P> | FromState<P>
 

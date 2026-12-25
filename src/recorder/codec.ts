@@ -94,7 +94,7 @@ const format = 1
  * const read = Schema.decodeUnknownSync(codec)(JSON.parse(json))
  * ```
  *
- * @see The guide, "Running".
+ * @see The guide, "Recording a run".
  */
 export function sessionCodec<
   P extends AnyProgram,

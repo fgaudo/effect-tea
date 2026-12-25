@@ -1,10 +1,14 @@
 import { start } from "@fgaudo/effect-tea"
 import { Draw } from "@fgaudo/effect-tea/react"
+import { record } from "@fgaudo/effect-tea/recorder"
 import { drawInto } from "@fgaudo/effect-tea/snabbdom"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Opt from "effect/Option"
 import { createRoot } from "react-dom/client"
 import { logCrash } from "../crash.ts"
 import { form } from "./form.ts"
+import { reportOf } from "./session.ts"
 import { Storage, StorageError } from "./storage.ts"
 import { view as reactView } from "./view-react.tsx"
 import { view as snabbdomView } from "./view-snabbdom.ts"
@@ -23,14 +27,27 @@ const storage = Storage.of({
     )
 })
 
-// One program, started once and drawn by both renderers over the same handle: what is typed or saved in either is
-// drawn by both.
-const { app, run } = start(form)
-drawInto(element("snabbdom"), { app, view: snabbdomView })
-createRoot(element("react")).render(<Draw app={app} view={reactView} />)
+// #region run
+const recorder = record(form)
+const { app, run } = start(recorder.program)
+
+// Beside the crash, what led to it: an application sends both to whoever mends it.
+const logSession = Effect.suspend(() =>
+  Opt.match(recorder.session(), {
+    onNone: () => Effect.void,
+    onSome: (session) => Effect.logError(JSON.stringify(reportOf(form, session)))
+  })
+)
 Effect.runFork(
   run.pipe(
     Effect.provideService(Storage, storage),
-    logCrash
+    logCrash,
+    Effect.onErrorIf((cause) => !Cause.hasInterruptsOnly(cause), () => logSession)
   )
 )
+// #endregion run
+
+// One program, started once and drawn by both renderers over the same handle: what is typed or saved in either is
+// drawn by both.
+drawInto(element("snabbdom"), { app, view: snabbdomView })
+createRoot(element("react")).render(<Draw app={app} view={reactView} />)

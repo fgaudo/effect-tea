@@ -1,6 +1,7 @@
 // The recipes of the guide's "Recipes", each checked on what the page says of it. Those drawn with React are in
 // `view.test.tsx`.
 import { InvariantDefect, reject, type Update } from "@fgaudo/effect-tea"
+import { replay } from "@fgaudo/effect-tea/recorder"
 import { applyAll, dispatchViolations, drive, rehearse } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
@@ -302,7 +303,10 @@ describe("a program started again after a crash", () => {
     const exit = await crashed
     expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
     expect(asked).toEqual(["Milk"])
-    const { app, run } = startNotes(first.again())
+    // A replay runs no command, so it dies of nothing: the command that the run died in is among those with no answer.
+    const died = replay(notes, Opt.getOrThrow(first.session()))
+    expect(died).toMatchObject({ alike: true, died: Opt.none(), pending: [{ _tag: "Save", text: "Milk" }] })
+    const { app, run, session } = startNotes(first.again())
     expect(app.model()).toEqual({ _tag: "Saving", text: "Milk" })
     const saved = new Promise<void>((resolve) => app.subscribe(resolve))
     const fiber = Effect.runFork(
@@ -312,6 +316,10 @@ describe("a program started again after a crash", () => {
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(written).toEqual(["Milk"])
     expect(app.model()).toMatchObject({ _tag: "Open", text: "Milk" })
+    // The session of the second run begins at the state that it was started from.
+    const second = Opt.getOrThrow(session())
+    expect(second.state).toEqual(State.Saving({ text: "Milk" }))
+    expect(replay(notes, second)).toMatchObject({ alike: true, state: Opt.some(State.Open({ text: "Milk" })) })
   })
 
   test("asks for nothing where nothing was under way", () => {

@@ -4,6 +4,7 @@ import { defect, type Program, program } from "@fgaudo/effect-tea"
 import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -208,6 +209,51 @@ test(
   },
   Infinity
 )
+
+// "Recording a run", "An example": the session is read around the run that `fork` is given.
+test("the session of a run that dies under Host is whole where `fork` hears of the death", async () => {
+  type Click = Readonly<{ _tag: "Clicked" }>
+  const twice = program<{ state: number; model: Click; message: Click }>().make({
+    init: { state: 0 },
+    update: () => (state) => state === 1 ? defect("a second click") : { state: state + 1 },
+    makeModel: () => ({ _tag: "Clicked" })
+  })
+  const recorder = record(twice)
+  const read: Array<ReturnType<typeof recorder.session>> = []
+  const { reportError } = globalThis
+  globalThis.reportError = () => {}
+  const root = createRoot(document.body.appendChild(document.createElement("div")), { onCaughtError: () => {} })
+  let click = () => {}
+  const node = createElement(Host<number, Click, Click, never, never, never, never, never, never>, {
+    program: recorder.program,
+    view: (model, dispatch) => {
+      click = () => dispatch(model)
+      return null
+    },
+    fork: (run) =>
+      Effect.runFork(
+        Effect.onErrorIf(
+          run,
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          () => Effect.sync(() => read.push(recorder.session()))
+        )
+      )
+  })
+  try {
+    await act(async () => root.render(createElement(Boundary, null, node)))
+    await act(async () => {
+      click()
+      click()
+    })
+    await settled()
+    await act(async () => root.unmount())
+  } finally {
+    globalThis.reportError = reportError
+  }
+  expect(read.map((session) => Opt.getOrThrow(session).steps.map(({ outcome }) => outcome))).toEqual([
+    ["Applied", "Died"]
+  ])
+})
 
 describe("the first step of a program that Host tells something", () => {
   test("of one started from another init: its session begins at the state of that init, before what it was told", async () => {

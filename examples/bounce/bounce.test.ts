@@ -1,4 +1,5 @@
-import { type Applied, InvariantDefect, ProgramDefect, start } from "@fgaudo/effect-tea"
+import { type Applied, defect, InvariantDefect, program, ProgramDefect, start } from "@fgaudo/effect-tea"
+import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import { applyAll, dispatchViolations, drive } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Arr from "effect/Array"
@@ -10,6 +11,7 @@ import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as fc from "fast-check"
 import { inPage } from "../page.test_dom.ts"
@@ -17,6 +19,7 @@ import {
   accumulate,
   Ball,
   bounce,
+  type Flags,
   flying,
   Key,
   type Loop,
@@ -327,5 +330,55 @@ describe("bounce", () => {
     expect(died).toBeInstanceOf(ProgramDefect)
     expect(died).toMatchObject({ where: "subscription", key: Key.Steps({ dt }) })
     expect(died instanceof ProgramDefect ? died.cause : undefined).toEqual(new Error("The frames of the screen ended"))
+  })
+
+  // A flight sends some 120 messages a second, and passes the 10,000 of a session in a minute and a half: the session
+  // of a longer run begins at a state. Here a bug takes a throw at a ball just thrown for a message that cannot arrive,
+  // and a user who has thrown the ball for a hundred seconds clicks twice.
+  test("a crash past the limit of a session is shrunk to its two throws, and dies on the program with the bug alone", async () => {
+    const buggy: typeof bounce = program<{ state: State; model: Model; message: Message; flags: Flags; key: Key }>()
+      .make({
+        init: bounce.init,
+        update: (message) => (state) =>
+          message._tag === "ThrowClicked" && state.ball._tag === "Flying" && state.height < 100 &&
+            state.ball.velocity === toTheTop(state.height)
+            ? defect("Thrown twice")
+            : update(message)(state),
+        subscriptions: bounce.subscriptions,
+        listen: bounce.listen,
+        makeModel: bounce.makeModel
+      })
+    const codec = sessionCodec(bounce, {
+      message: Schema.TaggedUnion({ ThrowClicked: {}, Stepped: {}, Advanced: { alpha: Schema.Finite } }),
+      flags: Schema.Struct({ dt: Schema.Finite }),
+      state: Schema.Struct({
+        dt: Schema.Finite,
+        height: Schema.Finite,
+        ball: Schema.TaggedUnion({
+          Resting: {},
+          Flying: { velocity: Schema.Finite, previous: Schema.Finite, alpha: Schema.Finite }
+        })
+      })
+    })
+    const throughJson = (session: Session<typeof bounce>) =>
+      Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
+    const recorder = record(buggy)
+    const { app, run } = start(recorder.program, { flags: { dt } })
+    let frame = 0
+    const frames = Stream.fromEffectRepeat(Effect.sync(() => {
+      frame += 1
+      if (frame % 60 === 0) app.dispatch(app.model().throw)
+      if (frame === 6000) app.dispatch(app.model().throw)
+      return frame * dt
+    }))
+    const exit = await Effect.runPromiseExit(Effect.provideService(run, Screen, Screen.of({ frames })))
+    expect(Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined).toMatchObject({ where: "update" })
+    const session = throughJson(Opt.getOrThrow(recorder.session()))
+    expect(session.state).toBeDefined()
+    expect(session.steps.length).toBeGreaterThan(5000)
+    const part = throughJson(Opt.getOrThrow(shrink(buggy, session)))
+    expect(part.steps.map(({ message }) => message)).toEqual([thrown, thrown])
+    expect(replay(buggy, part).died).toMatchObject({ _tag: "Some", value: { reason: "Thrown twice" } })
+    expect(replay(bounce, part)).toMatchObject({ outcomes: ["Applied", "Applied"], died: Opt.none() })
   })
 })

@@ -1,18 +1,23 @@
 import { describe, expect, test } from "bun:test"
 import * as DateTime from "effect/DateTime"
+import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
-import { child, childWhen, program } from "../compose.ts"
-import type { MessageOf } from "../program.ts"
+import * as fc from "fast-check"
+import { child, childById, childWhen, program } from "../compose.ts"
+import type { AnyProgram, MessageOf } from "../program.ts"
 import { start } from "../run.ts"
 import { sessionCodec } from "./codec.ts"
 import {
+  type Act,
   expectPlaysAgain,
   note,
   noteSchemas,
   polled,
   polledSchemas,
+  recordRun,
   watches,
+  watchesActs,
   watchesSchemas
 } from "./programs.test_helper.ts"
 import { record } from "./record.ts"
@@ -140,6 +145,109 @@ describe("a session as JSON", () => {
       expectPlaysAgain(pages, read(pagesCodec, text(pagesCodec, session)), last)
     }
   })
+})
+
+// A parent whose children start from flags, and are told its lock: a page there while it is open, and rows by id.
+const Seed = Schema.Struct({ seed: Schema.Int })
+type Seed = typeof Seed.Type
+const Part = Schema.Struct({ seed: Schema.Int, bumps: Schema.Int, locked: Schema.Boolean })
+const part = program<
+  { state: typeof Part.Type; message: "Bumped"; flags: Seed; external: Readonly<{ locked: boolean }> }
+>().make({
+  init: ({ seed }) => ({ state: { seed, bumps: 0, locked: false } }),
+  update: () => (state) => ({ state: { ...state, bumps: state.bumps + 1 } }),
+  external: ({ locked }) => (state) => ({ state: { ...state, locked } }),
+  makeModel: (state) => state
+})
+const Shelf = Schema.Struct({
+  page: Schema.Option(Seed),
+  rows: Schema.Array(Schema.Struct({ id: Schema.Int, flags: Seed })),
+  locked: Schema.Boolean
+})
+type Shelf = typeof Shelf.Type
+type ShelfMessage =
+  | Readonly<{ _tag: "PageOpened"; seed: number }>
+  | Readonly<{ _tag: "RowAdded"; id: number; seed: number }>
+  | Readonly<{ _tag: "LockClicked" }>
+const shelf = program<{ state: Shelf; message: ShelfMessage }>().withChildren({
+  Page: childWhen(part, { there: (state: Shelf) => state.page, tell: ({ locked }: Shelf) => ({ locked }) }),
+  Row: childById(part, {
+    flags: (state: Shelf) => state.rows.map(({ flags, id }) => [id, flags] as const),
+    tell: ({ locked }: Shelf) => ({ locked })
+  })
+}).make({
+  init: { state: { page: Opt.none(), rows: [], locked: false } },
+  update: (message) => (state) => {
+    switch (message._tag) {
+      case "PageOpened":
+        return { state: { ...state, page: Opt.some({ seed: message.seed }) } }
+      case "RowAdded":
+        return {
+          state: {
+            ...state,
+            rows: [...state.rows.filter(({ id }) => id !== message.id), {
+              id: message.id,
+              flags: { seed: message.seed }
+            }]
+          }
+        }
+      case "LockClicked":
+        return { state: { ...state, locked: !state.locked } }
+    }
+  },
+  makeModel: (_, children) => children.Page()
+})
+const PartInstance = Schema.Struct({ instance: Schema.Int, key: Seed, state: Part })
+const shelfState = Schema.Struct({
+  own: Shelf,
+  starts: Schema.Int,
+  children: Schema.Struct({ Page: Schema.Option(PartInstance), Row: Schema.HashMap(Schema.Int, PartInstance) })
+})
+const seed = fc.constantFrom(1, 2)
+const shelfActs = fc.array(
+  fc.oneof(
+    fc.record({ _tag: fc.constant("PageOpened" as const), seed }),
+    fc.record({ _tag: fc.constant("RowAdded" as const), id: seed, seed }),
+    fc.constant({ _tag: "LockClicked" as const }),
+    fc.constant({ _tag: "Page" as const, message: "Bumped" as const }),
+    seed.map((id) => ({ _tag: "Row" as const, id, message: "Bumped" as const }))
+  ).map((send) => ({ send })),
+  { minLength: 5, maxLength: 25, size: "max" }
+)
+
+// "Guarantees", "A parent starts elsewhere from a state that it made": the whole state holds all that the run keeps of
+// the children, so one read back from JSON starts the same run. A `key` read back is the flags of a child: were it
+// another by `Equal`, the next step would start the child again.
+describe("a parent started from a state that the schema of its whole state read back runs as from the state itself", () => {
+  const runsAlike = async <P extends AnyProgram, State, Message>(
+    parent: P,
+    schema: Schema.Codec<State, any>,
+    before: ReadonlyArray<Act<Message>>,
+    after: ReadonlyArray<Act<Message>>
+  ) => {
+    const codec = Schema.toCodecJson(schema)
+    const state = (await recordRun(parent, before)).last as State
+    const back = Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(state))))
+    expect(back).not.toBe(state)
+    const one = await recordRun({ ...parent, init: { state } }, after)
+    const other = await recordRun({ ...parent, init: { state: back } }, after)
+    expect(other.heard).toEqual(one.heard)
+    expect(Equal.equals(other.last, one.last)).toBe(true)
+  }
+
+  test("with children by id that listen", async () => {
+    await fc.assert(
+      fc.property(watchesActs, watchesActs, (before, after) => runsAlike(watches, watchesSchemas.state, before, after)),
+      { numRuns: 30 }
+    )
+  }, Infinity)
+
+  test("with children that start from flags, and are told a value of its state", async () => {
+    await fc.assert(
+      fc.property(shelfActs, shelfActs, (before, after) => runsAlike(shelf, shelfState, before, after)),
+      { numRuns: 50 }
+    )
+  }, Infinity)
 })
 
 // Never called: what the types refuse, written as a user writes it.

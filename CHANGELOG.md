@@ -12,6 +12,13 @@ rules and the advice that change how to write a program: nothing there changes w
   and `replay` plays it again, with no effect, on the same program or on a mended one. `shrink` finds a short part of
   the session of a run that died, which dies alike.
 
+### Guide
+
+- "Recording a run", a new page: hide what users typed before a session leaves the device, and pin the outcomes of its
+  replay in a test.
+- "Running": to play a run again, record it with `record`, and no more with `onApplied` and `applyAll`.
+- "Running": a parent may start from what JSON gives back, by a schema of its whole state, with the same declarations.
+
 ## 0.13.0 (2026-12-25)
 
 ### Fixed

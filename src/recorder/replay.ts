@@ -12,7 +12,7 @@ import type { AnySession, AnyStep, Session } from "./session.ts"
  * const crashes = ({ alike, died }: Replay<typeof app>) => alike && Opt.isSome(died)
  * ```
  *
- * @see The guide, "Running".
+ * @see The guide, "Recording a run".
  */
 export type Replay<P> = {
   /** The last state, or `None` where `init` threw. */
@@ -58,7 +58,7 @@ export type Replay<P> = {
  * const { alike, died } = replay(app, session)
  * ```
  *
- * @see The guide, "Running".
+ * @see The guide, "Recording a run".
  */
 export const replay = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>): Replay<P> => {
   const { decided, died, outcomes, state } = play(program, session as AnySession, byTags(program))

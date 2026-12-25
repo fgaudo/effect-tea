@@ -42,32 +42,8 @@ None is open.
 0.13.0 is prepared and tagged ("For the owner"). The next readings of the premises and of the promises start from
 a2d6836, the commit that closed step 185.
 
-The step below ends the entry `./recorder` ([`src/recorder/`](src/recorder)), which the owner asked for on 24
-December 2026: a run that dies tells its `ProgramDefect`, and not how it came there.
-[`recorder.md`](docs/records/recorder.md) decided it. None of it is part of 0.13.0: the changelog has it under 0.13.1.
-The local branch `spike/recorder-0.13` holds the prototype, `recorder/`, whose code is written again, not merged. What
-the engine tells a recorder is in the code already ([`src/recording.ts`](src/recording.ts)). A panel that shows the
-states one by one is no part of it.
-
-### Step 189: the guide and the examples teach the recorder
-
-(Opus 5.6, `high`) It depends on no step. What `shrink` gives has no step that can go alone, but two that undo each
-other, as a click that opens and one that closes, may stay; and it takes up to a minute where two thousand steps are
-needed. It is done when:
-
-- the guide teaches it, "Session" and "replay" in its glossary: what a session holds of a user's data, its state
-  included, that a mended program may die too where the cause came before that state, the lines that read, shrink and
-  print a session, how an application hides it and learns that it no longer plays alike, the test that pins the
-  outcomes, and what to do of a defect that no replay meets. The doc comments of `src/recorder/` name that page in their
-  `@see` lines, which name "Running" until then, and the skill `skills/effect-tea` and the README name the entry;
-- "Running" says no more what is no longer so: that a session is recorded with `onApplied` and played with `applyAll`,
-  that what `Host` tells as it starts is in no session, that a parent does not start from what JSON gives back, which it
-  may by a schema of its whole state on the same declarations, and, in "What is done does not pile up", that the run
-  lets go of each message;
-- `examples/bounce` records a death past the default limit, and its shrunk session dies on the program with the bug
-  alone; the recipe that starts a program again has a session;
-- a test of an example records a run that dies, and its shrunk session dies on the program with the bug alone;
-- `CHANGELOG.md` has the changes of the guide, and the checks of `AGENTS.md` pass.
+No step is open. The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the
+changelog has it under 0.13.1, which comes out once the owner asks for it (`release`).
 
 ## For the owner
 

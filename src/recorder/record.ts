@@ -132,7 +132,7 @@ const sessionOf = (program: AnyProgram, { beginning, entries }: Log): AnySession
  * Effect.runPromiseExit(run).then(() => Opt.map(recorder.session(), report))
  * ```
  *
- * @see The guide, "Running".
+ * @see The guide, "Recording a run".
  */
 export const record = <P extends AnyProgram>(
   program: P,
