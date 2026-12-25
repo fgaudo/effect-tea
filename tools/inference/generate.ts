@@ -890,20 +890,17 @@ const generate = (c: Case): ReadonlyArray<Part> => {
 
 // The program started from another state, as "Running" writes it, `{ ...program, init: { state } }`, with a state saved
 // before: given to every function, and owed the first rule as the program it spreads is. Its flags are gone with its
-// `init`, and the rest of its types are the same. Where it has a command of its own, one is written in place there too,
-// for the functions that start a program: no page starts a child so (`ROADMAP.md`, "Leads").
+// `init`, and the rest of its types are the same, a child's too. Where it has a command of its own, one is written in
+// place there, and so is the state of a program without children: their literals name no type of the program.
 const restarted = (name: string, types: Types): ReadonlyArray<Part> => {
-  const from = (label: string, commands: string, uses: ReadonlyArray<Use>) =>
-    usesOf(
-      `{ ...${name}, init: { state: savedState<StateOf<typeof ${name}>>()${commands} } }`,
-      { ...types, flags: "never" },
-      uses
-    ).map((part) => ({ ...part, label: `${label}.${part.label}` }))
+  const saved = `savedState<StateOf<typeof ${name}>>()`
+  const from = (label: string, state: string, commands = "") =>
+    usesOf(`{ ...${name}, init: { state: ${state}${commands} } }`, { ...types, flags: "never" }, uses)
+      .map((part) => ({ ...part, label: `${label}.${part.label}` }))
   return [
-    ...from("restart", "", uses),
-    ...(/\bCmd\b/.test(types.command)
-      ? from("restart.commands", ", commands: [{ _tag: 'Save' }]", ["typed", "start", "drive", "rehearse"])
-      : [])
+    ...from("restart", saved),
+    ...(types.state === "SNone" ? from("restart.state", "{ n: 5 }") : []),
+    ...(/\bCmd\b/.test(types.command) ? from("restart.commands", saved, ", commands: [{ _tag: 'Save' }]") : [])
   ]
 }
 
@@ -1299,7 +1296,9 @@ const objectEntries = (o: ObjectCase): ReadonlyArray<readonly [Piece, string]> =
   const st = (value: string) => `{ n: ${value} }`
   const commands = has("command") ? ", commands: [save]" : ""
   const events = has("event") ? ", events: [saved]" : ""
-  const initState = st(has("flags") ? "flags" : "0")
+  // Typed where the pieces are annotated: else `start` would infer the state from the literal, and `StateOf` read it
+  // from `makeModel`, which differ by a `readonly`, in a form that no page shows.
+  const initState = `${st(has("flags") ? "flags" : "0")}${o.annotate ? " as SNone" : ""}`
   const key = keyOf(o.subs)
   const entries: Array<readonly [Piece, string]> = [
     [
@@ -1344,14 +1343,14 @@ const objectText = (entries: ReadonlyArray<readonly [Piece, string]>, indent: st
     `${indent}}`
   ].join("\n")
 
-// The types a program written as an object gives back: those it is written with, and those of `SNone` and `MNone` where
-// it is spread from a typed one.
+// The types a program written as an object gives back: those it is written with, `SNone` where it is annotated, and
+// `SNone` and `MNone` where it is spread from a typed one.
 const objectTypes = (o: ObjectCase): Types => {
   const has = (name: ObjectName) => o.named.has(name)
   const key = keyOf(o.subs)
   const spread = o.form === "spread"
   return {
-    state: spread ? "SNone" : "{ n: number }",
+    state: spread || o.annotate ? "SNone" : "{ n: number }",
     model: spread ? "MNone" : "{ count: number }",
     message: "Own",
     command: has("command") ? "Cmd" : "never",

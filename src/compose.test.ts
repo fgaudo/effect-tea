@@ -2746,12 +2746,13 @@ describe("what a parent can do with a child", () => {
   })
 
   test("a child's command that nothing interprets is a CompositionDefect naming the child", () => {
+    // Cast: `Program<…>` asks for a `runCommand`, which this child lacks.
     const saving = {
-      init: { state: noTicks, commands: [{ _tag: "Save" as const }] },
-      update: (_: Tick) => (state: Ticks) => ({ state }),
+      init: { state: noTicks, commands: [{ _tag: "Save" }] },
+      update: () => (state: Ticks) => ({ state }),
       subscriptions: () => [],
       makeModel: ({ ticks }: Ticks) => ticks
-    }
+    } as unknown as Program<{ state: Ticks; model: number; message: Tick; command: Readonly<{ _tag: "Save" }> }>
     const One = program<{ state: Ticks }>()
     const one = One.withChildren({
       Saving: child(saving)
@@ -4182,18 +4183,18 @@ describe("what the types reject", () => {
     make({ init: { state: noTicks, events: ["Up"] }, makeModel: () => null })
   })
 
-  test("a program's commands and events are those its steps list, and none where none lists them", () => {
+  test("a program's events are those its steps list, and none where none lists them", () => {
     const sometimes = {
       init: { state: noTicks },
       update: (_: Tick) => (state: Ticks) =>
         state.ticks > 1 ?
-          { state, events: ["Many" as const], commands: [1 as const] }
+          { state, events: ["Many" as const] }
           : state.ticks > 0 ?
           { state, events: ["One" as const] }
           : reject,
       makeModel: ({ ticks }: Ticks) => ticks
     }
-    const read: [EventOf<typeof sometimes>, CommandOf<typeof sometimes>] = ["One", 1]
+    const read: ReadonlyArray<EventOf<typeof sometimes>> = ["One", "Many"]
     // @ts-expect-error: no step lists another event.
     const other: EventOf<typeof sometimes> = "None"
     // @ts-expect-error: nor does any step of a program that lists none.
@@ -4216,21 +4217,40 @@ describe("what the types reject", () => {
     expect(event).toEqual({ _tag: "Rang" })
   })
 
-  test("a child that starts with no command still has those its update returns", () => {
-    const saving = {
-      init: { state: noTicks },
-      update: (_: Tick) => (state: Ticks) =>
-        state.ticks > 0 ? { state, commands: ["Save" as const] } : { state: { ticks: 1 } },
+  test("a program started elsewhere, its first step written in place, keeps its types, and so does its parent", () => {
+    type Door = "Open" | "Closed"
+    type Ring = Readonly<{ _tag: "Ring" }>
+    const door = program<{ state: Door; message: "Toggled"; command: Ring }>().make({
+      init: { state: "Closed" },
+      update: () => (state) => ({ state: state === "Open" ? "Closed" : "Open" }),
       runCommand: () => Effect.succeedNone,
-      subscriptions: () => [],
-      makeModel: ({ ticks }: Ticks) => ticks
-    }
-    const { withChildren } = program<{ state: Ticks }>()
-    const tested = withChildren({ Saving: child(saving) }).make({ init: { state: noTicks }, makeModel: () => null })
-    const command: CommandOf<typeof tested> = { _tag: "Saving", instance: 1, command: "Save" }
-    // @ts-expect-error: the child returns no other command.
-    const other: CommandOf<typeof saving> = "Load"
-    expect([command, other]).toHaveLength(2)
+      makeModel: (state) => state
+    })
+    const later = { ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }
+    expectTypeOf<StateOf<typeof later>>().toEqualTypeOf<Door>()
+    expectTypeOf<CommandOf<typeof later>>().toEqualTypeOf<Ring>()
+    const parent = program<{ state: Ticks }>().withChildren({
+      Front: child({ ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }),
+      Back: childWhen({ ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }, { there: () => true }),
+      Side: childById({ ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }, { ids: () => [7] })
+    }).make({ init: { state: noTicks }, makeModel: () => null })
+    expectTypeOf<StateOf<typeof parent>["children"]>().toEqualTypeOf<
+      Readonly<{
+        Front: Opt.Option<Instance<Door>>
+        Back: Opt.Option<Instance<Door>>
+        Side: HashMap.HashMap<number, Instance<Door>>
+      }>
+    >()
+    expectTypeOf<CommandOf<typeof parent>>().toEqualTypeOf<
+      | Readonly<{ _tag: "Front"; instance: number; command: Ring }>
+      | Readonly<{ _tag: "Back"; instance: number; command: Ring }>
+      | (Readonly<{ _tag: "Side"; instance: number; command: Ring }> & Readonly<{ id: number }>)
+    >()
+    expect(parent.init.commands).toMatchObject([
+      { _tag: "Front", command: { _tag: "Ring" } },
+      { _tag: "Back", command: { _tag: "Ring" } },
+      { _tag: "Side", id: 7, command: { _tag: "Ring" } }
+    ])
   })
 
   test("a program raises only the events its own type includes, with or without children", () => {
@@ -4574,15 +4594,6 @@ describe("what the types reject", () => {
     expectTypeOf<KeyOf<typeof flagged>>().toBeNever()
     expectTypeOf<KeyOf<typeof plain>>().toBeNever()
     expectTypeOf<KeyOf<typeof parent>>().toEqualTypeOf<ParentKey>()
-    // Commands that only its first step lists are its commands too.
-    const booting = {
-      init: { state: noTicks, commands: ["Boot" as const] },
-      update: (_: Tick) => (state: Ticks) => ({ state }),
-      runCommand: () => Effect.succeedNone,
-      subscriptions: () => [],
-      makeModel: () => null
-    }
-    expectTypeOf<CommandOf<typeof booting>>().toEqualTypeOf<"Boot">()
   })
 
   test("reject returned through a generic function, from an update written apart, is refused unless it is typed", () => {

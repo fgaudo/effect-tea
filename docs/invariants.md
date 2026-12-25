@@ -77,8 +77,8 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
     when a child has events, `external` exactly when it names external messages, a `tell`, of a step or of a
     declaration, only with what the child's `external` takes, own subscriptions and commands that send only the
-    parent's own messages (`RunCommandOf`), and no own message or command named like a child. A program written
-    without `Program<…>` has `unknown` types, read as `never` (`Items` in `program.ts`), so that it opens none of
+    parent's own messages (`RunCommandOf`), and no own message or command named like a child. The events
+    of a step that no type names are `unknown`, read as `never` (`Items` in `program.ts`), so that they open none of
     these checks.
 - **The children are those the parent's own state lists, and an answer reaches the instance that asked for it, or is
   rejected.** After each step of the parent's own code (`init`, `update`, `external`, a handler of `onEvent`), the

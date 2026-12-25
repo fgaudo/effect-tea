@@ -17,7 +17,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   template or `unknown`, refused beside a child; and the sentences that said that the types refuse a `new`,
   an `extends` or an object written as a `Child`, a `ChildById` or a defect. Removed on 27 November 2026 by the same
   rule: a program is made by `make`, and each check served only a form that no page shows. The classes stay opaque, as
-  their shape makes them. _Reopen if_ a user reports one of these forms.
+  their shape makes them. Nor is the first step of `child({ ...program, init })` checked, though `start` checks it, and
+  since 25 December 2026 the parent's types do not show a wrong one: they are those of the program. A child starts from
+  its flags. _Reopen if_ a user reports one of these forms.
 - **Checks that hold for a type parameter**, so that a function over any program declares it a child. Probed with
   `tsc`, 17 November 2026: a rule "exactly when" over a deferred conditional accepts nothing, and making it hold would
   rework every reader of `Program`. Such a function is an overload over erased types ("Composition"). _Reopen if_ a

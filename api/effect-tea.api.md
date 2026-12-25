@@ -29,11 +29,6 @@ export const andThen: {
     <State, Command1 = never, Event1 = never, Tell1 = never, Command2 = never, Event2 = never, Tell2 = never>(step: Step<State, Command1, Event1, Tell1>, next: (state: State) => Step<State, Command2, Event2, Tell2>): Folded<State, Command1 | Command2, Event1 | Event2, Tell1 | Tell2>;
 };
 
-// @public (undocumented)
-type Answered<P, Piece extends "update" | "external", Key extends "commands" | "events"> = P extends {
-    readonly [K in Piece]: (message: never) => (state: any) => infer T;
-} ? Listed<T, Key> : never;
-
 // @public
 export type AnyProgram = {
     readonly init: Step<any, any> | ((flags: any) => Step<any, any>);
@@ -141,7 +136,9 @@ type Children<State> = Readonly<Record<string, Child<State, any, any> | ChildByI
 export const childWhen: DeclareChildWhen;
 
 // @public
-export type CommandOf<P> = [Listed<FirstStepOf<P>, "commands"> | Returned<P, "commands">] extends [infer C] ? C : never;
+export type CommandOf<P> = P extends {
+    readonly runCommand: (command: infer C) => any;
+} ? C : never;
 
 // @public
 export type CommandServicesOf<P> = P extends {
@@ -205,7 +202,7 @@ export type DefectSite = "init" | "update" | "subscriptions" | "subscription" | 
 export type Dispatch<Message> = (message: Message) => void;
 
 // @public
-export type EventOf<P> = Returned<P, "events">;
+export type EventOf<P> = [Raised<P, "update"> | Raised<P, "external">] extends [infer E] ? E : never;
 
 // @public
 export type EventsOption<Event> = [Event] extends [never] ? object : {
@@ -237,13 +234,6 @@ type Fields = Readonly<{
     key?: unknown;
     on?: unknown;
 }>;
-
-// @public
-type FirstStepOf<P> = P extends {
-    readonly init: (flags: any) => infer S;
-} ? S : P extends {
-    readonly init: infer S;
-} ? S : never;
 
 // @public
 export type FlagsOf<P> = P extends {
@@ -338,8 +328,8 @@ export type KeyOf<P> = P extends {
 } ? K : never;
 
 // @public
-type Listed<T, Key extends "commands" | "events"> = T extends {
-    readonly [K in Key]?: infer L;
+type Listed<T> = T extends {
+    readonly events?: infer L;
 } ? Items<L> : never;
 
 // @public
@@ -573,6 +563,11 @@ type ProgramTypes = Readonly<{
     output?: unknown;
 }>;
 
+// @public
+type Raised<P, Piece extends "update" | "external"> = P extends {
+    readonly [K in Piece]: (message: never) => (state: any) => infer T;
+} ? Listed<T> : never;
+
 // @public (undocumented)
 type RanServices<Ran> = Ran extends Execution<any, infer R> ? R : never;
 
@@ -587,11 +582,6 @@ export const reject: unique symbol;
 
 // @public
 export type Rejected = typeof reject;
-
-// @public
-type Returned<P, Key extends "commands" | "events"> = [
-Answered<P, "update", Key> | Answered<P, "external", Key>
-] extends [infer R] ? R : never;
 
 // @public
 type Routed<Message> = Message extends Readonly<{
@@ -645,7 +635,9 @@ export type Started<Model, Message, R = never, External = never> = {
 });
 
 // @public
-export type StateOf<P> = FirstStepOf<P> extends Step<infer S, any> ? S : never;
+export type StateOf<P> = P extends {
+    readonly makeModel: (state: infer S) => any;
+} ? S : never;
 
 // @public
 export type Step<State, Command = never, Event = never, Tell = never> = {

@@ -35,10 +35,7 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-- **A child started elsewhere with a command written in place gives its parent a wider command**:
-  `child({ ...program, init: { state, commands: [{ _tag: "Save" }] } })` names `{ _tag: string }` beside the child's own
-  command in the parent's, and so do `childWhen` and `childById`. Shown by the cases `restart.commands` of the inference
-  matrix, given to `child` too (`restarted` in `tools/inference/generate.ts`).
+None is open.
 
 ## Next, in order
 

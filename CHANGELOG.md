@@ -42,6 +42,9 @@ rules and the advice that change how to write a program: nothing there changes w
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
 - `rehearse` did not compile on some programs started elsewhere, `{ ...program, init: { state, commands: […] } }`, whose
   commands were written there in place. Now it does, as `drive` does.
+- `StateOf` and `CommandOf` of a program started elsewhere, `{ ...program, init: { state: "Open" } }`, gave `string` for
+  a state that is `"Open" | "Closed"`, and `{ _tag: string }` beside its commands where its first step lists one. So
+  did the types of a parent of such a child. Now they give the types of the program.
 - `dispatchViolations` with `candidates` compared each candidate with every message of the model, so its time and its
   memory grew as the one times the other: 13.6 s and 3.6 GB for a list of 1600 timers, and now 2.9 s and 120 MB.
 

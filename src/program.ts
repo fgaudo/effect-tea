@@ -260,11 +260,6 @@ export type AnyProgram = {
   readonly makeModel: any
 }
 
-/** The first step of a program, or the one its `init` makes from flags. */
-type FirstStepOf<P> = P extends { readonly init: (flags: any) => infer S } ? S
-  : P extends { readonly init: infer S } ? S
-  : never
-
 /** The step a program's `init` starts with, given its flags when it has them. */
 export const startOf = <State, Command>(
   init: Step<State, Command> | ((flags: any) => Step<State, Command>),
@@ -273,8 +268,10 @@ export const startOf = <State, Command>(
   // A step is never a function, so `typeof` tells the two forms of `init` apart.
   typeof init === "function" ? init(flags) : init
 
+// `StateOf` and `CommandOf` read the type that a function of the program takes, never what its `init` gives: a program
+// started elsewhere, `{ ...program, init }`, has another `init`, whose literals the compiler widens (`_tag: string`).
 /**
- * A program's state, read back from the step its `init` starts with.
+ * A program's state, read back from what its `makeModel` takes.
  *
  * @example
  * ```ts
@@ -283,7 +280,7 @@ export const startOf = <State, Command>(
  *
  * @see The guide, "Anatomy of a program".
  */
-export type StateOf<P> = FirstStepOf<P> extends Step<infer S, any> ? S : never
+export type StateOf<P> = P extends { readonly makeModel: (state: infer S) => any } ? S : never
 /**
  * A program's model, read back from what its `makeModel` returns.
  *
@@ -307,26 +304,10 @@ export type ModelOf<P> = P extends { readonly makeModel: (state: any) => infer M
  * @see The guide, "Composition".
  */
 export type MessageOf<P> = P extends { readonly update: (message: infer M) => any } ? M : never
-/** What the lists under `Key` hold, for each step of a union: none in a step without the list. */
-type Listed<T, Key extends "commands" | "events"> = T extends { readonly [K in Key]?: infer L } ? Items<L> : never
-// `L` is `undefined` where an object literal of the union lacks the list, and `unknown` where no type names it.
-type Items<L> = L extends ReadonlyArray<infer I> ? I : never
-
-/** What the steps `update` and `external` may return list under `Key`. */
-// Inferred through a tuple, as `CommandOf` is, and for the same reason.
-type Returned<P, Key extends "commands" | "events"> =
-  [Answered<P, "update", Key> | Answered<P, "external", Key>] extends [infer R] ? R : never
-// `never` for the message, which any function of a message takes: one of a program that names no messages takes
-// nothing else.
-type Answered<P, Piece extends "update" | "external", Key extends "commands" | "events"> = P extends
-  { readonly [K in Piece]: (message: never) => (state: any) => infer T } ? Listed<T, Key> : never
-
-// Read from `update` and `external` too: a program written without `Program<…>` may start with no command and still
-// return some.
 /**
- * The commands a program's steps list: those its `init` starts with, and those its `update` and `external` return.
+ * The commands of a program: those its `runCommand` takes.
  *
- * It is `never` for a program that lists none.
+ * It is `never` for a program without commands.
  *
  * @example
  * ```ts
@@ -335,9 +316,7 @@ type Answered<P, Piece extends "update" | "external", Key extends "commands" | "
  *
  * @see The guide, "Anatomy of a program".
  */
-// Inferred through a tuple: a union that is the body of an alias prints as that alias, with the whole program for its
-// argument, in every error and hover that names it. The smoke test's `misprint.ts` bounds it.
-export type CommandOf<P> = [Listed<FirstStepOf<P>, "commands"> | Returned<P, "commands">] extends [infer C] ? C : never
+export type CommandOf<P> = P extends { readonly runCommand: (command: infer C) => any } ? C : never
 /**
  * The flags a program starts from: the argument of its `init`, when `init` is a function.
  *
@@ -377,6 +356,16 @@ export type ExternalOf<P> = P extends { readonly external: (message: infer E) =>
  * @see The guide, "Anatomy of a program".
  */
 export type OutputOf<P> = P extends { readonly output: (state: any) => infer O } ? O : never
+/** The events that a step of type `T` lists, for each step of a union: none in a step without the list. */
+type Listed<T> = T extends { readonly events?: infer L } ? Items<L> : never
+// `L` is `undefined` where an object literal of the union lacks the list, and `unknown` where no type names it.
+type Items<L> = L extends ReadonlyArray<infer I> ? I : never
+// `never` for the message, which any function of a message takes: one of a program that names no messages takes
+// nothing else.
+/** The events that the steps of `update`, or of `external`, list. */
+type Raised<P, Piece extends "update" | "external"> = P extends
+  { readonly [K in Piece]: (message: never) => (state: any) => infer T } ? Listed<T> : never
+
 /**
  * The events a program's `update` and `external` return for its parent.
  *
@@ -389,7 +378,9 @@ export type OutputOf<P> = P extends { readonly output: (state: any) => infer O }
  *
  * @see The guide, "Anatomy of a program".
  */
-export type EventOf<P> = Returned<P, "events">
+// Inferred through a tuple: a union that is the body of an alias prints as that alias, with the whole program for its
+// argument, in every error and hover that names it. The smoke test's `misprint.ts` bounds it.
+export type EventOf<P> = [Raised<P, "update"> | Raised<P, "external">] extends [infer E] ? E : never
 /**
  * The services a program's commands need: those its `runCommand` requires.
  *
