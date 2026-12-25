@@ -31,7 +31,13 @@ const partOf = ({ outcomes, sent }: Played): ReadonlyArray<Traced> => {
 
 // A part is another history: its answers and its messages look for a command, or a key, of the same value, of whatever
 // instance of the child, and are given the number of the instance that they find. It serves one play of the part.
-const findsIn = (program: AnyProgram, part: ReadonlyArray<Traced>, stepOf: (step: number) => number): Finds => {
+// `takesOther` is asked of each answer whose own command is not there, where an equal one is.
+const findsIn = (
+  program: AnyProgram,
+  part: ReadonlyArray<Traced>,
+  stepOf: (step: number) => number,
+  takesOther: () => boolean
+): Finds => {
   // The places of the commands with no answer yet, by value: a search among all the commands would cost each answer as
   // much as the part is long.
   const waiting = MutableHashMap.empty<unknown, Array<Readonly<{ step: number; at: number }>>>()
@@ -54,6 +60,7 @@ const findsIn = (program: AnyProgram, part: ReadonlyArray<Traced>, stepOf: (step
       // of instances that have gone.
       const step = stepOf(origin.step)
       const own = places.findIndex((place) => place.step === step && place.at === origin.at)
+      if (own < 0 && places.length > 0 && !takesOther()) return undefined
       return places.splice(own, 1)[0]
     },
     key: (index, { origin }, keys) => {
@@ -106,10 +113,22 @@ export const shrink = <P extends AnyProgram>(program: P, session: Session<NoInfe
   const leavesOut = (at: number, size: number): boolean => {
     const part = [...best.slice(0, at), ...best.slice(at + size)]
     const stepOf = (step: number) => step <= at ? step : step > at + size ? step - size : -1
-    const played = play(program, { ...beginning, steps: part }, findsIn(program, part, stepOf))
-    if (Opt.isNone(played.died) || !sameDefect(played.died.value, defect)) return false
-    best = partOf(played)
-    return true
+    // The equal command that an answer takes may be the one of a later answer, which is then lost in its place. So where
+    // the rest does not die so, it is played once more with those answers left with nobody who sends them.
+    for (const takes of [true, false]) {
+      let asked = false
+      const takesOther = () => {
+        asked = true
+        return takes
+      }
+      const played = play(program, { ...beginning, steps: part }, findsIn(program, part, stepOf, takesOther))
+      if (Opt.isSome(played.died) && sameDefect(played.died.value, defect)) {
+        best = partOf(played)
+        return true
+      }
+      if (!asked) return false
+    }
+    return false
   }
   // By halves, then one step at a time, until a pass leaves out none. Each pass goes from the last step to the first: a
   // step often needs those before it, so one that goes lets an earlier one go in the same pass, and not in one more. What

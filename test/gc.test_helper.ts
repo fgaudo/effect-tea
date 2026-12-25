@@ -11,6 +11,19 @@ export const collectGarbage = (): void => {
   else throw new Error("No collector to call: Node needs --expose-gc")
 }
 
+/**
+ * Collects until `gone` holds, each time once the current job has ended, since a `WeakRef` keeps its target until then.
+ * JavaScriptCore may find what nobody holds for some collections more, in a process that other tests have warmed: 31
+ * were needed in the suite, and 104 in a hotter process, whatever the time between two, where without its optimizing
+ * compilers no more than 20 were. So the count is far above that, and only a test that fails makes them all.
+ */
+export const collectUntil = async (gone: () => boolean): Promise<void> => {
+  for (let collection = 0; collection < 400 && !gone(); collection++) {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    collectGarbage()
+  }
+}
+
 // The spaces of V8 that hold the objects a program makes. Its other spaces hold the code that it compiles, and the
 // bytecode and data of that code ("trusted"): they grow as functions are optimized, and when depends on how loaded the
 // machine is, by tens of kB on a fast one and more on a slow one.

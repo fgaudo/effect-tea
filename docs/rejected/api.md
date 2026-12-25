@@ -380,11 +380,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `onApplied` says which command answered. Tried on 23 December 2026 (`trial/log.ts` and `trial/tie.ts` of the local
   branch `leads-2026-12-23-2`): a program started with its `runCommand` wrapped, as "Running" says of work that must
   wait, logs each command beside its answer, since the answer that the wrap sees is the very message that `onApplied`
-  hears. The field would be a second way to that line (value 3). A message that is a string is not told apart so, as the
-  recorder found on 25 December 2026: it reads the command from the engine, and the field waits for a log that needs it.
-  _Reopen if_ a user's log, or a reader's, cannot be written so. (In full: `98c9168`.)
+  hears. The field would be a second way to that line (value 3). A message that is a string is not told apart so: the
+  recorder reads the command from the engine. _Reopen if_ a user's log, or a reader's, cannot be written so. (In full:
+  `98c9168`.)
 - **The recorder of a run, in other forms** ([`recorder.md`](../records/recorder.md)). Weighed on 25 December 2026,
-  and run on the local branch `spike/recorder-0.13`:
+  on the local branch `spike/recorder-0.13`:
   - **Made over the public API alone**, by wrapping `update`, `runCommand` and `listen`. Run
     (`recorder/old-senders.test.ts`): a message that is a string is said to come from another sender. _Reopen if_ a
     message comes to carry its origin.
@@ -393,17 +393,18 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     a concept more. _Reopen if_ a user's devtools must hear that message.
   - **No session past the limit**, so that none needs a schema of the state. Undone by the owner: `bounce` passes it in
     a minute and a half. _Reopen if_ users cannot write the schema of their state.
-  - **A schema of a parent's whole state, written by the user, and a codec that may go without one.** Written, and
-    undone before a release (run): the shape of `Kept` became a promise, a wrong schema of what a child started from
-    compiled, to throw as the session of a long run was written, and a codec without one took nothing of `record`'s.
-    _Reopen if_ a child's schemas cannot be given apart from its parent's.
+  - **A schema of a parent's whole state, written by the user, and a codec that may go without one.** Run: the shape of
+    `Kept` became a promise, a wrong schema of what a child started from compiled, to throw as a long session was
+    written, and a codec without one took nothing of `record`'s. _Reopen if_ a child's schemas cannot be given apart.
   - **A map over a session, to hide what users typed.** It goes through the shape of `Kept` too: a schema hides a text
     in one place. _Reopen if_ a schema cannot tell what to hide.
   - **A session with no step that did nothing**, or with no stretch that came back to an earlier state. Run
-    (`recorder/compact.ts`): it keeps 197 of 11,421 messages of `bounce`, and all of `list`, whose states never come
-    back. _Reopen if_ sessions are too large.
+    (`recorder/compact.ts`): it keeps 197 of 11,421 messages of `bounce`, and all of `list`.
+    _Reopen if_ sessions are too large.
   - **A function that writes the source of a test.** Run (`recorder/write-test.ts`): a template, tied to a runner
     and to a project's paths. _Reopen if_ users get the guide's test wrong.
+  - **`shrink` that keeps the command of a later answer from the others.** Run (step 190): a program that dies while one
+    load of two is under way keeps four steps for two. _Reopen if_ users get parts too long to read.
   - **A `session()` that takes nothing**, or a callback at a death: the record. _Reopen if_ a crash comes without its
     defect.
 - **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026

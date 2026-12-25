@@ -4743,8 +4743,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a recorder is given the init that Host made in the place of the program's own",
     file: "src/run.ts",
-    from: "init: told === undefined ? program.init as Step<State, Command> : told.init,",
-    to: "init: program.init as Step<State, Command>,",
+    from: "const startedFrom = told === undefined ? program.init as Step<State, Command> : told.init",
+    to: "const startedFrom = program.init as Step<State, Command>",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4797,10 +4797,19 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]]
   },
   {
+    name: "a recorder is told that any init is the one that the program was made with",
+    file: "src/run.ts",
+    from: "isOwn: startedFrom === made,",
+    to: "isOwn: true,",
+    killedBy: [[
+      "src/run.test.ts",
+      "the init of a program started from another first step, which is not the program's own"
+    ]]
+  },
+  {
     name: "a session of a program started from another init says that it begins at the start",
     file: "src/recorder/record.ts",
-    from:
-      "  if (start.init !== (program as Recorded)[madeKey]) {\n    return Opt.isSome(initial) ? atState(initial.value.state) : undefined\n  }\n",
+    from: "  if (!start.isOwn) return Opt.isSome(initial) ? atState(initial.value.state) : undefined\n",
     to: "",
     killedBy: [[
       "src/recorder/record.test.ts",
@@ -5171,7 +5180,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a part dies of any defect",
     file: "src/recorder/shrink.ts",
-    from: " || !sameDefect(played.died.value, defect)",
+    from: " && sameDefect(played.died.value, defect)",
     to: "",
     killedBy: [["src/recorder/shrink.test.ts", "to die of nothing else, at a state in the middle too"]]
   },
@@ -5221,6 +5230,26 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "return places.splice(own, 1)[0]",
     to: "return own < 0 ? undefined : places.splice(own, 1)[0]",
     killedBy: [["src/recorder/shrink.test.ts", "is of an equal command, where its own step goes"]]
+  },
+  {
+    name: "an answer of a part takes an equal command, though a later answer needs it",
+    file: "src/recorder/shrink.ts",
+    from: "for (const takes of [true, false]) {",
+    to: "for (const takes of [true]) {",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "a click goes though the answer to its command stays, where that command equals the one of a later answer"
+    ]]
+  },
+  {
+    name: "a part in which no answer has lost its command is played twice",
+    file: "src/recorder/shrink.ts",
+    from: "      if (!asked) return false\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "a long session of which one step is needed is played a few times, and not once for each step"
+    ]]
   },
   {
     name: "a command of a part is answered twice",
@@ -5299,6 +5328,26 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(pieces, log) as Session<P>)",
     to: "latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(program, log) as Session<P>)",
     killedBy: [["src/recorder/memory.test.ts", "of a program that is started elsewhere, then recorded"]]
+  },
+  {
+    name: "a recorder keeps the init that the program was made with, with its first step",
+    file: "src/recorder/record.ts",
+    from: "const { init: _, [madeKey]: __, ...pieces }",
+    to: "const { init: _, ...pieces }",
+    killedBy: [[
+      "src/recorder/memory.test.ts",
+      "a recorded run that has passed its limit lets go of the first step of a program whose init is a step, with no children"
+    ]]
+  },
+  {
+    name: "the functions of a parent keep the init that it was given, with its first step",
+    file: "src/compose.ts",
+    from: "fromFlags(given, begin)",
+    to: "(flags: unknown) => begin(given(flags))",
+    killedBy: [[
+      "src/recorder/memory.test.ts",
+      "a recorded run that has passed its limit lets go of the first step of a program whose init is a step, with a child"
+    ]]
   },
   {
     name: "a recorder keeps every message of the run",

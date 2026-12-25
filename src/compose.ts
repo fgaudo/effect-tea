@@ -621,8 +621,20 @@ const keptByEntry = <A>(make: (place: Place, entry: Entry) => A) => {
   }
 }
 
-// A parent: its state is its own, and the children that the library keeps for it.
-const makeParent = (children: Readonly<Record<string, Declared>>, config: UntypedConfig): unknown => {
+// The `init` of a parent with flags. Here, since a closure of `makeParent` that read what its `init` was given would keep
+// it for all of them, where it is a first step too.
+const fromFlags = (
+  given: (flags: unknown) => Step<unknown, unknown>,
+  begin: (first: Step<unknown, unknown>) => Step<unknown, unknown>
+) =>
+(flags: unknown) => begin(given(flags))
+
+// A parent: its state is its own, and the children that the library keeps for it. Its functions live as long as a run,
+// and read its `config` without the `init`, which may hold a first step that nothing else holds.
+const makeParent = (
+  children: Readonly<Record<string, Declared>>,
+  { init: given, ...config }: UntypedConfig
+): unknown => {
   const programs = mapOwn(children, (child) => child[declaration])
   const names = Object.keys(programs)
   const childOf = (name: string) => programs[name] as UntypedChild
@@ -1038,9 +1050,7 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     }
     return { own: gathered.own, starts: gathered.starts, children: gathered.children }
   }
-  const init = typeof config.init === "function"
-    ? (flags: unknown) => begin((config.init as (flags: unknown) => Step<unknown, unknown>)(flags))
-    : begin(config.init)
+  const init = typeof given === "function" ? fromFlags(given, begin) : begin(given)
   return {
     init,
     [madeKey]: init,

@@ -4,13 +4,14 @@ import * as Channel from "effect/Channel"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
 import { child, program } from "../compose.ts"
 import { defect, ProgramDefect } from "../defect.ts"
 import type { AnyProgram, Program, StateOf } from "../program.ts"
-import { start } from "../run.ts"
+import { type App, start } from "../run.ts"
 import { drive } from "../testing/drive.ts"
 import { rehearse } from "../testing/rehearse.ts"
 import { reject, type Step } from "../update.ts"
@@ -35,6 +36,18 @@ import { record } from "./record.ts"
 import { replay } from "./replay.ts"
 import type { Session } from "./session.ts"
 import { shrink } from "./shrink.ts"
+
+/** Runs a program that was started until a state whose model `fits`, and stops it. */
+const runUntil = async <Model>(app: App<Model, never>, run: Effect.Effect<never>, fits: (model: Model) => boolean) => {
+  const reached = new Promise<void>((resolve) => {
+    app.subscribe(() => {
+      if (fits(app.model())) resolve()
+    })
+  })
+  const running = Effect.runFork(run)
+  await reached
+  await Effect.runPromise(Fiber.interrupt(running))
+}
 
 const counter = program<{ state: number; message: "Up" | "Down" }>().make({
   init: { state: 0 },
@@ -362,7 +375,7 @@ describe("which start the latest session is of", () => {
       ...recorder.program,
       init: { state: { text: "kept", saving: 1, saved: [] }, commands: [{ _tag: "Save", text: "" }] }
     } as unknown as Program<{ state: unknown; model: unknown; message: unknown }>)
-    const running = Effect.runPromiseExit(Effect.timeout(run, "20 millis"))
+    const running = runUntil(app, run, (model) => (model as StateOf<typeof note>).saved.length === 1)
     app.dispatch({ _tag: "Typed", text: "more" })
     await running
     const session = Opt.getOrThrow(recorder.latest())
@@ -421,7 +434,7 @@ test("a recorded program runs under start, drive and rehearse as the program doe
     ]
     const states: Array<unknown> = []
     const { app, run } = start(given[0], { flags: "" })
-    const running = Effect.runPromiseExit(Effect.timeout(run, "20 millis"))
+    const running = runUntil(app, run, ({ saved }) => saved.length === 2)
     app.dispatch({ _tag: "SaveClicked" })
     await running
     states.push(app.model())

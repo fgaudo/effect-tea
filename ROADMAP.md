@@ -32,7 +32,7 @@ of it. A bug that a review or a user met goes here with its `test.failing`, unti
 and so does a finding of an audit, once the step that analyses the report has placed it. A problem whose fix is due
 before a step of "Next, in order" leaves this list for a step of its own there.
 
-Each has a step of its own, under "Next, in order", which names its tests: step 193.
+None now.
 
 ## Leads
 
@@ -54,44 +54,16 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-Steps 193 to 195 are what is left of what step 190 made of the report of that hunt, which
-`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The first has a prototype, at `a321ae2`,
-the tip of the local branch `step-190-prototypes`. One that wrote none of it reviewed it, on Fable 5.2 at `high`, and
-what it found is mended there. It is not typed whole, nor documented, and a step takes from it what holds. The other
-commits that the steps cite are on the local branches `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`,
-`claude/hunt4-testing-a92412`, `claude/hunt4-recorder-393180` and `claude/hunt4-examples-62a5df`. These six branches
-stay until no item of this file cites them.
+Steps 194 and 195 are what is left of what step 190 made of the report of that hunt, which
+`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md` still gives. The commits that the steps cite are on the
+local branches `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412`,
+`claude/hunt4-recorder-393180` and `claude/hunt4-examples-62a5df`. These five branches stay until no item of this file
+cites them.
 
-- **Step 193. The recorder: a part with no step too many, and no first step kept** (Opus 5.6, `high`; waits for
-  nothing). Two clicks on Refresh and a load that fails leave four steps in a part where two do, and 400 loads at once
-  leave 800. And a recorded run keeps its first step for as long as it goes on, where `init` is a step.
-  - The cause of the first: an answer whose command went takes an equal one, which may be the one of a later answer. It
-    has two ways on, and `shrink` tried one.
-  - Its design (`src/recorder/shrink.ts` of the prototype): a try that fails, and in which an answer took a command so,
-    is played once more with those answers left with no sender. On 400 loads the updates go from 1.3 million to 5863. Of
-    9553 random sessions, 12 have a shorter part, one has 4 steps for 2, since the search is greedy, and none has a step
-    that can go, where 7 had. Not taken: to keep the commands of later answers from the others, since the answer then
-    takes one that nobody answers, and a program that dies while one load of two is under way keeps four steps where two
-    do; and to say less in the doc comment.
-  - The cause of the second: `record` takes `init` out of what it keeps, and the same step is there under `madeKey`,
-    which it needs to tell a program started elsewhere.
-  - Its design (`src/run.ts`, `src/recording.ts` and `src/recorder/record.ts` of the prototype): `partsOf`, which holds
-    both, compares them and tells the recorder (`isOwn`), and `record` keeps neither.
-  - Its tests: the `test.failing` of `src/recorder/shrink.test.ts` and that of `src/recorder/memory.test.ts` lose their
-    mark. "No step can go alone" of `shrink.test.ts` draws equal commands that wait at once. Four tests that compare all
-    that a recorder is told ask for the new field: two of `src/run.test.ts`, "what a recorder is told as a program
-    starts", and two of `bridges/react.test.ts`, "a recorder is told of the init that Host was given…".
-  - One more test is to be mended: "a recorder lets go of the runs that are over…" of `memory.test.ts` fails each time
-    `codec.test.ts` runs before it in one process, as in `bun test --isolate src/recorder`, on `7a3f9cf` too, and the
-    whole suite passes. A test of memory of the prototype does the same in the company of other files. Either something
-    is held, or such a test needs a process of its own, as `heapTest` gives.
-  - The documents: `docs/invariants.md`, "A recorder hears what the program was given" and "A run that goes on keeps
-    nothing of the steps it has done". No changelog entry: `./recorder` is not published yet.
-  - Done when the marks are gone, and `typecheck`, `lint`, `test`, `test:node`, `mutations` and `comments` pass.
-- **Step 194. The promises that no test holds** (Opus 5.6, `high`; after 193, which changes the same files). The
-  code is right in each of them, and nothing would say so if it stopped: the report has them under "What the code keeps
-  and no test holds". Each was taken out in a copy, and the test of a reviewer that failed is the one to bring, typed
-  and in the file of its module.
+- **Step 194. The promises that no test holds** (Opus 5.6, `high`; waits for nothing). The code is right in each
+  of them, and nothing would say so if it stopped: the report has them under "What the code keeps and no test holds".
+  Each was taken out in a copy, and the test of a reviewer that failed is the one to bring, typed and in the file of its
+  module.
   - **T1**, the subscriptions that a step stops have released before those of the step start: `hunt4/cases.test.ts` of
     `528806f`, "no subscription and no command of a state…". Its mutation forks the stops at once, starts the new keys,
     and awaits the stops after: the one there now begins its fork a moment late, and hides the fault.
@@ -124,7 +96,7 @@ stay until no item of this file cites them.
   - Done when each line of the list is mended or gone, and `typecheck`, `lint`, `test` and `comments` pass.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 193 to 195, the leads weighed,
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs steps 194 and 195, the leads weighed,
 where one has come since, the trial by an agent that never saw the library (`guide-reader`), and the points from the
 third on.
 
@@ -158,7 +130,7 @@ for Opus, `medium`, but where it says otherwise.
   to four children of the three kinds, at three levels, and plays each history by `start` too. It found nothing on the
   code as it is, and fails under six faults and on each of the two bugs of the order of `tell` that 0.13.0 fixes. It
   would take the place of the model there, typed, or go to `docs/rejected/checks.md`.
-- **The recorder checked over histories of any shape** (Opus 5.6, `high`; after 193).
+- **The recorder checked over histories of any shape** (Opus 5.6, `high`).
   `src/recorder/hunt-machines.test.ts` of `1037876`, not typed, plays random trees of three levels under a recorder,
   with limits and through JSON, against an oracle written apart. It fails under each of the eight faults tried, and on
   the bug of `shrink`. Beside it, `src/recorder/hunt-starts.test.ts` starts one recorder several times at once, and

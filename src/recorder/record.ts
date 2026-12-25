@@ -35,16 +35,12 @@ type Log = {
 const atState = (state: unknown): Beginning => ({ said: { _tag: "FromState", state }, state, decided: [] })
 
 // Where the log of a start begins, or nothing where an `init` that is not the program's own died: there is no state,
-// and the flags would be given to another `init` as they are played. The program's own is the one that it was made with
-// (`madeKey`), since a program may be recorded once it is started elsewhere. `initial` is what `init` gave, or nothing.
+// and the flags would be given to another `init` as they are played. `initial` is what `init` gave, or nothing.
 const beginningOf = (
-  program: Pieces,
   start: Parameters<Recorder>[0],
   initial: Opt.Option<Started<unknown, unknown>>
 ): Beginning | undefined => {
-  if (start.init !== (program as Recorded)[madeKey]) {
-    return Opt.isSome(initial) ? atState(initial.value.state) : undefined
-  }
+  if (!start.isOwn) return Opt.isSome(initial) ? atState(initial.value.state) : undefined
   const said: AnyBeginning = {
     _tag: "FromStart",
     ...(typeof start.init === "function" ? { flags: start.flags } : {})
@@ -151,16 +147,16 @@ export const record = <P extends AnyProgram>(
   if (!Number.isInteger(limit) || limit < 1) {
     throw new Error(`record: a limit of ${limit}: give a whole number of messages, from 1`)
   }
-  // Without the `init` that it was given, which may hold a first step that nothing else holds: what is closed over here
-  // lives as long as the run.
-  const { init: _, ...pieces } = program as AnyProgram
+  // Without the `init` that it was given, nor the one that it was made with: either may hold a first step that nothing
+  // else holds, and what is closed over here lives as long as the run.
+  const { init: _, [madeKey]: __, ...pieces } = program as AnyProgram & Recorded
   // How many go when a log is full: the larger half of an odd limit.
   const older = Math.ceil(limit / 2)
   let current: Log | undefined
   const diedOf = new WeakMap<object, Log>()
   const recorder: Recorder = (start) => {
     const initial = initialOf(start)
-    const beginning = beginningOf(pieces, start, initial)
+    const beginning = beginningOf(start, initial)
     const log: Log | undefined = beginning === undefined ? undefined : { beginning, entries: [], half: undefined }
     current = log
     const hears: Hears = ({ arrived, before, message, source }) => {

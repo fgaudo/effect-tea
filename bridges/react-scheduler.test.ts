@@ -3,7 +3,7 @@
 // an effect and its cleanup, which `Host` rests on (`docs/premises.md`), with React alone.
 import { program } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
-import { afterAll, beforeAll, expect, test } from "bun:test"
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -65,8 +65,21 @@ const drawing = async (node: ReactNode, work: (into: HTMLElement) => Promise<voi
   return reported
 }
 
-// Nothing tells that React has no more to render: a window, many times what it takes here.
-const rendered = () => new Promise((resolve) => setTimeout(resolve, 40))
+// Nothing tells that React has no more to render: a window, many times what it takes here. It is of turns of the loop,
+// and not of time alone, since on a loaded machine one timer comes due before the tasks of React have had a turn.
+const rendered = async () => {
+  for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 4))
+}
+// Does `work` with the clock of React's scheduler held still. The scheduler gives the thread back once a task has run for
+// 5 ms, which a loaded machine makes of any task: what React does in one task would be done in two.
+const inWholeTasks = async (work: () => Promise<void>) => {
+  const clock = spyOn(performance, "now").mockReturnValue(performance.now())
+  try {
+    await work()
+  } finally {
+    clock.mockRestore()
+  }
+}
 // React holds back what a fallback stood for, for some 300 ms after it drew the fallback.
 const revealed = () => new Promise((resolve) => setTimeout(resolve, 450))
 
@@ -207,8 +220,10 @@ test.each([
     const reported = await drawing(createElement(Tab), async (into) => {
       await rendered()
       shown.push(into.textContent)
-      Deferred.doneUnsafe(lost, Exit.void)
-      await rendered()
+      await inWholeTasks(() => {
+        Deferred.doneUnsafe(lost, Exit.void)
+        return rendered()
+      })
       show("visible")
       await rendered()
       shown.push(into.textContent)

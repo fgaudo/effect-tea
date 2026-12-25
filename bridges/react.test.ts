@@ -2183,6 +2183,7 @@ describe("Host, whose component is the parent of the program", () => {
         expect(one).toEqual({
           flags: { id: "a" },
           init: panel.init,
+          isOwn: true,
           told: Opt.some(role(true)),
           first: Opt.some({ state, decided: [] })
         })
@@ -2204,7 +2205,7 @@ describe("Host, whose component is the parent of the program", () => {
         view: echoView
       })))
       expect(starts.length).toBeGreaterThan(0)
-      for (const { init, told } of starts) expect([init, told]).toEqual([echo.init, Opt.none()])
+      for (const { init, isOwn, told } of starts) expect([init, isOwn, told]).toEqual([echo.init, true, Opt.none()])
     })
 
     test(named("what an option hears of a later tell comes from Parent"), async () => {

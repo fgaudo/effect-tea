@@ -4,8 +4,8 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
-import { collectGarbage } from "../../test/gc.test_helper.ts"
-import { program } from "../compose.ts"
+import { collectUntil } from "../../test/gc.test_helper.ts"
+import { childWhen, program } from "../compose.ts"
 import { defect } from "../defect.ts"
 import { start } from "../run.ts"
 import { record } from "./record.ts"
@@ -37,10 +37,7 @@ test("a recorder lets go of the runs that are over, but of the latest, and of on
   const over: Array<WeakRef<object>> = []
   for (const dies of [true, false, true, true, false]) over.push((await ended(dies)).sent)
   const latest = await ended(true)
-  for (let collection = 0; collection < 10; collection++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    collectGarbage()
-  }
+  await collectUntil(() => over.every((sent) => sent.deref() === undefined))
   expect(over.map((sent) => sent.deref())).toEqual(over.map(() => undefined))
   expect(latest.sent.deref()).toBeDefined()
   const cause = Exit.isFailure(held.exit) ? Cause.squash(held.exit.cause) : undefined
@@ -48,33 +45,44 @@ test("a recorder lets go of the runs that are over, but of the latest, and of on
 })
 
 // An `init` that is a step is held by nobody else where whoever started the program let go of it.
-test.failing("a recorded run that has passed its limit lets go of the first step of a program whose init is a step", async () => {
-  type Doc = Readonly<{ text: string }>
-  type Message = Readonly<{ _tag: "Typed"; text: string }>
-  type Command = Readonly<{ _tag: "Backup"; doc: Doc }>
-  const starting = () => {
-    const state: Doc = { text: "kept" }
-    const command: Command = { _tag: "Backup", doc: { text: "first" } }
-    const editor = program<{ state: Doc; message: Message; command: Command }>().make({
-      init: { state, commands: [command] },
-      update: ({ text }) => () => ({ state: { text } }),
-      runCommand: () => Effect.succeedNone,
-      makeModel: ({ text }) => text
-    })
-    const { app, run } = start(record(editor, { limit: 10 }).program)
-    return { app, run, first: [state, command].map((held) => new WeakRef<object>(held)) }
+test.each(["with no children", "with a child"] as const)(
+  "a recorded run that has passed its limit lets go of the first step of a program whose init is a step, %s",
+  async (form) => {
+    type Doc = Readonly<{ text: string }>
+    type Message = Readonly<{ _tag: "Typed"; text: string }>
+    type Command = Readonly<{ _tag: "Backup"; doc: Doc }>
+    const starting = () => {
+      const state: Doc = { text: "kept" }
+      const command: Command = { _tag: "Backup", doc: { text: "first" } }
+      const pieces = {
+        init: { state, commands: [command] },
+        update: ({ text }: Message) => () => ({ state: { text } }),
+        runCommand: () => Effect.succeedNone,
+        makeModel: ({ text }: Doc) => text
+      }
+      const Editor = program<{ state: Doc; message: Message; command: Command }>()
+      const help = program<{ state: number }>().make({ init: { state: 0 }, makeModel: (state) => state })
+      const { app, run } = form === "with a child"
+        ? start(
+          record(
+            Editor.withChildren({ Help: childWhen(help, { there: ({ text }: Doc) => text === "help" }) }).make(pieces),
+            {
+              limit: 10
+            }
+          ).program
+        )
+        : start(record(Editor.make(pieces), { limit: 10 }).program)
+      return { app, run, first: [state, command].map((held) => new WeakRef<object>(held)) }
+    }
+    const { app, first, run } = starting()
+    const fiber = Effect.runFork(run)
+    for (let typed = 1; typed <= 100; typed++) app.dispatch({ _tag: "Typed", text: `${typed}` })
+    await collectUntil(() => first.every((held) => held.deref() === undefined))
+    expect(fiber.pollUnsafe()).toBeUndefined()
+    expect(first.map((held) => held.deref())).toEqual([undefined, undefined])
+    await Effect.runPromise(Fiber.interrupt(fiber))
   }
-  const { app, first, run } = starting()
-  const fiber = Effect.runFork(run)
-  for (let typed = 1; typed <= 100; typed++) app.dispatch({ _tag: "Typed", text: `${typed}` })
-  for (let collection = 0; collection < 10; collection++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    collectGarbage()
-  }
-  expect(fiber.pollUnsafe()).toBeUndefined()
-  expect(first.map((held) => held.deref())).toEqual([undefined, undefined])
-  await Effect.runPromise(Fiber.interrupt(fiber))
-})
+)
 
 describe("a recorded run that has passed its limit lets go of what came before its session", () => {
   type Doc = Readonly<{ text: string }>
@@ -114,11 +122,8 @@ describe("a recorded run that has passed its limit lets go of what came before i
         app.dispatch(message)
       }
       for (let typed = 1; typed <= 100; typed++) type(`${typed}`)
-      for (let collection = 0; collection < 10; collection++) {
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        collectGarbage()
-      }
       const left = (held: ReadonlyArray<WeakRef<object>>) => held.filter((ref) => ref.deref() !== undefined).length
+      await collectUntil(() => left([...first, ...sent.slice(0, -limit)]) === 0)
       // The run goes on, and the program that `record` gave, and its flags, are held by nobody else.
       expect(fiber.pollUnsafe()).toBeUndefined()
       expect(Opt.getOrThrow(latest())).toMatchObject({ _tag: "FromState" })

@@ -1,6 +1,7 @@
 // The programs that the tests of the recorder play, written as the guide teaches, and what plays each through a run:
-// one with commands, a parent of children by id that count the seconds, and one whose messages are strings that a button
-// and a subscription both send. Each is made with a bug too, of which a run dies.
+// one with commands, a parent of children by id that count the seconds, one whose messages are strings that a button and
+// a subscription both send, and one whose equal commands are answered otherwise. Each is made with a bug too, of which a
+// run dies.
 import { expect } from "bun:test"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"
@@ -164,6 +165,40 @@ export const polled = polledWith(false)
 export const buggyPolled = polledWith(true)
 export const polledSchemas = { message: PolledMessage, state: Polled }
 
+// A feed that each click loads again: always the same command, whose answers differ, and may come in another order. With
+// the bug, it dies of a load that fails while no other is under way.
+const Feed = Schema.Struct({ loading: Schema.Int })
+type Feed = typeof Feed.Type
+const FeedMessage = Schema.TaggedUnion({ RefreshClicked: {}, Loaded: {}, Failed: {} })
+type FeedMessage = typeof FeedMessage.Type
+
+/** How each load of a run ends, in turn, and the first again after the last. */
+type FeedAnswers = ReadonlyArray<Readonly<{ after: number; fails: boolean }>>
+
+export const feedWith = (bug: boolean, answers: FeedAnswers) => {
+  let loads = 0
+  return program<{ state: Feed; message: FeedMessage; command: Readonly<{ _tag: "Load" }> }>().make({
+    init: { state: { loading: 0 } },
+    update: ({ _tag }) => ({ loading }) =>
+      _tag === "RefreshClicked"
+        ? { state: { loading: loading + 1 }, commands: [{ _tag: "Load" }] }
+        : {
+          state: { loading: bug && _tag === "Failed" && loading === 1 ? defect("the last load failed") : loading - 1 }
+        },
+    runCommand: () =>
+      Effect.suspend(() => {
+        const { after, fails } = answers[loads++ % answers.length] as FeedAnswers[number]
+        return Effect.as(Effect.sleep(after), Opt.some<FeedMessage>({ _tag: fails ? "Failed" : "Loaded" }))
+      }),
+    makeModel: (state) => state
+  })
+}
+export const feedSchemas = { message: FeedMessage, state: Feed }
+export const feedAnswers = fc.array(
+  fc.record({ after: fc.constantFrom(500, 1000, 1500), fails: fc.boolean() }),
+  { minLength: 1, maxLength: 6 }
+)
+
 /** What the run heard of a message: where it came from, and what it came to, as a session says them. */
 type Heard = Readonly<{ message: unknown; origin: string; outcome: string }>
 
@@ -201,6 +236,8 @@ export const watchesActs = actsOf(fc.oneof(
 export const polledActs = actsOf(
   fc.constantFrom("Read" as const, "Paused" as const, "Resumed" as const, "Retried" as const)
 )
+
+export const feedActs = actsOf(fc.constant({ _tag: "RefreshClicked" as const }))
 
 /** The session as a report brings it back: written as JSON, and read. */
 export const throughJson = <T>(codec: Schema.Codec<T, Schema.Json>, session: T): T =>

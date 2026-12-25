@@ -15,6 +15,10 @@ import {
   buggyNote,
   buggyPolled,
   buggyWatches,
+  feedActs,
+  feedAnswers,
+  feedSchemas,
+  feedWith,
   limits,
   note,
   noteActs,
@@ -128,6 +132,20 @@ describe("a random run that dies is shrunk to a part that plays as it is written
           { limit }
         )),
       false
+    ),
+    Infinity
+  )
+
+  test(
+    "equal commands that wait at once, whose answers differ",
+    all(
+      fc.property(feedActs, feedAnswers, wholeOrCut, (acts, answers, limit) => {
+        const bug = feedWith(true, answers)
+        return shrinks({ bug, mended: feedWith(false, answers), codec: sessionCodec(bug, feedSchemas) }, acts, {
+          limit
+        })
+      }),
+      true
     ),
     Infinity
   )
@@ -405,34 +423,8 @@ describe("an answer in a part", () => {
 
 // A click on Refresh loads the feed, and a second click loads it again: two commands that hold the same. The first load
 // ends well and the second fails, and the feed dies of a failure with no other load under way.
-test.failing("a click goes though the answer to its command stays, where that command equals the one of a later answer", async () => {
-  type Feed = Readonly<{ loading: number; items: ReadonlyArray<string> }>
-  type Message = Readonly<{ _tag: "RefreshClicked" | "Failed" }> | Readonly<{ _tag: "Loaded"; item: string }>
-  let loads = 0
-  const feed = program<{ state: Feed; message: Message; command: Readonly<{ _tag: "Load" }> }>().make({
-    init: { state: { loading: 0, items: [] } },
-    update: (message) => (state) => {
-      switch (message._tag) {
-        case "RefreshClicked":
-          return { state: { ...state, loading: state.loading + 1 }, commands: [{ _tag: "Load" }] }
-        case "Loaded":
-          return { state: { loading: state.loading - 1, items: [...state.items, message.item] } }
-        case "Failed":
-          return state.loading === 1
-            ? defect("the last load failed")
-            : { state: { ...state, loading: state.loading - 1 } }
-      }
-    },
-    runCommand: () =>
-      Effect.suspend(() => {
-        const first = ++loads === 1
-        return Effect.as(
-          Effect.sleep(first ? 100 : 200),
-          Opt.some<Message>(first ? { _tag: "Loaded", item: "a" } : { _tag: "Failed" })
-        )
-      }),
-    makeModel: (state) => state
-  })
+test("a click goes though the answer to its command stays, where that command equals the one of a later answer", async () => {
+  const feed = feedWith(true, [{ after: 100, fails: false }, { after: 200, fails: true }])
   const refresh = { send: { _tag: "RefreshClicked" as const } }
   const { session } = await recordRun(feed, [refresh, refresh, "half a second"])
   expect(session.steps.map(({ message }) => message._tag)).toEqual([
@@ -645,7 +637,8 @@ test("a long session of which one step is needed is played a few times, and not 
     { ...clicked("Broke"), outcome: "Died" } as const
   ]
   expect(shrunk(door, { _tag: "FromStart", steps }, "broken")).toEqual(["Broke"])
-  expect(updates).toBeLessThan(5 * steps.length)
+  // Three times: whole, then by halves, each once where no answer has lost its command.
+  expect(updates).toBeLessThan(3.5 * steps.length)
 })
 
 describe("a run that died elsewhere than in update", () => {

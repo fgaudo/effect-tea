@@ -3461,6 +3461,7 @@ describe("what a recorder is told as a program starts", () => {
     const of = (state: number) => ({
       flags: state,
       init: counting.init,
+      isOwn: true,
       told: Opt.none(),
       first: Opt.some({ state, decided: [{ _tag: "Command" as const, command: "Ping" }] })
     })
@@ -3470,7 +3471,7 @@ describe("what a recorder is told as a program starts", () => {
   test("a start whose init threw, with no first step", () => {
     const { counting, died, starts } = recording()
     const { app } = start(counting, { flags: -1 })
-    expect(starts).toEqual([{ flags: -1, init: counting.init, told: Opt.none(), first: Opt.none() }])
+    expect(starts).toEqual([{ flags: -1, init: counting.init, isOwn: true, told: Opt.none(), first: Opt.none() }])
     // And what it threw, which whoever reads the model is given.
     expect(died).toHaveLength(1)
     expect(thrownBy(app.model)).toBe(died[0])
@@ -3495,6 +3496,6 @@ describe("what a recorder is told as a program starts", () => {
     const { starts, counting } = recording()
     const init = { state: 7 }
     start({ ...counting, init })
-    expect(starts.map(({ init }) => init)).toEqual([init])
+    expect(starts.map(({ init, isOwn }) => [init, isOwn])).toEqual([[init, false]])
   })
 })

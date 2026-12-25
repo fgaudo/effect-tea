@@ -38,6 +38,8 @@ export type Recorder = (
     flags: unknown
     /** The `init` that the program was started with, without what it was told as it started. */
     init: AnyInit
+    /** Whether that `init` is the one that the program was made with (`madeKey`), and not one given elsewhere. */
+    isOwn: boolean
     /**
      * What its first step answers too (`toldKey`). Where there is no first step, it was told only if `init`, which is
      * pure and may be called again, does not throw: an `init` that died was told nothing.

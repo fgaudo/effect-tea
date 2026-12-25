@@ -16,7 +16,7 @@ import {
   runCommandOf,
   startOf
 } from "./program.ts"
-import { type Recorded, recorderKey, toldKey } from "./recording.ts"
+import { madeKey, type Recorded, recorderKey, toldKey } from "./recording.ts"
 import * as Shell from "./shell.ts"
 import type { Step, Update } from "./update.ts"
 
@@ -199,10 +199,12 @@ export const partsOf = <
   }
   // What a recorder is told of this start, once its first step is made, or has died. No closure reads it, nor the
   // program: one would keep the first step for the whole run.
-  const { [recorderKey]: recorder, [toldKey]: told } = program as Recorded
+  const { [madeKey]: made, [recorderKey]: recorder, [toldKey]: told } = program as Recorded
+  const startedFrom = told === undefined ? program.init as Step<State, Command> : told.init
   const recorded = {
     flags,
-    init: told === undefined ? program.init as Step<State, Command> : told.init,
+    init: startedFrom,
+    isOwn: startedFrom === made,
     told: told === undefined ? Opt.none() : Opt.some(told.message)
   }
   // A step is data: only an `init` that makes it from the flags can throw.

@@ -167,7 +167,7 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   object of its own (`Decided` in `core.ts`), which is the source of its answer, and so two equal commands are two. It
   is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
   - A program was started elsewhere where its `init` is not the one that `make` gave it, which a spread keeps apart
-    (`madeKey`), whether it was recorded before or after.
+    (`madeKey`), recorded before or after: `partsOf` compares them (`isOwn`).
   - A replay (`src/recorder/`), of a session or of a part that `shrink` tries, makes no run: it calls the pure
     functions, and knows a child's command or key by the names that its parent says (`childrenKey` in `compose.ts`).
   - The JSON of a session leaves out the `key` of each `Instance`: once a step is taken it is equal to what the own
@@ -389,11 +389,11 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it nor of
     what its scope released (`premises.md`). A listener stopped leaves `listeners`.
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
-    closure that lives as long as the run reads that step, nor its keys, since it would keep them as a constant that
-    nothing replaces: only the bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program,
-    whose `init` may hold a first step that nothing else holds (`{ ...program, init }`), nor one of `record`, which
-    keeps two states and the entries of its session, until a cut (`recorder/record.ts`). A session outlives its run
-    while its defect is held, or no other has started.
+    closure that lives as long as the run reads that step, nor its keys, since it would keep them for good: only the
+    bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program, whose `init`, as the one under
+    `madeKey`, may hold a first step that nothing else holds, nor one of `record`, which keeps two states and the
+    entries of its session, until a cut (`recorder/record.ts`). A session outlives its run while its defect is held, or
+    no other has started.
   - A bridge reads the model again at each new state while it draws: the bridge to snabbdom in the draw that each notice
     asks for, which replaces the model and the tree of the draw before, and `Host` in each notice, for as long as its
     run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event found, and
