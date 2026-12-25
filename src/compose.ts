@@ -515,8 +515,8 @@ type Gathered = {
 }
 
 // What a step tells the children of one name from its declared `tell`: `was` is the value of the own state before the
-// step, `None` for a start, and `starts` the count of starts before it. `value` is the one of `own`, the own state read
-// last, and `same` says whether it is equal to `was`.
+// step, `None` where no child that is there was there then, and `starts` the count of starts before it. `value` is the
+// one of `own`, the own state read last, and `same` says whether it is equal to `was`.
 type Turn = {
   readonly tell: (own: unknown) => unknown
   readonly was: Opt.Option<unknown>
@@ -817,8 +817,28 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   // was told: as a step is taken, every child was told what the own state before it gives, where this program made the
   // state, and `tell` is pure, but for those that wait for their turn in a step that this one is taken in. These are
   // left to it, so that each child is taken to its end before the next. So a step tells the children that it started,
-  // and the others of a name only where the value changes: any other name is skipped, for two calls of `tell`.
+  // and the others of a name only where the value changes: any other name is skipped, for two calls of `tell`. It is
+  // asked only of an own state where a child of the name is there, as `key` and `listening` are.
   const tellers = Arr.filter(names, (name) => childOf(name).tell !== undefined)
+  const isAnyThere = (gathered: Gathered, name: string): boolean => {
+    const slot = gathered.children[name] as Slot
+    return HashMap.isHashMap(slot) ? !HashMap.isEmpty(slot) : Opt.isSome(slot)
+  }
+  // The children of a name that are there, in the order the own state lists them.
+  const listedOf = (gathered: Gathered, name: string): ReadonlyArray<readonly [Place, number]> => {
+    const child = childOf(name)
+    const ids: ReadonlyArray<unknown> = child._tag === "Child"
+      ? [undefined]
+      : Array.from(
+        (child.listed as (own: unknown) => Iterable<unknown>)(gathered.own),
+        (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
+      )
+    return ids.flatMap((id) => {
+      const place = { name, id }
+      const entry = entryAt(gathered.children, place)
+      return Opt.isSome(entry) ? [[place, entry.value.instance] as const] : []
+    })
+  }
   // `started` are the names that the step started a child of.
   const sync = (
     gathered: Gathered,
@@ -828,26 +848,19 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
   ) => {
     const turns: Array<readonly [Place, number]> = []
     for (const name of tellers) {
-      // A start reads nothing of a name that it lists no child of.
-      if (Opt.isNone(before) && !started.has(name)) continue
-      const child = childOf(name)
-      const tell = child.tell as (own: unknown) => unknown
+      // Listed at once only where the step started one: the others of a name were all there before it.
+      const listed = started.has(name) ? listedOf(gathered, name) : undefined
+      const kept = listed === undefined
+        ? isAnyThere(gathered, name)
+        : listed.some(([, instance]) => instance <= starts)
+      if (listed === undefined && !kept) continue
+      const tell = childOf(name).tell as (own: unknown) => unknown
       // Not `Opt.map`: `tell` may throw, and no callback given to Effect may (`docs/premises.md`, "Open").
-      const was = Opt.isSome(before) ? Opt.some(tell(before.value)) : Opt.none()
+      const was = kept && Opt.isSome(before) ? Opt.some(tell(before.value)) : Opt.none()
       const turn: Turn = { tell, was, starts, own: gathered.own, value: tell(gathered.own), same: false }
       turn.same = Opt.isSome(was) && Equal.equals(was.value, turn.value)
-      if (turn.same && !started.has(name)) continue
-      const ids: ReadonlyArray<unknown> = child._tag === "Child"
-        ? [undefined]
-        : Array.from(
-          (child.listed as (own: unknown) => Iterable<unknown>)(gathered.own),
-          (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
-        )
-      for (const id of ids) {
-        const place = { name, id }
-        const entry = entryAt(gathered.children, place)
-        if (Opt.isNone(entry)) continue
-        const { instance } = entry.value
+      if (turn.same && listed === undefined) continue
+      for (const [place, instance] of listed ?? listedOf(gathered, name)) {
         if ((turn.same && instance <= starts) || gathered.waiting.has(instance)) continue
         gathered.waiting.set(instance, turn)
         turns.push([place, instance])
@@ -1267,9 +1280,9 @@ type Listening<State> = Readonly<{ listening?: (state: State) => boolean }>
  */
 type Telling<State, P> = [ExternalOf<P>] extends [never] ? unknown : Readonly<{
   /**
-   * What the child is told in a state, an external message of its own: as it starts, and again only where it gives
-   * another value, by `Equal`, than the one it last told the child, apart from what a step lists in `tell`. One value
-   * for all the children of the declaration.
+   * What the child is told in a state where it is there, an external message of its own: as it starts, and again only
+   * where it gives another value, by `Equal`, than the one it last told the child, apart from what a step lists in
+   * `tell`. One value for all the children of the declaration.
    */
   tell?: (state: State) => ExternalOf<P>
 }>
@@ -1569,8 +1582,8 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   handler's step tells before its turn is first told what its declaration gives.
    * - The events that it raises for one message, of its own, of a child or an external one, are handled by its own
    *   parent in the order they were raised, each to its end: those that a step lists, then those that its handlers
-   *   raise for the answers to what its children are told. So where a handler of its own parent tells it something, an
-   *   event that it raises in answer is handled before those of the first message that still wait.
+   *   raise for the answers to what its children are told. So where a handler of a parent that has it for a child tells
+   *   it something, an event that it raises in answer is handled before those of the first message that still wait.
    * - `init` is a step of the parent's own: the library starts the children that its state lists.
    * - Its own pieces are there as those of a program without children are: `update` where `program` names its own
    *   `message`, and so on. What its children bring names none of them.

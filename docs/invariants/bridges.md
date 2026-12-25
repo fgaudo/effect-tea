@@ -89,20 +89,21 @@ engine does not.
     that React throws away has then told no option anything. `begin` is a function apart, so that no closure that lives
     as long as the program keeps that step.
   - The events of the first step are heard before any other. A component of the view may send in a layout effect, or as
-    an element takes the focus, before `Host`'s own effect, and a command of a program that `<Activity>` starts anew may
-    answer before React renders it: so each event has those that wait heard first.
-  - A program that `<Activity>` starts anew is started outside a render, so what it throws is told as a death.
-- **`Host` keeps one run under StrictMode** (`bridges/react.ts`): a microtask after its effect, and after its cleanup, it
-  starts the run or interrupts it, by which came last (`follow`). StrictMode runs both in one task: as `Host` mounts, so
-  the commands of `init` start once ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and as
-  `<Suspense>` shows it again, so the run goes on. The guide leaves StrictMode unspecified, as a premise of React.
+    an element takes the focus, before `Host`'s own effect: so each event has those that wait heard first.
+  - A program that `<Activity>` starts anew is started outside a render: what it throws is told as a death, and its
+    first events are heard before its run.
+- **`Host` keeps one run under StrictMode** (`bridges/react.ts`): a microtask after its effect, and after its cleanup,
+  it starts the run or interrupts it, by which came last (`follow`). A program whose effect ended before is run all the
+  same, and interrupted at once: only a run tells its defects. The effect is a function apart (`running`), since React
+  keeps its cleanup, and all that it closes over, while `Host` is mounted. StrictMode runs both in one task: as `Host`
+  mounts, so the commands of `init` start once ([`store-and-effects.md`](../records/store-and-effects.md), "Decided",
+  4), and as `<Suspense>` shows it again, so the run goes on. The guide leaves StrictMode unspecified, as a premise of
+  React.
 - **`Host` reports a death once, where the run ends** (`bridges/react.ts`): the fiber that awaits the one `fork`
-  returned gives what the run died of to `reportError`, whatever React does with a render. `Host` throws it too, in each
-  render, for an error boundary to draw its page, until it interrupts that run: the state keeps the death with a flag of
-  the run, which `follow` alone writes, since `<Activity>` keeps the state of a `Host` that it hides, and that starts
-  anew. A run that `Host` has interrupted sets no death: it may end after the death of the next one, whose place it would
-  take. Nothing marks whether a boundary got what a render threw: React may drop that render, hold its commit back, or
-  render at once again without `Host`, and tells a component of none, and each mark that `Host` kept lost a death
-  ([`rejected/bridges.md`](../rejected/bridges.md), "A death of `Host`'s run told once"). A defect of `makeModel` is told
-  as the run ends, by that death alone: the model that `Draw` reads never throws past the first, which is read
+  returned gives it to `reportError`, whatever React does with a render. `Host` throws it too, in each render, for an
+  error boundary to draw its page, until it interrupts that run: the state keeps the death with a flag of the run, which
+  `follow` alone writes, since `<Activity>` keeps the state of a `Host` that it hides, and that starts anew. Nothing
+  marks whether a boundary got what a render threw: each mark that `Host` kept lost a death
+  ([`rejected/bridges.md`](../rejected/bridges.md), "A death of `Host`'s run told once"). A defect of `makeModel` is
+  told as the run ends, by that death alone: the model that `Draw` reads never throws past the first, which is read
   before the run is forked, so `Draw` throws nothing of a run that has ended.

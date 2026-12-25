@@ -87,12 +87,11 @@ each bridge's to promise (see [view](./view.md#rules)).
   - The run waits for each release for as long as it takes, as it ends too (see
     [how the run ends](./running.md#how-the-run-ends)). One that never ends holds up the program, and the defects that
     the run would die with, and no defect says so.
-- **The program runs on the stack of whoever sends the message.** `update`, `subscriptions`, the options and the
-  listeners of the `App` run in the call that sends the message: a handler of the view, a command's fiber, or a
-  subscription's. So does `makeModel`, where a renderer reads the model in that call, as the bridge to React may. A
-  slow one holds up the event that sent the message, and nothing bounds it. An element that reports at each of its
-  events, as a scroll does, runs a step at each, in its handler (see
-  [what an element gives](./what-an-element-gives.md#advice)).
+- **The program runs on the stack of whoever sends the message.** `update`, `external`, `subscriptions`, the options and
+  the listeners of the `App` run in the call that sends the message: a handler of the view, a command's fiber, or a
+  subscription's. So does `makeModel`, where a renderer reads the model in that call, as the bridge to React may. A slow
+  one holds up the event that sent the message, and nothing bounds it. An element that reports at each of its events, as
+  a scroll does, runs a step at each, in its handler (see [what an element gives](./what-an-element-gives.md#advice)).
 - **A subscription that sends faster than the screen refreshes holds the run back.** The bridge to snabbdom draws once
   for each task, or listener that the browser calls, that brings a new state, and React renders a store's new states
   the same way. So the run goes no faster than one draw a task. Let such a subscription send its messages by batches,
@@ -130,7 +129,7 @@ each bridge's to promise (see [view](./view.md#rules)).
   output, and what a testing tool returns.
 - **A function of the program never interrupts the fiber it runs in.** It runs where the library calls it: an `init`
   that takes flags, and the first `subscriptions`, in the call of `start`; the `init` of the children of a parent
-  without flags in the call of `make`; `update`, `subscriptions` and the options where the message was sent;
+  without flags in the call of `make`; `update`, `external`, `subscriptions` and the options where the message was sent;
   `makeModel` where the model is read. That may be the fiber of whoever starts the program, a command's, a
   subscription's, one that calls the dispatch, or no fiber at all. A function could reach that fiber
   (`Fiber.getCurrent`). One that interrupts the fiber of a command or of a subscription is a defect of that command or

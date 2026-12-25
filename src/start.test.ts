@@ -570,15 +570,17 @@ describe("whoever starts a program, its parent", () => {
   })
 
   test("tells nobody a program whose init threw", async () => {
+    let calls = 0
     const failing = program<{ state: number; external: number; flags: number }>().make({
       init: () => {
         throw new Error("no start")
       },
-      external: (state) => () => ({ state }),
+      external: (state) => () => (calls++, { state }),
       makeModel: (state) => state
     })
     const { run, tell } = start(failing, { flags: 1 })
     tell(2)
+    expect(calls).toBe(0)
     expect(wheres(await ended(Effect.runFork(run)))).toEqual(["init: Error: no start"])
   })
 
@@ -610,6 +612,40 @@ describe("whoever starts a program, its parent", () => {
       () => start(tally(), { onEvent: close }).app.dispatch({ _tag: "Role", canCount: true })
     ]
     expect(mistakes).toHaveLength(7)
+  })
+})
+
+// The handle records what `makeModel` throws where the model is read, and throws it to the reader, which may let it out
+// into the step. For a listener, see `run.test.ts`, "a listener that reads a model that throws, and throws it, is one
+// defect, in render".
+describe("a model that throws, read as whoever starts the program hears a step", () => {
+  const breaking = program<{ state: number; message: "Go" | "Refused"; event: "Counted" }>().make({
+    init: { state: 0 },
+    update: (message) => (count) => message === "Refused" ? reject : { state: count + 1, events: ["Counted"] },
+    makeModel: (count) => {
+      if (count === 1) throw new Error("the model")
+      return count
+    }
+  })
+
+  test("in onEvent, is one defect, in render", async () => {
+    const { app, run } = start(breaking, { onEvent: () => void app.model() })
+    app.dispatch("Go")
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the model"])
+  })
+
+  test("in onApplied, is one defect, in render", async () => {
+    const { app, run } = start(breaking, { onEvent: () => undefined, onApplied: () => void app.model() })
+    app.dispatch("Go")
+    app.dispatch("Go")
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the model"])
+  })
+
+  test("in onIgnored, is one defect, in render", async () => {
+    const { app, run } = start(breaking, { onEvent: () => undefined, onIgnored: () => void app.model() })
+    app.dispatch("Go")
+    app.dispatch("Refused")
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the model"])
   })
 })
 

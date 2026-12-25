@@ -60,51 +60,13 @@ panel's: a program. Whether the user may edit at all, and the save, are the appl
 `Host` is the parent of the program (see [events and external messages](./events-and-external-messages.md)): it tells
 the program what holds, with `tell`, and hears its events, with `onEvent`.
 
-```ts
-type PanelChanged = Readonly<{ _tag: "PanelChanged"; canEdit: boolean; isSaving: boolean }>
-type SaveRequested = Readonly<{ _tag: "SaveRequested"; id: string; name: string }>
+{@includeCode ../../examples/recipes/customer.tsx#program}
 
-const panel = program<
-  { state: State; message: Message; external: PanelChanged; event: SaveRequested; flags: Customer }
->().make({
-  init: ({ id, name }) => ({ state: { id, name, canEdit: false, isSaving: false } }),
-  external: ({ canEdit, isSaving }) => (state) => ({ state: { ...state, canEdit, isSaving } }),
-  update: (message) => (state) => {
-    if (!state.canEdit || state.isSaving) return reject
-    return message._tag === "NameTyped"
-      ? { state: { ...state, name: message.value } }
-      : { state, events: [{ _tag: "SaveRequested", id: state.id, name: state.name }] }
-  },
-  makeModel: ({ canEdit, isSaving, name }) =>
-    canEdit && !isSaving
-      ? { _tag: "Open", name, typed: { _tag: "NameTyped" }, save: { _tag: "SaveClicked" } } as const
-      : { _tag: "Locked", name } as const
-})
-```
-
-```tsx
-const CustomerPage = ({ canEdit, customer }: Readonly<{ canEdit: boolean; customer: Customer }>) => {
-  const [saving, setSaving] = useState<ReadonlyArray<string>>([])
-  const save = async ({ id, name }: SaveRequested) => {
-    setSaving((ids) => [...ids, id])
-    await store(id, name) // it says a failure itself, and never rejects
-    setSaving((ids) => ids.filter((other) => other !== id))
-  }
-  return (
-    <Host
-      key={customer.id}
-      program={panel}
-      options={{ flags: customer }}
-      tell={{ _tag: "PanelChanged", canEdit, isSaving: saving.includes(customer.id) }}
-      onEvent={save}
-      view={view}
-    />
-  )
-}
-```
+{@includeCode ../../examples/recipes/customer.tsx#page}
 
 A `canEdit` that changes locks the panel, which keeps what the user has typed. Another customer has another `key`, and
-so a program of its own.
+so a program of its own. A customer opened again while its save is under way starts from the name being saved: other
+`flags` start nothing, so a panel that started from the old name would keep it once the save ends.
 
 ## Rules
 

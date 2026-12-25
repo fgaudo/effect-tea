@@ -852,7 +852,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a name whose value is equal is skipped where it started a child",
     guarantees: ["A child was last told what its parent's state gives"],
     file: "src/compose.ts",
-    from: "      if (turn.same && !started.has(name)) continue\n",
+    from: "      if (turn.same && listed === undefined) continue\n",
     to: "      if (turn.same) continue\n",
     killedBy: [
       ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
@@ -862,8 +862,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a name whose value is equal is read child by child where a child of another name started",
     file: "src/compose.ts",
-    from: "      if (turn.same && !started.has(name)) continue\n",
-    to: "      if (turn.same && started.size === 0) continue\n",
+    from: "      const listed = started.has(name) ? listedOf(gathered, name) : undefined\n",
+    to: "      const listed = started.size > 0 ? listedOf(gathered, name) : undefined\n",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -874,7 +874,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a name whose value is equal is read child by child",
     file: "src/compose.ts",
-    from: "      if (turn.same && !started.has(name)) continue\n",
+    from: "      if (turn.same && listed === undefined) continue\n",
     to: "",
     killedBy: [
       [
@@ -999,14 +999,26 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a start reads the declaration of a name that it lists no child of",
+    name: "a tell is asked of a state where no child of its declaration is there",
     file: "src/compose.ts",
-    from: "      if (Opt.isNone(before) && !started.has(name)) continue\n",
+    from: "      if (listed === undefined && !kept) continue\n",
     to: "",
     killedBy: [
       [
         "src/compose.test.ts",
-        "what tell throws on the own state before the step, as a child starts, the step throws as it is"
+        "a tell is asked only of a state where a child of its declaration is there, alone or by id"
+      ]
+    ]
+  },
+  {
+    name: "a tell is asked of the state before the step that starts the only child of its declaration",
+    file: "src/compose.ts",
+    from: "      const was = kept && Opt.isSome(before)",
+    to: "      const was = Opt.isSome(before)",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a tell is asked only of a state where a child of its declaration is there, alone or by id"
       ]
     ]
   },
@@ -1496,8 +1508,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host reports only the death of a run whose effect has ended",
     file: "bridges/react.ts",
-    from: "          report(error)\n",
-    to: "          if (!run.lasts) report(error)\n",
+    from: "        report(error)\n",
+    to: "        if (!run.lasts) report(error)\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -1512,8 +1524,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host keeps the death of a run whose effect has ended, over the death of the run on the page",
     file: "bridges/react.ts",
-    from: "          if (run.lasts) setDied({ error, run })\n",
-    to: "          setDied({ error, run })\n",
+    from: "        if (run.lasts) setDied({ error, run })\n",
+    to: "        setDied({ error, run })\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -1566,8 +1578,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "Host gives React the model as the program makes it",
     file: "bridges/react.ts",
-    from: "{ app: drawn, view: props.view }",
-    to: "{ app: started.app, view: props.view }",
+    from: "{ app: shown.drawn, view: props.view }",
+    to: "{ app: shown.started.app, view: props.view }",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -1849,7 +1861,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a throw of the program in the thunk reaches whoever sent the message",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "      recordThrown(deaths, where, thrown, details, wrapped)\n      return Opt.none()\n",
+    from: "      recordThrown(deaths, where, thrown, details, rendered)\n      return Opt.none()\n",
     to: "      throw thrown\n",
     killedBy: [
       [
@@ -1994,8 +2006,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a defect of a listener is a command's",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "attempt(\"render\", listener, undefined, rendered)",
-    to: "attempt(\"command\", listener, undefined, rendered)",
+    from: "attempt(\"render\", listener)",
+    to: "attempt(\"command\", listener)",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -2346,13 +2358,16 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a listener's site wraps again the defect a model recorded",
+    name: "a site of the thunk wraps again the defect a model recorded",
     guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
     file: "src/run.ts",
     from: "    rendered: isThrown,\n",
     to: "",
     killedBy: [
-      ["src/run.test.ts", "a listener that reads a model that throws, and throws it, is one defect, in render"]
+      ["src/run.test.ts", "a listener that reads a model that throws, and throws it, is one defect, in render"],
+      ["src/start.test.ts", "in onEvent, is one defect, in render"],
+      ["src/start.test.ts", "in onApplied, is one defect, in render"],
+      ["src/start.test.ts", "in onIgnored, is one defect, in render"]
     ]
   },
   {
@@ -2525,8 +2540,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a listener that throws keeps the others from being told",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "if (listeners.has(listener)) attempt(\"render\", listener, undefined, rendered)",
-    to: "if (listeners.has(listener) && Opt.isNone(attempt(\"render\", listener, undefined, rendered))) return",
+    from: "if (listeners.has(listener)) attempt(\"render\", listener)",
+    to: "if (listeners.has(listener) && Opt.isNone(attempt(\"render\", listener))) return",
     killedBy: [
       [
         "src/engine.test.ts",
@@ -4027,7 +4042,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host leaves its run running as it unmounts",
     file: "bridges/react.ts",
-    from: "        if (running.fiber !== undefined) Effect.runFork(Fiber.interrupt(running.fiber))\n",
+    from: "    if (run.fiber !== undefined) Effect.runFork(Fiber.interrupt(run.fiber))\n",
     to: "",
     killedBy: [
       ["bridges/react.test.ts", "interrupts the run as it unmounts, and the run releases what it holds"],
@@ -4045,7 +4060,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not report what its run dies of",
     file: "bridges/react.ts",
-    from: "          report(error)\n",
+    from: "        report(error)\n",
     to: "",
     killedBy: [
       ["bridges/react.test.ts", "gives what it dies of once Host has unmounted to reportError"],
@@ -4058,7 +4073,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host goes on throwing the death of a run that it has interrupted",
     file: "bridges/react.ts",
-    from: "        running.lasts = false\n",
+    from: "    run.lasts = false\n",
     to: "",
     killedBy: [
       [
@@ -4070,8 +4085,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host starts its program anew with the props of the render its effect ran after",
     file: "bridges/react.ts",
-    from: "      const now = kept.current\n",
-    to: "      const now = given\n",
+    from: "running(lasting.current, kept, setShown, setDied)",
+    to: "running(lasting.current, { current: given }, setShown, setDied)",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4082,8 +4097,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host starts its run in its effect, before a render that React keeps in the same task",
     file: "bridges/react.ts",
-    from: "    effect.current.lasts = true\n    queueMicrotask(follow)\n",
-    to: "    effect.current.lasts = true\n    follow()\n",
+    from: "  lasting.lasts = true\n  queueMicrotask(follow)\n",
+    to: "  lasting.lasts = true\n  follow()\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4094,8 +4109,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host interrupts its run in the cleanup, which StrictMode follows with the effect",
     file: "bridges/react.ts",
-    from: "      effect.current.lasts = false\n      queueMicrotask(follow)\n",
-    to: "      effect.current.lasts = false\n      follow()\n",
+    from: "    lasting.lasts = false\n    queueMicrotask(follow)\n",
+    to: "    lasting.lasts = false\n    follow()\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4104,19 +4119,77 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host starts a run once it has unmounted",
+    name: "the React bridge's Host runs no program that it unmounted before its run",
     file: "bridges/react.ts",
-    from: "      if (lasts === (running !== undefined)) return\n",
-    to: "      if (lasts && running !== undefined) return\n",
+    from: "(lasting.lasts || lasting.next !== undefined)",
+    to: "lasting.lasts",
     killedBy: [
-      ["bridges/react.test.ts", "mounted and unmounted in one task, it starts no run"]
+      ["bridges/react.test.ts", "an onEvent that throws on the first step, as it closes Host, is reported once"],
+      ["bridges/react.test.ts", "mounted and unmounted in one task, it runs its program, and interrupts it at once"]
+    ]
+  },
+  {
+    name: "the React bridge's Host starts a program anew for an effect that has ended",
+    file: "bridges/react.ts",
+    from: "(lasting.lasts || lasting.next !== undefined)",
+    to: "true",
+    killedBy: [
+      ["bridges/react.test.ts", "shown by Activity and hidden again in one task, it starts no program anew"]
+    ]
+  },
+  {
+    name: "the React bridge's Host leaves a program that it unmounted before its run running",
+    file: "bridges/react.ts",
+    from: "    const { run } = lasting\n    if (lasting.lasts || run === undefined) return\n",
+    to:
+      "    else if (lasting.lasts) return\n    const { run } = lasting\n    if (run === undefined || run.fiber === undefined) return\n",
+    killedBy: [
+      ["bridges/react.test.ts", "in StrictMode, the commands of init start once"]
+    ]
+  },
+  {
+    name: "the React bridge's Host forks its first run as the last render gives",
+    file: "bridges/react.ts",
+    from: "    const forked = program.fork(program.started.run)\n",
+    to: "    const forked = (kept.current.fork ?? program.fork)(program.started.run)\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "starts the run with the fork of the render that started the program, though another came since"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host leaves the first events of a program started anew to a render",
+    file: "bridges/react.ts",
+    from: "      program.hearEarly()\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "shown again by Activity, the events of the first step are heard before the run begins"
+      ]
+    ]
+  },
+  {
+    name: "the React bridge's Host keeps the props of its first render in its cleanup",
+    file: "bridges/react.ts",
+    from: "  useEffect(() => running(lasting.current, kept, setShown, setDied), [])\n",
+    to: "  useEffect(() => {\n"
+      + "    const end = running(lasting.current, kept, setShown, setDied)\n"
+      + "    return () => {\n"
+      + "      if (given !== undefined) end()\n"
+      + "    }\n"
+      + "  }, [])\n",
+    killedBy: [
+      ["bridges/react-kept.test.ts", "each message told, the one of the first step too, once others are told"]
     ]
   },
   {
     name: "the React bridge's Host starts a run at each effect, over the run there is",
     file: "bridges/react.ts",
-    from: "      if (lasts === (running !== undefined)) return\n      if (running !== undefined) {\n",
-    to: "      if (!lasts && running !== undefined) {\n",
+    from: "    if (lasting.run === undefined && (",
+    to: "    if ((",
     killedBy: [
       ["bridges/react.test.ts", "in StrictMode, the commands of init start once"]
     ]
@@ -4124,8 +4197,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host runs again a program whose run has ended",
     file: "bridges/react.ts",
-    from: "if (ran.current) {",
-    to: "if (false) {",
+    from: "    lasting.next = undefined\n",
+    to: "",
     killedBy: [
       ["bridges/react.test.ts", "hidden by Activity, the run ends; shown again, the program starts from init"],
       ["bridges/react.test.ts", "shown again by Activity, starts the run with the fork of the last render"]
@@ -4143,8 +4216,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host hears how the run ends inside the fiber it forks",
     file: "bridges/react.ts",
-    from: "      const forked = forkRun(program.run)\n",
-    to: "      const forked = forkRun(Effect.onExit(program.run, (exit) =>\n"
+    from: "    const forked = program.fork(program.started.run)\n",
+    to: "    const forked = program.fork(Effect.onExit(program.started.run, (exit) =>\n"
       + "        Effect.sync(() => {\n"
       + "          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {\n"
       + "            setDied({ error: Cause.squash(exit.cause), run })\n"
@@ -4182,8 +4255,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host tells its program once the browser has painted",
     file: "bridges/react.ts",
-    from: "  useLayoutEffect(give)\n",
-    to: "  useEffect(give)\n",
+    from: "  useLayoutEffect(shown.give)\n",
+    to: "  useEffect(shown.give)\n",
     killedBy: [
       ["bridges/react.test.ts", "a tell is drawn before the browser paints the render that gives it"]
     ]
@@ -4245,10 +4318,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "bridges/react.test.ts",
         "an event that the view raises as it is mounted is heard after those of the first step"
-      ],
-      [
-        "bridges/react.test.ts",
-        "shown again by Activity, the events of its first step are heard once, before those of its commands"
       ]
     ]
   },
@@ -4291,8 +4360,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not report a start anew that dies as it begins",
     file: "bridges/react.ts",
-    from: "          return report(error)\n",
-    to: "          return\n",
+    from: "        return report(error)\n",
+    to: "        return\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4307,8 +4376,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not throw a start anew that dies as it begins",
     file: "bridges/react.ts",
-    from: "          setDied({ error, run })\n          return report(error)\n",
-    to: "          return report(error)\n",
+    from: "        setDied({ error, run })\n        return report(error)\n",
+    to: "        return report(error)\n",
     killedBy: [
       [
         "bridges/react.test.ts",

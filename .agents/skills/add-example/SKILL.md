@@ -34,6 +34,7 @@ bridges/
 ├─ example.test.ts           the shared tests, on the bridge that the guide shows (examples/bridge.ts)
 ├─ snabbdom-testing.test.ts  the tests of messagesSentBy, without a DOM, and against snabbdom, in a DOM
 ├─ react.test.ts             the React bridge's tests, beside snabbdom over one run, in a DOM
+├─ react-kept.test.ts        what Host lets go of: bun test alone
 ├─ browser.test.ts           what only a real browser shows: bun run test:browsers alone
 ├─ fast-refresh.test.ts      React under Fast Refresh, in a page of its own: bun run test:browsers alone
 ├─ fast-refresh.test_hook.ts React's refresh runtime, hooked into React DOM before React DOM loads

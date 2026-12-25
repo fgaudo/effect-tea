@@ -98,9 +98,9 @@ entries that it adds or alters, and a review of the premises reads them all.
     `runCommand` is called lets the command's effect begin, as in the run (`contract.test.ts`, "a command whose
     runCommand is called as whoever runs the tool interrupts it"). No call of the scenario's comes there: its fiber
     waits for the call.
-  - In a callback of a step it has no entry: `drive` takes no option, and its listener only reads a model. A test
-    that hears each step starts the program, forks its run, and interrupts it at its end, as
-    `examples/bounce/bounce.test.ts` does: that is whoever runs the program.
+  - In a callback of a step it has no entry: `drive` takes no option, its listener only reads a model, and its `onEvent`
+    only lists the event. A test that hears each step starts the program, forks its run, and interrupts it at its end,
+    as `examples/bounce/bounce.test.ts` does: that is whoever runs the program.
   - In a wake of the `finally`, the waits of `drive` go on as the return of the call wakes them (`drive.test.ts`,
     "drive's send, made by a wait that a step wakes").
   - During the end, a fiber of the test's calls once `drive` has ended (`contract.test.ts`, "a fiber of the test's that

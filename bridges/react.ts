@@ -1,10 +1,10 @@
 // The bridge to React, the entry `@fgaudo/effect-tea/react`. React hosts the program (`docs/records/hosted-react.md`),
 // and reads the model of the current state with `useSyncExternalStore(app.subscribe, app.model)`: a view draws native
 // controlled elements as React's own documentation draws them, `value` and `onChange`, and a handler calls `dispatch`
-// itself. The state has changed when the handler
-// returns, as a controlled element asks. No store of frames, no `flushSync`, no animation frame, and no rule of the
-// library's for a controlled element. Two components: `Host`, which starts the program as it first renders and runs it
-// while it is mounted, and `Draw`, which draws a program the application starts itself, from its `App`.
+// itself. The state has changed when the handler returns, as a controlled element asks. No store of frames, no
+// `flushSync`, no animation frame, and no rule of the library's for a controlled element. Two components: `Host`, which
+// starts the program as it first renders and runs it while it is mounted, and `Draw`, which draws a program the
+// application starts itself, from its `App`.
 // Checked with react 19.3.0, the start of its peer range, and react-dom of the same version in its tests; the daily job
 // runs them with the newest React 19. It imports `react` alone, and no renderer of React. On React Native it is checked
 // by `bun run test:react-native` (`docs/records/react-native.md`).
@@ -226,8 +226,8 @@ const report = (error: unknown): void => {
  *   `Equal` is told once React has drawn the render that gives it, before the browser paints, and before the user's
  *   next act. None is told where `tell` is left out.
  * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does. An event
- *   of the program's first step is heard once React keeps the render that starts it, and what `onEvent` throws then is a
- *   defect in `'render'`.
+ *   of the program's first step is heard once React keeps the render that starts it, or at once where `<Activity>`
+ *   starts it again, and what `onEvent` throws then is a defect in `'render'`.
  * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and the program starts again from `init`,
  *   with the props of the last render. A start that throws then is reported, and thrown to the nearest error boundary.
  *   Where `<Activity>` hides `Host` and shows it again at once, before any microtask, the run goes on instead. The
@@ -280,10 +280,8 @@ export const Host = <
   const kept = useRef(given)
   // The program is started as `Host` first renders, by plain code that runs no effect: its first model is drawn in the
   // render that mounts it, and on a server. A render that React throws away leaves a program that nothing runs.
-  const [{ started, drawn, give }, setStarted] = useState(() => hosted<Model, Message>(given, kept))
+  const [shown, setShown] = useState(() => hosted<Model, Message>(given, kept))
   const [died, setDied] = useState<Died | undefined>(undefined)
-  // Whether the program in `started` has been given to `fork`: a program started is run once.
-  const ran = useRef(false)
   // React runs both for a render that it keeps alone. The first comes before every layout effect: so a component of the
   // view that sends a message in one of its own is heard by this render's `onEvent`.
   useInsertionEffect(() => {
@@ -291,68 +289,83 @@ export const Host = <
   })
   // Before the browser paints what React has drawn, and before the user's next act, and again as React shows what
   // `<Suspense>` or `<Activity>` hid.
-  useLayoutEffect(give)
-  // Whether `Host`'s effect lasts, and the run there is.
-  const effect = useRef<{ lasts: boolean; run: Run | undefined }>({ lasts: false, run: undefined })
-  useEffect(() => {
-    // Starts the run, or interrupts it, in a microtask after the effect and after its cleanup, by which of the two came
-    // last. StrictMode runs both in one task, as `Host` mounts and as `<Suspense>` shows it again, and so does
-    // `<Activity>` that hides `Host` and shows it at once: one run starts, and goes on.
-    const follow = () => {
-      const { lasts, run: running } = effect.current
-      if (lasts === (running !== undefined)) return
-      if (running !== undefined) {
-        effect.current.run = undefined
-        running.lasts = false
-        if (running.fiber !== undefined) Effect.runFork(Fiber.interrupt(running.fiber))
-        return
-      }
-      const run: Run = { lasts: true, fiber: undefined }
-      effect.current.run = run
-      const now = kept.current
-      const forkRun = now.fork ?? ((effect) => Effect.runFork(effect))
-      // An effect that runs again later, as when `<Activity>` shows `Host` again, finds a program whose run has ended:
-      // it starts the program anew, from `init`.
-      let program = started
-      if (ran.current) {
-        let anew: ReturnType<typeof hosted<Model, Message>>
-        try {
-          anew = hosted<Model, Message>(now, kept)
-        } catch (error) {
-          // A first model that throws, of props that no render has started a program from: no render would throw it.
-          setDied({ error, run })
-          return report(error)
-        }
-        program = anew.started
-        setStarted(anew)
-      }
-      ran.current = true
-      const forked = forkRun(program.run)
-      run.fiber = forked
-      // The fiber `fork` returns, so that what the application handles around the run is not thrown or reported again.
-      // The death is reported here, where the run ends, whatever React then does with a render that throws it: React
-      // may drop that render, hold its commit back, or render at once again without `Host`, and tells `Host` of none.
-      Effect.runFork(Effect.flatMap(Fiber.await(forked), (exit) =>
-        Effect.sync(() => {
-          if (!Exit.isFailure(exit) || Cause.hasInterruptsOnly(exit.cause)) return
-          const error = Cause.squash(exit.cause)
-          // A run that `<Activity>` ended may end after the death of the one that it then started.
-          if (run.lasts) setDied({ error, run })
-          report(error)
-        })))
-    }
-    effect.current.lasts = true
-    queueMicrotask(follow)
-    return () => {
-      effect.current.lasts = false
-      queueMicrotask(follow)
-    }
-  }, [])
+  useLayoutEffect(shown.give)
+  const lasting = useRef<Lasting<Model, Message>>({ lasts: false, run: undefined, next: shown })
+  useEffect(() => running(lasting.current, kept, setShown, setDied), [])
   // Thrown in each render, for a boundary to put its page in the place of the program's, and only until `Host` ends that
   // run: `<Activity>` keeps the state of a `Host` that it hides, which starts anew as it is shown. No render writes
   // `lasts`.
   if (died !== undefined && died.run.lasts) throw died.error
-  return createElement(Draw<Model, Message>, { app: drawn, view: props.view })
+  return createElement(Draw<Model, Message>, { app: shown.drawn, view: props.view })
+}
+
+// Whether `Host`'s effect lasts, the run there is, and the program that no run has run yet: a program started is run
+// once.
+type Lasting<Model, Message> = {
+  lasts: boolean
+  run: Run | undefined
+  next: Hosted<Model, Message> | undefined
+}
+
+// `Host`'s effect, which gives its cleanup. Apart from `Host`: React keeps the cleanup for as long as `Host` is mounted,
+// and one written there would keep the props of its first render, and the program that they started.
+const running = <Model, Message>(
+  lasting: Lasting<Model, Message>,
+  kept: RefObject<Given>,
+  setShown: (shown: Hosted<Model, Message>) => void,
+  setDied: (died: Died) => void
+): () => void => {
+  const startRun = () => {
+    const run: Run = { lasts: true, fiber: undefined }
+    lasting.run = run
+    // An effect that runs again later, as when `<Activity>` shows `Host` again, finds a program whose run has ended: it
+    // starts the program anew, from `init`.
+    let program = lasting.next
+    lasting.next = undefined
+    if (program === undefined) {
+      try {
+        program = hosted<Model, Message>(kept.current, kept)
+      } catch (error) {
+        // A first model that throws, of props that no render has started a program from: no render would throw it.
+        setDied({ error, run })
+        return report(error)
+      }
+      setShown(program)
+      // Started for a `Host` that React has kept: no event of its first step waits for a render.
+      program.hearEarly()
+    }
+    const forked = program.fork(program.started.run)
+    run.fiber = forked
+    // The fiber `fork` returns, so that what the application handles around the run is not thrown or reported again.
+    // The death is reported here, where the run ends, whatever React then does with a render that throws it: React
+    // may drop that render, hold its commit back, or render at once again without `Host`, and tells `Host` of none.
+    Effect.runFork(Effect.flatMap(Fiber.await(forked), (exit) =>
+      Effect.sync(() => {
+        if (!Exit.isFailure(exit) || Cause.hasInterruptsOnly(exit.cause)) return
+        const error = Cause.squash(exit.cause)
+        // A run that `<Activity>` ended may end after the death of the one that it then started.
+        if (run.lasts) setDied({ error, run })
+        report(error)
+      })))
+  }
+  // Starts the run, or interrupts it, in a microtask after the effect and after its cleanup, by which of the two came
+  // last. StrictMode runs both in one task, as `Host` mounts and as `<Suspense>` shows it again, and so does
+  // `<Activity>` that hides `Host` and shows it at once: one run starts, and goes on. A program that React kept is run
+  // though the effect has ended since, and interrupted at once: only its run tells a defect that it has met.
+  const follow = () => {
+    if (lasting.run === undefined && (lasting.lasts || lasting.next !== undefined)) startRun()
+    const { run } = lasting
+    if (lasting.lasts || run === undefined) return
+    lasting.run = undefined
+    run.lasts = false
+    if (run.fiber !== undefined) Effect.runFork(Fiber.interrupt(run.fiber))
+  }
+  lasting.lasts = true
+  queueMicrotask(follow)
+  return () => {
+    lasting.lasts = false
+    queueMicrotask(follow)
+  }
 }
 
 // What `Host` reads of its props, which `HostProps` checks: the pieces of the program by which it is its parent, and
@@ -389,7 +402,8 @@ const begin = <Model, Message>({ options, program, tell }: Given, onEvent: (even
   return { started, raised }
 }
 
-// The program `Host` runs, what each render that React keeps gives it, and the handle `Draw` reads of it. A model read
+// The program `Host` runs, how it is forked, what each render that React keeps gives it, and the handle `Draw` reads of
+// it. A model read
 // for `Draw` that throws, past the first, gives the last one read, which React may have read in a notice without drawing
 // it: the defect is recorded where it was read, the run dies of it, and `Host` tells that death as any other, while its
 // effect lasts. So `Draw` throws nothing of a run that has ended, as where `<Activity>` shows again a `Host` whose
@@ -397,7 +411,7 @@ const begin = <Model, Message>({ options, program, tell }: Given, onEvent: (even
 // command may answer before React has drawn a program started anew, and the model of its answer may throw. A first model
 // that throws has none before it: it throws, for the boundary, and `Host`, which never mounted, never runs the program.
 // The last model read stays the same: a program that died applies no message.
-const hosted = <Model, Message>(given: Given, kept: RefObject<Given>) => {
+const hosted = <Model, Message>(given: Given, kept: RefObject<Given>): Hosted<Model, Message> => {
   const hear = (event: unknown) => kept.current.onEvent?.(event)
   const { raised, started } = begin<Model, Message>(given, (event) => {
     hearEarly()
@@ -405,8 +419,8 @@ const hosted = <Model, Message>(given: Given, kept: RefObject<Given>) => {
   })
   const { app } = started
   // The events of the first step, heard once React has kept a render, since it may throw away the one that starts the
-  // program: before any other event, which a component of the view, or a command of a program started anew, may raise
-  // before `Host`'s own effect. What the callback throws there is of no step of its own, and so is given to `die`.
+  // program, or as `running` starts it anew: before any other event, which a component of the view may raise before
+  // `Host`'s own effect. What the callback throws there is of no step of its own, and so is given to `die`.
   const early = [...raised]
   const hearEarly = () => {
     while (early.length > 0) {
@@ -437,5 +451,15 @@ const hosted = <Model, Message>(given: Given, kept: RefObject<Given>) => {
     return last
   }
   const drawn: App<Model, Message> = { ...app, model }
-  return { started, drawn, give }
+  // Of the props that the program starts from, as its options are: another render may come before its run.
+  const fork = given.fork ?? ((run) => Effect.runFork(run))
+  return { started, drawn, give, hearEarly, fork }
 }
+
+type Hosted<Model, Message> = Readonly<{
+  started: Started<Model, Message, never, unknown>
+  drawn: App<Model, Message>
+  give: () => void
+  hearEarly: () => void
+  fork: Fork<never>
+}>

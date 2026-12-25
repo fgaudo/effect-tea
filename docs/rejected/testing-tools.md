@@ -81,6 +81,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   message given to `hear` exposes a test to its own bug only, and is listed in `ignored` (value 2). It was so in 0.11.0
   too, and to take it back would break a tested promise. _Reopen if_ a user's test passes on a `hear` that `update`
   rejected by mistake. (In full: `98c9168`.)
+- **A wait of `drive` on an event**, which ends where a command's answer raises one and leaves the very same state, as
+  no wait does. Reasoned, 25 December 2026: a program whose command ends shows it in its state, or it would show the
+  work under way still, `send` and `tell` return with their events listed, and `rehearse` plays an answer by hand. A
+  second kind of wait is a concept more (value 3). _Reopen if_ a user's test has to wait for such an event.
 - **A rehearsal that runs a subscription**, and a `hearNext` that waits for its next message, as until step 135, 2
   December 2026. Run: the hangs of steps 128 and 132 were each a wait, for the release of a key taken away, that was
   there only because a rehearsal ran a subscription. What went with it, a test that runs a subscription while it decides

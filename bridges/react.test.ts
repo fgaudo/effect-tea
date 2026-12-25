@@ -646,16 +646,16 @@ describe("Host", () => {
     expect([forks, element("output").textContent]).toEqual([1, "2"])
   })
 
-  test("mounted and unmounted in one task, it starts no run", async () => {
-    let forks = 0
+  test("mounted and unmounted in one task, it runs its program, and interrupts it at once", async () => {
+    const runs: Array<string> = []
     const root = rootIn(page())
     await acting(() => {
       flushSync(() =>
         root.render(host({
           program: counter,
           fork: (effect) => {
-            forks += 1
-            return heldFork(effect)
+            runs.push("forked")
+            return Effect.runFork(effect.pipe(Effect.onExit(() => Effect.sync(() => runs.push("ended")))))
           },
           view: counterView
         }))
@@ -663,7 +663,50 @@ describe("Host", () => {
       flushSync(() => root.render(null))
     })
     await started()
-    expect(forks).toBe(0)
+    expect(runs).toEqual(["forked", "ended"])
+  })
+
+  test("shown by Activity and hidden again in one task, it starts no program anew", async () => {
+    let forks = 0
+    const node = (mode: "visible" | "hidden") =>
+      createElement(Activity, {
+        mode,
+        children: host({
+          program: counter,
+          fork: (effect) => {
+            forks += 1
+            return heldFork(effect)
+          },
+          view: counterView
+        })
+      })
+    const root = await hostInto(node("visible"))
+    await started()
+    await acting(() => root.render(node("hidden")))
+    await acting(() => {
+      flushSync(() => root.render(node("visible")))
+      flushSync(() => root.render(node("hidden")))
+    })
+    expect(forks).toBe(1)
+  })
+
+  test("starts the run with the fork of the render that started the program, though another came since", async () => {
+    const forks: Array<string> = []
+    const Page = (): ReactNode => {
+      const [name, setName] = useState("first")
+      useLayoutEffect(() => setName("second"), [])
+      return host({
+        program: counter,
+        fork: (effect) => {
+          forks.push(name)
+          return heldFork(effect)
+        },
+        view: counterView
+      })
+    }
+    await hostInto(createElement(Page))
+    await started()
+    expect(forks).toEqual(["first"])
   })
 
   test("shown again by Activity, starts the run with the fork of the last render", async () => {
@@ -2691,6 +2734,63 @@ describe("Host, whose component is the parent of the program", () => {
         expect(first).toEqual(["render: Error: on told 1"])
       }
     )
+
+    test(named("an onEvent that throws on the first step, as it closes Host, is reported once"), async () => {
+      const Page = (): ReactNode => {
+        const [open, setOpen] = useState(true)
+        return open
+          ? host({
+            program: echo,
+            tell: 1,
+            onEvent: () => {
+              setOpen(false)
+              throw new Error("No such customer")
+            },
+            fork: heldFork,
+            view: echoView
+          })
+          : "Closed"
+      }
+      const reported = await reportedIn(async () => {
+        await hostInto(wrap(createElement(Page)))
+        await started()
+      })
+      expect([element("#app").textContent, reported]).toEqual(["Closed", ["render: Error: No such customer"]])
+    })
+
+    // React may render the program started anew only once `<Activity>` has hidden it.
+    test(named("shown again by Activity, the events of the first step are heard before the run begins"), async () => {
+      const log: Array<string> = []
+      const node = (mode: "visible" | "hidden") =>
+        wrap(createElement(Activity, {
+          mode,
+          children: host({
+            program: echo,
+            tell: 1,
+            onEvent: (event) => void log.push(event),
+            fork: (effect) => {
+              log.push("forked")
+              return heldFork(effect.pipe(Effect.onExit(() => Effect.sync(() => log.push("ended")))))
+            },
+            view: echoView
+          })
+        }))
+      const root = await hostInto(node("visible"))
+      await started()
+      await acting(() => root.render(node("hidden")))
+      settle()
+      log.length = 0
+      flushSync(() => root.render(node("visible")))
+      await Promise.resolve()
+      await Promise.resolve()
+      flushSync(() => root.render(node("hidden")))
+      await Promise.resolve()
+      await Promise.resolve()
+      settle()
+      expect(log).toEqual(["told 1", "forked", "ended"])
+      await acting(() => root.render(node("visible")))
+      expect(log.slice(3)).toEqual(["told 1", "forked"])
+    })
 
     test(
       named("an application that unmounts Host as it hears the first step of a program started again ends its run"),

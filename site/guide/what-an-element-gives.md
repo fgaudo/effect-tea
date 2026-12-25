@@ -84,8 +84,8 @@ point of a press.
   the package's bridges give an element back its `value` and its `checked` alone (see
   [what both do](./bridges.md#what-both-do)).
 - **What is there whatever is drawn comes from no element.** A value of an element that the view draws comes from its
-  handler. The size of the window comes from a subscription to a service, and a key pressed anywhere on the page from
-  code bound to the `App`, so that it comes before the next click (see [subscriptions](./subscriptions.md#advice)).
+  handler. The size of the window comes from a subscription to a service, and a key pressed anywhere on the page is
+  heard so that it comes before the next click (see [subscriptions](./subscriptions.md#advice)).
 
 ### In each row
 

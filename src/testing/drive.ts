@@ -43,7 +43,10 @@ export type Driver<Model, Message, External = never, Event = never> = {
    * program without external messages takes none.
    */
   readonly tell: (message: External) => Effect.Effect<void>
-  /** The events the program raised for its parent, in order. */
+  /**
+   * The events the program raised for its parent, in order. A wait looks at the models alone: an event of a step that
+   * leaves the very same state ends none.
+   */
   readonly events: Effect.Effect<ReadonlyArray<Event>>
 }
 

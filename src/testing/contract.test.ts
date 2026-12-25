@@ -356,8 +356,8 @@ describe("whoever starts a program, its parent, in the run and in each tool that
   })
 })
 
-// A command sees the span of whoever runs the program as an external one, in the run and in each tool, where the fiber
-// that runs it is the scenario's too (`underExternalSpan` in `shell.ts`): that span keeps nothing of what a command
+// A command sees the span of whoever runs the program as an external one, in the run and in each tool, where that is the
+// scenario's (`underExternalSpan` in `shell.ts`): that span keeps nothing of what a command
 // logs, and is the parent of the spans that a command opens.
 describe("what the commands log, under a span of whoever runs the program", () => {
   type Count = Readonly<{ count: number }>

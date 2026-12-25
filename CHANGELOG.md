@@ -11,9 +11,9 @@ rules and the advice that change how to write a program: nothing there changes w
 - A child could get its messages in the wrong order. This happened when a handler of `onEvent` listed a `tell` for a
   child whose declaration has a `tell` too. The child could get the handler's message first. Now it always gets the
   message of its declaration first.
-- Children told by their declaration's `tell` could be told out of turn. This happened when a handler of `onEvent`, as it
-  heard one of them, changed the value or started another child of their name: those still to be told were told at once,
-  before the other events of the first. Now they wait until every event of the first is handled.
+- Children told by their declaration's `tell` could be told out of turn. This happened when a handler of `onEvent`, as
+  it heard one of them, changed the value or started another child of their name: those still to be told were told at
+  once, before the other events of the first. Now they wait until every event of the first is handled.
 - `drawInto`, of `./snabbdom`, drew in the middle of an event, between two of its listeners. A checkbox or a radio in
   an element that hears its click, as a row, could not be checked, and one click could open a panel and close it.
   Now such a draw changes no handler of the event under way.
@@ -26,8 +26,9 @@ rules and the advice that change how to write a program: nothing there changes w
 - `drawInto`, of `./snabbdom`: a field lost its focus, and the user's next keys, as the rows of its list changed. Now it
   keeps it, where the view gives it a `key`. In Chromium and Firefox a row that moves keeps its scroll too; in WebKit
   the rows around the field lose it.
-- `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, and where
-  a transition of the application waited as the run died.
+- `Host`, of `./react`, lost what its run died of where `<Suspense>` hid it and it was unmounted soon after, where a
+  transition of the application waited as the run died, and where it was unmounted in the task that mounted it: now it
+  runs its program there too, and interrupts it at once.
 - `Draw` and `Host`, of `./react`, drew late a message sent just after the first paint, where a second key took the
   place of the first. Now it is drawn at once, and the effects of the render that mounts them run before that paint.
 - `Host`, of `./react`, under StrictMode, in development, started its program anew as `<Suspense>` showed it again: it
@@ -35,9 +36,13 @@ rules and the advice that change how to write a program: nothing there changes w
   interrupts its run a microtask after React unmounts it, and no more in the same call, and a part that `<Activity>`
   hides and shows again at once, before any microtask, goes on too.
 - A run kept its first state and the commands it started, for as long as it went on. It kept the state read last and its
-  model too, until the next read. Now it lets go of them as it does of any other step.
+  model too, until the next read. Now it lets go of them as it does of any other step, and
+  `Host`, of `./react`, of the props of its first render.
 - A model that throws was made again, and gave a second defect that the run's cause did not hold, where whoever
-  runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect.
+  runs the program read `app.model()` as that defect ended the run. Now it is made once, and is one defect, also where
+  `onApplied` or `onIgnored` reads it.
+- The `tell` of a declaration was asked of states where no child of it is there, as before a `childWhen` opens: one that
+  is a `defect` there ended the run. Now it is asked only where one is there.
 - A step of a parent with children by id cost more where `ids` or `flags` gave a list made anew at each call, as
   `state.rows.map(…)`, of ids and flags that the state keeps: 125 µs for 1000 rows, and now 22 µs.
 - `rehearse` did not compile on some programs started elsewhere, `{ ...program, init: { state, commands: […] } }`, whose
@@ -50,10 +55,10 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ### Added
 
-- Whoever starts a program is its parent. `start` takes `onEvent`, which hears each event of the program in the call that
-  raised it, and gives `tell` beside `app` and `run`, which tells it an external message. So a program with events can be
-  started: before, only a parent program could hear them. `onEvent` is required exactly when the program has events, and
-  `tell` is there exactly when it has external messages.
+- Whoever starts a program is its parent. `start` takes `onEvent`, which hears each event of the program in the call
+  that raised it, and gives `tell` beside `app` and `run`, which tells it an external message. So a program with events
+  can be started: before, only a parent program could hear them. `onEvent` is required exactly when the program has
+  events, and `tell` is there exactly when it has external messages.
 - `Host`, of `./react`, takes `tell` and `onEvent`. `tell` is a value that each render gives, as a role: the program is
   told it as it starts, and again where it is another by `Equal`, and keeps what the user has typed. Before, an
   application gave a prop that changed only by starting the program again, and heard from it only by a command.
@@ -92,8 +97,9 @@ rules and the advice that change how to write a program: nothing there changes w
 - "Running": a session that holds what the program was told is played again one message at a time, with
   `program.external` for an external message.
 - "Bridges", a new page, says what the package's bridges do and leave out. "Writing a bridge" is for another renderer,
-  and shows a smaller example, `examples/bridge.ts`, in the place of the code of `./snabbdom`: it names what the example does not do. A bridge that you copied from `bridges/snabbdom.ts` gets none of its fixes: with snabbdom,
-  import the entry.
+  and shows a smaller example, `examples/bridge.ts`, in the place of the code of `./snabbdom`: it names what the example
+  does not do. A bridge that you copied from `bridges/snabbdom.ts` gets none of its fixes: with snabbdom, import the
+  entry.
 - "Bridges", "With snabbdom": this bridge is kept as it is. It changes for a bug that a user reports, or for a newer
   snabbdom 3 that breaks it, and gets no new feature.
 - "Bridges" and `drawInto`: give a `key` to a field where siblings before it come, go or change. With none,

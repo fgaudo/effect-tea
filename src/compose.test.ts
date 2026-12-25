@@ -2021,26 +2021,57 @@ describe("what a declaration tells its children", () => {
     expect(thrown(() => stateOf(raising, { condition: "b", ids: [1], bounces: 0 }))).toBeInstanceOf(CompositionDefect)
   })
 
-  test("what tell throws on the own state before the step, as a child starts, the step throws as it is", () => {
-    const failure = new Error("no word for it")
-    const Moving = program<{ state: Own; message: "Moved" }>()
-    // No child is there at the start, so nothing reads `tell` of the first state until the step starts one, and the
-    // state after the step gives a value.
-    const moving = Moving.withChildren({
-      Kid: childById(hearing, {
-        ids: (state) => state.ids,
-        tell: (state) => {
-          if (state.condition === "boom") throw failure
-          return { _tag: "Cond", value: state.condition }
-        }
+  test("a tell is asked only of a state where a child of its declaration is there, alone or by id", () => {
+    type Pages = Readonly<{ page: Opt.Option<string>; tabs: ReadonlyArray<number>; theme: string }>
+    const Shown = program<{ state: Pages; message: Partial<Pages> }>()
+    const shown = Shown.withChildren({
+      Page: childWhen(hearing, {
+        there: (state) => Opt.isSome(state.page),
+        tell: (state) => ({
+          _tag: "Cond",
+          value: Opt.getOrElse(state.page, () => defect("the page is told only while it is there"))
+        })
+      }),
+      Tab: childById(hearing, {
+        ids: (state) => state.tabs,
+        tell: (state) =>
+          state.tabs.length === 0
+            ? defect("the tabs are told only while one is there")
+            : { _tag: "Cond", value: state.theme }
       })
     }).make({
-      init: { state: { condition: "boom", ids: [], bounces: 0 } },
-      update: () => (state) => ({ state: { ...state, condition: "a", ids: [1] } }),
-      onEvent: { Kid: () => (state) => ({ state }) },
-      makeModel: () => null
+      init: { state: { page: Opt.none(), tabs: [], theme: "light" } },
+      update: (change) => (state) => ({ state: { ...state, ...change } }),
+      onEvent: { Page: () => (state) => ({ state }), Tab: () => (state) => ({ state }) },
+      makeModel: ({ tabs }, { Page, Tab }) => ({
+        page: Opt.map(Page(), ({ heard }) => heard),
+        tabs: tabs.map((id) => Tab(id).heard)
+      })
     })
-    expect(thrown(() => moving.update("Moved")(moving.init.state))).toBe(failure)
+    const steps: ReadonlyArray<Partial<Pages>> = [
+      { theme: "dark" },
+      { page: Opt.some("a") },
+      { tabs: [1] },
+      { page: Opt.some("b"), tabs: [1, 2], theme: "light" },
+      { tabs: [3] },
+      { page: Opt.none(), tabs: [] },
+      { page: Opt.some("b"), tabs: [1] }
+    ]
+    let state = shown.init.state
+    const models = steps.map((step) => {
+      const next = shown.update(step)(state)
+      state = next === reject ? state : next.state
+      return shown.makeModel(state)
+    })
+    expect(models).toEqual([
+      { page: Opt.none(), tabs: [] },
+      { page: Opt.some(["a"]), tabs: [] },
+      { page: Opt.some(["a"]), tabs: [["dark"]] },
+      { page: Opt.some(["a", "b"]), tabs: [["dark", "light"], ["light"]] },
+      { page: Opt.some(["a", "b"]), tabs: [["light"]] },
+      { page: Opt.none(), tabs: [] },
+      { page: Opt.some(["b"]), tabs: [["light"]] }
+    ])
   })
 })
 

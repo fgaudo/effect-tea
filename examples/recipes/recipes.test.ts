@@ -98,7 +98,7 @@ describe("a search that waits for the last key", () => {
 describe("a notice that goes by itself", () => {
   const copied = { _tag: "CopyClicked" } as const
 
-  test("a second notice has another key, so its time starts anew", () => {
+  test("a second notice has another key", () => {
     const { state: first } = applyAll(copying.update, [copied], copying.init.state)
     const { state: second } = applyAll(copying.update, [copied], first)
     expect([first, second].map(copying.subscriptions)).toEqual([[{ notice: 1 }], [{ notice: 2 }]])

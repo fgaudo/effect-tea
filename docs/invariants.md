@@ -33,9 +33,9 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     fiber of effects applies no message of its own, and starts a step's commands only in its job. A message is still
     applied on its stack by a fiber that a job starts or resumes there, as a subscription that sends as it starts. Such
     a message is applied whole, and its job offered after the one under way.
-  - The listeners are told last, once the state is current, over a copy of the listeners, each only while it is still
-    among them (`tell`): one stopped during a notice is not told of it, and one added is told from the next, so a
-    listener that adds another on every notice cannot loop. That they are told after the job is made and the keys
+  - The listeners are told once the state is current, before the events, over a copy of the listeners, each only while
+    it is still among them (`tell`): one stopped during a notice is not told of it, and one added is told from the next,
+    so a listener that adds another on every notice cannot loop. That they are told after the job is made and the keys
     reconciled is no promise, and has no mutation.
   - Whoever starts a program is its parent. What it tells is a message whose source is `Parent`, which `external`
     answers in the place of `update` (`applyOne`), and is a message in all else. The events of a step are given to its
@@ -204,9 +204,9 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     release dies of is wrapped apart. What a function of the program throws outside a fiber of the run (in the thunk, in
     the handle) is recorded at once, in the same register.
   - `'render'` is the site of what a renderer meets: `makeModel` wherever the model is read, a listener, and what a
-    renderer gives `die`. A defect of `makeModel` is recorded where the model is read, once for each state, and a
-    listener's site and `die` take that very defect as it is, as they take the defect of an `init` that threw. Once the
-    run has ended, `die` throws back a defect the register lacks, checked after it records.
+    renderer gives `die`. A defect of `makeModel` is recorded where the model is read, once for each state, and the
+    sites of a step (`attempt`) and `die` take that very defect as it is, as they take the defect of an `init` that
+    threw. Once the run has ended, `die` throws back a defect the register lacks, checked after it records.
   - `scopedIn` closes the scope itself, so that what the release dies of is wrapped and recorded apart from what the
     effect died of, each defect as it is. What `scopedIn` ends with once the scope has closed joins the two, each
     defect and each interruption once (`Core.released`): the register reads it, and so does the call of a tool that
@@ -266,9 +266,9 @@ waits of `drive` (`owe`). A read that makes a model outside a step is an outermo
 which both go through, is the one place that sets `applying` and does what is owed. `makeModel` is pure, so nothing is
 sent there.
 
-A step calls code that is not the engine's: `update` and `subscriptions`, the options, `onEvent` among them, and the
-listeners. That code may call the engine back, and may wake a fiber that does, on the same stack, since a fiber that
-waits on a `Deferred` runs where it is completed (`premises.md`). So a step is not whole because nothing else runs
+A step calls code that is not the engine's: `update`, `external` and `subscriptions`, the options, `onEvent` among them,
+and the listeners. That code may call the engine back, and may wake a fiber that does, on the same stack, since a fiber
+that waits on a `Deferred` runs where it is completed (`premises.md`). So a step is not whole because nothing else runs
 inside it. It is whole because `applying` keeps every other writer of `current` and of `active` out, and because the
 engine wakes nobody before the outermost call returns. Every entry of the engine keeps one property, but `effects`,
 which `run` begins once: a run begun inside a step is a form that no page shows.
@@ -306,9 +306,9 @@ it. Each site that records so writes nothing after that the end, or whoever runs
   end stops that fiber first, and waits for it, before it reads the sets (`stop`).
 - An `init` that throws, and the first `subscriptions`, are recorded as the program is started, before a run waits.
 
-A tool that plays a program gives its scenario no way into a step: no tool takes an option that hears one, and the one
-listener of a tool reads a model, and in `drive` owes the wake of its waits as the outermost call returns (`owe`). So a
-call that a wait makes acts there, as one made right after the call.
+A tool that plays a program gives its scenario no way into a step: no tool takes an option that hears one, `onEvent` of
+`drive` only lists the event, and the one listener of a tool reads a model, and in `drive` owes the wake of its waits as
+the outermost call returns (`owe`). So a call that a wait makes acts there, as one made right after it.
 
 ### Who may act, and when
 

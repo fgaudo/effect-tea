@@ -178,10 +178,11 @@ type Fates = Readonly<{
   /** Whether the parent tells the list a message before each act. */
   tells: ReadonlyArray<boolean>
   /**
-   * What the parent does as it hears each event: nothing, or it tells the list a message, from inside the step, or
-   * throws. It tells one for the last event of a step alone, and for no answer, which would never end.
+   * What the parent does as it hears each event: nothing, or it reads the model, and lets out what the read throws, or
+   * it tells the list a message, from inside the step, or throws. It tells one for the last event of a step alone, and
+   * for no answer, which would never end.
    */
-  hears: ReadonlyArray<"quick" | "tells" | "throws">
+  hears: ReadonlyArray<"quick" | "reads" | "tells" | "throws">
   /**
    * Whether whoever runs the program stops the run before the scenario ends (`Stop`). The final stop, once nothing is
    * under way, comes all the same.
@@ -280,6 +281,7 @@ const fates: fc.Arbitrary<Fates> = fc.record({
   hears: fc.array(
     fc.oneof(
       { arbitrary: fc.constant("quick" as const), weight: 12 },
+      { arbitrary: fc.constant("reads" as const), weight: 4 },
       { arbitrary: fc.constant("tells" as const), weight: 6 },
       { arbitrary: fc.constant("throws" as const), weight: 1 }
     ),
@@ -311,7 +313,7 @@ type Where = Extract<DefectSite, "subscription" | "command" | "render" | "onAppl
 type Holder = `command ${string}`
 
 /** Who reads the model, and when. */
-type Reader = "notice" | "start" | "typing" | "end"
+type Reader = "notice" | "start" | "typing" | "parent" | "end"
 
 /** What happened, in the order it happened, as the program's own code, the renderer and the options saw it. */
 type Event =
@@ -333,8 +335,8 @@ type Event =
   // Whoever runs the program told that the run has ended, on the stack where it ends: it reads the model, and sends.
   | Readonly<{ _tag: "RunEnded" }>
   // The renderer told of a new state, or stopped; a model read, by the renderer as it starts or is told, by the
-  // element as the user types into it, or by whoever runs the program as the run ends, and what a read threw, `last`
-  // once nothing is under way; a poke the renderer sends from inside a step, and what the element sends.
+  // element as the user types into it, or by whoever runs the program as it hears an event or as the run ends, and what
+  // a read threw, `last` once nothing is under way; a poke the renderer sends from inside a step, and what the element sends.
   | Readonly<{ _tag: "Noticed" }>
   | Readonly<{ _tag: "Stopped" }>
   | Readonly<{ _tag: "Read"; model: Model; why: Reader }>
@@ -928,6 +930,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
       raised += 1
       stopsHere("onEvent")
       const fate = fateOf(fates.hears, raised)
+      if (fate === "reads") readAsParent()
       if (fate === "tells" && event.last && event._tag !== "Answered") telling(true)
       if (fate !== "throws") return
       const name = `onEvent ${raised}`
@@ -967,6 +970,15 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
       return Opt.some(read(why))
     } catch {
       return Opt.none()
+    }
+  }
+  // As the parent hears an event: what the read throws goes out of `onEvent`, and is given to nobody.
+  const readAsParent = () => {
+    try {
+      events.push({ _tag: "Read", model: app.model(), why: "parent" })
+    } catch (thrown) {
+      events.push({ _tag: "Threw", thrown, why: "parent" })
+      throw thrown
     }
   }
   // Once nothing is under way, apart from the reads of the renderer.
@@ -1374,6 +1386,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
       if (event._tag === "Reentering") reached.add("a message a listener sends")
       if (event._tag === "Typed") reached.add("a text typed into the element")
       if (event._tag === "Heard") reached.add(`${event.event._tag} heard`)
+      if (event._tag === "Threw" && event.why === "parent") reached.add("a model that throws, read in onEvent")
       if (event._tag === "Telling" && event.inStep) reached.add("a message told from onEvent")
       if (event._tag === "Acquired" && !listeners(stateAfter(first, events, index)).includes(event.listener)) {
         reached.add("a subscription started once its key had gone")
@@ -1493,6 +1506,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
     "Heard heard",
     "Answered heard",
     "a message told from onEvent",
+    "a model that throws, read in onEvent",
     "rejected",
     "a text typed into a field that is gone",
     "a text replaced",

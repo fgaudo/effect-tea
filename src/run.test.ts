@@ -708,7 +708,7 @@ describe("the run", () => {
     expect(() => start(counter, { flags: 5 })).toBeDefined()
   })
 
-  test("only a program without events starts: no parent would handle them", () => {
+  test("a program with events does not start without an onEvent, which hears them", () => {
     const telling: Program<{ state: Count; model: Model; message: Message; command: Command; event: "Told" }> = counter
     // @ts-expect-error: its events would go unhandled.
     expect(() => start(telling)).toBeDefined()

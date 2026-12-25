@@ -1,10 +1,12 @@
-// The recipes drawn with React, in a DOM: a key pressed anywhere, and a part that gives up what it holds as it leaves,
-// and tells the page around it what it holds.
+// The recipes drawn with React, in a DOM: a key pressed anywhere, a part that gives up what it holds as it leaves, and
+// tells the page around it what it holds, and the panel of the guide's "Bridges", whose application saves.
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
-import { act, type ReactNode, StrictMode } from "react"
+import { act, type ReactNode, StrictMode, useState } from "react"
+import { using } from "../page.test_dom.ts"
 import { Booking, type Client } from "./booking.tsx"
 import { Checkout } from "./checkout.tsx"
+import { CustomerPage } from "./customer.tsx"
 import { Menu } from "./menu.tsx"
 
 let createRoot: typeof import("react-dom/client").createRoot
@@ -162,6 +164,64 @@ describe("a part that holds a seat", () => {
     draw(<Checkout client={client} needsSeat={false} />)
     expect(said()).toBe("Choose a seat to pay")
     await left
+    leave()
+  })
+})
+
+describe("the panel of a customer, saved by the application around it", () => {
+  /** The application: one customer on the page at a time, and the names of the server, read again as a save ends. */
+  const opened = () => {
+    const server = new Map([["1", "Ada"], ["2", "Alan"]])
+    let end = () => {}
+    let open = (_: string) => {}
+    const Application = () => {
+      const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map(server))
+      const [id, setId] = useState("1")
+      open = setId
+      const store = async (id: string, name: string) => {
+        await new Promise<void>((resolve) => void (end = resolve))
+        server.set(id, name)
+        setNames(new Map(server))
+      }
+      return <CustomerPage canEdit customer={{ id, name: names.get(id) ?? "" }} store={store} />
+    }
+    const { click, leave, page } = drawn(<Application />)
+    const field = () => page.querySelector("input") as HTMLInputElement
+    return {
+      server,
+      field,
+      type: (text: string) => act(() => using(() => text)(field())),
+      save: click,
+      open: (id: string) => act(() => open(id)),
+      end: () => act(async () => end()),
+      leave
+    }
+  }
+
+  test("shows the name saved where the save ends while another customer is on the page", async () => {
+    const { end, field, leave, open, save, server, type } = opened()
+    type("Ada Lovelace")
+    save()
+    open("2")
+    expect([field().value, field().readOnly]).toEqual(["Alan", false])
+    await end()
+    open("1")
+    expect([field().value, field().readOnly, server.get("1")]).toEqual(["Ada Lovelace", false, "Ada Lovelace"])
+    leave()
+  })
+
+  test("opened again while the save is under way, shows the name being saved, and saves no older one", async () => {
+    const { end, field, leave, open, save, server, type } = opened()
+    type("Ada Lovelace")
+    save()
+    open("2")
+    open("1")
+    expect([field().value, field().readOnly]).toEqual(["Ada Lovelace", true])
+    await end()
+    expect([field().value, field().readOnly]).toEqual(["Ada Lovelace", false])
+    save()
+    await end()
+    expect(server.get("1")).toBe("Ada Lovelace")
     leave()
   })
 })

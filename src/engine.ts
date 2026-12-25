@@ -291,8 +291,8 @@ export type Config<State, Message, Command, K, Event = unknown> =
     /** Where the fibers of the run, and the thunk, record what they die of, shared with whoever runs the engine. */
     deaths: Deaths
     /**
-     * The defects a listener may throw that are the renderer's already, recorded in `'render'` where they were thrown,
-     * and taken as they are: those of a model, which `start` records where it is read. By default, none.
+     * The defects that a function called in the thunk may throw and are recorded already, in `'render'` where they were
+     * thrown, and are taken as they are: those of a model, which `start` records where it is read. By default, none.
      */
     rendered?: (defect: unknown) => boolean
     init: Step<State, Command>
@@ -396,17 +396,17 @@ const assemble = <State, Message, Command, K, Event>(
   // end does it first, before it stops what sends to the engine.
   const stop = Effect.andThen(end, Effect.suspend(() => effects === undefined ? Effect.void : stopping(effects)))
   // A function of the program, called in the thunk: what it throws is recorded where it happened, and the step stops
-  // there. It is never thrown to whoever sent the message, whose fiber would take it for its own.
+  // there. It is never thrown to whoever sent the message, whose fiber would take it for its own. What a read of the
+  // model threw is recorded already, whichever function read it.
   const attempt = <A>(
     where: DefectSite,
     f: () => A,
-    details?: () => Readonly<{ on?: unknown }>,
-    wrapped?: (defect: unknown) => boolean
+    details?: () => Readonly<{ on?: unknown }>
   ): Opt.Option<A> => {
     try {
       return Opt.some(f())
     } catch (thrown) {
-      recordThrown(deaths, where, thrown, details, wrapped)
+      recordThrown(deaths, where, thrown, details, rendered)
       return Opt.none()
     }
   }
@@ -427,7 +427,7 @@ const assemble = <State, Message, Command, K, Event>(
   // earlier listener stopped, which may have torn down what it draws.
   const tell = () => {
     for (const listener of Array.from(listeners)) {
-      if (listeners.has(listener)) attempt("render", listener, undefined, rendered)
+      if (listeners.has(listener)) attempt("render", listener)
     }
   }
   // Whoever started the program hears its events, as the listeners are told: one that throws on an event is a defect,

@@ -181,8 +181,8 @@ export const partsOf = <
   // Apart from the program, which holds the state of its `init`: the handle lives as long as the run.
   const { makeModel } = program
   // The defects the handle threw to a reader, recorded where they were thrown: those of `makeModel`, and that of an
-  // `init` that threw. A listener's site and `die` take them as they are, so that a defect a renderer gives back is one
-  // defect, wherever it read it.
+  // `init` that threw. The sites of a step and `die` take them as they are, so that a defect that a renderer, or an
+  // option, gives back is one defect, wherever it read it.
   const thrownToReaders = new Set<unknown>()
   const isThrown = (defect: unknown) => thrownToReaders.has(defect)
   // The defects of the run's cause, once the run has read them. A defect given to `die` that they lack is in no cause:
