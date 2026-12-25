@@ -345,18 +345,14 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **The guide in the package, linked from the comments by a relative path.** Reasoned: the hover never shows the rule,
   and whether an editor follows such a link was not checked. _Reopen if_ both are checked, and a hover that names a rule
   is enough.
-- **Quotes of the guide written only into what the build makes.** Reasoned: they would miss the `src/` the package
-  ships, and shift the declaration maps. _Reopen if_ the copy in `src/` costs more, in reviews or conflicts.
 - **Doc comments for the users apart from those of the implementation.** Spiked on scratch projects, with TypeScript 6
   and TypeDoc 0.28.20: a comment on a re-export is ignored, a declaration again writes each signature twice, an alias
   loses its fields, and `@privateRemarks` shows in the hover. A note on the implementation is a `//` comment instead.
   _Reopen if_ TypeScript and TypeDoc hide alike a part of a doc comment from a package's users.
-- **Doc comments that quote the guide, word for word** (`tools/quotes.ts`, now `tools/comments.ts`). Spiked from
-  `bb7ee37`, kept a day: a section copied alone is no hover. _Reopen if_ a hover can show a short form of a section that
-  the guide itself writes, kept in step with the version installed.
-- **Every line of the guide quoted by a doc comment, or set aside with a reason** (`tools/unquoted.ts`). Spiked,
-  `0e1738d` to `ca9b91b`: 481 lines came into the comments, and `run`'s grew from 57 to 136. _Reopen if_ the comments
-  quote the guide again, with a bound on their length.
+- **Doc comments that quote the guide**, a section or every line of it (`tools/quotes.ts` and `tools/unquoted.ts`, now
+  `tools/comments.ts`). Spiked, `bb7ee37` and `0e1738d` to `ca9b91b`: a section copied alone is no hover, and 481 lines
+  came into the comments. Written only in what the build makes, reasoned: the `src/` that the package ships would miss
+  them. _Reopen if_ a hover can show a short form of a section that the guide itself writes.
 - **A subscription made from its key alone, in other forms**
   ([`subscription-from-key.md`](../records/subscription-from-key.md), "For the owner"): the keys in a `HashSet`
   (spiked, `40d9400`: three times slower, and `as const` on a string key); the key known to `make` alone (a program's
@@ -387,23 +383,28 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   hears. The field would be a second way to that line (value 3). A message that is a string is not told apart so, as the
   recorder found on 25 December 2026: it reads the command from the engine, and the field waits for a log that needs it.
   _Reopen if_ a user's log, or a reader's, cannot be written so. (In full: `98c9168`.)
-- **The recorder of a run, in other forms** ([`recorder.md`](../records/recorder.md)). Weighed on 25 December 2026:
-  - **Made over the public API alone**, by wrapping `update`, `runCommand` and `listen`. Spiked, and refuted by
-    `recorder/old-senders.test.ts` of the local branch `spike/recorder-0.13`: a message that is a string, as the
-    counter's are, is said to come from another sender. _Reopen if_ a message comes to carry its origin.
-  - **Options for `start`**, `onApplied` and `onIgnored` with a third that hears the message that `update` dies on.
-    Reasoned: `rehearse` takes the flags alone, a user's own `onApplied` written after the recorder's would take its
-    place in silence, and the third is a concept more. _Reopen if_ a user's devtools must hear that message.
-  - **No session past the limit**, so that none needs a schema of the state. Decided, and undone by the owner the same
-    day on a second review: `examples/bounce` passes 10,000 messages in a minute and a half, and the state of a parent,
-    said not to come back from JSON, does by a schema (`recorder/parent-state.ts`). _Reopen if_ users cannot write the
-    schema of their state.
+- **The recorder of a run, in other forms** ([`recorder.md`](../records/recorder.md)). Weighed on 25 December 2026,
+  and run on the local branch `spike/recorder-0.13`:
+  - **Made over the public API alone**, by wrapping `update`, `runCommand` and `listen`. Run
+    (`recorder/old-senders.test.ts`): a message that is a string is said to come from another sender. _Reopen if_ a
+    message comes to carry its origin.
+  - **Options for `start`**, with a third that hears the message that `update` dies on. Reasoned: `rehearse` takes the
+    flags alone, a user's own `onApplied` written after the recorder's would take its place in silence, and the third is
+    a concept more. _Reopen if_ a user's devtools must hear that message.
+  - **No session past the limit**, so that none needs a schema of the state. Undone by the owner: `examples/bounce`
+    passes the limit in a minute and a half. _Reopen if_ users cannot write the schema of their state.
+  - **A schema of a parent's whole state, written by the user, and a codec that may go without one.** Written, and
+    undone before a release (run): the shape of `Kept` became a promise, a wrong schema of what a child started from
+    compiled, to throw only as the session of a long run was written, and a codec without one took nothing that `record`
+    gives. _Reopen if_ a child's schemas cannot be given apart from its parent's.
+  - **A map over a session, to hide what users typed.** It goes through the shape of `Kept` too, where a schema of the
+    text hides it in one place. _Reopen if_ a schema cannot tell what to hide.
   - **A session with no step that did nothing**, or with no stretch that came back to an earlier state. Run
-    (`recorder/compact.ts`): it keeps 197 of 11,421 messages of `bounce`, and all of `list` and of a parent of timers,
-    whose states never come back. It writes again what the user did. _Reopen if_ sessions are too large to send.
-  - **A function that writes the source of a test.** Spiked (`recorder/write-test.ts`): it is a template, tied to a test
-    runner and to the paths of a project, and the guide's test with the JSON pasted in it says the same (value 3).
-    _Reopen if_ users get that test wrong.
+    (`recorder/compact.ts`): it keeps 197 of 11,421 messages of `bounce`, and all of `list`, whose states never come
+    back. _Reopen if_ sessions are too large to send.
+  - **A function that writes the source of a test.** Run (`recorder/write-test.ts`): a template, tied to a test runner
+    and to the paths of a project, where the guide's test says the same (value 3). _Reopen if_ users get that test
+    wrong.
 - **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
   (`trials/probes/rows.test.tsx` of the local branch `trials-2026-12-24`): 1000 rows are drawn at a key without it, and
   one with it. It is a `WeakMap` of JavaScript, and knows nothing of a program, so it is a recipe of the guide

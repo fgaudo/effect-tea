@@ -63,6 +63,7 @@ describe("an origin is found again by its tags", () => {
   } as const
   const pushed = { message: "Pushed", origin: { _tag: "Subscription", at: 1, tags: "Push" }, outcome: "Died" } as const
   const session: Session<ReturnType<typeof saver>> = {
+    _tag: "FromStart",
     steps: [clicked("SaveClicked"), answer, clicked("Closed"), pushed]
   }
 
@@ -80,9 +81,12 @@ describe("an origin is found again by its tags", () => {
   })
 
   test("nobody sends the answer to a command that no step decided, nor a second answer to one", () => {
-    const { alike, died, outcomes } = replay(saver({ saves: 0 }), { steps: [clicked("SaveClicked"), answer] })
+    const { alike, died, outcomes } = replay(saver({ saves: 0 }), {
+      _tag: "FromStart",
+      steps: [clicked("SaveClicked"), answer]
+    })
     expect([outcomes, alike, died]).toEqual([["Applied", "Impossible"], false, Opt.none()])
-    const twice = { steps: [clicked("SaveClicked"), answer, answer] }
+    const twice = { _tag: "FromStart", steps: [clicked("SaveClicked"), answer, answer] } as const
     expect(replay(saver({}), twice).outcomes).toEqual(["Applied", "Applied", "Impossible"])
     expect(replay(saver({ saves: 2 }), twice).outcomes).toEqual(["Applied", "Applied", "Applied"])
   })
@@ -113,6 +117,7 @@ describe("an origin is found again by its tags", () => {
       makeModel: (saves) => saves
     })
     const played = replay(clicks, {
+      _tag: "FromStart",
       steps: [
         clicked("Refused"),
         answer,
@@ -126,10 +131,10 @@ describe("an origin is found again by its tags", () => {
 
   test("a session that begins at a state awaits there the answers of before it", () => {
     const before = { ...answer, origin: { ...answer.origin, step: 0 } }
-    const played = replay(saver({}), { state: { saves: 3, open: true }, steps: [before, before] })
+    const played = replay(saver({}), { _tag: "FromState", state: { saves: 3, open: true }, steps: [before, before] })
     expect([played.outcomes, played.state]).toEqual([["Applied", "Applied"], Opt.some({ saves: 5, open: true })])
     // One that begins at the start awaits none but those of the first step.
-    expect(replay(saver({}), { steps: [before] }).outcomes).toEqual(["Impossible"])
+    expect(replay(saver({}), { _tag: "FromStart", steps: [before] }).outcomes).toEqual(["Impossible"])
   })
 })
 
@@ -162,6 +167,7 @@ describe("an origin in a child is found by the children that the parent declares
       origin: { _tag: "Subscription", at, tags: "Row › ticks" }
     } as const)
     const session: Session<ReturnType<typeof rows>> = {
+      _tag: "FromStart",
       steps: [
         { ...tick(1, 0), outcome: "Applied" },
         clicked({ _tag: "Row", id: 1, message: "Toggled" }),
@@ -183,8 +189,8 @@ describe("an origin in a child is found by the children that the parent declares
       origin: origin._tag === "Subscription" ? { ...origin, tags: `Book › ${origin.tags}` } : origin,
       outcome
     }))
-    expect(replay(books(false), { steps }).alike).toBe(true)
-    expect(replay(books(true), { steps }).outcomes).toEqual(["Applied", "Applied", "Impossible"])
+    expect(replay(books(false), { _tag: "FromStart", steps }).alike).toBe(true)
+    expect(replay(books(true), { _tag: "FromStart", steps }).outcomes).toEqual(["Applied", "Applied", "Impossible"])
   })
 
   test("a program that numbers its children otherwise is given the messages of its own instances, at each level", async () => {
@@ -254,8 +260,8 @@ describe("what a program dies of in a replay", () => {
       update: () => (count) => ({ state: count + 1 }),
       makeModel: (count) => count
     })
-    expect(replay(flagged, { flags: 2, steps: [clicked("Up")] }).state).toEqual(Opt.some(3))
-    const { alike, died, state } = replay(flagged, { flags: 0, steps: [clicked("Up")] })
+    expect(replay(flagged, { _tag: "FromStart", flags: 2, steps: [clicked("Up")] }).state).toEqual(Opt.some(3))
+    const { alike, died, state } = replay(flagged, { _tag: "FromStart", flags: 0, steps: [clicked("Up")] })
     expect([alike, said(died), state]).toEqual([false, "no flags", Opt.none()])
   })
 
@@ -268,7 +274,10 @@ describe("what a program dies of in a replay", () => {
         listen: () => Channel.never,
         makeModel: (state) => state
       })
-    const session: Session<ReturnType<typeof doors>> = { steps: [clicked("Opened"), clicked("Closed")] }
+    const session: Session<ReturnType<typeof doors>> = {
+      _tag: "FromStart",
+      steps: [clicked("Opened"), clicked("Closed")]
+    }
     expect(replay(doors(), session)).toEqual({
       state: Opt.some("Closed"),
       outcomes: ["Applied", "Applied"],
@@ -281,6 +290,19 @@ describe("what a program dies of in a replay", () => {
     expect(said(replay(doors("Closed"), session).died)).toBe("no key of Closed")
   })
 
+  test("the declaration of a child, which cannot read the state that a session begins at", () => {
+    const page = program<{ state: string; flags: string }>().make({
+      init: (name) => ({ state: name }),
+      makeModel: (name) => name
+    })
+    const app = program<{ state: string }>().withChildren({
+      Page: child(page, { flags: (name: string) => name === "xxx" ? defect("no such name") : name })
+    }).make({ init: { state: "Ada" }, makeModel: (name) => name })
+    const hidden = { ...app.init.state, own: "xxx" }
+    const { alike, died, state } = replay(app, { _tag: "FromState", state: hidden, steps: [] })
+    expect([alike, said(died), state]).toEqual([true, "no such name", Opt.some(hidden)])
+  })
+
   test("the model of the last state alone, which `alike` does not say", () => {
     const named = program<{ state: string; message: Readonly<{ _tag: "Typed"; text: string }> }>().make({
       init: { state: "" },
@@ -288,9 +310,9 @@ describe("what a program dies of in a replay", () => {
       makeModel: (text) => text.includes("%") ? defect("bad text") : text
     })
     const typed = (text: string) => clicked({ _tag: "Typed", text } as const)
-    const passing = replay(named, { steps: [typed("50%"), typed("50")] })
+    const passing = replay(named, { _tag: "FromStart", steps: [typed("50%"), typed("50")] })
     expect([passing.alike, passing.died]).toEqual([true, Opt.none()])
-    const last = replay(named, { steps: [typed("50"), typed("50%")] })
+    const last = replay(named, { _tag: "FromStart", steps: [typed("50"), typed("50%")] })
     expect([last.alike, said(last.died), last.state]).toEqual([true, "bad text", Opt.some("50%")])
   })
 })

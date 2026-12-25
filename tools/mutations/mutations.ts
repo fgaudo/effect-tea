@@ -4665,7 +4665,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a session of a program started from another init says that it begins at the start",
     file: "src/recorder/record.ts",
-    from: "if (start.init !== program.init) return Opt.isSome(step) ? atState(step.value.state) : undefined\n",
+    from:
+      "  if (start.init !== (program as Recorded)[madeKey]) {\n    return Opt.isSome(step) ? atState(step.value.state) : undefined\n  }\n",
     to: "",
     killedBy: [[
       "src/recorder/record.test.ts",
@@ -4673,6 +4674,33 @@ export const mutations: ReadonlyArray<Mutation> = [
     ], [
       "bridges/recorder.test.ts",
       "of one started from another init: its session begins at the state of that init, before what it was told"
+    ]]
+  },
+  {
+    name: "a program recorded once it was started elsewhere says that it begins at the start",
+    file: "src/recorder/record.ts",
+    from: "start.init !== (program as Recorded)[madeKey]",
+    to: "start.init !== program.init",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "one recorded once it was started elsewhere begins at its state, as one started elsewhere once recorded"
+    ]]
+  },
+  {
+    name: "a program does not say the init that it was made with",
+    file: "src/compose.ts",
+    from: "  [madeKey]: config.init,\n",
+    to: "",
+    killedBy: [["src/recorder/record.test.ts", "past the limit, the last messages, and the state that they began in"]]
+  },
+  {
+    name: "a parent does not say the init that it was made with",
+    file: "src/compose.ts",
+    from: "    [madeKey]: init,\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "holds flags, what the program was told, and a child that has no message"
     ]]
   },
   {
@@ -4731,8 +4759,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a wrapped command is told by its field instance, and not by the children declared",
     file: "src/recorder/origin.ts",
-    from: "typeof tag === \"string\" && Object.hasOwn(children, tag) ? children[tag] : undefined",
-    to: "typeof tag === \"string\" && field(value, \"instance\") !== undefined ? children[tag] ?? program : undefined",
+    from: "Object.hasOwn(children, tag)\n    ? children[tag]?.program\n",
+    to: "field(value, \"instance\") !== undefined\n    ? children[tag]?.program ?? program\n",
     killedBy: [[
       "src/recorder/record.test.ts",
       "the tags of what a parent wraps for a child, and those of its own that look wrapped"
@@ -4741,8 +4769,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a parent does not say its children to a replay",
     file: "src/compose.ts",
-    from: "    [childrenKey]: mapOwn(programs, ({ program }) => program)\n",
-    to: "",
+    from: "    [childrenKey]: mapOwn(programs, ",
+    to: "    [`${childrenKey}/none`]: mapOwn(programs, ",
     killedBy: [[
       "src/recorder/replay.test.ts",
       "a program that numbers its children otherwise is given the messages of its own instances, at each level"
@@ -4882,7 +4910,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [[
       "src/recorder/codec.test.ts",
       "is refused with a field that no schema names, as it is written and as it is read"
-    ], ["src/recorder/codec.test.ts", "whose state is refused is never read as one that begins at the start"]]
+    ]]
   },
   {
     name: "a session of any format is read",
@@ -4890,6 +4918,46 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "return written === format\n",
     to: "return written !== undefined\n",
     killedBy: [["src/recorder/codec.test.ts", "is refused in another format, or in none, with what to do"]]
+  },
+  {
+    name: "a session begins at a state whose children have no key, which the next step starts again",
+    file: "src/recorder/replay.ts",
+    from: "    if (fromState) state = keyed(program, state)\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"
+    ]]
+  },
+  {
+    name: "a replay throws what a declaration of a child threw of the state that the session begins at",
+    file: "src/recorder/replay.ts",
+    from: "  try {\n    if (fromState) state = keyed(program, state)\n",
+    to: "  if (fromState) state = keyed(program, state)\n  try {\n",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "the declaration of a child, which cannot read the state that a session begins at"
+    ]]
+  },
+  {
+    name: "a session begins at a state where a child of a child has no key",
+    file: "src/recorder/replay.ts",
+    from: "state: keyed(program, state) }] as const",
+    to: "state }] as const",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"
+    ]]
+  },
+  {
+    name: "a parent does not say to a replay the flags of its children by id",
+    file: "src/compose.ts",
+    from: "(item) => child.flagged === true ? item as readonly [unknown, unknown] : [item, undefined] as const",
+    to: "(item) => [child.flagged === true ? (item as readonly [unknown])[0] : item, undefined] as const",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"
+    ]]
   },
   {
     name: "record takes any limit",
@@ -4984,7 +5052,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [["src/recorder/shrink.test.ts", "to die of nothing else, at a state in the middle too"]]
   },
   {
-    name: "two errors of other names are alike",
+    name: "two errors of other names are the same defect",
     file: "src/recorder/shrink.ts",
     from: "one.name === other.name && ",
     to: "",
@@ -4994,7 +5062,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]]
   },
   {
-    name: "two values thrown are alike by their text",
+    name: "two values thrown are the same defect by their text",
     file: "src/recorder/shrink.ts",
     from: ": Equal.equals(one, other)",
     to: ": String(one) === String(other)",

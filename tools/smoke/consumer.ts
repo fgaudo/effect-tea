@@ -622,7 +622,23 @@ export const counterCodec = sessionCodec(counter, {
   state: Schema.Struct({ count: Schema.Int })
 })
 // @ts-expect-error
-sessionCodec(counter, { message: Schema.TaggedStruct("Increment", {}) })
+sessionCodec(counter, { message: Schema.TaggedStruct("Increment", {}), state: Schema.Struct({ count: Schema.Int }) })
+
+// A parent gives the schemas of each of its children, of every kind: one with no messages, as the greeter, gives none.
+const recordedApp = record(app, { limit: 1 })
+const count = { message: Schema.TaggedStruct("Increment", {}), state: Schema.Struct({ count: Schema.Int }) }
+const greeting = { state: Schema.Struct({ since: Schema.Int }) }
+const appSchemas = {
+  message: Schema.TaggedStruct("ResetAll", {}),
+  state: Schema.Struct({ ids: Schema.Array(Schema.Int), fulls: Schema.Int, opened: Schema.Option(Schema.Int) })
+}
+const greeters = { Greeter: greeting, Started: greeting }
+const appCodec = sessionCodec(app, {
+  ...appSchemas,
+  children: { Main: count, Row: { ...count, id: Schema.Int }, Keyed: count, Shown: count, ...greeters }
+})
+// @ts-expect-error
+sessionCodec(app, { ...appSchemas, children: { Main: count, Row: count, Keyed: count, Shown: count, ...greeters } })
 
 const main = Effect.gen(function*() {
   const reset = yield* rehearse(
@@ -658,6 +674,14 @@ const main = Effect.gen(function*() {
   const { alike, state } = replay(counter, read)
   assert(alike && Opt.getOrThrow(state).count === 3, `a session is played again from its JSON: ${written}`)
   assert(Opt.isNone(shrink(counter, read)), "a session that dies of nothing has no part that dies")
+  const { app: whole } = start(recordedApp.program)
+  for (let sent = 0; sent < 3; sent++) whole.dispatch(increment())
+  const wrote = JSON.stringify(Schema.encodeSync(appCodec)(Opt.getOrThrow(recordedApp.session())))
+  const again = replay(app, Schema.decodeUnknownSync(appCodec)(JSON.parse(wrote)))
+  assert(
+    again.alike && countOf(Opt.getOrThrow(again.state).children.Main) === 3,
+    `a session of a parent is played again from its JSON: ${wrote}`
+  )
 })
 
 await Effect.runPromise(main)

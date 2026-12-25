@@ -239,6 +239,11 @@ const command = Command.make(
         const { exitCode, stdout } = yield* exec(
           ChildProcess.make("node", [tsc, "-p", `tsconfig.${resolution}.json`], { cwd: dir })
         )
+        // A type that the declarations would spell out without end: 5.9 and 6.0 give up on it, and 7.0 never does, and
+        // fills the memory of the machine. So no compiler runs after one that gave up.
+        if (stdout.includes("TS7056")) {
+          return yield* new Failed({ message: `typescript ${exact}, ${resolution}: failed\n${stdout}` })
+        }
         const problems = exitCode === 0
           ? problemsOf(yield* fs.readFileString(join(dir, `declarations/${resolution}/consumer.d.ts`)))
           : [stdout]

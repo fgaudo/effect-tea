@@ -1,7 +1,9 @@
+import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
+import type { Instance, Kept } from "../compose.ts"
 import { type AnyProgram, type CommandOf, startOf, type StateOf } from "../program.ts"
 import { reject, type Step } from "../update.ts"
-import { answering, numbered, placeOf } from "./origin.ts"
+import { answering, childrenOf, numbered, placeOf } from "./origin.ts"
 import type { AnySession, AnyStep, Session } from "./session.ts"
 
 /**
@@ -22,7 +24,7 @@ export type Replay<P> = {
    * history: the answer to a command that no step decided, or a message of a key that the state does not list.
    */
   readonly outcomes: ReadonlyArray<"Applied" | "Ignored" | "Died" | "Impossible">
-  /** Whether each step came to what it came to in the run. */
+  /** Whether each step came to what it came to in the run, whatever the program then died of. */
   readonly alike: boolean
   /**
    * What the program died of: what `init`, `update`, `external` or `subscriptions` threw, or `makeModel` of the last
@@ -122,10 +124,31 @@ export const byTags = (program: AnyProgram): Finds => ({
   dispatch: (message) => message
 })
 
+type Slot = Opt.Option<Instance<unknown>> | HashMap.HashMap<unknown, Instance<unknown>>
+
+// The state that a session begins at, as the program keeps it: each child with the `key` that its parent's own state
+// gives, which the JSON of a session leaves out. In a state that the program made, it is equal to the one kept.
+const keyed = (program: AnyProgram, state: unknown): unknown => {
+  const said = childrenOf(program)
+  if (said === undefined) return state
+  const { children, own, starts } = state as Kept<unknown, Readonly<Record<string, Slot>>>
+  const slots = Object.entries(said).map(([name, { listed, program }]) => {
+    const slot = children[name] as Slot
+    const kept = listed(own).flatMap(([id, key]) => {
+      const found = Opt.isOption(slot) ? slot : HashMap.get(slot, id)
+      if (Opt.isNone(found)) return []
+      const { instance, state } = found.value
+      return [[id, { instance, key, state: keyed(program, state) }] as const]
+    })
+    return [name, Opt.isOption(slot) ? Opt.fromUndefinedOr(kept[0]?.[1]) : HashMap.fromIterable(kept)]
+  })
+  return { own, starts, children: Object.fromEntries(slots) }
+}
+
 /** Plays a session, whose messages find who sends them by `finds`. */
 export const play = (program: AnyProgram, session: AnySession, finds: Finds): Played => {
   // One that begins at a state awaits there the answers to what was decided before it.
-  const fromState = "state" in session
+  const fromState = session._tag === "FromState"
   const outcomes: Array<Played["outcomes"][number]> = []
   const sent: Array<Sent | undefined> = []
   const decided: Array<Decided> = []
@@ -172,6 +195,7 @@ export const play = (program: AnyProgram, session: AnySession, finds: Finds): Pl
     return ended(Opt.none(), Opt.some(thrown))
   }
   try {
+    if (fromState) state = keyed(program, state)
     // The keys of each new state are read, as the run reads them: a mended program makes another history, and one of its
     // states may be a defect. What a program is told first may be a part of its first step, as `Host` makes it: the run
     // then read the keys of the state after it alone.

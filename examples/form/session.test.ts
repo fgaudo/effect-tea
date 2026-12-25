@@ -10,7 +10,7 @@ import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
 import { Command, form, type Message, type State, update } from "./form.ts"
-import { codec, hide, reportOf } from "./session.ts"
+import { codec, reportOf } from "./session.ts"
 import { Storage, StorageError } from "./storage.ts"
 
 const typed = (value: string): Message => ({ _tag: "NameTyped", value })
@@ -55,6 +55,7 @@ const crashed = async (program: typeof form, where = "update"): Promise<Session<
 // Printed by `shrink`, from the session of a crash.
 const twoClicks: Schema.Json = {
   format: 1,
+  _tag: "FromStart",
   steps: [
     { message: { _tag: "NameTyped", value: "xx" }, origin: { _tag: "Dispatch" }, outcome: "Applied" },
     { message: { _tag: "SaveClicked" }, origin: { _tag: "Dispatch" }, outcome: "Applied" },
@@ -91,6 +92,11 @@ test("the session of a run that dies is shrunk to those two clicks, and dies on 
 })
 
 describe("a report says that its session no longer ends as the run did", () => {
+  const sent = (program: typeof form, session: Session<typeof form>) => {
+    const { same, session: written } = reportOf(program, session)
+    return { same, ...replay(program, Schema.decodeSync(codec)(written)) }
+  }
+
   // The hidden session comes to the same outcomes, and dies of nothing.
   test("where the model dies of what was typed", async () => {
     const drawsNoBo = formWith({
@@ -101,8 +107,7 @@ describe("a report says that its session no longer ends as the run did", () => {
     })
     const session = await crashed(drawsNoBo, "render")
     expect(Opt.isSome(replay(drawsNoBo, session).died)).toBe(true)
-    expect(replay(drawsNoBo, hide(session)).alike).toBe(true)
-    expect(reportOf(drawsNoBo, session).same).toBe(false)
+    expect(sent(drawsNoBo, session)).toMatchObject({ alike: true, died: Opt.none(), same: false })
   })
 
   // The hidden session dies of the same defect, and by another history.
@@ -111,8 +116,9 @@ describe("a report says that its session no longer ends as the run did", () => {
       update: (message) => message._tag === "NameTyped" && message.value === "B" ? () => reject : savingTwice(message)
     })
     const session = await crashed(ignoresB)
-    expect(String(replay(ignoresB, hide(session)).died)).toBe(String(replay(ignoresB, session).died))
-    expect(reportOf(ignoresB, session).same).toBe(false)
+    const { alike, died, same } = sent(ignoresB, session)
+    expect(String(died)).toBe(String(replay(ignoresB, session).died))
+    expect([alike, same]).toEqual([false, false])
   })
 })
 
@@ -138,13 +144,17 @@ test("what is hidden changes nothing of what the form does, and no text is left"
         })
       ).pipe(Effect.provideService(Storage, storage))
     )
-    const session = hide(Opt.getOrThrow(recorder.session()))
+    const written = Schema.encodeSync(codec)(Opt.getOrThrow(recorder.session()))
+    const session = Schema.decodeSync(codec)(written)
     const { alike, died } = replay(form, session)
     expect([alike, died]).toEqual([true, Opt.none()])
-    if (session.state !== undefined && session.state.saved.length > 0) seen.add("saved")
-    if (session.state?.draft._tag === "Editing" && Opt.isSome(session.state.draft.failed)) seen.add("failed")
+    if (session._tag === "FromState") {
+      const { draft, saved } = session.state
+      if (saved.length > 0) seen.add("saved")
+      if (draft._tag === "Editing" && Opt.isSome(draft.failed)) seen.add("failed")
+    }
     for (const { message } of session.steps) seen.add(message._tag)
-    JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session)), (key, value) => {
+    JSON.parse(JSON.stringify(written), (key, value) => {
       if (typeof value === "string" && !["_tag", "tags", "outcome"].includes(key)) expect(value).toMatch(/^[x\s]*$/)
       return value
     })

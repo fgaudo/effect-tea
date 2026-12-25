@@ -45,6 +45,12 @@ export type Recorder = (
 export const recorderKey = "~@fgaudo/effect-tea/Program/recorder"
 
 /**
+ * Where a program holds the `init` that it was made with, which one started elsewhere, `{ ...program, init }`, keeps: so
+ * a recorder knows that it begins at another state, whether it was recorded before or after.
+ */
+export const madeKey = "~@fgaudo/effect-tea/Program/init"
+
+/**
  * Where a program says that its `init` was made of another and of an external message, as `Host` of the bridge to React
  * makes it (`Told`). The bridge, which imports the package alone, writes the key again.
  */
@@ -54,4 +60,4 @@ export const toldKey = "~@fgaudo/effect-tea/Program/told"
 type Told = Readonly<{ init: AnyInit; message: unknown }>
 
 /** What a program may hold for its recorder, which no type of a program says. */
-export type Recorded = Readonly<{ [recorderKey]?: Recorder; [toldKey]?: Told }>
+export type Recorded = Readonly<{ [recorderKey]?: Recorder; [madeKey]?: AnyInit; [toldKey]?: Told }>

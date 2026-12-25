@@ -2,10 +2,10 @@ import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import type { Source } from "../core.ts"
 import { type AnyProgram, startOf } from "../program.ts"
-import { type Hears, type Recorder, recorderKey } from "../recording.ts"
+import { type Hears, madeKey, type Recorded, type Recorder, recorderKey } from "../recording.ts"
 import type { Step } from "../update.ts"
 import { answering, tagsOf } from "./origin.ts"
-import type { AnySession, AnyStep, Session } from "./session.ts"
+import type { AnyBeginning, AnySession, AnyStep, Session } from "./session.ts"
 
 type Entry = Readonly<{
   message: unknown
@@ -16,7 +16,7 @@ type Entry = Readonly<{
 
 /** What a session begins with, beside its steps, and the first step that its messages follow. */
 type Beginning = Readonly<{
-  said: Omit<AnySession, "steps">
+  said: AnyBeginning
   state: unknown
   commands: ReadonlyArray<unknown>
 }>
@@ -29,17 +29,23 @@ type Log = {
   half: unknown
 }
 
-const atState = (state: unknown): Beginning => ({ said: { state }, state, commands: [] })
+const atState = (state: unknown): Beginning => ({ said: { _tag: "FromState", state }, state, commands: [] })
 
 // Where the log of a start begins, or nothing where an `init` that is not the program's own died: there is no state,
-// and the flags would be given to another `init` as they are played. `step` is what `init` gave, or nothing.
+// and the flags would be given to another `init` as they are played. The program's own is the one that it was made with
+// (`madeKey`), since a program may be recorded once it is started elsewhere. `step` is what `init` gave, or nothing.
 const beginningOf = (
   program: AnyProgram,
   start: Parameters<Recorder>[0],
   step: Opt.Option<Step<unknown, unknown>>
 ): Beginning | undefined => {
-  if (start.init !== program.init) return Opt.isSome(step) ? atState(step.value.state) : undefined
-  const said = typeof program.init === "function" ? { flags: start.flags } : {}
+  if (start.init !== (program as Recorded)[madeKey]) {
+    return Opt.isSome(step) ? atState(step.value.state) : undefined
+  }
+  const said: AnyBeginning = {
+    _tag: "FromStart",
+    ...(typeof start.init === "function" ? { flags: start.flags } : {})
+  }
   // Of an `init` that died, no message follows, and the state is read by nobody.
   return Opt.isSome(step)
     ? { said, state: step.value.state, commands: step.value.commands ?? [] }
@@ -113,8 +119,10 @@ const sessionOf = (program: AnyProgram, { beginning, entries }: Log): AnySession
  * - `session()` is what the run was given so far: read it as a run dies, before the program starts again. It is `None`
  *   before a start alone, and where the program was started from another `init`, which threw.
  * - A session holds at most `limit` messages, 10,000 by default. When it is full, the older half goes, and the session
- *   begins at the state that the others began in. A session that begins at a state needs a schema of the state to be
- *   written (`sessionCodec`).
+ *   begins at the state that the others began in.
+ * - A program started from another `init` records the same, whichever comes first: `record({ ...program, init })`, or
+ *   `{ ...record(program).program, init }`. Record a program with flags first: where `init` is a step, the types of the
+ *   other form have none, and the codec made for the program refuses its session.
  * - The program recorded is the one that is started. A recorded program declared as a child records nothing.
  * - Where a program starts more than once, the session is of its latest start, or of an earlier one that was sent a
  *   message since. Two starts that run at once, as those of two `Host`, take a `record` each.

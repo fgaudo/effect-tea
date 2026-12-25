@@ -80,10 +80,9 @@ the same way.
 **A state does not say what is under way, and a parent's is not plain data.** No state says which commands are still to
 answer. So a program started from one asks again, in the commands of its first step, for what its state waits for.
 Otherwise it waits for ever. The work may be done already, so asking twice must do no harm. The whole state of a parent
-is the library's value, and `JSON.parse` does not give it back. A schema of the whole of it does, as the one that
-`sessionCodec` takes, for a program with the same declarations of children. A release of your application may change
-them. So what goes to disk is a value of the program's own, which its model holds, given back as flags. A parent makes
-it from the outputs of its children, and gives each child its part as flags.
+is the library's value: do not start from what JSON gives back of it. What goes to disk is a value of the program's own,
+which its model holds, given back as flags. A parent makes it from the outputs of its children, and gives each child its
+part as flags.
 
 ```ts
 type Saved = Readonly<{ name: string; isSaving: boolean }>

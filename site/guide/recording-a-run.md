@@ -15,7 +15,7 @@ program, with no effect, cuts it down to a few messages, and makes a test of the
 | `record(program)`                | gives the program to start in the place of yours, and `session()`, what its run was given |
 | `sessionCodec(program, schemas)` | writes a session as JSON, and reads it                                                    |
 | `replay(program, session)`       | plays a session on a program, and says what each message came to and what it died of      |
-| `shrink(program, session)`       | finds a few messages of a session that die alike                                          |
+| `shrink(program, session)`       | finds a few messages of a session that die of the same defect                             |
 
 ## An example
 
@@ -24,7 +24,8 @@ dies:
 
 {@includeCode ../../examples/form/main.tsx#run}
 
-The codec is made of the schemas of the form's messages and of its state (`examples/form/session.ts`):
+The codec is made of the schemas of the form's messages and of its state, and hides what the user typed
+(`examples/form/session.ts`):
 
 {@includeCode ../../examples/form/session.ts#codec}
 
@@ -47,21 +48,23 @@ What it prints is the data of a test, which fails until the form is mended (`exa
 
 ## Rules
 
-**Hide what users typed before a session leaves the device.** It is in the messages, in the flags and in the state,
-and no function hides it for you. Map over the three, before the codec writes them:
+**Hide what users typed before a session leaves the device.** It is in the messages, in the flags and in the state, and
+nothing hides it for you. Give each such text a schema that writes it hidden, as `Typed` above.
 
-{@includeCode ../../examples/form/session.ts#hide}
-
-What you hide may be what the run died of. So play the hidden session on the device too: it still serves where it is
-`alike`, and dies of the same defect as the session itself. Send whether it does beside it:
+What you hide may be what the run died of. So play what you send on the device too: it still serves where it is `alike`,
+and dies of the same defect as the session itself. Send whether it does beside it:
 
 {@includeCode ../../examples/form/session.ts#report}
 
-**Give the codec a schema of the state.** A session keeps the last messages of a run, at most 10,000 unless `record` is
-given another `limit`, and half as many just after it is full. That of a longer run begins at a state, as does that of a
-program started from another `init`, and a codec without `state` does not take it.
-[`bounce`](../../examples/bounce/bounce.test.ts) passes the limit in a minute and a half. For a parent, the schema is of
-its whole state, its children's included: the doc comment of `sessionCodec` gives its shape.
+**A parent's codec takes the schemas of each child**, in `children`, by its name: the child's own messages and state,
+its `children`, and the `id` for children by id. So each module gives those of its own program, as in
+[`pages`](../../examples/pages/app.test.ts):
+
+{@includeCode ../../examples/pages/app.test.ts#codec}
+
+**A session keeps the last messages of a run**, at most 10,000 unless `record` is given another `limit`, and half as
+many just after it is full. That of a longer run is `FromState`: it begins at a state, as does that of a program started
+from another `init`. [`bounce`](../../examples/bounce/bounce.test.ts) passes the limit in a minute and a half.
 
 **Shrink a session on the program that died, and test it on the mended one.** The mended program may make another
 history of the same messages. A message that nobody sends in it, as the second answer above, is `Impossible`, and does
@@ -69,7 +72,7 @@ nothing.
 
 - **A test pins the outcomes too**, not only that nothing died. A later change may make the history impossible: nothing
   dies then, and the test checks nothing. Let the first run that passes write them, and read them.
-- **The mended program may still die** where the session begins at a state, and the cause came before it: the state is
+- **The mended program may still die** where the session is `FromState`, and the cause came before its state, which is
   broken already. Record with a greater `limit`.
 
 **Some defects are met by no replay**: those of a command, of a subscription, of an option of `start`, or of a renderer.

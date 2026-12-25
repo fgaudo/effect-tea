@@ -29,6 +29,7 @@ import {
   type StateOf,
   type SubscriptionServicesOf
 } from "./program.ts"
+import { madeKey } from "./recording.ts"
 import type { Listen, Subscription, Subscriptions } from "./subscription.ts"
 import { reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
 
@@ -53,9 +54,8 @@ export type Instance<State> = {
  * The state of a parent: its own state, and the children that the library keeps for it.
  *
  * The parent's functions are given its own state alone. A test makes a whole state with `stateOf`, of
- * `@fgaudo/effect-tea/testing`, or by folding messages from `init`, and a schema of the whole of it reads one back from
- * JSON (`sessionCodec`). What a parent does with another, written by hand or made by a program of other declarations, is
- * unspecified.
+ * `@fgaudo/effect-tea/testing`, or by folding messages from `init`. What a parent does with another, written by hand
+ * or made by a program of other declarations, is unspecified.
  *
  * @see The guide, "Composition".
  */
@@ -567,11 +567,19 @@ type UntypedConfig = Readonly<{
 /** How `stateOf`, of the testing tools, reaches what `make` keeps to itself. */
 export const statesKey = "~@fgaudo/effect-tea/Kept/place"
 
-/** How a replay, of the recorder, tells what a parent wraps for a child from what is its own (`ChildPrograms`). */
+/** How the recorder reads the children of a parent, each by its name (`ChildSaid`). */
 export const childrenKey = "~@fgaudo/effect-tea/Kept/children"
 
-/** What a parent says of its children: the program of each, by its name, which says its own where it is a parent too. */
-export type ChildPrograms = Readonly<Record<string, AnyProgram>>
+/** What a parent says to the recorder of its children of one name. */
+export type ChildSaid = Readonly<{
+  /** The child's program, which says its own children where it is a parent too. */
+  program: AnyProgram
+  /**
+   * The children that an own state lists, each as its id, `undefined` for a child alone, and its key. In a state that the
+   * program made, they are those that are there, and each key is equal to the one kept.
+   */
+  listed: (own: unknown) => ReadonlyArray<readonly [id: unknown, key: unknown]>
+}>
 
 /** What a parent gives `stateOf`: the whole state made from an own state and the states given for its children. */
 export type Placer = (own: unknown, states: Readonly<Record<string, unknown>>) => unknown
@@ -592,6 +600,7 @@ const rejectAll = () => () => reject
 // and `subscriptions` that list nothing. `runCommand`, `listen`, `external` and `output` are there where it has them.
 const makeProgram = (config: UntypedProgramConfig): unknown => ({
   init: config.init,
+  [madeKey]: config.init,
   update: config.update ?? rejectAll,
   subscriptions: config.subscriptions ?? (() => none),
   makeModel: config.makeModel,
@@ -1021,10 +1030,12 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
     }
     return { own: gathered.own, starts: gathered.starts, children: gathered.children }
   }
+  const init = typeof config.init === "function"
+    ? (flags: unknown) => begin((config.init as (flags: unknown) => Step<unknown, unknown>)(flags))
+    : begin(config.init)
   return {
-    init: typeof config.init === "function"
-      ? (flags: unknown) => begin((config.init as (flags: unknown) => Step<unknown, unknown>)(flags))
-      : begin(config.init),
+    init,
+    [madeKey]: init,
     update,
     runCommand: (command: unknown): Execution<unknown, unknown> => {
       const place = placeOf(command)
@@ -1110,7 +1121,19 @@ const makeParent = (children: Readonly<Record<string, Declared>>, config: Untype
       output: (state: unknown) => ownOutput(ownOf(state), outputsOf((state as Kept<unknown, Slots>).children))
     }),
     [statesKey]: placer,
-    [childrenKey]: mapOwn(programs, ({ program }) => program)
+    [childrenKey]: mapOwn(programs, (child): ChildSaid => ({
+      program: child.program,
+      listed: (own) => {
+        if (child._tag === "ChildById") {
+          return Array.from(
+            (child.listed as (own: unknown) => Iterable<unknown>)(own),
+            (item) => child.flagged === true ? item as readonly [unknown, unknown] : [item, undefined] as const
+          )
+        }
+        const key = (child.key as (own: unknown) => Opt.Option<unknown>)(own)
+        return Opt.isSome(key) ? [[undefined, key.value]] : []
+      }
+    }))
   }
 }
 

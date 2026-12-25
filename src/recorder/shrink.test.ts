@@ -61,7 +61,7 @@ const without = (session: Session<AnyProgram>, left: number) => ({
   })
 })
 
-describe("a random run that dies is shrunk to a part that plays as it is written and dies alike", () => {
+describe("a random run that dies is shrunk to a part that plays as it is written and dies of the same defect", () => {
   // The parts of a run that is held whole, and of one past its limit, with what a cut one awaits of before.
   const seen = { whole: 0, cut: 0, awaited: 0 }
   const wholeOrCut = fc.oneof(fc.constant(10_000), limits)
@@ -81,14 +81,14 @@ describe("a random run that dies is shrunk to a part that plays as it is written
     expect([played.alike, said(played.died)]).toEqual([true, said(died)])
     expect(small.steps.at(-1)?.outcome).toBe("Died")
     expect(small.steps.length).toBeLessThanOrEqual(session.steps.length)
-    expect(small.state).toEqual(session.state as never)
+    expect({ ...small, steps: [] }).toEqual({ ...session, steps: [] } as never)
     // No step can go alone. A replay takes the answer to a save for that of any other, so what was typed is not asked.
     for (const [index, { message }] of small.steps.entries()) {
       if ((message as { _tag?: unknown })._tag === "Typed") continue
       const { died: other } = replay(bug, without(small as never, index) as never)
       expect(Opt.isSome(other) && said(other) === said(died)).toBe(false)
     }
-    if ("state" in session) {
+    if (session._tag === "FromState") {
       seen.cut++
       if (session.steps.some(({ origin }) => origin._tag === "Command" && origin.step === 0)) seen.awaited++
       return
@@ -335,7 +335,7 @@ describe("an answer in a part", () => {
       outcome: "Died"
     } as const)
     const steps = [opened, clicked({ _tag: "Page", message: "Retried" }), answer(2)] as const
-    expect(Opt.getOrThrow(shrink(shell, { steps })).steps).toEqual([opened, answer(1)])
+    expect(Opt.getOrThrow(shrink(shell, { _tag: "FromStart", steps })).steps).toEqual([opened, answer(1)])
   })
 
   // A click loads once the door is open, and a refresh always does. It dies of the last of `most` loads.
@@ -366,26 +366,31 @@ describe("an answer in a part", () => {
 
   test("is of an equal command, where its own step goes", () => {
     const steps = [clicked("Opened"), clicked("Clicked"), clicked("Refreshed"), loaded(2)] as const
-    expect(shrunk(loader(1), { steps }, "loaded")).toEqual(["Refreshed", "Loaded"])
+    expect(shrunk(loader(1), { _tag: "FromStart", steps }, "loaded")).toEqual(["Refreshed", "Loaded"])
   })
 
   test("names the step of the part that decided its command, where a step before it did nothing", () => {
     const ignored = { ...clicked("Clicked"), outcome: "Ignored" } as const
-    const small = shrink(loader(1), { steps: [ignored, clicked("Refreshed"), loaded(2)] })
+    const small = shrink(loader(1), { _tag: "FromStart", steps: [ignored, clicked("Refreshed"), loaded(2)] })
     expect(Opt.getOrThrow(small).steps).toEqual([clicked("Refreshed"), { ...loaded(1), outcome: "Died" }])
   })
 
   test("is of the very command that it was of, where its step stays, and not of an equal one", () => {
     const refreshed = clicked("Refreshed")
     const { steps } = Opt.getOrThrow(
-      shrink(loader(2), { steps: [clicked("Opened"), refreshed, refreshed, loaded(2), loaded(3)] })
+      shrink(loader(2), { _tag: "FromStart", steps: [clicked("Opened"), refreshed, refreshed, loaded(2), loaded(3)] })
     )
     expect(steps).toEqual([refreshed, refreshed, loaded(1), { ...loaded(2), outcome: "Died" }])
   })
 
   test("is the only one of its command", () => {
     const steps = [clicked("Refreshed"), clicked("Refreshed"), clicked("Opened"), loaded(1), loaded(2)] as const
-    expect(shrunk(loader(2), { steps }, "loaded")).toEqual(["Refreshed", "Refreshed", "Loaded", "Loaded"])
+    expect(shrunk(loader(2), { _tag: "FromStart", steps }, "loaded")).toEqual([
+      "Refreshed",
+      "Refreshed",
+      "Loaded",
+      "Loaded"
+    ])
   })
 
   test("is never of a command of other data", async () => {
@@ -423,7 +428,10 @@ describe("what a part is asked", () => {
     })
     const told = (message: string) => ({ message, origin: { _tag: "Parent" }, outcome: "Applied" }) as const
     const heard = { message: "Heard", origin: { _tag: "Subscription", at: 0, tags: "b" }, outcome: "Died" } as const
-    expect(shrunk(chat, { steps: [told("a"), told("b"), heard] }, "heard is broken")).toEqual(["b", "Heard"])
+    expect(shrunk(chat, { _tag: "FromStart", steps: [told("a"), told("b"), heard] }, "heard is broken")).toEqual([
+      "b",
+      "Heard"
+    ])
   })
 
   test("to die of the same name and message, or of an equal value that is no error", () => {
@@ -437,6 +445,7 @@ describe("what a part is asked", () => {
         makeModel: (count) => count
       })
     const session = {
+      _tag: "FromStart",
       steps: [clicked("Up"), clicked("Up"), { message: "Broke", origin: { _tag: "Dispatch" }, outcome: "Died" }]
     } as const
     for (
@@ -503,7 +512,7 @@ test("a long part whose commands all change value as a step goes is found in a t
       clicked("Clicked"),
       { message: "Saved", origin: { _tag: "Command", step: 2 * click + 1, at: 0, tags: "Save" }, outcome: "Applied" }
     ] as const).flat()
-  expect(Opt.getOrThrow(shrink(editor, { steps })).steps.length).toBe(2 * most)
+  expect(Opt.getOrThrow(shrink(editor, { _tag: "FromStart", steps })).steps.length).toBe(2 * most)
   expect(compared).toBeLessThan(updates * 3)
 })
 
@@ -515,9 +524,9 @@ describe("a run that died elsewhere than in update", () => {
       makeModel: (state) => state === "Opened" ? defect("no model of an open one") : state
     })
     const unread = [clicked("Opened"), clicked("Closed"), { ...clicked("Broke"), outcome: "Died" }] as const
-    expect(shrunk(door, { steps: unread }, "broken")).toEqual(["Broke"])
+    expect(shrunk(door, { _tag: "FromStart", steps: unread }, "broken")).toEqual(["Broke"])
     const read = [clicked("Closed"), clicked("Opened")]
-    expect(shrunk(door, { steps: read }, "no model of an open one")).toEqual(["Opened"])
+    expect(shrunk(door, { _tag: "FromStart", steps: read }, "no model of an open one")).toEqual(["Opened"])
   })
 
   test("in its init: the session as it is", () => {
@@ -529,7 +538,7 @@ describe("a run that died elsewhere than in update", () => {
     const recorder = record(flagged)
     start(recorder.program, { flags: "" })
     const session = Opt.getOrThrow(recorder.session())
-    expect(shrink(flagged, session)).toEqual(Opt.some({ flags: "", steps: [] }))
+    expect(shrink(flagged, session)).toEqual(Opt.some({ _tag: "FromStart", flags: "", steps: [] }))
   })
 
   test("where no replay meets it: none, as on the mended program", async () => {

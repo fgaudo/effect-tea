@@ -7,10 +7,11 @@ import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
 import { child, program } from "../compose.ts"
 import { defect, ProgramDefect } from "../defect.ts"
-import type { AnyProgram, Program } from "../program.ts"
+import type { AnyProgram, Program, StateOf } from "../program.ts"
 import { start } from "../run.ts"
 import { drive } from "../testing/drive.ts"
 import { rehearse } from "../testing/rehearse.ts"
+import type { Step } from "../update.ts"
 import { sessionCodec } from "./codec.ts"
 import {
   type Act,
@@ -51,13 +52,13 @@ describe("a random run is recorded, written as JSON, and played again to its las
   ) => {
     const { heard, last, session } = await recordRun(recorded, acts, options)
     const { limit } = options
-    expect("state" in session).toBe(heard.length > limit)
+    expect(session._tag).toBe(heard.length > limit ? "FromState" : "FromStart")
     expect(session.steps.length).toBeLessThanOrEqual(limit)
     expect(session.steps.length).toBeGreaterThanOrEqual(Math.min(heard.length, Math.floor(limit / 2) + 1))
     const read = throughJson(codec, session)
     expect(read.steps).toEqual(session.steps)
     expectPlaysAgain(recorded, read, last)
-    if (!("state" in session)) seen.whole++
+    if (session._tag === "FromStart") seen.whole++
     else {
       seen.cut++
       if (session.steps.some(({ origin }) => origin._tag === "Command" && origin.step === 0)) seen.awaited++
@@ -120,6 +121,7 @@ describe("what a session holds", () => {
       "half a second"
     ], { flags: "ab" })
     expect(session).toEqual({
+      _tag: "FromStart",
       flags: "ab",
       steps: [
         { message: { _tag: "SaveClicked" }, origin: { _tag: "Dispatch" }, outcome: "Applied" },
@@ -184,8 +186,8 @@ describe("what a session holds", () => {
         const session = Opt.getOrThrow(recorder.session())
         expect(session.steps.length).toBeLessThanOrEqual(limit)
         expect(session.steps.length).toBeGreaterThanOrEqual(Math.min(sent, Math.floor(limit / 2) + 1))
-        expect(session.state ?? 0).toBe(sent - session.steps.length)
-        expect("state" in session).toBe(sent > limit)
+        expect(session._tag).toBe(sent > limit ? "FromState" : "FromStart")
+        expect(session._tag === "FromState" ? session.state : 0).toBe(sent - session.steps.length)
         expectPlaysAgain(counter, session, sent)
       }
     }
@@ -235,7 +237,7 @@ describe("what a session holds", () => {
     const recorder = record(flagged)
     start(recorder.program, { flags: "" })
     const session = Opt.getOrThrow(recorder.session())
-    expect(session).toEqual({ flags: "", steps: [] })
+    expect(session).toEqual({ _tag: "FromStart", flags: "", steps: [] })
     const played = replay(flagged, session)
     expect([played.alike, said(played.died), played.state]).toEqual([true, "no text", Opt.none()])
   })
@@ -278,6 +280,7 @@ describe("which start a session is of", () => {
     await running
     const session = Opt.getOrThrow(recorder.session())
     expect(session).toEqual({
+      _tag: "FromState",
       state: { text: "kept", saving: 1, saved: [] },
       steps: [
         { message: { _tag: "Typed", text: "more" }, origin: { _tag: "Dispatch" }, outcome: "Applied" },
@@ -289,6 +292,29 @@ describe("which start a session is of", () => {
       ]
     })
     expectPlaysAgain(note, session, { text: "more", saving: 0, saved: [""] })
+  })
+
+  test("one recorded once it was started elsewhere begins at its state, as one started elsewhere once recorded", () => {
+    const from = <P extends typeof counter | typeof watches>(program: P, state: StateOf<P>) => {
+      const init = { state }
+      const before = record({ ...program, init })
+      const after = record(program)
+      return [[before, before.program], [after, { ...after.program, init }]] as const
+    }
+    for (const [recorder, given] of from(counter, 4)) {
+      start(given).app.dispatch("Up")
+      const session = Opt.getOrThrow(recorder.session())
+      expect(session).toMatchObject({ _tag: "FromState", state: 4 })
+      expectPlaysAgain(counter, session, 5)
+    }
+    // The same of a parent, whose own `init` the library makes.
+    const added = watches.update({ _tag: "AddClicked" })(watches.init.state) as Step<StateOf<typeof watches>, never>
+    for (const [recorder, given] of from(watches, added.state)) {
+      start(given).app.dispatch({ _tag: "Watch", id: 1, message: { _tag: "Toggled" } })
+      const session = Opt.getOrThrow(recorder.session())
+      expect(session._tag === "FromState" ? session.state : undefined).toBe(added.state)
+      expect(replay(watches, session)).toMatchObject({ alike: true, outcomes: ["Applied"], died: Opt.none() })
+    }
   })
 
   test("none of one from another init that threw, whose state nobody knows", () => {

@@ -328,7 +328,8 @@ does not hold.
 ### [Recording a run](../../site/guide/recording-a-run.md), "Rules"
 
 - Hide what users typed before a session leaves the device
-- Give the codec a schema of the state
+- A parent's codec takes the schemas of each child
+- A session keeps the last messages of a run
 - Shrink a session on the program that died, and test it on the mended one
 - A test pins the outcomes too
 - The mended program may still die

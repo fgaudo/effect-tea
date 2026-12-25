@@ -8,80 +8,140 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaParser from "effect/SchemaParser"
 import type { Instance, Kept } from "../compose.ts"
 import type { AnyProgram, ExternalOf, FlagsOf, MessageOf, StateOf } from "../program.ts"
+import { childrenOf } from "./origin.ts"
 import type { Session } from "./session.ts"
 
-// A schema gives what the program takes, and takes all that the program gives, its optional fields too, down to the
-// message of each child. A `Codec` is covariant, so the second is asked apart: a message left out would throw as the
-// session of a crash is written, and the `instance` of a child's message, which is optional, would be lost.
-type Whole<T, S> = [T] extends [S] ? [Full<S>] extends [Full<T>] ? unknown : Partly<T> : Partly<T>
-type Full<T> = T extends { readonly _tag: unknown } ? { [K in keyof T]-?: K extends "message" ? Full<T[K]> : T[K] } : T
-type Partly<T> = { readonly "a schema of every value, with its optional fields": T }
+// The state and the messages of a program, taken apart: what is its own, and what is of each child, by its name.
+type OwnState<State> = State extends Kept<infer Own, any> ? Own : State
+type Children<State> = State extends Kept<any, infer Slots> ? Slots : object
+type OwnMessage<State, Message> = Exclude<Message, { readonly _tag: keyof Children<State> }>
+type MessageAt<Message, Name> = Extract<Message, { readonly _tag: Name }> extends { readonly message: infer M } ? M
+  : never
+type StateAt<Slot> = Slot extends HashMap.HashMap<any, Instance<infer State>> | Opt.Option<Instance<infer State>>
+  ? State
+  : never
+type IdAt<Slot> = Slot extends HashMap.HashMap<infer Id, any> ? Id : never
 
-// The same of a state. That of a parent is asked piece by piece, its own state and that of each child, since the `key`
-// of an instance is `unknown`, which no schema but `Schema.Unknown` takes whole. That one is refused: it writes only what
-// is JSON already, and so throws on the `undefined` of a child with no flags as the session of a crash is written.
-type WholeState<T, S> = [Covers<T, S>] extends [true] ? unknown
-  : { readonly "a schema of every value of the state, and of the `key` of each child": T }
-type Covers<T, S> = T extends Kept<infer Own, infer Children>
-  ? S extends { readonly own: infer SOwn; readonly children: infer SChildren } ? false extends
-      | Covered<Own, SOwn>
-      | { [K in keyof Children]: K extends keyof SChildren ? CoversChild<Children[K], SChildren[K]> : false }[
-        keyof Children
-      ] ? false
-    : true
-  : false
-  : Covered<T, S>
-type Covered<T, S> = [T] extends [S] ? true : false
-type CoversChild<T, S> = T extends HashMap.HashMap<any, Instance<infer State>>
-  ? S extends HashMap.HashMap<any, infer SInstance> ? CoversInstance<State, SInstance> : false
-  : T extends Opt.Option<Instance<infer State>>
-    ? S extends Opt.Option<infer SInstance> ? CoversInstance<State, SInstance> : false
-  : false
-type CoversInstance<T, S> = S extends { readonly key: infer SKey; readonly state: infer SState }
-  ? unknown extends SKey ? false : Covers<T, SState>
-  : false
-
-type Schemas<P, Message, External, Flags> =
+type Schemas<State, Message> =
   & {
-    /** The messages that `update` takes, a child's as its parent wraps them, with their `instance`. */
-    readonly message: Schema.Codec<Message, any> & Whole<MessageOf<P>, Message>
+    /** The program's own state: of a parent, without its children's. */
+    readonly state: Schema.Codec<OwnState<State>, any>
   }
+  & ([OwnMessage<State, Message>] extends [never] ? object : {
+    /** The program's own messages: of a parent, without its children's. */
+    readonly message: Schema.Codec<OwnMessage<State, Message>, any>
+  })
+  & ([keyof Children<State>] extends [never] ? object : {
+    /** The schemas of each child, by its name. */
+    readonly children: {
+      readonly [Name in keyof Children<State>]:
+        & Schemas<StateAt<Children<State>[Name]>, MessageAt<Message, Name>>
+        & ([IdAt<Children<State>[Name]>] extends [never] ? object : {
+          /** The ids of the children. */
+          readonly id: Schema.Codec<IdAt<Children<State>[Name]>, any>
+        })
+    }
+  })
+
+type ProgramSchemas<P> =
+  & Schemas<StateOf<P>, MessageOf<P>>
   & ([ExternalOf<P>] extends [never] ? object : {
     /** The messages that `external` takes. */
-    readonly external: Schema.Codec<External, any> & Whole<ExternalOf<P>, External>
+    readonly external: Schema.Codec<ExternalOf<P>, any>
   })
   & ([FlagsOf<P>] extends [never] ? object : {
     /** The flags. */
-    readonly flags: Schema.Codec<Flags, any> & Whole<FlagsOf<P>, Flags>
+    readonly flags: Schema.Codec<FlagsOf<P>, any>
   })
 
-type AnySchemas = Readonly<{ message: AnyCodec; external?: AnyCodec; flags?: AnyCodec; state?: AnyCodec }>
-type AnyCodec = Schema.Codec<unknown, unknown>
+// A schema gives what the program takes, and takes all that the program gives, its optional fields too. A `Codec` is
+// covariant, so the second is asked apart, of the schemas `S` as they are given: one that leaves out a case would throw
+// as the session of a crash is written.
+type Whole<T, S> = [T] extends [never] ? { readonly "leave it out: the program has none": never }
+  : S extends { readonly Type: infer Type }
+    ? [T] extends [Type] ? [Full<Type>] extends [Full<T>] ? unknown : Partly<T> : Partly<T>
+  : unknown
+type Full<T> = T extends object ? { [K in keyof T]-?: T[K] } : T
+type Partly<T> = { readonly "a schema of every value, with its optional fields": T }
+type WholeSchemas<S, State, Message, Others> = {
+  readonly [K in keyof S]: K extends "state" ? Whole<OwnState<State>, S[K]>
+    : K extends "message" ? Whole<OwnMessage<State, Message>, S[K]>
+    : K extends "children" ? {
+        readonly [Name in keyof S[K]]: Name extends keyof Children<State> ? WholeSchemas<
+            S[K][Name],
+            StateAt<Children<State>[Name]>,
+            MessageAt<Message, Name>,
+            { readonly id: IdAt<Children<State>[Name]> }
+          >
+          : unknown
+      }
+    : K extends keyof Others ? Whole<Others[K], S[K]>
+    : unknown
+}
+
+type AnyCodec = Schema.Codec<any, any>
+type AnySchemas = Readonly<{
+  message?: AnyCodec
+  state: AnyCodec
+  id?: AnyCodec
+  children?: Readonly<Record<string, AnySchemas>>
+}>
+type AnyProgramSchemas = AnySchemas & Readonly<{ external?: AnyCodec; flags?: AnyCodec }>
+
+// What a parent keeps of a child, less its `key`, which a replay finds in the parent's own state (`keyed`). Its schema
+// would be one more to write, and a wrong one would throw as the session of a crash is written.
+const instanceOf = (state: AnyCodec): AnyCodec =>
+  Schema.Struct({ instance: Schema.Int, state }).pipe(Schema.decodeTo(Schema.Any, {
+    decode: SchemaGetter.transform(({ instance, state }) => ({ instance, key: undefined, state })),
+    encode: SchemaGetter.transform(({ instance, state }) => ({ instance, state }))
+  }))
+
+// The schemas of all that a program is sent, and of its whole state, from those of its own pieces and of its
+// children's. What a parent wraps a message of a child in, and what it keeps of each child, are the library's to write.
+const wholeOf = (
+  program: AnyProgram,
+  { children: given = {}, message = Schema.Never, state }: AnySchemas
+): Readonly<{ message: AnyCodec; state: AnyCodec }> => {
+  const said = childrenOf(program)
+  if (said === undefined) return { message, state }
+  const messages = [message]
+  const slots: Record<string, AnyCodec> = {}
+  for (const [name, { program: child }] of Object.entries(said)) {
+    const { id, ...schemas } = given[name] as AnySchemas
+    const whole = wholeOf(child, schemas)
+    const wrapped = { instance: Schema.optionalKey(Schema.Int), message: whole.message }
+    messages.push(Schema.TaggedStruct(name, id === undefined ? wrapped : { id, ...wrapped }))
+    const instance = instanceOf(whole.state)
+    slots[name] = id === undefined ? Schema.Option(instance) : Schema.HashMap(id, instance)
+  }
+  return {
+    message: Schema.Union(messages),
+    state: Schema.Struct({ own: state, starts: Schema.Int, children: Schema.Struct(slots) })
+  }
+}
 
 // The format of the JSON that this version writes. A change of what a session says raises it.
 const format = 1
 
 /**
- * The codec that writes the sessions of a program as JSON, and reads them, made of the schemas of its messages, of its
- * external messages, of its flags and of its state.
+ * The codec that writes the sessions of a program as JSON, and reads them, made of the schemas of its messages and of
+ * its state, and of its external messages and its flags where it has them.
  *
  * It is a `Schema.Codec`: write with `Schema.encodeSync`, and read with `Schema.decodeUnknownSync`.
  *
- * - `state` may be left out. The codec then takes no session that begins at a state, as one past the `limit` of
- *   `record` does.
- * - The state of a parent is of the shape of `Kept` and `Instance`: `Schema.Struct({ own, starts, children })`, where a
- *   child alone is a `Schema.Option`, and children by id a `Schema.HashMap`, of
- *   `Schema.Struct({ instance, key, state })`. The `key` is `Schema.Undefined` for a child with neither flags nor a
- *   `key`, and the schema of its flags, or of its `key`, for another.
- * - The types refuse a schema that leaves out a message, a field of a message, or a case of the state, and
- *   `Schema.Unknown` for a `key`.
- * - A field that no schema names is an error, as a session is written and as it is read, and so is a session that
- *   another version of the package wrote in another format.
+ * - Give a parent the schemas of its own messages and of its own state, and those of each child in `children`, by its
+ *   name: its own messages, its own state, and its `children`, with the `id` for children by id. What the parent wraps
+ *   them in, and the flags or the `key` of each child, are the library's to write.
+ * - The types refuse a schema that leaves out a case or a field. An optional field left out deeper, inside a field, is
+ *   an error as a session that has it is written, and so is a value that the schema refuses and the types do not see, as
+ *   `1.5` for `Schema.Int`.
+ * - A session with a field that no schema names is an error as it is read too, and so is one that another version of the
+ *   package wrote in another format.
  *
- * What users typed is in the messages, the flags and the state: hide it in the session, before it is written.
+ * What users typed is in the messages, the flags and the state: give each such text a schema that writes it hidden.
  *
- * @param program - The program, which gives the types alone.
- * @param schemas - `message`, with `external` and `flags` where the program has them, and `state`.
+ * @param program - The program. A mended one reads the sessions of the one that was recorded.
+ * @param schemas - `state`, with `message`, `external`, `flags` and `children` where the program has them.
  * @returns The codec between a session and its JSON.
  *
  * @example
@@ -94,34 +154,31 @@ const format = 1
  * const read = Schema.decodeUnknownSync(codec)(JSON.parse(json))
  * ```
  *
+ * @example
+ * ```ts
+ * const codec = sessionCodec(app, {
+ *   message: AppMessage,
+ *   state: AppState,
+ *   children: {
+ *     Page: { message: PageMessage, state: PageState },
+ *     Row: { id: Schema.Int, message: RowMessage, state: RowState }
+ *   }
+ * })
+ * ```
+ *
  * @see The guide, "Recording a run".
  */
-export function sessionCodec<
-  P extends AnyProgram,
-  Message extends MessageOf<P>,
-  State extends StateOf<P>,
-  External extends ExternalOf<P> = never,
-  Flags extends FlagsOf<P> = never
->(
+// Declared, and not a constant as the other functions: the declarations of a module that exports it in an object then name
+// it. They would spell out a constant with the types of its schemas, which hold themselves: TypeScript 5.9 and 6.0 refuse
+// it (TS7056), and 7.0 fills the memory of the machine. The smoke test's `recorder` holds it.
+export function sessionCodec<P extends AnyProgram, S extends ProgramSchemas<P>>(
   program: P,
-  schemas: Schemas<P, Message, External, Flags> & {
-    /** The state: the whole one of a parent, its children's included. */
-    readonly state: Schema.Codec<State, any> & WholeState<StateOf<P>, State>
-  }
-): Schema.Codec<Session<P>, Schema.Json>
-export function sessionCodec<
-  P extends AnyProgram,
-  Message extends MessageOf<P>,
-  External extends ExternalOf<P> = never,
-  Flags extends FlagsOf<P> = never
->(
-  program: P,
-  schemas: Schemas<P, Message, External, Flags>
-): Schema.Codec<Extract<Session<P>, { readonly state?: never }>, Schema.Json>
-export function sessionCodec(
-  _program: unknown,
-  { external, flags, message, state }: AnySchemas
-): Schema.Codec<any, Schema.Json> {
+  schemas:
+    & S
+    & WholeSchemas<S, StateOf<P>, MessageOf<P>, { readonly external: ExternalOf<P>; readonly flags: FlagsOf<P> }>
+): Schema.Codec<Session<P>, Schema.Json> {
+  const { external, flags, ...own } = schemas as unknown as AnyProgramSchemas
+  const { message, state } = wholeOf(program, own)
   const step = (message: AnyCodec, origin: AnyCodec) =>
     Schema.Struct({ message, origin, outcome: Schema.Literals(["Applied", "Ignored", "Died"]) })
   const steps = Schema.Array(Schema.Union([
@@ -135,24 +192,24 @@ export function sessionCodec(
     ),
     ...(external === undefined ? [] : [step(external, Schema.TaggedStruct("Parent", {}))])
   ]))
-  const jsonOf = (fields: Readonly<Record<string, AnyCodec>>): AnyCodec => Schema.toCodecJson(Schema.Struct(fields))
-  const fromStart = jsonOf(flags === undefined ? { steps } : { flags, steps })
-  const fromState = state === undefined ? fromStart : jsonOf({ state, steps })
-  // One of the two, by what the session says, and not a union, whose error would not say what is wrong in a state.
-  const codecOf = (session: unknown): AnyCodec => Predicate.hasProperty(session, "state") ? fromState : fromStart
+  const fromStart: Schema.Struct.Fields = flags === undefined ? { steps } : { flags, steps }
+  const said = Schema.toCodecJson(Schema.Union([
+    Schema.TaggedStruct("FromStart", fromStart),
+    Schema.TaggedStruct("FromState", { state, steps })
+  ])) as unknown as AnyCodec
   // A field left out in silence would make another history. Given here, since no annotation of a schema says it.
   const strict = { onExcessProperty: "error" } as const
   return Schema.Json.pipe(Schema.decodeTo(Schema.Unknown, {
     encode: SchemaGetter.transformEffect((session, options) =>
       Effect.map(
-        SchemaParser.encodeEffect(codecOf(session))(session, { ...options, ...strict }),
+        SchemaParser.encodeEffect(said)(session, { ...options, ...strict }),
         (json) => ({ format, ...(json as Readonly<Record<string, Schema.Json>>) })
       )
     ),
     decode: SchemaGetter.transformEffect((json, options) => {
       const { format: written, ...session } = Predicate.isObject(json) ? json as Schema.JsonObject : {}
       return written === format
-        ? SchemaParser.decodeEffect(codecOf(session))(session, { ...options, ...strict })
+        ? SchemaParser.decodeEffect(said)(session, { ...options, ...strict })
         : Effect.fail(
           new SchemaIssue.InvalidValue(
             {
@@ -165,5 +222,5 @@ export function sessionCodec(
           )
         )
     })
-  }))
+  })) as unknown as Schema.Codec<Session<P>, Schema.Json>
 }

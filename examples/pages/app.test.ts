@@ -1,11 +1,13 @@
 // The messages of the pages are built by the test: the parent's are `{ _tag: <page>, message }`.
 import { forwardTo, InvariantDefect, reject } from "@fgaudo/effect-tea"
+import { record, replay, sessionCodec } from "@fgaudo/effect-tea/recorder"
 import { applyAll, dispatchViolations, drive, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
 import { inPage } from "../page.test_dom.ts"
 import * as About from "./about.ts"
@@ -45,6 +47,29 @@ const state: fc.Arbitrary<State> = fc
         })
     })
   )
+
+// #region codec
+const Time = Schema.Option(Schema.DateTimeUtc)
+const Format = Schema.Literals(["Iso", "Unix"])
+
+// Each page gives the schemas of its own messages and state, and the app those of its pages, by their names.
+const clock = {
+  message: Schema.TaggedUnion({
+    Ticked: { now: Schema.DateTimeUtc },
+    AboutClicked: {},
+    FormatPicked: { format: Format }
+  }),
+  state: Schema.Struct({ maybeNow: Time, format: Format })
+}
+const about = {
+  message: Schema.TaggedUnion({ SayingPicked: { saying: Schema.String }, BackClicked: {} }),
+  state: Schema.Struct({ openedAt: Time, maybeSaying: Schema.Option(Schema.String) })
+}
+const codec = sessionCodec(app, {
+  state: Schema.Struct({ about: Schema.Option(Schema.Struct({ openedAt: Time })) }),
+  children: { Clock: clock, About: about }
+})
+// #endregion codec
 
 // What the model holds: the message of the page on top, wrapped as the parent receives it, in the order the view
 // draws them, for the test of the view below.
@@ -233,5 +258,31 @@ describe("pages", () => {
       { patience: "3 seconds" }
     ))
     expect(clockDispatches.size).toBe(1)
+  })
+
+  test("a run with a page opened over the other plays again from its JSON, from its start or from a later state", async () => {
+    for (const limit of [2, 100]) {
+      const recorder = record(app, { limit })
+      const shown = await Effect.runPromise(drive(
+        recorder.program,
+        Effect.fnUntraced(function*({ model, send, waitFor }) {
+          const saying = waitFor(({ page }) => page._tag === "About" ? page.model.saying : Opt.none())
+          yield* waitFor(({ page }) => page._tag === "Clock" && page.model.time !== "" ? Opt.some(page) : Opt.none())
+          yield* send(() => Opt.some(aboutClicked))
+          yield* saying
+          yield* send(() => Opt.some(backClicked))
+          yield* send(() => Opt.some(aboutClicked))
+          yield* saying
+          return yield* model
+        }),
+        { patience: "3 seconds" }
+      ))
+      const session = Opt.getOrThrow(recorder.session())
+      expect(session._tag).toBe(limit === 2 ? "FromState" : "FromStart")
+      const read = Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
+      const { alike, state } = replay(app, read)
+      expect(alike).toBe(true)
+      expect(app.makeModel(Opt.getOrThrow(state))).toEqual(shown)
+    }
   })
 })

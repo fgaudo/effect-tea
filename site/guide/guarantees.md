@@ -114,9 +114,9 @@ each bridge's to promise (see [view](./view.md#rules)).
     is undefined: which subscriptions and children it keeps, which dispatch it gives a child, what it tells a child,
     and whether the run dies.
 - **A parent starts elsewhere from a state that it made.** A parent's state given as `init: { state }` is one that this
-  program made, by every function of its declarations, that `stateOf` made for it, or that a schema of the whole state
-  read back. What the library does with another, as one made before a declaration changed, is unspecified. A program
-  without children may start from any state of its own.
+  program made, by every function of its declarations, or one that `stateOf` made for it. What the library does with
+  another, as one made before a declaration changed, or read back from JSON, is unspecified. A program without children
+  may start from any state of its own.
 - **What must stay private is in a service, not in a key.** A key carries what its subscription needs (see
   [subscriptions](./subscriptions.md#rules)), and is shown whole: in a defect of its subscription, and in the `origin`
   that `onApplied` and `onIgnored` hear (see [running](./running.md)).

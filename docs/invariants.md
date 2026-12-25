@@ -64,16 +64,16 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   - What the `tell` of a declaration gives is told to a child as it starts, and again where it is another, by `Equal`,
     than the last the child was told (`sync`), once the step is reconciled and what it lists is bound, and before that
     is told. No field of the state keeps what a child was told: as a step is taken, every child was last told what the
-    own state before it gives, for a state that the program made or a schema read back, and for one of `stateOf`, which
-    tells each child once it is in the state given for it (`placer`), but for a child whose turn in an enclosing step of
-    the call is still to come. So a name whose value is the one of the own state before the step, and that started no
-    child, is skipped for two calls of `tell`. A step marks the children that it is to tell as waiting (`waiting`), with
-    the value of before: all of a name whose value it changed, and else those that it started. Those that wait already
-    are left to their turn in the enclosing step, so that each child is taken to its end before the next. A turn comes
-    once (`takeTurn`): in the order, or just before the first thing that a handler's step lists for the child. So what a
-    step lists reaches a child only once its declaration has told it the value of the own state, and a step reads no
-    declaration for what it lists for a child that does not wait. A handler that raises an event of the parent's own in
-    a start, `init` or `stateOf`, where no step takes events, is a `CompositionDefect`.
+    own state before it gives, for a state that the program made, one that a session read back too, and for one of
+    `stateOf`, which tells each child once it is in the state given for it (`placer`), but for a child whose turn in an
+    enclosing step of the call is still to come. So a name whose value is the one of the own state before the step, and
+    that started no child, is skipped for two calls of `tell`. A step marks the children that it is to tell as waiting
+    (`waiting`), with the value of before: all of a name whose value it changed, and else those that it started. Those
+    that wait already are left to their turn in the enclosing step, so that each child is taken to its end before the
+    next. A turn comes once (`takeTurn`): in the order, or just before the first thing that a handler's step lists for
+    the child. So what a step lists reaches a child only once its declaration has told it the value of the own state,
+    and a step reads no declaration for what it lists for a child that does not wait. A handler that raises an event of
+    the parent's own in a start, `init` or `stateOf`, where no step takes events, is a `CompositionDefect`.
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
     when a child has events, `external` exactly when it names external messages, a `tell`, of a step or of a
     declaration, only with what the child's `external` takes, own subscriptions and commands that send only the
@@ -166,8 +166,12 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   stop the step (`applyOne`): the one that `update` dies on too, and none that is dropped. It alone hears which command
   an answer is of, the very value that the step decided, which the source of the answer carries (`fromCommand`) and its
   `Origin` does not. It is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
-  A replay (`src/recorder/`), of a session or of a part that `shrink` tries, makes no run: it calls the pure functions,
-  and knows a child's command or key by the names that its parent says (`childrenKey` in `compose.ts`).
+  - A program was started elsewhere where its `init` is not the one that `make` gave it, which a spread keeps apart
+    (`madeKey`), whether it was recorded before or after.
+  - A replay (`src/recorder/`), of a session or of a part that `shrink` tries, makes no run: it calls the pure
+    functions, and knows a child's command or key by the names that its parent says (`childrenKey` in `compose.ts`).
+  - The JSON of a session leaves out the `key` of each `Instance`: once a step is taken it is equal to what the own
+    state gives (`reconcile`), where a replay finds it (`keyed` in `recorder/replay.ts`).
 - **The run writes no log of its own.** What the program logs is its own. Where the library names a message, in the
   `on` of a defect and in what the tools say, it names it by its tags alone (`describeByTag` in `log.ts`): a wrapped
   `message` or `command` is followed only when it is itself tagged, since a program's own field may hold data.

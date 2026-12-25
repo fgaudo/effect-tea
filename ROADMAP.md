@@ -82,8 +82,8 @@ for Opus, `medium`, but where it says otherwise.
   What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md), the last
   item): a start for its cases. A tree of children costs no more than a list of as many
   ([`rejected/api.md`](docs/rejected/api.md), "A declaration of the composition of a large program").
-- **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }` and
-  replay through `applyAll`.
+- **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }`, and a run
+  played again by `record` and `replay`.
 - **An example of hot module reloading** that keeps the state, which the guide hints at (the view lives in a
   module of its own) without showing. It says what it does with a kept state once a declaration changed, which the
   library leaves unspecified ("Guarantees", "What is left to you"): `stateOf` makes a state of the new program from an

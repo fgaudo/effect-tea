@@ -5,7 +5,7 @@ import * as Equal from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type ChildPrograms, childrenKey, type Instance } from "../compose.ts"
+import { childrenKey, type ChildSaid, type Instance } from "../compose.ts"
 import { type AnyProgram, externalOf } from "../program.ts"
 import type { Update } from "../update.ts"
 import type { AnyStep } from "./session.ts"
@@ -15,11 +15,17 @@ export type Kind = "command" | "key"
 
 const field = (value: unknown, name: string): unknown => Predicate.hasProperty(value, name) ? value[name] : undefined
 
+/** What a parent says of its children, by name, or nothing of a program without children. */
+export const childrenOf = (program: AnyProgram): Readonly<Record<string, ChildSaid>> | undefined =>
+  (program as Readonly<{ [childrenKey]?: Readonly<Record<string, ChildSaid>> }>)[childrenKey]
+
 /** The program of the child that a parent wrapped `value` for, or nothing where it is the program's own. */
 const childOf = (program: AnyProgram, value: unknown): AnyProgram | undefined => {
-  const children = (program as Readonly<{ [childrenKey]?: ChildPrograms }>)[childrenKey]
+  const children = childrenOf(program)
   const tag = field(value, "_tag")
-  return children !== undefined && typeof tag === "string" && Object.hasOwn(children, tag) ? children[tag] : undefined
+  return children !== undefined && typeof tag === "string" && Object.hasOwn(children, tag)
+    ? children[tag]?.program
+    : undefined
 }
 
 /** The tags of a command or of a key, as `Page › Load`: a string is its own, and a value with no tag is its type. */

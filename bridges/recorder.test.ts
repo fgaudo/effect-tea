@@ -125,7 +125,7 @@ const expectPlaysAgain = (session: Session<typeof panel>, drawn: Panel | undefin
   const played = replay(panel, throughJson(session))
   expect([played.alike, played.died]).toEqual([true, Opt.none()])
   // One that begins at a state holds none of the commands decided before it.
-  expect(played.pending).toEqual(session.state === undefined ? [{ _tag: "Load", what: "never" }] : [])
+  expect(played.pending).toEqual(session._tag === "FromStart" ? [{ _tag: "Load", what: "never" }] : [])
   expect(Equal.equals(played.state, Opt.some(drawn))).toBe(true)
 }
 
@@ -146,7 +146,7 @@ test(
           const drawn = await hosted(recorder.program, strict, tells)
           const session = Opt.getOrThrow(recorder.session())
           expect(session.steps.length).toBeLessThanOrEqual(limit)
-          if (session.state !== undefined) seen.cut++
+          if (session._tag === "FromState") seen.cut++
           else {
             expect(session.flags).toBe("Ada")
             const [first] = tells
@@ -170,7 +170,7 @@ test(
 )
 
 test(
-  "a random run under Host that dies is shrunk to a part that dies alike, and never dies on the mended program",
+  "a random run under Host that dies is shrunk to a part that dies of the same defect, and never dies on the mended program",
   async () => {
     const buggy = panelWith(true)
     const seen = { cut: 0, told: 0 }
@@ -191,7 +191,7 @@ test(
           const small = throughJson(Opt.getOrThrow(shrink(buggy, session)))
           const played = replay(buggy, small)
           expect([played.alike, (Opt.getOrThrow(played.died) as Error).message]).toEqual([true, "a fourth load"])
-          if (session.state !== undefined) {
+          if (session._tag === "FromState") {
             seen.cut++
             return
           }
@@ -265,7 +265,7 @@ describe("the first step of a program that Host tells something", () => {
     }
     const drawn = await hosted(again, false, [{ locked: true, waits: true }])
     const session = Opt.getOrThrow(recorder.session())
-    expect(session.state).toEqual(kept)
+    expect(session).toMatchObject({ _tag: "FromState", state: kept })
     expect(session.steps).toEqual([
       { message: { _tag: "LockChanged", locked: true }, origin: { _tag: "Parent" }, outcome: "Applied" },
       {
@@ -330,7 +330,7 @@ describe("the first step of a program that Host tells something", () => {
       { message: "a", origin: { _tag: "Parent" }, outcome: "Applied" },
       { message: "Heard", origin: { _tag: "Subscription", at: 0, tags: "a" }, outcome: "Applied" }
     ] as const
-    expect(replay(same, { steps }).outcomes).toEqual(["Applied", "Applied"])
+    expect(replay(same, { _tag: "FromStart", steps }).outcomes).toEqual(["Applied", "Applied"])
   })
 
   test("an init that dies was told nothing, and an external that dies of it is a step that died", async () => {
@@ -351,6 +351,7 @@ describe("the first step of a program that Host tells something", () => {
       await act(async () => root.render(createElement(Boundary, null, node)))
       const session = Opt.getOrThrow(recorder.session())
       expect(session).toEqual({
+        _tag: "FromStart",
         flags: "a",
         steps: where === "init" ? [] : [{ message: "Locked", origin: { _tag: "Parent" }, outcome: "Died" }]
       })

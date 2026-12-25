@@ -123,21 +123,9 @@ const watchesWith = (bug: boolean) =>
 export const watches = watchesWith(false)
 export const buggyWatches = watchesWith(true)
 export const watchesSchemas = {
-  message: Schema.Union([
-    Schema.TaggedStruct("AddClicked", {}),
-    Schema.TaggedStruct("HaltClicked", {}),
-    Schema.TaggedStruct("Watch", { id: Schema.Int, instance: Schema.optionalKey(Schema.Int), message: WatchMessage })
-  ]),
-  state: Schema.Struct({
-    own: Schema.Struct({ last: Schema.Int, ids: Schema.Array(Schema.Int) }),
-    starts: Schema.Int,
-    children: Schema.Struct({
-      Watch: Schema.HashMap(
-        Schema.Int,
-        Schema.Struct({ instance: Schema.Int, key: Schema.Undefined, state: Watch })
-      )
-    })
-  })
+  message: Schema.TaggedUnion({ AddClicked: {}, HaltClicked: {} }),
+  state: Schema.Struct({ last: Schema.Int, ids: Schema.Array(Schema.Int) }),
+  children: { Watch: { id: Schema.Int, message: WatchMessage, state: Watch } }
 }
 
 // A list that is read again by a button, by its poll while it polls, or by the answer to a retry: always the same

@@ -30,20 +30,21 @@ type SessionStep<Message, External> =
 
 type Steps<P> = { readonly steps: ReadonlyArray<SessionStep<MessageOf<P>, ExternalOf<P>>> }
 
-/** A session that holds every message of the run. `state` tells it from the other, which would pass for it without. */
-type FromStart<P> = Steps<P> & FlagsOption<FlagsOf<P>> & { readonly state?: never }
+/** A session that holds every message of the run. */
+type FromStart<P> = { readonly _tag: "FromStart" } & FlagsOption<FlagsOf<P>> & Steps<P>
 
 /** A session that begins at a later state of the run, or at the first one that another `init` gave. */
-type FromState<P> = Steps<P> & { readonly state: StateOf<P> }
+type FromState<P> = { readonly _tag: "FromState"; readonly state: StateOf<P> } & Steps<P>
 
 /**
  * What a run was given, as data: the messages of the program `P`, in order, each with who sent it and what it came to.
  *
  * It is one of two:
  *
- * - `{ steps }`, with the `flags` of a program that has them, where it holds every message of the run;
- * - `{ state, steps }`, where it begins at a later state, since the run passed the `limit` of `record`, or where the
- *   program was started from another `init` than its own.
+ * - `{ _tag: 'FromStart', steps }`, with the `flags` of a program that has them, where it holds every message of the
+ *   run;
+ * - `{ _tag: 'FromState', state, steps }`, where it begins at a later state, since the run passed the `limit` of
+ *   `record`, or where the program was started from another `init` than its own.
  *
  * Each step has the `message`, its `origin` and its `outcome`. An origin is `Dispatch`, `Parent` for what the program
  * was told, `Command` for an answer, or `Subscription`. It names a command or a key by its place and its tags, never by
@@ -62,12 +63,13 @@ type FromState<P> = Steps<P> & { readonly state: StateOf<P> }
  */
 export type Session<P> = FromStart<P> | FromState<P>
 
-/** A session of any program, as the recorder, the replay and the codec read it. */
-export type AnySession = Readonly<{
-  flags?: unknown
-  state?: unknown
-  steps: ReadonlyArray<AnyStep>
-}>
+/** What a session of any program begins with. */
+export type AnyBeginning =
+  | Readonly<{ _tag: "FromStart"; flags?: unknown }>
+  | Readonly<{ _tag: "FromState"; state: unknown }>
+
+/** A session of any program, as the recorder and the replay read it. */
+export type AnySession = AnyBeginning & Readonly<{ steps: ReadonlyArray<AnyStep> }>
 
 export type AnyStep = Readonly<{
   message: unknown

@@ -318,7 +318,7 @@ describe("a program started again after a crash", () => {
     expect(app.model()).toMatchObject({ _tag: "Open", text: "Milk" })
     // The session of the second run begins at the state that it was started from.
     const second = Opt.getOrThrow(session())
-    expect(second.state).toEqual(State.Saving({ text: "Milk" }))
+    expect(second).toMatchObject({ _tag: "FromState", state: State.Saving({ text: "Milk" }) })
     expect(replay(notes, second)).toMatchObject({ alike: true, state: Opt.some(State.Open({ text: "Milk" })) })
   })
 

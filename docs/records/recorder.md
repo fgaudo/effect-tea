@@ -3,7 +3,10 @@
 **Status:** decided on 25 December 2026, as step 172 of [`ROADMAP.md`](../../ROADMAP.md), by a session of Opus 5.6, by
 the values of "Deciding" in [`AGENTS.md`](../../AGENTS.md), and read by one that wrote none of it. The owner had a third
 judge it the same day, and took its change: past the limit, a session keeps the last messages. Each claim is **run**, by
-a test of `recorder/` on the local branch `spike/recorder-0.13`, or **reasoned**.
+a test of `recorder/` on the local branch `spike/recorder-0.13`, or **reasoned**. Once it was written, and before a
+release, the owner had it judged again: what is marked **changed** below is of that review, and run by the tests of
+`src/recorder/`, and what it was before is in [`rejected/api.md`](../rejected/api.md), "The recorder of a run, in other
+forms".
 
 A run that dies tells its `ProgramDefect`, and not how it came there. The owner asked, on 24 December 2026, for a
 recorder that keeps the messages of a run as data, which a developer plays again, shrinks, and makes a test.
@@ -12,7 +15,7 @@ recorder that keeps the messages of a run as data, which a developer plays again
 
 **An entry `./recorder` with four functions: `record(program, { limit? })` gives `{ program, session }`,
 `sessionCodec(program, schemas)` writes a session as JSON, `replay(program, session)` plays it, and
-`shrink(program, session)` finds a shorter part that dies alike.**
+`shrink(program, session)` finds a shorter part that dies of the same defect.**
 
 - **The engine tells the recorder who sent each message** (**run**, `old-senders.test.ts`), the one that `update` dies
   on too. The first prototype knew an answer by the identity of its message, which a string has not: the click of a
@@ -23,22 +26,22 @@ recorder that keeps the messages of a run as data, which a developer plays again
   state that the rest began in takes the place of the flags. The functions of a program are pure, so a defect that a
   replay meets is met from there too. The start is kept while it fits, since a cause may come before a later state.
   10,000 messages are some 1.2 MB of JSON and 2 MB of memory, at some 60 ns a message (`bench.ts`, `bounce-run.ts`).
-- **A parent's state is written by a schema of the whole of it**, `Kept` and `Instance` (**run**, `parent-state.ts`,
-  `pages-state.ts`). `sessionCodec` takes a schema of the state, which may be left out: the types then refuse to write a
-  session that may begin at a state (`window-types.ts`).
+- **A parent's codec takes the schemas of each program of the tree**, its own messages and its own state (**changed**,
+  `codec.test.ts`). The library writes what it keeps around them, but for the flags or the `key` that each child was
+  started from: a replay finds them in the state of its parent. A schema of the state is always asked, since what
+  `record` gives may begin at one, and a session says by its `_tag` whether it does.
 - **What `Host` tells as the program starts is the first step of a session** (**run**, `host.test.tsx`). A recorded
   program started from another `init`, as the guide's recipe starts one again after a crash, has a session that begins
-  at that state (`restart.test.ts`). `session()` is of the latest start, or of an earlier one that applied a message
-  since, as under StrictMode.
+  at that state (`restart.test.ts`), recorded before it was started elsewhere or after (**changed**, `record.test.ts`).
+  `session()` is of the latest start, or of an earlier one that applied a message since, as under StrictMode.
 - **An origin is a place and a name, never a value** (**run**, `reviewed.test.ts`): the step that decided the command
   and its place there, or the place of the key in the state's list, with their tags. On a mended program, whose lists
   may differ, the replay looks for the same tags, of the child that the message names, and gives the message the number
   of the instance it finds. By the place alone, a test passed with the bug still there. The answer to a command decided
   before the state that a session begins at has the step 0, and is always possible.
 - **A session needs a schema of the messages, of the external ones, of the flags and of the state**, and none of a
-  command or of a key. The types of the codec refuse one that leaves out a message, a case of the state, or a field of
-  the message itself, down to the messages of children (**run**, `codec-types.ts`): `instance` is optional, and would be
-  lost in silence. A field left out deeper is refused as the session is written.
+  command or of a key. The types of the codec refuse one that leaves out a case or a field of any of them (**changed**,
+  `codec.test.ts`). An optional field left out deeper is refused as the session is written.
 - **A replay gives the last state, what each step came to, whether all came to what they did in the run (`alike`), what
   it died of, and the commands with no answer.** A step is `Impossible` where nobody sends its message in this history.
   `subscriptions` is called on each new state, as the engine does, since a mended program makes another history.
@@ -54,9 +57,10 @@ recorder that keeps the messages of a run as data, which a developer plays again
 - **Shrinking numbers the instances again** (**run**, `given-ids.test.ts`), or every start before the defect stays: 9
   steps in the place of 5. What the run ignored is taken out first, and an answer looks for the command of its own step
   before an equal one.
-- **An application hides what users typed by a map over the messages, the flags and the state**, before the codec. A
-  replay on the device tells whether the hidden session still serves: `alike`, and dead of the same defect (**run**).
-  Neither alone says it, since a model that dies of a text changes the outcome of no step.
+- **An application hides what users typed by the schema of each text**, which writes it hidden (**changed**,
+  `examples/form`). A replay on the device of what it wrote tells whether the hidden session still serves: `alike`, and
+  dead of the same defect (**run**). Neither alone says it, since a model that dies of a text changes the outcome of no
+  step.
 - **A session names its format, and one of another is refused**, with a message that says to play it with the version
   that wrote it (**run**, `format.test.ts`).
 - **All four are in `./recorder`** (reasoned): hiding needs `replay` in production, a bundler leaves out what is not
@@ -73,7 +77,7 @@ recorder that keeps the messages of a run as data, which a developer plays again
   commands that are the same string by their order. A dispatch that names an instance keeps its number in a replay.
 - Ids that the parent's own state counts stay as they are, so the list of the examples keeps 7 steps where 5 would do
   (**run**).
-- Two defects are alike when their names and messages are. A dispatch is possible in every state, as an outdated click
+- Two defects are the same when their names and messages are. A dispatch is possible in every state, as an outdated click
   is, even where no model showed its message.
 
 ## On `examples/bounce`
