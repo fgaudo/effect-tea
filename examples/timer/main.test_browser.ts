@@ -23,6 +23,8 @@ test("the bell rings as each timer ends or not at all, and leaves at most one au
       }
       override createOscillator() {
         const tone = super.createOscillator()
+        // A wave of 0 Hz stands still: the tone starts and ends as any other, and whoever runs the tests hears nothing.
+        tone.frequency.value = 0
         tone.addEventListener("ended", () => heard++)
         return tone
       }
