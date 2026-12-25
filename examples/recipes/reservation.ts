@@ -24,7 +24,7 @@ export type State = Readonly<{ attempts: number; seat: Seat }>
 
 export type Message = Data.TaggedEnum<{
   ReserveClicked: object
-  GiveUpClicked: object
+  GiveUpClicked: { id: string }
   Reserved: { attempt: number; id: string }
   ReserveFailed: { attempt: number }
   WaitEnded: object
@@ -81,7 +81,7 @@ export const reservation = program<{ state: State; message: Message; command: Co
       case "ReserveFailed":
         return isAwaited(message.attempt) ? { state: { ...state, seat: Seat.None({ failed: true }) } } : reject
       case "GiveUpClicked":
-        return seat._tag === "Reserved"
+        return seat._tag === "Reserved" && seat.id === message.id
           ? { state: { ...state, seat: Seat.None({ failed: false }) }, commands: [Command.GiveUp({ id: seat.id })] }
           : reject
     }
@@ -97,7 +97,7 @@ export const reservation = program<{ state: State; message: Message; command: Co
       case "Reserving":
         return { _tag: "Reserving" } as const
       case "Reserved":
-        return { _tag: "Reserved", id: seat.id, giveUp: Message.GiveUpClicked() } as const
+        return { _tag: "Reserved", id: seat.id, giveUp: Message.GiveUpClicked({ id: seat.id }) } as const
     }
   }
 })

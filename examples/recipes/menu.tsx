@@ -2,35 +2,30 @@
 import { type Dispatch, program, reject } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import * as Data from "effect/Data"
-import * as Opt from "effect/Option"
 import { useLayoutEffect } from "react"
 
 export type Message = Data.TaggedEnum<{ OpenClicked: object; Closed: object }>
 const Message = Data.taggedEnum<Message>()
 
-export type Model = Readonly<{ open: Opt.Option<Message>; close: Opt.Option<Message> }>
+export type Model = Data.TaggedEnum<{ Closed: { open: Message }; Open: { close: Message } }>
+const Model = Data.taggedEnum<Model>()
 
 export const menu = program<{ state: Readonly<{ isOpen: boolean }>; model: Model; message: Message }>().make({
   init: { state: { isOpen: false } },
-  update: (message) => ({ isOpen }) =>
-    message._tag === "OpenClicked"
-      ? isOpen ? reject : { state: { isOpen: true } }
-      : isOpen
-      ? { state: { isOpen: false } }
-      : reject,
-  makeModel: ({ isOpen }) => ({
-    open: isOpen ? Opt.none() : Opt.some(Message.OpenClicked()),
-    close: isOpen ? Opt.some(Message.Closed()) : Opt.none()
-  })
+  update: (message) => ({ isOpen }) => {
+    const opens = message._tag === "OpenClicked"
+    return opens === isOpen ? reject : { state: { isOpen: opens } }
+  },
+  makeModel: ({ isOpen }) =>
+    isOpen ? Model.Open({ close: Message.Closed() }) : Model.Closed({ open: Message.OpenClicked() })
 })
 
 // #region view
-/** Sends the message at each press of Escape on the page, while the model holds one. */
-const OnEscape = ({ dispatch, message }: Readonly<{ dispatch: Dispatch<Message>; message: Opt.Option<Message> }>) => {
+/** Sends the message at each press of Escape on the page, while it is drawn. */
+const OnEscape = ({ dispatch, message }: Readonly<{ dispatch: Dispatch<Message>; message: Message }>) => {
   useLayoutEffect(() => {
-    if (Opt.isNone(message)) return
     const pressed = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dispatch(message.value)
+      if (event.key === "Escape") dispatch(message)
     }
     document.addEventListener("keydown", pressed)
     return () => document.removeEventListener("keydown", pressed)
@@ -38,11 +33,13 @@ const OnEscape = ({ dispatch, message }: Readonly<{ dispatch: Dispatch<Message>;
   return null
 }
 
-const view: View<Model, Message> = ({ close, open }, dispatch) => (
+export const view: View<Model, Message> = (model, dispatch) => (
   <>
-    <OnEscape dispatch={dispatch} message={close} />
-    <button disabled={Opt.isNone(open)} onClick={() => Opt.isSome(open) && dispatch(open.value)}>Menu</button>
-    {Opt.isSome(close) && <nav>…</nav>}
+    {model._tag === "Open" && <OnEscape dispatch={dispatch} message={model.close} />}
+    <button disabled={model._tag === "Open"} onClick={() => model._tag === "Closed" && dispatch(model.open)}>
+      Menu
+    </button>
+    {model._tag === "Open" && <nav>…</nav>}
   </>
 )
 

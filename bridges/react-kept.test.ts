@@ -1,12 +1,13 @@
 // What `Host` keeps of what it was given, once it is done with it. In a file of its own, which `bun test` alone runs: the
-// browsers that run `react.test.ts` give no test their collector.
+// browsers that run `react.test.ts` give no test their collector. Each test runs in a process of its own, since what the
+// others leave on the stack may keep an object that nothing holds.
 import { program } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect } from "bun:test"
 import * as Effect from "effect/Effect"
 import { act, Activity, createElement, type ReactNode } from "react"
 import type { Root } from "react-dom/client"
-import { collectGarbage } from "../test/gc.test_helper.ts"
+import { collectGarbage, heapTest } from "../test/gc.test_helper.ts"
 import type { Fork } from "./react.ts"
 
 let bridge: typeof import("./react.ts")
@@ -35,6 +36,8 @@ const offer = program<{ state: number; model: Shown; external: PriceChanged }>()
 })
 
 const fork: Fork<never> = (run) => Effect.runFork(run)
+
+const kept = (name: string, body: () => Promise<void>) => heapTest(import.meta.url, name, body, 30_000)
 
 describe("what Host lets go of", () => {
   const many = 20
@@ -75,12 +78,12 @@ describe("what Host lets go of", () => {
   }
 
   // React keeps the props of the last render, and of the one before it.
-  test("each message told, the one of the first step too, once others are told", async () => {
+  kept("each message told, the one of the first step too, once others are told", async () => {
     const { told } = await left(["visible", "visible", "visible", "visible", "visible"])
     for (const kept of told.slice(0, 3)) expect(kept).toBeLessThan(few)
   })
 
-  test("the program that Activity ended, once the next one goes on", async () => {
+  kept("the program that Activity ended, once the next one goes on", async () => {
     const { drawn } = await left(["visible", "hidden", "visible", "visible", "visible", "visible"])
     for (const kept of drawn.slice(0, 3)) expect(kept).toBeLessThan(few)
   })

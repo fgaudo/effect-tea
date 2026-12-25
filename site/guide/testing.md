@@ -140,6 +140,10 @@ by a `preload`, or before an `await import(…)` of what imports it, or a text f
 3. at the end, stops the bridge, interrupts the run's fiber, and waits for it (see
    [how the run ends](./running.md#how-the-run-ends)).
 
+Under `Host`, a test moves the time by a runtime: `ManagedRuntime.make(TestClock.layer())`, whose `runFork` is the
+`fork` of `Host`, and which runs each `TestClock.adjust` in React's `act`, as
+[`recipes`](../../examples/recipes/view.test.tsx) does.
+
 ## Advice
 
 **Keep the candidates in a record that the compiler checks.** The examples whose messages are tagged list their

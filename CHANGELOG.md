@@ -125,6 +125,7 @@ rules and the advice that change how to write a program: nothing there changes w
   waits for. A parent's state is not started from what JSON gives back of it.
 - "Testing": compare a value that holds a `HashMap`, a `HashSet`, a `Chunk` or a `BigDecimal` with `Equal.equals`.
   `toEqual` can fail on two equal ones.
+- "Testing": under `Host`, a test moves the time by a runtime that holds a `TestClock`, whose `runFork` is the `fork`.
 - "Structuring a program", "Advice": the parent runs a save that goes on after its page is left, and tells the page how
   it goes.
 - "Structuring a program", "Advice": in a long list whose rows are no children, keep the model of a row while the row is

@@ -44,7 +44,12 @@ export const seatsOf = (client: Client): Layer.Layer<Seats> =>
 export const view: View<ModelOf<typeof reservation>, MessageOf<typeof reservation>> = (model, dispatch) => {
   switch (model._tag) {
     case "None":
-      return <button onClick={() => dispatch(model.reserve)}>Reserve a seat</button>
+      return (
+        <p>
+          {model.failed && "No seat was reserved. "}
+          <button onClick={() => dispatch(model.reserve)}>Reserve a seat</button>
+        </p>
+      )
     case "Reserving":
       return <p>Reserving…</p>
     case "Reserved":

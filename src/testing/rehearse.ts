@@ -75,7 +75,7 @@ export type Rehearsal<
    */
   readonly tell: (message: External) => Effect.Effect<void>
   /**
-   * The commands `update` started that have not run yet, oldest first. A message's commands are pending once the call
+   * The commands the program started that have not run yet, oldest first. A message's commands are pending once the call
    * that applied it returns.
    *
    * @see The guide, "Testing tools".
@@ -121,7 +121,7 @@ export type Rehearsal<
    * @see The guide, "Testing tools".
    */
   readonly hear: (select: (key: unknown) => boolean, message: Message) => Effect.Effect<void>
-  /** The events `update` raised for the program's parent, in order. */
+  /** The events the program raised for the program's parent, in order. */
   readonly events: Effect.Effect<ReadonlyArray<Event>>
   /**
    * The messages of commands and subscriptions that `update` rejected, in order: an answer that came when the state

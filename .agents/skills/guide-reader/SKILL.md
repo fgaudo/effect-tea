@@ -18,7 +18,7 @@ The agents are Opus 5.6, `medium`: a stronger one makes up for what is missing. 
    application** that exists, whose surroundings change while it is there, and **a new application**. Where the release
    adds something, choose a need that meets it, and do not say so to anyone.
    - Parts: a meeting-room booking and a customer's panel in React, a locker's pickup in React Native, a delivery slot
-     in a shop's checkout in React.
+     in a shop's checkout, and the suggestions beside a translator's editor, in React.
    - Applications: a chat room, a stock-take, an auction, a courier's dispatch, a greenhouse, a kitchen's orders, a
      loading dock, a school's console, a garage's terminal, a support inbox, a band's set list, nested comments.
 2. Start a `Plan` agent with this brief. A `Plan` agent gets no `AGENTS.md`, and a `general-purpose` one does.

@@ -39,8 +39,8 @@ export type Driver<Model, Message, External = never, Event = never> = {
   /** The run's own dispatch: for a tap on a model that the state has moved past since. */
   readonly dispatch: Dispatch<Message>
   /**
-   * Tells the program an external message, as whoever starts it does: when it returns, `external` has answered it. A
-   * program without external messages takes none.
+   * Tells the program an external message, as whoever starts it does: when it returns, `external` has answered it,
+   * unless a defect has stopped the program, which ends `drive`. A program without external messages takes none.
    */
   readonly tell: (message: External) => Effect.Effect<void>
   /**

@@ -41,9 +41,9 @@ listen: () => ticks,
 
 **A subscription is made from its key alone.** `listen` takes the key, and does not see the state. So the key carries
 everything that its subscription needs, as a command carries everything that `runCommand` needs. A string does for a
-subscription that needs nothing, as the timer's `'ticks'`, and a key that carries data is a case of a
-`Data.TaggedEnum`. The ball of [`bounce`](../../examples/bounce/bounce.ts) moves by steps of a length that its flags
-give, and its key carries that length:
+subscription that needs nothing, as the timer's `'ticks'`, and a key that carries data is an object, as a
+case of a `Data.TaggedEnum`. The ball of [`bounce`](../../examples/bounce/bounce.ts) moves by steps whose length its
+flags give, and its key carries it:
 
 ```ts
 type Key = Data.TaggedEnum<{ Steps: { dt: number } }>

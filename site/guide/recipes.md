@@ -55,7 +55,7 @@ which the screen shows, and what the server holds:
 Commands run at the same time, so two saves could reach the server in the wrong order. Here one save runs at a time. The
 clicks that come meanwhile change what the user wants, and the end of the save starts another where the two still
 differ. A save that fails may have reached the server, its answer lost. So the star goes back to the value that the
-server confirmed last, the screen says that the save failed, and the next click is saved whatever it asks for:
+server confirmed last, and the screen says that the save failed. What the user has changed since is saved:
 
 {@includeCode ../../examples/recipes/star.ts#update}
 
@@ -125,8 +125,7 @@ and gives the seat up where the run has ended:
 
 The release runs whatever ends the run: a new `key`, an `<Activity>` that hides the part, a crash. A page that the user
 closes runs nothing, and a request whose answer is lost gives no id: for these, the server must let the seat go by
-itself. Where a seat is bought, take it out of `held`
-first.
+itself. Where a seat is bought, take it out of `held` first.
 
 ### A page that must know what a part holds
 

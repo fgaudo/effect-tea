@@ -113,8 +113,12 @@ const runTests = Effect.fnUntraced(function*(copy: string, files: ReadonlyArray<
   const report = path.join(copy, `report-${reports++}.xml`)
   // Anchored, since `-t` runs every test whose title the pattern finds anywhere in it.
   const filter = title === undefined ? [] : ["-t", `^${escape(title)}$`]
+  // Each file has globals and modules of its own, as in `bun run test`: React DOM, loaded once for all, would keep the
+  // timers of the DOM of the first file that draws, which do nothing once that DOM is closed, and the tests after it
+  // would pass or fail by the order in which Bun finds the files.
+  const how = ["--isolate", "--reporter=junit", `--reporter-outfile=${report}`]
   const ended = yield* exec(
-    ChildProcess.make("bun", ["test", ...files, ...filter, "--reporter=junit", `--reporter-outfile=${report}`], {
+    ChildProcess.make("bun", ["test", ...files, ...filter, ...how], {
       cwd: copy,
       // A test that hangs may not heed the first signal either.
       forceKillAfter: Duration.seconds(5)

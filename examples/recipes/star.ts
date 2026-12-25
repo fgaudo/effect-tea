@@ -1,9 +1,8 @@
 // A star shown as the user leaves it, before the server has answered.
-import { defect, type Execution, program, type Step } from "@fgaudo/effect-tea"
+import { defect, type Execution, program, reject, type Step, type Transition } from "@fgaudo/effect-tea"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as Opt from "effect/Option"
 
 export class Stars extends Context.Service<
   Stars,
@@ -11,20 +10,15 @@ export class Stars extends Context.Service<
 >()("examples/recipes/Stars") {}
 
 // #region state
-/**
- * `wanted` is what the screen shows, `kept` the last value that the server confirmed, and `saving` the one being saved.
- * Once a save has failed, `isSure` is false until another ends well: the server may hold the value that failed.
- */
-export type State = Readonly<{
-  wanted: boolean
-  kept: boolean
-  isSure: boolean
-  saving: Opt.Option<boolean>
-  failed: boolean
-}>
+/** How the save goes: the server holds what it confirmed last, or a save is under way, or the last one failed. */
+export type Save = Data.TaggedEnum<{ Done: object; Saving: { starred: boolean }; Failed: object }>
+export const Save = Data.taggedEnum<Save>()
+
+/** `wanted` is what the screen shows, and `kept` the last value that the server confirmed. */
+export type State = Readonly<{ wanted: boolean; kept: boolean; save: Save }>
 // #endregion state
 
-export type Message = Data.TaggedEnum<{ StarClicked: object; Saved: object; SaveFailed: object }>
+export type Message = Data.TaggedEnum<{ StarClicked: { starred: boolean }; Saved: object; SaveFailed: object }>
 const Message = Data.taggedEnum<Message>()
 
 export type Command = Readonly<{ _tag: "Save"; starred: boolean }>
@@ -36,26 +30,37 @@ const runCommand = ({ starred }: Command): Execution<Message, Stars> =>
   )
 
 // #region update
-/** Saves what the user wants, unless the server is known to hold it, or a save is under way. */
-const saving = (state: State): Step<State, Command> =>
-  Opt.isSome(state.saving) || (state.isSure && state.wanted === state.kept)
-    ? { state }
-    : { state: { ...state, saving: Opt.some(state.wanted) }, commands: [{ _tag: "Save", starred: state.wanted }] }
+const saving = (wanted: boolean, kept: boolean): Step<State, Command> => ({
+  state: { wanted, kept, save: Save.Saving({ starred: wanted }) },
+  commands: [{ _tag: "Save", starred: wanted }]
+})
 
-const update = (message: Message) => (state: State): Step<State, Command> => {
-  if (message._tag === "StarClicked") return saving({ ...state, wanted: !state.wanted, failed: false })
-  if (Opt.isNone(state.saving)) return defect("A save ended while none was under way")
-  const saved = state.saving.value
-  if (message._tag === "Saved") return saving({ ...state, kept: saved, isSure: true, saving: Opt.none() })
-  const unsure: State = { ...state, isSure: false, saving: Opt.none() }
-  // What the user has changed to since is saved. Otherwise the star goes back to what the server confirmed last.
-  return state.wanted === saved ? { state: { ...unsure, wanted: state.kept, failed: true } } : saving(unsure)
+const update = (message: Message) => (state: State): Transition<State, Command> => {
+  const { kept, save, wanted } = state
+  if (message._tag === "StarClicked") {
+    if (message.starred === wanted) return reject
+    // While a save is under way, its end saves what the user wants by then.
+    return save._tag === "Saving" ? { state: { ...state, wanted: message.starred } } : saving(message.starred, kept)
+  }
+  if (save._tag !== "Saving") return defect("A save ended while none was under way")
+  if (message._tag === "Saved") {
+    return wanted === save.starred
+      ? { state: { wanted, kept: wanted, save: Save.Done() } }
+      : saving(wanted, save.starred)
+  }
+  // The star goes back to what the server confirmed last, unless the user has changed it since: that is saved, even
+  // where it is `kept`, since the server may hold the value that failed.
+  return wanted === save.starred ? { state: { wanted: kept, kept, save: Save.Failed() } } : saving(wanted, kept)
 }
 // #endregion update
 
 export const star = program<{ state: State; message: Message; command: Command }>().make({
-  init: { state: { wanted: false, kept: false, isSure: true, saving: Opt.none(), failed: false } },
+  init: { state: { wanted: false, kept: false, save: Save.Done() } },
   update,
   runCommand,
-  makeModel: ({ failed, wanted }) => ({ starred: wanted, failed, click: Message.StarClicked() })
+  makeModel: ({ save, wanted }) => ({
+    starred: wanted,
+    failed: save._tag === "Failed",
+    click: Message.StarClicked({ starred: !wanted })
+  })
 })

@@ -1,6 +1,6 @@
 // The recipes of the guide's "Recipes", each checked on what the page says of it. Those drawn with React are in
 // `view.test.tsx`.
-import { reject, type Update } from "@fgaudo/effect-tea"
+import { InvariantDefect, reject, type Update } from "@fgaudo/effect-tea"
 import { applyAll, dispatchViolations, drive, rehearse } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
 import * as Cause from "effect/Cause"
@@ -8,6 +8,7 @@ import * as Channel from "effect/Channel"
 import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
@@ -16,9 +17,9 @@ import * as fc from "fast-check"
 import { copying } from "./notice.ts"
 import { type Cursor, type Filter, Orders, orders, Rest } from "./orders.ts"
 import { reservation, Seat, Seats } from "./reservation.ts"
-import { Disk, startNotes } from "./restart.ts"
+import { Disk, notes, startNotes, State } from "./restart.ts"
 import { Catalogue, Results, search } from "./search.ts"
-import { star, Stars } from "./star.ts"
+import { Save, star, Stars } from "./star.ts"
 
 /** What a subscription sends, its last message too, and how long it took, in milliseconds. */
 const heard = <Message, R>(subscription: Channel.Channel<Message, never, Message, unknown, unknown, unknown, R>) =>
@@ -123,10 +124,10 @@ describe("a notice that goes by itself", () => {
 })
 
 describe("a change shown before its answer", () => {
-  const clicked = { _tag: "StarClicked" } as const
+  const clicked = (starred: boolean) => ({ _tag: "StarClicked", starred }) as const
 
   test("is shown at once, and taken back where the save fails", () => {
-    const { commands, state } = applyAll(star.update, [clicked], star.init.state)
+    const { commands, state } = applyAll(star.update, [clicked(true)], star.init.state)
     expect(star.makeModel(state).starred).toBe(true)
     expect(commands).toEqual([{ _tag: "Save", starred: true }])
     const { state: failed } = applyAll(star.update, [{ _tag: "SaveFailed" }], state)
@@ -134,14 +135,18 @@ describe("a change shown before its answer", () => {
   })
 
   test("a save that fails once the user wants the other value is followed by another, and nothing is said", () => {
-    const { commands, state } = applyAll(star.update, [clicked, clicked, { _tag: "SaveFailed" }], star.init.state)
+    const { commands, state } = applyAll(
+      star.update,
+      [clicked(true), clicked(false), { _tag: "SaveFailed" }],
+      star.init.state
+    )
     expect(commands).toEqual([{ _tag: "Save", starred: true }, { _tag: "Save", starred: false }])
     expect(star.makeModel(state)).toMatchObject({ starred: false, failed: false })
   })
 
   test("two saves that fail, one after the other, leave the star as the server confirmed it", () => {
     const failed = { _tag: "SaveFailed" } as const
-    const { state } = applyAll(star.update, [clicked, clicked, failed, failed], star.init.state)
+    const { state } = applyAll(star.update, [clicked(true), clicked(false), failed, failed], star.init.state)
     expect(star.makeModel(state)).toMatchObject({ starred: false, failed: true })
   })
 
@@ -262,7 +267,7 @@ describe("the pages of a list", () => {
 describe("a program started again after a crash", () => {
   test("goes on from the last state, and asks again for the save that was under way", async () => {
     const written: Array<string> = []
-    const first = startNotes({ state: { text: "", isSaving: false } })
+    const first = startNotes({ state: State.Open({ text: "" }) })
     // The disk has a bug, which ends the first run while it saves.
     const crashed = Effect.runPromiseExit(
       Effect.provideService(first.run, Disk, Disk.of({ write: () => Effect.die(new Error("a bug of the disk")) }))
@@ -284,12 +289,12 @@ describe("a program started again after a crash", () => {
   })
 
   test("asks for nothing where nothing was under way", () => {
-    const { again, app } = startNotes({ state: { text: "", isSaving: false } })
+    const { again, app } = startNotes({ state: State.Open({ text: "" }) })
     app.dispatch({ _tag: "TextTyped", value: "Milk" })
-    expect(again()).toEqual({ state: { text: "Milk", isSaving: false }, commands: [] })
+    expect(again()).toEqual({ state: State.Open({ text: "Milk" }), commands: [] })
     // The step it was started from counts too, where no message came.
-    expect(startNotes({ state: { text: "Tea", isSaving: true } }).again()).toEqual({
-      state: { text: "Tea", isSaving: true },
+    expect(startNotes({ state: State.Saving({ text: "Tea" }) }).again()).toEqual({
+      state: State.Saving({ text: "Tea" }),
       commands: [{ _tag: "Save", text: "Tea" }]
     })
   })
@@ -358,62 +363,128 @@ describe("a command that takes too long, and whose late answer matters", () => {
   })
 })
 
-describe("the models hold what update accepts, all of it, and each acts once when sent twice", () => {
-  /** What is wrong in the state that `messages` make: `held` reads the messages of its model. */
-  const wrong = <State, Model, Message, Command>(
-    program: Readonly<
-      { init: { state: State }; update: Update<State, Message, Command>; makeModel: (state: State) => Model }
-    >,
-    messages: ReadonlyArray<Message>,
+describe("each program, in any of its states", () => {
+  const maybe = <A>(value: fc.Arbitrary<A>): fc.Arbitrary<Opt.Option<A>> =>
+    fc.oneof(fc.constant(Opt.none()), value.map(Opt.some))
+  const text = fc.constantFrom("", " ", "tea")
+
+  /**
+   * Checks a program in each state that `states` draws, made anew each time: equal states have equal models, and the
+   * model holds what `update` accepts of what the user may do, all of it, each acting once when it is sent twice.
+   * `held` reads the messages of a model.
+   */
+  const holds = <State, Model, Message, Command, Event>(
+    program: Readonly<{ update: Update<State, Message, Command, Event>; makeModel: (state: State) => Model }>,
+    states: fc.Arbitrary<State>,
     held: (model: Model) => ReadonlyArray<Message>,
     candidates: ReadonlyArray<Message>,
     repeatable: (message: Message) => boolean = () => false
-  ) => {
-    const { state } = applyAll(program.update, messages, program.init.state)
-    return dispatchViolations(program.update, { state, held: held(program.makeModel(state)), candidates, repeatable })
-  }
+  ) =>
+    fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
+      expect(Equal.equals(program.makeModel(one), program.makeModel(other))).toBe(true)
+      expect(
+        dispatchViolations(program.update, { state: one, held: held(program.makeModel(one)), candidates, repeatable })
+      ).toEqual([])
+    }))
 
-  test("the notice", () => {
-    const clicks = [{ _tag: "CopyClicked" }, { _tag: "CloseClicked", id: 1 }] as const
-    for (const messages of [[], [clicks[0]]]) {
-      expect(wrong(
-        copying,
-        messages,
-        ({ copy, notice }) => [copy, ...Opt.toArray(notice).map(({ close }) => close)],
-        clicks,
-        ({ _tag }) => _tag === "CopyClicked"
-      )).toEqual([])
-    }
+  test("the search", async () => {
+    const results = fc.constantFrom(Results.Found({ names: ["tea"] }), Results.Failed(), Results.Searching())
+    const states = fc.oneof(
+      fc.constantFrom("", " ").map((text) => ({ text, results: Results.None() })),
+      results.map((results) => ({ text: "tea", results }))
+    )
+    // As the view fills the message with what the user types, another text than the one shown.
+    const typed = { _tag: "TextTyped", value: "typed" } as const
+    await holds(search, states, (model) => [{ ...model.typed, value: "typed" }], [typed])
   })
 
-  test("the star", () => {
-    // A second click takes the first back.
-    expect(wrong(star, [], ({ click }) => [click], [{ _tag: "StarClicked" }], () => true)).toEqual([])
+  test("the notice", async () => {
+    const states = fc.record({ copies: fc.nat(3), isShown: fc.boolean() }).map(({ copies, isShown }) => ({
+      copies,
+      notice: isShown && copies > 0 ? Opt.some({ id: copies, text: "Copied" }) : Opt.none()
+    }))
+    const close = (id: number) => ({ _tag: "CloseClicked", id }) as const
+    await holds(
+      copying,
+      states,
+      ({ copy, notice }) => [copy, ...Opt.toArray(notice).map(({ close }) => close)],
+      [{ _tag: "CopyClicked" }, close(1), close(2), close(3)],
+      ({ _tag }) => _tag === "CopyClicked"
+    )
   })
 
-  test("the pages of a list", () => {
-    const candidates = [
-      { _tag: "MoreClicked" },
-      { _tag: "FilterPicked", filter: "Open" },
-      { _tag: "FilterPicked", filter: "Closed" }
-    ] as const
-    const loaded = (next: Cursor) => ({ _tag: "Loaded", page: { orders: ["1"], next } }) as const
-    for (
-      const messages of [[], [loaded(Opt.some("2"))], [loaded(Opt.none())], [{ _tag: "LoadFailed" }]] as const
-    ) {
-      expect(wrong(orders, messages, ({ more, other }) => [...Opt.toArray(more), other], candidates)).toEqual([])
-    }
+  test("the star", async () => {
+    const states = fc.record({ wanted: fc.boolean(), saves: fc.boolean(), kept: fc.boolean(), fails: fc.boolean() })
+      .map(
+        ({ fails, kept, saves, wanted }) =>
+          saves
+            ? { wanted, kept, save: Save.Saving({ starred: !kept }) }
+            : { wanted: kept, kept, save: fails ? Save.Failed() : Save.Done() }
+      )
+    await holds(star, states, ({ click }) => [click], [
+      { _tag: "StarClicked", starred: true },
+      { _tag: "StarClicked", starred: false }
+    ])
   })
 
-  test("the reservation", () => {
-    const reserve = { _tag: "ReserveClicked" } as const
-    for (const messages of [[], [reserve], [reserve, { _tag: "Reserved", attempt: 1, id: "1A" }]] as const) {
-      expect(wrong(
-        reservation,
-        messages,
-        (model) => model._tag === "None" ? [model.reserve] : model._tag === "Reserved" ? [model.giveUp] : [],
-        [reserve, { _tag: "GiveUpClicked" }]
-      )).toEqual([])
-    }
+  test("the pages of a list", async () => {
+    const from = maybe(fc.constantFrom("2", "3"))
+    const rest = fc.oneof(
+      from.map((from) => Rest.Loading({ from })),
+      from.map((from) => Rest.More({ from })),
+      from.map((from) => Rest.Failed({ from })),
+      fc.constant(Rest.End())
+    )
+    const filter = fc.constantFrom<Filter>("Open", "Closed")
+    await holds(
+      orders,
+      fc.record({ filter, orders: fc.array(text), rest }),
+      ({ more, other }) => [...Opt.toArray(more), other],
+      [
+        { _tag: "MoreClicked" },
+        { _tag: "FilterPicked", filter: "Open" },
+        { _tag: "FilterPicked", filter: "Closed" }
+      ]
+    )
+  })
+
+  test("the notes", async () => {
+    const typed = { _tag: "TextTyped", value: "typed" } as const
+    await holds(
+      notes,
+      fc.oneof(text.map((text) => State.Open({ text })), text.map((text) => State.Saving({ text }))),
+      (model) => model._tag === "Open" ? [{ ...model.typed, value: "typed" }, model.save] : [],
+      [typed, { _tag: "SaveClicked" }]
+    )
+  })
+
+  test("the reservation", async () => {
+    const id = fc.constantFrom("1A", "2B")
+    const seat = fc.oneof(
+      fc.boolean().map((failed) => Seat.None({ failed })),
+      fc.constant(Seat.Reserving({ attempt: 1 })),
+      id.map((id) => Seat.Reserved({ id }))
+    )
+    await holds(
+      reservation,
+      seat.map((seat) => ({ attempts: 1, seat })),
+      (model) => model._tag === "None" ? [model.reserve] : model._tag === "Reserved" ? [model.giveUp] : [],
+      [{ _tag: "ReserveClicked" }, { _tag: "GiveUpClicked", id: "1A" }, { _tag: "GiveUpClicked", id: "2B" }]
+    )
+  })
+
+  test("an answer that nothing waits for is a bug", () => {
+    const page = { orders: [], next: Opt.none() }
+    const bugs = [
+      () => search.update({ _tag: "SearchEnded", results: Results.Failed() })(search.init.state),
+      () => copying.update({ _tag: "NoticeEnded" })(copying.init.state),
+      () => star.update({ _tag: "Saved" })(star.init.state),
+      () => star.update({ _tag: "SaveFailed" })(star.init.state),
+      () => orders.update({ _tag: "Loaded", page })({ ...orders.init.state, rest: Rest.End() }),
+      () => orders.update({ _tag: "LoadFailed" })({ ...orders.init.state, rest: Rest.End() }),
+      () => notes.update({ _tag: "Saved" })(notes.init.state),
+      () => reservation.update({ _tag: "WaitEnded" })(reservation.init.state)
+    ]
+    for (const bug of bugs) expect(bug).toThrow(InvariantDefect)
   })
 })

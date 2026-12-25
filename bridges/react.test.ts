@@ -2191,6 +2191,21 @@ describe("Host, whose component is the parent of the program", () => {
       }
     )
 
+    test(named("a render with no tell tells nothing, and the value told before is still the last"), async () => {
+      const heard: Array<string> = []
+      const node = (tell: number | undefined) =>
+        wrap(host({
+          program: echo,
+          ...(tell === undefined ? {} : { tell }),
+          onEvent: (event) => void heard.push(event),
+          fork: heldFork,
+          view: echoView
+        }))
+      const root = await hostInto(node(1))
+      for (const tell of [undefined, 1, 2]) await acting(() => root.render(node(tell)))
+      expect(heard).toEqual(["told 1", "told 2"])
+    })
+
     test(named("what an option hears of a later tell comes from Parent"), async () => {
       const origins: Array<string> = []
       const node = (canEdit: boolean) =>
@@ -2758,6 +2773,40 @@ describe("Host, whose component is the parent of the program", () => {
       expect([element("#app").textContent, reported]).toEqual(["Closed", ["render: Error: No such customer"]])
     })
 
+    test(
+      named("an onEvent that throws on the first step of a program that Activity starts again is reported once"),
+      async () => {
+        let throws = false
+        const node = (mode: "visible" | "hidden") =>
+          wrap(createElement(
+            Boundary,
+            null,
+            createElement(Activity, {
+              mode,
+              children: host({
+                program: echo,
+                tell: 1,
+                onEvent: () => {
+                  if (throws) throw new Error("No such customer")
+                },
+                fork: heldFork,
+                view: echoView
+              })
+            })
+          ))
+        const reported = await reportedIn(async () => {
+          const root = await hostInto(node("visible"))
+          await started()
+          await acting(() => root.render(node("hidden")))
+          settle()
+          throws = true
+          await acting(() => root.render(node("visible")))
+          await started()
+        })
+        expect([element("#app").textContent, reported]).toEqual(["Crashed", ["render: Error: No such customer"]])
+      }
+    )
+
     // React may render the program started anew only once `<Activity>` has hidden it.
     test(named("shown again by Activity, the events of the first step are heard before the run begins"), async () => {
       const log: Array<string> = []
@@ -3031,6 +3080,24 @@ describe("hydrated by hydrateRoot", () => {
     await started()
     await acting(() => type(input, "draft!"))
     expect([element("input"), state()]).toEqual([input, ["draft!"]])
+  })
+
+  test("Host told a value keeps the elements the server drew, told the same", async () => {
+    const role = program<{ state: string; external: string }>().make({
+      init: { state: "guest" },
+      external: (role) => () => ({ state: role }),
+      makeModel: (role) => role
+    })
+    const { input, recovered } = await hydrate(() =>
+      host({
+        program: role,
+        tell: "admin",
+        fork: heldFork,
+        view: (role) => createElement("input", { value: role, readOnly: true })
+      })
+    )
+    expect(element("input")).toBe(input)
+    expect([recovered.map(String), input.value]).toEqual([[], "admin"])
   })
 
   test("Draw keeps the elements the server drew of the state current as React hydrates it", async () => {

@@ -41,13 +41,54 @@ None is open.
 
 ### 0.13.0
 
-The readings of the promises and the premises are done up to the commit "The readings of the promises and the premises
-over the hunt of 24 December 2026", which fixes what they found. The next ones start from it, on Opus 5.6, `high`, and
-are due before the release where the library, its bridges, its examples or its guide have changed since.
+Points 1 and 2 of [`release`](.agents/skills/release/SKILL.md), "Releasing", are done but for step 185. The premises
+were reviewed at 05954e6, and the promises and the examples read at fee7abd, on 25 December 2026. The trial is on the
+local branch `trials-2026-12-25`. No application uses what a **Breaking** entry changes, so no agent upgraded one: the
+tests of `effect-tea-persistent` pass on the new version as they are, and two of `fridgy` fail, which call `Draw` as a
+function under a `useSyncExternalStore` of their own, and so rest on the hooks that it uses. The next readings start
+from the commit that closes step 185.
 
-What is left of 0.13.0 is then the release itself, as [`release`](.agents/skills/release/SKILL.md), "Releasing", orders
-it, from the trial and the check of an upgrade that its point 2 asks for (the changelog has a **Breaking** entry), on
-Opus 5.6, `high`. It is done when the tag `v0.13.0` is on `main`, for the owner to push.
+### Step 185: what the readings before 0.13.0 left
+
+(Opus 5.6, `high`) It depends on no step.
+
+1. The review of the fixes of fee7abd is the body of the last commit of the local branch `review-0.13-d-fix`. What holds
+   of it is fixed. Where the branch is not there, an agent that wrote none of it reviews fee7abd again: the effect of
+   `Host` (`running` in `bridges/react.ts`), `sync` in `src/compose.ts`, `attempt` in `src/engine.ts`.
+2. An agent that wrote none of it reads the commit after fee7abd too: the recipes written again (`star`, `customer`,
+   `menu`, `orders`, `restart`, `reservation`), their tests, and the sentences of "Bridges", "Testing" and "Recipes".
+3. Three parts of a promise have no test in `bun run test`, each seen by making it false:
+   - a step that `tell` makes tells the listeners before `onEvent` hears ("Guarantees", "One message at a time…"). The
+     search alone holds it. In `start.test.ts`, "tells it a message that external answers…": a listener that logs, and
+     an `onEvent` that reads the model;
+   - the run does not wait for the promise of `onEvent` ("Running", "Options"). In `start.test.ts`, "gives an async
+     function, whose promise is its own…": a promise that never settles, then a dispatch and a `tell`, applied at once;
+   - `onIgnored` is called before the next message ("Running"). A listener sends a rejected message, then an accepted
+     one, and one log of the two options shows the rejected one first.
+4. `EventOf` reads `external` as well as `update`, which no test holds and no form of the guide needs: cut it, or test
+   it.
+5. Sentences that leave out what `start` does since it takes `onEvent` and gives `tell`:
+   - "Guarantees": the ways in which a message is applied (what is told), the defects outside the program's functions
+     (an option that throws), "It gives the parent no child's state" (true of a parent made with `program`, not of
+     whoever starts one), what the search draws, and "Only code that calls `app.subscribe` itself… can loop so", which
+     an `onApplied` that sends does too;
+   - "Running", "What the run still does after a defect": a defect of `external` stops its step too;
+   - the glossary: `external` in "Step", and where "Event" and "External message" say that whoever starts a program
+     hears and tells, a link to "Running";
+   - `on` of `ProgramDefect` (`src/defect.ts`): the message may be one that `external` was given.
+6. "Commands", "Commands cannot be cancelled": "What it was still taking then is given up by a service" is worded as
+   what the library does, and is what the program must do.
+7. README.md, "Examples": "Each is drawn with React", and how to run one, are not true of `recipes`, which has no page.
+
+It is done when each point is closed, with the reason in the commit where nothing changes, and the checks of `AGENTS.md`
+pass.
+
+### Step 186: the release of 0.13.0
+
+(Opus 5.6, `high`) It depends on step 185. Points 3 to 5 of "Releasing": `bun run mutations`, whole, which has not run
+since fee7abd, `bun run interleavings`, `bun run smoke`, `bun run test:browsers`, `bun run test:react-native`, the site
+with no warning, then the date in the changelog, the commit and the tag. It is done when the tag `v0.13.0` is on `main`,
+for the owner to push.
 
 ### Step 172: what the recorder of a run is, decided from a prototype
 
@@ -126,6 +167,12 @@ for Opus, `medium`, but where it says otherwise.
   Playwright drives none in Firefox or WebKit, so a composition there is not run. On the owner's Windows machine,
   Playwright's Firefox does not start ("side-by-side configuration is incorrect"): there `bun run test:browsers` runs
   the other two, and Firefox runs in the CI, and on the owner's Linux machine.
+- **The composition checked over parents of any shape** (Opus 5.6, `high`). `src/composition.test.ts` draws one shape of
+  a parent, and never calls the `external` of the root. The model of the local branch `review-0.13-d-composition`
+  (`src/composition-shapes.review.ts`, not typed) draws one to four children of the three kinds, at three levels, and
+  plays each history by `start` too. It found nothing in some 200,000 histories, and fails on each of the two bugs of
+  the order of `tell` that 0.13.0 fixes. It would take the place of the model there, typed, or go to
+  `docs/rejected/checks.md`.
 - **A benchmark that runs in the CI.** Many children, many messages per second, to keep what a message costs the event
   that sends it, and a model made only when it is read, from regressing. `bun run bench`
   (`tools/bench/subscriptions.ts`) measures a parent's subscriptions only, and `tools/bench/writes.ts`, run by hand,

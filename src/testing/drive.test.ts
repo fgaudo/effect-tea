@@ -140,12 +140,41 @@ describe("drive", () => {
     expect(() => drive(seeded, () => Effect.void)).toBeDefined()
   })
 
+  // Its one step raises an event, and leaves the very same state.
+  const quiet: Program<{ state: number; model: number; message: "Go"; event: "quiet" }> = {
+    init: { state: 0 },
+    update: () => (state) => ({ state, events: ["quiet"] }),
+    subscriptions: () => [],
+    makeModel: (state) => state
+  }
+
   test("takes no option of start, which would hear each step", () => {
     const program = noteProgram(Effect.void)
     // @ts-expect-error: drive hears no step.
     expect(() => drive(program, () => Effect.void, { onApplied: () => undefined })).toBeDefined()
     // @ts-expect-error: drive hears no step.
     expect(() => drive(program, () => Effect.void, { onIgnored: () => undefined })).toBeDefined()
+    // @ts-expect-error: drive lists the events itself.
+    expect(() => drive(quiet, () => Effect.void, { onEvent: () => undefined })).toBeDefined()
+  })
+
+  test("an event of a step that leaves the very same state ends no wait", async () => {
+    const seen = await Effect.runPromise(drive(
+      quiet,
+      Effect.fnUntraced(function*(driver) {
+        let looks = 0
+        const waiting = yield* Effect.forkChild(
+          driver.waitFor((): Opt.Option<never> => (looks++, Opt.none())),
+          { startImmediately: true }
+        )
+        yield* driver.send(() => Opt.some("Go" as const))
+        yield* Effect.yieldNow
+        const events = yield* driver.events
+        yield* Fiber.interrupt(waiting)
+        return { looks, events }
+      })
+    ))
+    expect(seen).toEqual({ looks: 1, events: ["quiet"] })
   })
 
   test("a program given back with another first step starts from its state and runs its commands", async () => {

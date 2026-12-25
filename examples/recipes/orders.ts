@@ -29,6 +29,10 @@ export type Rest = Data.TaggedEnum<{
 export const Rest = Data.taggedEnum<Rest>()
 
 export type State = Readonly<{ filter: Filter; orders: ReadonlyArray<string>; rest: Rest }>
+
+/** Where the page that the user may ask for starts, if there is one. */
+const askable = (rest: Rest): Opt.Option<Cursor> =>
+  rest._tag === "More" || rest._tag === "Failed" ? Opt.some(rest.from) : Opt.none()
 // #endregion state
 
 export type Message = Data.TaggedEnum<{
@@ -58,10 +62,10 @@ export const orders = program<{ state: State; message: Message; key: Key }>().ma
     switch (message._tag) {
       case "FilterPicked":
         return message.filter === filter ? reject : { state: firstPage(message.filter) }
-      case "MoreClicked":
-        return rest._tag === "More" || rest._tag === "Failed"
-          ? { state: { ...state, rest: Rest.Loading({ from: rest.from }) } }
-          : reject
+      case "MoreClicked": {
+        const from = askable(rest)
+        return Opt.isSome(from) ? { state: { ...state, rest: Rest.Loading({ from: from.value }) } } : reject
+      }
       case "Loaded": {
         if (rest._tag !== "Loading") return defect("A page came while none was loading")
         const { next, orders } = message.page
@@ -85,7 +89,7 @@ export const orders = program<{ state: State; message: Message; key: Key }>().ma
   makeModel: ({ filter, orders, rest }) => ({
     orders,
     rest: rest._tag,
-    more: rest._tag === "More" || rest._tag === "Failed" ? Opt.some(Message.MoreClicked()) : Opt.none(),
+    more: Opt.as(askable(rest), Message.MoreClicked()),
     other: Message.FilterPicked({ filter: filter === "Open" ? "Closed" : "Open" })
   })
 })

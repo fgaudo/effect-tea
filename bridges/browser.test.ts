@@ -317,6 +317,7 @@ type RowViews<Node> = Readonly<{
   panel: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
   /** A panel drawn open, that a click on its button closes, as a click anywhere on the page does. */
   closing: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
+  toggling: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
 }>
 
 const sizes = ["small", "large"]
@@ -371,7 +372,11 @@ const snabbdomRows: RowViews<VNode> = {
       ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [
         h("button", { on: { click: () => dispatch(model.dismiss) } }, "Close")
       ])
-      : h("main", [h("p", "Closed")])
+      : h("main", [h("p", "Closed")]),
+  toggling: (model, dispatch) => {
+    const click = () => dispatch(model._tag === "Open" ? model.dismiss : model.open)
+    return h("main", { on: { click } }, [h("button", { on: { click } }, model._tag)])
+  }
 }
 
 const reactRows: RowViews<ReactNode> = {
@@ -445,7 +450,11 @@ const reactRows: RowViews<ReactNode> = {
         { onClick: () => dispatch(model.dismiss) },
         createElement("button", { type: "button", onClick: () => dispatch(model.dismiss) }, "Close")
       )
-      : createElement("main", null, createElement("p", null, "Closed"))
+      : createElement("main", null, createElement("p", null, "Closed")),
+  toggling: (model, dispatch) => {
+    const onClick = () => dispatch(model._tag === "Open" ? model.dismiss : model.open)
+    return createElement("main", { onClick }, createElement("button", { type: "button", onClick }, model._tag))
+  }
 }
 
 const rowTests = <Node>(name: string, views: RowViews<Node>) =>
@@ -580,6 +589,14 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
       await userEvent.click(button("Close"))
       await task()
       expect([heard, element("p").textContent]).toEqual([["Dismissed", { rejected: "Dismissed" }], "Closed"])
+    })
+
+    test("a click that closes a panel is heard by the page's handler of before, which that draw replaces", async () => {
+      const { heard } = drawnRow(views.toggling, startedPanel({ ...panel, init: { state: "Open" } }))
+      await task()
+      await userEvent.click(button("Open"))
+      await task()
+      expect([heard, element("button").textContent]).toEqual([["Dismissed", { rejected: "Dismissed" }], "Closed"])
     })
   })
 

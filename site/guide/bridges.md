@@ -34,9 +34,10 @@ createRoot(root).render(<Host program={counter} view={view} />)
 
 ### A controlled element
 
-A text field, a textarea, a select, a checkbox and a range are each drawn as a controlled element. The view gives the
-element the value its model holds, and its handler sends the message that its model holds for it, filled with what the
-element holds (see [what an element gives](./what-an-element-gives.md)). With snabbdom, the value is in `props`:
+A text field, a textarea, a select, a checkbox, a radio and a range are each drawn as a controlled element. The view
+gives the element the value its model holds, and its handler sends the message that its model holds for it, filled with
+what the element holds (see [what an element gives](./what-an-element-gives.md)). With snabbdom, the value is in
+`props`:
 
 ```ts
 h("input", {
@@ -89,9 +90,10 @@ Both keep the rules of [what a bridge does](./writing-a-bridge.md#what-a-bridge-
   [what an element gives](./what-an-element-gives.md#rules)). For a child that has started again since, see
   [composition](./composition.md#advice).
 - **A draw in the middle of an event changes nothing of that event**, once an element of the view has heard it. A
-  handler that the draw adds does not hear the event.
-- **An element drawn in the same place from one draw to the next is kept**, with its focus, its caret and its selection.
-  It keeps its focus where it moves among its siblings too. snabbdom needs [a `key`](#with-snabbdom) for it at times.
+  handler that the draw adds does not hear the event, and one that it replaces or takes away still does.
+- **An element drawn in the same place from one draw to the next is kept**, with its focus, and with its caret and its
+  selection where the program keeps what was typed. It keeps its focus where it moves among its siblings too. snabbdom
+  needs [a `key`](#with-snabbdom) for it at times.
 
 ### With snabbdom
 
@@ -112,8 +114,10 @@ gets no new feature. Know it as you choose a renderer.
   then before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
   `tell`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
-  It is that of the last render. What holds in the program goes up from its model (see
-  [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)).
+  It is that of the last render, so an event of the first step is heard once React has drawn it. What holds in the
+  program goes up from its model (see [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens
+  once goes up as an event: `onEvent` moves the focus, or gives the page a new value for what the page holds, which
+  `tell` then brings back.
 - **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
   about, as the id of a customer. What must change while the program goes on is told.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`
@@ -126,8 +130,8 @@ gets no new feature. Know it as you choose a renderer.
   cause, wrap the run in the `fork` you give `Host`.
 - **`Host` and `Draw` draw the first model on a server**, where no effect runs, and nothing of `init` starts.
   `hydrateRoot` keeps the elements the server drew, where the client draws the same model. `Host` makes its first model
-  as the server did, from `init` and the flags of its first render, and forks its run once React has hydrated it. With
-  `Draw`, the program you started must still have the state the server drew.
+  as the server did, from `init`, the flags and the `tell` of its first render, and forks its run once React has
+  hydrated it. With `Draw`, the program you started must still have the state the server drew.
 - **A new state is drawn at once, in a transition too.** React renders a store's change in no transition, even inside
   `startTransition`.
 
@@ -169,9 +173,10 @@ Any other feature of a renderer is left to a bridge of your own.
 ## Advice
 
 **A save that must end is the application's.** `Host` interrupts the commands of its program as React unmounts it, and
-as its `key` changes. So the program raises an event that asks for the save, and is told how it goes, as in
-[the example](#a-part-of-an-application-in-react). The application keeps the save going, in a component that outlives
-`Host`, and hears its end whatever is on the page. A command serves where a save that is cut does no harm.
+as its `key` changes. So the program raises an event that asks for the save, or for a report that nobody waits for, and
+is told how a save goes, as in [the example](#a-part-of-an-application-in-react). The application keeps the save going,
+in a component that outlives `Host`, and hears its end whatever is on the page. A command serves where a save that is
+cut does no harm, or where nothing unmounts `Host`, as where it is the whole page.
 
 **On Android, start a program that must outlive a change of configuration yourself.** Android makes an activity anew
 at a change of configuration that `android:configChanges`, in its manifest, does not list, as a change of the theme

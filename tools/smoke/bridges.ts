@@ -58,7 +58,7 @@ if (JSON.stringify(typed) !== JSON.stringify([{ _tag: "Typed", value: "Ada" }]))
 
 const reactView: ReactView<Model, Message> = (model) => createElement("output", null, model.count)
 
-// Typed, and not drawn: the bridge's own tests draw it on a server, and nothing is promised of hydration.
+// Typed, and not drawn: the bridge's own tests draw it, on a server too.
 export const hosted = () => createElement(Host<State, Model, Message>, { program: counter, view: reactView })
 
 export const drawn = (app: App<Model, Message>) => createElement(Draw<Model, Message>, { app, view: reactView })

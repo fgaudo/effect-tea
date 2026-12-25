@@ -241,7 +241,7 @@ const report = (error: unknown): void => {
  *   the run is interrupted.
  * - It draws with `Draw`, as `Draw` draws a program the application starts.
  * - On a server, it draws the first model, and nothing of `init` starts. `hydrateRoot` keeps the elements the server
- *   drew, where `init` and the flags give the same first model, and the run is forked once React has hydrated them.
+ *   drew, where `init`, the flags and `tell` give the same first model, and the run is forked once React has hydrated them.
  * - A run that fails, or dies, gives what it ended with (`Cause.squash`: a `ProgramDefect` for a defect) to
  *   `reportError` as it ends, once. Where the platform has no `reportError`, as React Native, it is reported as React
  *   reports an error itself. `Host` throws it too as it renders, for the nearest error boundary to draw its page in

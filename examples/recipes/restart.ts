@@ -9,7 +9,8 @@ export class Disk extends Context.Service<
   { readonly write: (text: string) => Effect.Effect<void> }
 >()("examples/recipes/Disk") {}
 
-export type State = Readonly<{ text: string; isSaving: boolean }>
+export type State = Data.TaggedEnum<{ Open: { text: string }; Saving: { text: string } }>
+export const State = Data.taggedEnum<State>()
 
 export type Message = Data.TaggedEnum<{ TextTyped: { value: string }; SaveClicked: object; Saved: object }>
 const Message = Data.taggedEnum<Message>()
@@ -20,23 +21,23 @@ const runCommand = ({ text }: Command): Execution<Message, Disk> =>
   Effect.flatMap(Effect.service(Disk), (disk) => disk.write(text)).pipe(Effect.as(Message.Saved()), Effect.asSome)
 
 export const notes = program<{ state: State; message: Message; command: Command }>().make({
-  init: { state: { text: "", isSaving: false } },
+  init: { state: State.Open({ text: "" }) },
   update: (message) => (state) => {
     switch (message._tag) {
       case "TextTyped":
-        return state.isSaving ? reject : { state: { ...state, text: message.value } }
+        return state._tag === "Open" ? { state: State.Open({ text: message.value }) } : reject
       case "SaveClicked":
-        return state.isSaving
-          ? reject
-          : { state: { ...state, isSaving: true }, commands: [{ _tag: "Save", text: state.text }] }
+        return state._tag === "Open"
+          ? { state: State.Saving({ text: state.text }), commands: [{ _tag: "Save", text: state.text }] }
+          : reject
       case "Saved":
-        return state.isSaving ? { state: { ...state, isSaving: false } } : defect("Saved while not saving")
+        return state._tag === "Saving" ? { state: State.Open({ text: state.text }) } : defect("Saved while not saving")
     }
   },
   runCommand,
-  makeModel: ({ isSaving, text }) =>
-    isSaving
-      ? { _tag: "Saving", text } as const
+  makeModel: ({ _tag, text }) =>
+    _tag === "Saving"
+      ? { _tag, text } as const
       : { _tag: "Open", text, typed: { _tag: "TextTyped" }, save: Message.SaveClicked() } as const
 })
 
@@ -52,7 +53,7 @@ export const startNotes = (init: Step<State, Command>) => {
   const again = (): Step<State, Command> => ({
     state: last,
     // The answer to the last run's save never comes here, so the save is asked again.
-    commands: last.isSaving ? [{ _tag: "Save", text: last.text }] : []
+    commands: last._tag === "Saving" ? [{ _tag: "Save", text: last.text }] : []
   })
   return { app, run, again }
 }

@@ -1,13 +1,20 @@
 // The recipes drawn with React, in a DOM: a key pressed anywhere, a part that gives up what it holds as it leaves, and
 // tells the page around it what it holds, and the panel of the guide's "Bridges", whose application saves.
+import { Host } from "@fgaudo/effect-tea/react"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
+import type * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Opt from "effect/Option"
+import * as TestClock from "effect/testing/TestClock"
 import { act, type ReactNode, StrictMode, useState } from "react"
 import { using } from "../page.test_dom.ts"
 import { Booking, type Client } from "./booking.tsx"
 import { Checkout } from "./checkout.tsx"
 import { CustomerPage } from "./customer.tsx"
 import { Menu } from "./menu.tsx"
+import { copying } from "./notice.ts"
 
 let createRoot: typeof import("react-dom/client").createRoot
 
@@ -55,6 +62,34 @@ test("Escape, pressed anywhere, closes the menu that a click has just opened", (
   leave()
   added.mockRestore()
   removed.mockRestore()
+})
+
+// The run takes its clock from a runtime, by which the test moves the time: see the guide's "Testing", "The view".
+test("a notice under Host goes as its time ends, on a clock of the test's", async () => {
+  const clock = ManagedRuntime.make(TestClock.layer())
+  const passes = (time: Duration.Input) => act(() => clock.runPromise(TestClock.adjust(time)))
+  // Built before the page is drawn: the first run then begins as it is forked.
+  await clock.runPromise(Effect.void)
+  const { click, leave, page } = drawn(
+    <Host
+      program={copying}
+      fork={clock.runFork}
+      view={({ copy, notice }, dispatch) => (
+        <>
+          <button onClick={() => dispatch(copy)}>Copy</button>
+          {Opt.isSome(notice) && <p>{notice.value.text}</p>}
+        </>
+      )}
+    />
+  )
+  await passes(0)
+  click()
+  await passes("2 seconds")
+  expect(page.textContent).toBe("CopyCopied")
+  await passes("1 second")
+  expect(page.textContent).toBe("Copy")
+  leave()
+  await clock.dispose()
 })
 
 describe("a part that holds a seat", () => {

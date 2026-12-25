@@ -57,9 +57,9 @@ engine does not.
     that such a draw takes away is still called: one left on an element drawn with no handler finds none to call.
     - With that listener an element runs the handlers of the vnode drawn last, through a `thunk` that skipped its view
       too: snabbdom's own module leaves such an element with the listener of an older draw.
-    - React needs none of this: one listener of its own, on its root, runs every handler of an event before it
-      renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps no other element that
-      has yet to report ("Bridges", "What is left out").
+    - React needs none of this: one listener of its own, on its root, runs every handler of an event but one of its
+      capture phase before it renders, and it sends the `onChange` of a checkbox and of a radio at their click. It keeps
+      no other element that has yet to report ("Bridges", "What is left out").
   - The bridge to snabbdom never moves an element that holds the focus, since a browser takes the focus from an element
     moved with `insertBefore`, and the user's next keys go nowhere. It gives snabbdom a DOM of its own (`moving`), whose
     `insertBefore`, asked to move such an element among its siblings, moves those between it and its new place to its

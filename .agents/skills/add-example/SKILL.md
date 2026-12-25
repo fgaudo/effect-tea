@@ -50,7 +50,7 @@ What a bridge gives a user's tests (`snabbdom-testing.ts`, `snabbdom-preload.ts`
 the repository's tests. Every example is drawn with React, and [`counter`](../../../examples/counter) and
 [`form`](../../../examples/form) alone with snabbdom too, to show that a program does not change with its renderer: each
 has a `view-snabbdom.ts` and a `view-react.tsx`, and its `main.tsx` draws one run with both, into the `#snabbdom` and
-`#react` of its page. Its test checks the snabbdom view; the React view is checked by the bridge's tests. The bridges'
+`#react` of its page. Its test checks both views. The bridges'
 tests in a DOM (happy-dom) run in Chromium, Firefox and WebKit too (`bun run test:browsers`).
 
 [`examples/react-native`](../../../examples/react-native) draws `counter` and `form` on React Native, and `notes.ts`,

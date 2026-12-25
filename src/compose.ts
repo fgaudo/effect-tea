@@ -1393,8 +1393,8 @@ export type DeclareChildById = <State, P extends AnyProgram, Id>(
  * - A child with flags starts from them, and other flags, by `Equal`, start it again: `child(program, { flags })`,
  *   where `flags` gives its flags. It has no `key` beside them, so it does not start again from equal flags.
  * - `listening` says in which states its subscriptions run. Without it, they run in every state.
- * - `tell` gives, from the parent's state, an external message that the child is told: as it starts, in the first
- *   state too, and after a step of the parent's own only where it gives another value, by `Equal`, than the one it
+ * - `tell` gives, from a state of the parent where the child is there, an external message that the child is told: as
+ *   it starts, in the first state too, and after a step of the parent's own only where it gives another value, by `Equal`, than the one it
  *   last told the child, apart from what a step lists in `tell`. It does not compile for a child without external
  *   messages, nor for a message that is not one of the child's.
  *
