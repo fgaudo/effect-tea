@@ -15,12 +15,17 @@ import { sessionCodec } from "./codec.ts"
 import {
   type Act,
   expectPlaysAgain,
+  limits,
   note,
+  noteActs,
   noteSchemas,
   polled,
+  polledActs,
   polledSchemas,
   recordRun,
+  throughJson,
   watches,
+  watchesActs,
   watchesSchemas
 } from "./programs.test_helper.ts"
 import { record } from "./record.ts"
@@ -34,17 +39,6 @@ const counter = program<{ state: number; message: "Up" | "Down" }>().make({
 })
 
 const said = (thrown: Opt.Option<unknown>) => (Opt.getOrThrow(thrown) as Error).message
-
-// Small limits, odd ones among them, and none, under which a run of the property fits whole.
-const limits = fc.constantFrom(1, 2, 3, 4, 5, 7, 12, 10_000)
-const actsOf = <Message>(messages: fc.Arbitrary<Message>): fc.Arbitrary<ReadonlyArray<Act<Message>>> =>
-  fc.array(
-    fc.oneof(
-      { weight: 1, arbitrary: fc.constant("half a second" as const) },
-      { weight: 2, arbitrary: messages.map((send) => ({ send })) }
-    ),
-    { minLength: 5, maxLength: 50, size: "max" }
-  )
 
 describe("a random run is recorded, written as JSON, and played again to its last state", () => {
   // What a session has of each run, so that no property passes for never meeting it.
@@ -60,7 +54,7 @@ describe("a random run is recorded, written as JSON, and played again to its las
     expect("state" in session).toBe(heard.length > limit)
     expect(session.steps.length).toBeLessThanOrEqual(limit)
     expect(session.steps.length).toBeGreaterThanOrEqual(Math.min(heard.length, Math.floor(limit / 2) + 1))
-    const read = Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
+    const read = throughJson(codec, session)
     expect(read.steps).toEqual(session.steps)
     expectPlaysAgain(recorded, read, last)
     if (!("state" in session)) seen.whole++
@@ -80,10 +74,7 @@ describe("a random run is recorded, written as JSON, and played again to its las
     "a program with commands, some of them under way as the session is cut",
     all(
       fc.property(
-        actsOf(fc.oneof(
-          fc.string({ maxLength: 4 }).map((text) => ({ _tag: "Typed" as const, text })),
-          fc.constant({ _tag: "SaveClicked" as const })
-        )),
+        noteActs,
         limits,
         fc.string({ maxLength: 4 }),
         (acts, limit, flags) => plays(note, sessionCodec(note, noteSchemas), acts, { limit, flags })
@@ -97,24 +88,9 @@ describe("a random run is recorded, written as JSON, and played again to its las
     "a parent of children by id, and their subscriptions",
     all(
       fc.property(
-        actsOf(fc.oneof(
-          fc.constantFrom({ _tag: "AddClicked" as const }, { _tag: "HaltClicked" as const }),
-          fc.tuple(fc.integer({ min: 1, max: 4 }), fc.constantFrom("Toggled" as const, "RemoveClicked" as const)).map(
-            ([id, _tag]) => ({ _tag: "Watch" as const, id, message: { _tag } })
-          )
-        )),
+        watchesActs,
         limits,
-        (acts, limit) =>
-          plays(
-            watches,
-            sessionCodec(watches, watchesSchemas),
-            [
-              { send: { _tag: "AddClicked" } },
-              { send: { _tag: "Watch", id: 1, message: { _tag: "Toggled" } } },
-              ...acts
-            ],
-            { limit }
-          )
+        (acts, limit) => plays(watches, sessionCodec(watches, watchesSchemas), acts, { limit })
       ),
       false
     ),
@@ -125,7 +101,7 @@ describe("a random run is recorded, written as JSON, and played again to its las
     "messages that are strings, which a button, a subscription and a command all send",
     all(
       fc.property(
-        actsOf(fc.constantFrom("Read" as const, "Paused" as const, "Resumed" as const, "Retried" as const)),
+        polledActs,
         limits,
         (acts, limit) => plays(polled, sessionCodec(polled, polledSchemas), acts, { limit })
       ),

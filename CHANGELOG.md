@@ -9,7 +9,8 @@ rules and the advice that change how to write a program: nothing there changes w
 ### Added
 
 - `@fgaudo/effect-tea/recorder`: `record` keeps the messages of a run as a session, `sessionCodec` writes it as JSON,
-  and `replay` plays it again, with no effect, on the same program or on a mended one.
+  and `replay` plays it again, with no effect, on the same program or on a mended one. `shrink` finds a short part of
+  the session of a run that died, which dies alike.
 
 ## 0.13.0 (2026-12-25)
 

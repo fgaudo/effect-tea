@@ -30,7 +30,7 @@ import {
   type Update
 } from "@fgaudo/effect-tea"
 import * as Library from "@fgaudo/effect-tea"
-import { record, replay, sessionCodec } from "@fgaudo/effect-tea/recorder"
+import { record, replay, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import * as Recorder from "@fgaudo/effect-tea/recorder"
 import { applyAll, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import * as Testing from "@fgaudo/effect-tea/testing"
@@ -654,8 +654,10 @@ const main = Effect.gen(function*() {
   const { app: counted } = start(recordedCounter.program, { onEvent: () => {} })
   for (let sent = 0; sent < 3; sent++) counted.dispatch({ _tag: "Increment" })
   const written = JSON.stringify(Schema.encodeSync(counterCodec)(Opt.getOrThrow(recordedCounter.session())))
-  const { alike, state } = replay(counter, Schema.decodeUnknownSync(counterCodec)(JSON.parse(written)))
+  const read = Schema.decodeUnknownSync(counterCodec)(JSON.parse(written))
+  const { alike, state } = replay(counter, read)
   assert(alike && Opt.getOrThrow(state).count === 3, `a session is played again from its JSON: ${written}`)
+  assert(Opt.isNone(shrink(counter, read)), "a session that dies of nothing has no part that dies")
 })
 
 await Effect.runPromise(main)

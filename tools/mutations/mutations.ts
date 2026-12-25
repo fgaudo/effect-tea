@@ -4775,7 +4775,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a replay gives a message the instance that the run gave it",
     file: "src/recorder/replay.ts",
-    from: "Opt.isSome(sender) ? numbered(program, kind, message, sender.value) : message",
+    from: "numbered(program, \"command\", message, sender)",
     to: "message",
     killedBy: [[
       "src/recorder/replay.test.ts",
@@ -4785,7 +4785,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a replay answers a command twice",
     file: "src/recorder/replay.ts",
-    from: "      answered.add(at)\n",
+    from: "        answered.add(place.at)\n",
     to: "",
     killedBy: [[
       "src/recorder/replay.test.ts",
@@ -4795,8 +4795,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a replay awaits no answer in the state that a session begins at",
     file: "src/recorder/replay.ts",
-    from: "origin._tag === \"Command\" && !(fromState && origin.step === 0)",
-    to: "origin._tag === \"Command\"",
+    from: "if (fromState && origin.step === 0)",
+    to: "if (fromState && origin.step < 0)",
     killedBy: [[
       "src/recorder/replay.test.ts",
       "a session that begins at a state awaits there the answers of before it"
@@ -4805,8 +4805,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a replay awaits an answer to the first step of any session",
     file: "src/recorder/replay.ts",
-    from: "!(fromState && origin.step === 0)",
-    to: "origin.step !== 0",
+    from: "if (fromState && origin.step === 0)",
+    to: "if (origin.step === 0)",
     killedBy: [[
       "src/recorder/replay.test.ts",
       "a session that begins at a state awaits there the answers of before it"
@@ -4955,5 +4955,150 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "Equal.equals(key, source.key)",
     to: "key === source.key",
     killedBy: [["src/recorder/record.test.ts", "a key that each state makes anew is found by its value"]]
+  },
+  {
+    name: "a replay gives a subscription's message the instance that the run gave it",
+    file: "src/recorder/replay.ts",
+    from: "numbered(program, \"key\", message, sender)",
+    to: "message",
+    killedBy: [["src/recorder/shrink.test.ts", "rows, each by its id, whose view names their instances or not"], [
+      "src/recorder/shrink.test.ts",
+      "a page that starts again, whose view names its instance or not"
+    ]]
+  },
+  {
+    name: "an origin of a part names the step of the session",
+    file: "src/recorder/shrink.ts",
+    from: "numbers.get(origin.step) as number",
+    to: "origin.step",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "names the step of the part that decided its command, where a step before it did nothing"
+    ]]
+  },
+  {
+    name: "a part dies of any defect",
+    file: "src/recorder/shrink.ts",
+    from: " || !sameDefect(played.died.value, defect)",
+    to: "",
+    killedBy: [["src/recorder/shrink.test.ts", "to die of nothing else, at a state in the middle too"]]
+  },
+  {
+    name: "two errors of other names are alike",
+    file: "src/recorder/shrink.ts",
+    from: "one.name === other.name && ",
+    to: "",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "to die of the same name and message, or of an equal value that is no error"
+    ]]
+  },
+  {
+    name: "two values thrown are alike by their text",
+    file: "src/recorder/shrink.ts",
+    from: ": Equal.equals(one, other)",
+    to: ": String(one) === String(other)",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "to die of the same name and message, or of an equal value that is no error"
+    ]]
+  },
+  {
+    name: "an answer of a part takes the last equal command, and not its own",
+    file: "src/recorder/shrink.ts",
+    from: "place.step === step && place.at === origin.at",
+    to: "place.step < 0 && step < 0",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "is of the very command that it was of, where its step stays, and not of an equal one"
+    ]]
+  },
+  {
+    name: "an answer of a part looks for its step by the number of before",
+    file: "src/recorder/shrink.ts",
+    from: "step > at + size ? step - size : -1",
+    to: "step",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "is of the very command that it was of, where its step stays, and not of an equal one"
+    ]]
+  },
+  {
+    name: "an answer of a part goes with its own step",
+    file: "src/recorder/shrink.ts",
+    from: "return places.splice(own, 1)[0]",
+    to: "return own < 0 ? undefined : places.splice(own, 1)[0]",
+    killedBy: [["src/recorder/shrink.test.ts", "is of an equal command, where its own step goes"]]
+  },
+  {
+    name: "a command of a part is answered twice",
+    file: "src/recorder/shrink.ts",
+    from: "return places.splice(own, 1)[0]",
+    to: "return places.at(own)",
+    killedBy: [["src/recorder/shrink.test.ts", "is the only one of its command"]]
+  },
+  {
+    name: "an answer of a part is of a command of any data",
+    file: "src/recorder/shrink.ts",
+    from: "MutableHashMap.get(waiting, unnumbered(program, \"command\", part[index]?.sender))",
+    to: "Opt.some([...MutableHashMap.values(waiting)].flat())",
+    killedBy: [["src/recorder/shrink.test.ts", "is never of a command of other data"]]
+  },
+  {
+    name: "a command, or a key, of a part is of the instance of the session alone",
+    file: "src/recorder/origin.ts",
+    from: "{ ...(value as object), instance: 0, [kind]",
+    to: "{ ...(value as object), [kind]",
+    killedBy: [["src/recorder/shrink.test.ts", "rows, each by its id, whose view names their instances or not"], [
+      "src/recorder/shrink.test.ts",
+      "a page that starts again, whose view names its instance or not"
+    ]]
+  },
+  {
+    name: "a click of a part names the instance of the session",
+    file: "src/recorder/shrink.ts",
+    from: "renumbered(program, message, state)",
+    to: "message",
+    killedBy: [["src/recorder/shrink.test.ts", "rows, each by its id, whose view names their instances or not"], [
+      "src/recorder/shrink.test.ts",
+      "a page that starts again, whose view names its instance or not"
+    ], ["src/recorder/shrink.test.ts", "a page of a child, whose view names its instance at that level alone"]]
+  },
+  {
+    name: "a click of a part names the instance of the session in a child of a child",
+    file: "src/recorder/origin.ts",
+    from: "message: renumbered(child, field(message, \"message\"), inner)",
+    to: "message: field(message, \"message\")",
+    killedBy: [["src/recorder/shrink.test.ts", "a page of a child, whose view names its instance at that level alone"]]
+  },
+  {
+    name: "a click that names no instance is given one",
+    file: "src/recorder/origin.ts",
+    from: "...(field(message, \"instance\") === undefined ? {} : { instance }),",
+    to: "instance,",
+    killedBy: [["src/recorder/shrink.test.ts", "a page that starts again, whose view names its instance or not"], [
+      "src/recorder/shrink.test.ts",
+      "rows, each by its id, whose view names their instances or not"
+    ]]
+  },
+  {
+    name: "shrinking stops after one pass of single steps",
+    file: "src/recorder/shrink.ts",
+    from: "else if (best.length === length) break",
+    to: "else break",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "to have no step that can go, though one goes only once a later one has"
+    ]]
+  },
+  {
+    name: "an answer of a part takes the first equal command, of an instance that has gone",
+    file: "src/recorder/shrink.ts",
+    from: "return places.splice(own, 1)[0]",
+    to: "return places.splice(Math.max(own, 0), 1)[0]",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "is of the instance that is there, where the step of its own command goes"
+    ]]
   }
 ]

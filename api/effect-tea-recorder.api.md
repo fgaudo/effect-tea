@@ -170,6 +170,9 @@ type SessionStep<Message, External> = {
 });
 
 // @public
+export const shrink: <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>) => Opt.Option<Session<P>>;
+
+// @public
 type StateOf<P> = P extends {
     readonly makeModel: (state: infer S) => any;
 } ? S : never;

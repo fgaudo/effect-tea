@@ -2,8 +2,10 @@
 // lists may differ, is then searched for the same tags. What a parent wraps for a child is told by the names of the
 // children that the parent declares, and never by a field `instance`, which a command of its own may have.
 import * as Equal from "effect/Equal"
+import * as HashMap from "effect/HashMap"
+import * as Opt from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type ChildPrograms, childrenKey } from "../compose.ts"
+import { type ChildPrograms, childrenKey, type Instance } from "../compose.ts"
 import { type AnyProgram, externalOf } from "../program.ts"
 import type { Update } from "../update.ts"
 import type { AnyStep } from "./session.ts"
@@ -40,6 +42,10 @@ const isOf = (program: AnyProgram, kind: Kind, value: unknown, message: unknown)
   )
 }
 
+/** The place `at` where it fits, else the first of `list` that does, or -1. */
+export const placeNear = (list: ReadonlyArray<unknown>, at: number, fits: (place: number) => boolean): number =>
+  at < list.length && fits(at) ? at : list.findIndex((_, place) => fits(place))
+
 /**
  * The place in `list` of what sent `message`, or -1 where nothing there did: its own place where it fits there, else
  * the first that does, since a mended program may list others before it. `free` says which places may be taken.
@@ -51,11 +57,12 @@ export const placeOf = (
   { at, tags }: Readonly<{ at: number; tags: string }>,
   message: unknown,
   free: (at: number) => boolean
-): number => {
-  const fits = (place: number) =>
-    free(place) && tagsOf(program, kind, list[place]) === tags && isOf(program, kind, list[place], message)
-  return at < list.length && fits(at) ? at : list.findIndex((_, place) => fits(place))
-}
+): number =>
+  placeNear(
+    list,
+    at,
+    (place) => free(place) && tagsOf(program, kind, list[place]) === tags && isOf(program, kind, list[place], message)
+  )
 
 /** The message with the instances of what sent it here, in the place of those that the run gave them. */
 export const numbered = (program: AnyProgram, kind: Kind, message: unknown, sender: unknown): unknown => {
@@ -64,6 +71,31 @@ export const numbered = (program: AnyProgram, kind: Kind, message: unknown, send
     ...(message as object),
     instance: field(sender, "instance"),
     message: numbered(child, kind, field(message, "message"), field(sender, kind))
+  }
+}
+
+/** A command, or a key, with no number of an instance, by which a part of a session finds that of another instance. */
+export const unnumbered = (program: AnyProgram, kind: Kind, value: unknown): unknown => {
+  const child = childOf(program, value)
+  return child === undefined
+    ? value
+    : { ...(value as object), instance: 0, [kind]: unnumbered(child, kind, field(value, kind)) }
+}
+
+/** The message of a view with the instances that are there in `state`, in the place of those that it names. */
+export const renumbered = (program: AnyProgram, message: unknown, state: unknown): unknown => {
+  const child = childOf(program, message)
+  if (child === undefined) return message
+  const slot = field(field(state, "children"), field(message, "_tag") as string)
+  const entry = (Opt.isOption(slot) ? slot : HashMap.get(slot as never, field(message, "id"))) as Opt.Option<
+    Instance<unknown>
+  >
+  if (Opt.isNone(entry)) return message
+  const { instance, state: inner } = entry.value
+  return {
+    ...(message as object),
+    ...(field(message, "instance") === undefined ? {} : { instance }),
+    message: renumbered(child, field(message, "message"), inner)
   }
 }
 

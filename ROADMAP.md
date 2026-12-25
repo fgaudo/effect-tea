@@ -42,31 +42,18 @@ None is open.
 0.13.0 is prepared and tagged ("For the owner"). The next readings of the premises and of the promises start from
 a2d6836, the commit that closed step 185.
 
-The two steps below end the entry `./recorder` ([`src/recorder/`](src/recorder)), which the owner asked for on 24
+The step below ends the entry `./recorder` ([`src/recorder/`](src/recorder)), which the owner asked for on 24
 December 2026: a run that dies tells its `ProgramDefect`, and not how it came there.
 [`recorder.md`](docs/records/recorder.md) decided it. None of it is part of 0.13.0: the changelog has it under 0.13.1.
 The local branch `spike/recorder-0.13` holds the prototype, `recorder/`, whose code is written again, not merged. What
 the engine tells a recorder is in the code already ([`src/recording.ts`](src/recording.ts)). A panel that shows the
-states one by one is no part of it. Each adds to the changelog the exports that it adds.
-
-### Step 188: the session of a run that died is shrunk
-
-(Opus 5.6, `high`) It depends on no step. It adds `shrink` to `./recorder`, by
-[`change-api`](.agents/skills/change-api/SKILL.md), in a module of its own beside `replay.ts`, whose `play` it needs
-with what each step was answered to, as `visit` gives it in the prototype. It tells a child's command and key as
-`replay` does, by [`src/recorder/origin.ts`](src/recorder/origin.ts), and its tests play the programs of
-`src/recorder/programs.test_helper.ts`, each with a bug. It is done when:
-
-- a property shrinks random runs that die: each part found plays as it is written and dies alike, and neither it nor the
-  whole session dies on the program without the bug; and so with small limits, odd ones among them, on a parent through
-  JSON, under `Host`, whose `tell` is the first step, and with commands under way as the session is cut. A session cut
-  so may die on the program without the bug, where the cause came before its state, and is not asked of it;
-- each case of `recorder/reviewed.test.ts` that shrinks, and those of `given-ids.test.ts`, have a test;
-- the checks of `AGENTS.md` pass, with those that the skill asks.
+states one by one is no part of it.
 
 ### Step 189: the guide and the examples teach the recorder
 
-(Opus 5.6, `high`) It depends on step 188. It is done when:
+(Opus 5.6, `high`) It depends on no step. What `shrink` gives has no step that can go alone, but two that undo each
+other, as a click that opens and one that closes, may stay; and it takes up to a minute where two thousand steps are
+needed. It is done when:
 
 - the guide teaches it, "Session" and "replay" in its glossary: what a session holds of a user's data, its state
   included, that a mended program may die too where the cause came before that state, the lines that read, shrink and

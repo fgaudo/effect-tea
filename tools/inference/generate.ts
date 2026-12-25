@@ -574,6 +574,8 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
       return [
         `  const recorded = record(${program})`,
         "  const replayed = () => Opt.map(recorded.session(), (session) => replay(recorded.program, session))",
+        "  const shrunk = () => Opt.flatMap(recorded.session(), (session) => shrink(recorded.program, session))",
+        "  const again = () => Opt.map(shrunk(), (small) => replay(recorded.program, small))",
         ...read("RecordRead", "recorded", {
           state: types.state,
           message: types.message,
@@ -1993,7 +1995,7 @@ import {
   type MessageOf, type ModelOf, type OutputOf, type Program, program, reject, start, type StateOf,
   type SubscriptionServicesOf, type Transition, type Update,
 } from '../src/index.ts'
-import { record, replay } from '../src/recorder/index.ts'
+import { record, replay, shrink } from '../src/recorder/index.ts'
 import { applyAll, drive, rehearse } from '../src/testing/index.ts'
 import {
   type Cmd, Db, type DriveRead, type Ev, type Exactly, type Ext, type Feed, feed, type Go, held, idle, inc, type Lock,

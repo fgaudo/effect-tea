@@ -1,7 +1,7 @@
 // The recorder (`@fgaudo/effect-tea/recorder`) under `Host` of the bridge to React, whose `tell` is part of the first
 // step of the program, and which React starts twice under StrictMode.
 import { defect, type Program, program } from "@fgaudo/effect-tea"
-import { record, replay, type Session, sessionCodec } from "@fgaudo/effect-tea/recorder"
+import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as Channel from "effect/Channel"
@@ -34,28 +34,45 @@ const Loaded = Schema.TaggedStruct("Loaded", { what: Schema.String })
 const LockChanged = Schema.TaggedStruct("LockChanged", { locked: Schema.Boolean })
 type Load = Readonly<{ _tag: "Load"; what: string }>
 
+class Boundary extends Component<Readonly<{ children?: ReactNode }>> {
+  override state = { crashed: false }
+  static getDerivedStateFromError() {
+    return { crashed: true }
+  }
+  override render() {
+    return this.state.crashed ? "crash" : this.props.children
+  }
+}
+
 // It loads its customer as it starts, and what the lock says at each change of it: each load is a command. The first one
-// never ends.
-const panel = program<{
-  state: Panel
-  model: Panel
-  message: typeof Loaded.Type
-  command: Load
-  external: typeof LockChanged.Type
-  flags: string
-}>().make({
-  init: (customer) => ({
-    state: { customer, locked: false, loaded: [] },
-    commands: [{ _tag: "Load", what: "never" }, { _tag: "Load", what: "customer" }]
-  }),
-  update: ({ what }) => (state) => ({ state: { ...state, loaded: [...state.loaded, what] } }),
-  external: ({ locked }) => (state) => ({
-    state: { ...state, locked },
-    commands: [{ _tag: "Load", what: locked ? "nothing" : "rights" }]
-  }),
-  runCommand: ({ what }) => what === "never" ? Effect.never : Effect.succeedSome({ _tag: "Loaded" as const, what }),
-  makeModel: (state) => state
-})
+// never ends. It keeps three loads, and with the bug it dies of a fourth.
+const panelWith = (bug: boolean) =>
+  program<{
+    state: Panel
+    model: Panel
+    message: typeof Loaded.Type
+    command: Load
+    external: typeof LockChanged.Type
+    flags: string
+  }>().make({
+    init: (customer) => ({
+      state: { customer, locked: false, loaded: [] },
+      commands: [{ _tag: "Load", what: "never" }, { _tag: "Load", what: "customer" }]
+    }),
+    update: ({ what }) => (state) =>
+      state.loaded.length < 3
+        ? { state: { ...state, loaded: [...state.loaded, what] } }
+        : bug
+        ? defect("a fourth load")
+        : { state },
+    external: ({ locked }) => (state) => ({
+      state: { ...state, locked },
+      commands: [{ _tag: "Load", what: locked ? "nothing" : "rights" }]
+    }),
+    runCommand: ({ what }) => what === "never" ? Effect.never : Effect.succeedSome({ _tag: "Loaded" as const, what }),
+    makeModel: (state) => state
+  })
+const panel = panelWith(false)
 const codec = sessionCodec(panel, { message: Loaded, external: LockChanged, flags: Schema.String, state: Panel })
 const throughJson = (session: Session<typeof panel>) =>
   Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
@@ -91,9 +108,9 @@ const hosted = async (
         }
       }
     )
-    return strict ? createElement(StrictMode, null, node) : node
+    return createElement(Boundary, null, strict ? createElement(StrictMode, null, node) : node)
   }
-  const root = createRoot(document.body.appendChild(document.createElement("div")))
+  const root = createRoot(document.body.appendChild(document.createElement("div")), { onCaughtError: () => {} })
   for (const { locked, waits } of tells) {
     await act(async () => root.render(page(locked)))
     if (waits) await settled()
@@ -146,6 +163,47 @@ test(
       ),
       { numRuns: 60 }
     )
+    expect(Math.min(seen.cut, seen.told)).toBeGreaterThan(5)
+  },
+  Infinity
+)
+
+test(
+  "a random run under Host that dies is shrunk to a part that dies alike, and never dies on the mended program",
+  async () => {
+    const buggy = panelWith(true)
+    const seen = { cut: 0, told: 0 }
+    // `Host` gives it what each run died of, which fails the test otherwise.
+    const { reportError } = globalThis
+    globalThis.reportError = () => {}
+    await fc.assert(
+      fc.property(
+        fc.array(fc.record({ locked: fc.boolean(), waits: fc.boolean() }), { minLength: 5, maxLength: 12 }),
+        fc.boolean(),
+        fc.constantFrom(2, 3, 5, 10_000, 10_000),
+        async (tells, strict, limit) => {
+          const recorder = record(buggy, { limit })
+          await hosted(recorder.program, strict, tells)
+          const session = throughJson(Opt.getOrThrow(recorder.session()))
+          const { died } = replay(buggy, session)
+          if (Opt.isNone(died)) return
+          const small = throughJson(Opt.getOrThrow(shrink(buggy, session)))
+          const played = replay(buggy, small)
+          expect([played.alike, (Opt.getOrThrow(played.died) as Error).message]).toEqual([true, "a fourth load"])
+          if (session.state !== undefined) {
+            seen.cut++
+            return
+          }
+          // Three changes of the lock, and the answers to four loads, that of the customer among them.
+          expect(small.steps.length).toBe(7)
+          if (small.steps[0]?.origin._tag === "Parent") seen.told++
+          for (const one of [session, small]) expect(replay(panel, one).died).toEqual(Opt.none())
+        }
+      ),
+      { numRuns: 60 }
+    ).finally(() => {
+      globalThis.reportError = reportError
+    })
     expect(Math.min(seen.cut, seen.told)).toBeGreaterThan(5)
   },
   Infinity
@@ -230,15 +288,6 @@ describe("the first step of a program that Host tells something", () => {
   })
 
   test("an init that dies was told nothing, and an external that dies of it is a step that died", async () => {
-    class Boundary extends Component<Readonly<{ children?: ReactNode }>> {
-      override state = { crashed: false }
-      static getDerivedStateFromError() {
-        return { crashed: true }
-      }
-      override render() {
-        return this.state.crashed ? "crash" : this.props.children
-      }
-    }
     for (const where of ["init", "external"]) {
       const dying = program<{ state: boolean; model: boolean; message: "Clicked"; external: string; flags: string }>()
         .make({

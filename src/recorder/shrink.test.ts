@@ -1,0 +1,556 @@
+import { describe, expect, test } from "bun:test"
+import * as Channel from "effect/Channel"
+import * as Effect from "effect/Effect"
+import * as Opt from "effect/Option"
+import type * as Schema from "effect/Schema"
+import * as fc from "fast-check"
+import { child, childById, childWhen, program } from "../compose.ts"
+import { defect } from "../defect.ts"
+import type { AnyProgram, MessageOf } from "../program.ts"
+import { start } from "../run.ts"
+import { reject } from "../update.ts"
+import { sessionCodec } from "./codec.ts"
+import {
+  type Act,
+  buggyNote,
+  buggyPolled,
+  buggyWatches,
+  limits,
+  note,
+  noteActs,
+  noteSchemas,
+  polled,
+  polledActs,
+  polledSchemas,
+  recordRun,
+  throughJson,
+  watches,
+  watchesActs,
+  watchesSchemas,
+  watchWith
+} from "./programs.test_helper.ts"
+import { record } from "./record.ts"
+import { replay } from "./replay.ts"
+import type { Session } from "./session.ts"
+import { shrink } from "./shrink.ts"
+
+const said = (thrown: Opt.Option<unknown>) => (Opt.getOrThrow(thrown) as Error).message
+
+/** The messages of the part that shrinking gives, which plays as it is written and dies of `died`. */
+const shrunk = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>, died: string) => {
+  const small = Opt.getOrThrow(shrink(program, session))
+  const played = replay(program, small)
+  expect([played.alike, said(played.died)]).toEqual([true, died])
+  return small.steps.map(({ message }) => message)
+}
+
+/** The session of a run that is sent each message in one call, and that ends as it dies. */
+const sent = async <P extends AnyProgram>(given: P, messages: ReadonlyArray<unknown>): Promise<Session<P>> =>
+  (await recordRun(given, messages.map((send) => ({ send })))).session
+
+const clicked = <const Message>(message: Message) =>
+  ({ message, origin: { _tag: "Dispatch" }, outcome: "Applied" }) as const
+
+/** The session without a step, which the later answers no longer count. */
+const without = (session: Session<AnyProgram>, left: number) => ({
+  ...session,
+  steps: session.steps.filter((_, index) => index !== left).map((step) => {
+    const { origin } = step
+    if (origin._tag !== "Command" || origin.step <= left) return step
+    return { ...step, origin: { ...origin, step: origin.step === left + 1 ? Infinity : origin.step - 1 } }
+  })
+})
+
+describe("a random run that dies is shrunk to a part that plays as it is written and dies alike", () => {
+  // The parts of a run that is held whole, and of one past its limit, with what a cut one awaits of before.
+  const seen = { whole: 0, cut: 0, awaited: 0 }
+  const wholeOrCut = fc.oneof(fc.constant(10_000), limits)
+  const shrinks = async <P extends AnyProgram, Message>(
+    { bug, codec, mended }: Readonly<{ bug: P; mended: P; codec: Schema.Codec<Session<P>, Schema.Json> }>,
+    acts: ReadonlyArray<Act<Message>>,
+    options: Readonly<{ limit: number; flags?: unknown }>
+  ) => {
+    const session = throughJson(codec, (await recordRun(bug, acts, options)).session)
+    const { died } = replay(bug, session)
+    if (Opt.isNone(died)) {
+      expect(shrink(bug, session)).toEqual(Opt.none())
+      return
+    }
+    const small = throughJson(codec, Opt.getOrThrow(shrink(bug, session)))
+    const played = replay(bug, small)
+    expect([played.alike, said(played.died)]).toEqual([true, said(died)])
+    expect(small.steps.at(-1)?.outcome).toBe("Died")
+    expect(small.steps.length).toBeLessThanOrEqual(session.steps.length)
+    expect(small.state).toEqual(session.state as never)
+    // No step can go alone. A replay takes the answer to a save for that of any other, so what was typed is not asked.
+    for (const [index, { message }] of small.steps.entries()) {
+      if ((message as { _tag?: unknown })._tag === "Typed") continue
+      const { died: other } = replay(bug, without(small as never, index) as never)
+      expect(Opt.isSome(other) && said(other) === said(died)).toBe(false)
+    }
+    if ("state" in session) {
+      seen.cut++
+      if (session.steps.some(({ origin }) => origin._tag === "Command" && origin.step === 0)) seen.awaited++
+      return
+    }
+    seen.whole++
+    // Where the session begins at a state, the cause may be of before it.
+    for (const one of [session, small]) expect(replay(mended, one).died).toEqual(Opt.none())
+  }
+  const all = (property: Parameters<typeof fc.assert>[0], awaits: boolean) => async () => {
+    Object.assign(seen, { whole: 0, cut: 0, awaited: 0 })
+    await fc.assert(property, { numRuns: 200 })
+    expect(Math.min(seen.whole, seen.cut)).toBeGreaterThan(10)
+    if (awaits) expect(seen.awaited).toBeGreaterThan(5)
+  }
+
+  test(
+    "a program with commands, some of them under way as the session is cut",
+    all(
+      fc.property(noteActs, wholeOrCut, fc.string({ maxLength: 4 }), (acts, limit, flags) =>
+        shrinks(
+          { bug: buggyNote, mended: note, codec: sessionCodec(note, noteSchemas) },
+          acts,
+          { limit, flags }
+        )),
+      true
+    ),
+    Infinity
+  )
+
+  test(
+    "a parent of children by id, and their subscriptions",
+    all(
+      fc.property(watchesActs, wholeOrCut, (acts, limit) =>
+        shrinks(
+          { bug: buggyWatches, mended: watches, codec: sessionCodec(watches, watchesSchemas) },
+          acts,
+          { limit }
+        )),
+      false
+    ),
+    Infinity
+  )
+
+  test(
+    "messages that are strings, which a button, a subscription and a command all send",
+    all(
+      fc.property(polledActs, wholeOrCut, (acts, limit) =>
+        shrinks(
+          { bug: buggyPolled, mended: polled, codec: sessionCodec(polled, polledSchemas) },
+          acts,
+          { limit }
+        )),
+      true
+    ),
+    Infinity
+  )
+})
+
+describe("the instances of the children have the numbers of the part", () => {
+  // Rows whose ids come from outside, as from a server, and a page alone that starts again by its key.
+  type Own = Readonly<{ ids: ReadonlyArray<string>; page: Opt.Option<string> }>
+  type Message = Readonly<{ _tag: "Added" | "Opened"; id: string }> | Readonly<{ _tag: "Closed" }>
+  const stopwatch = watchWith(true)
+  const board = program<{ state: Own; message: Message }>().withChildren({
+    Row: childById(stopwatch, { ids: (state: Own) => state.ids }),
+    Page: childWhen(stopwatch, { there: (state: Own) => Opt.isSome(state.page), key: (state: Own) => state.page })
+  }).make({
+    init: { state: { ids: [], page: Opt.none() } },
+    update: (message) => (state) => {
+      switch (message._tag) {
+        case "Added":
+          return { state: { ...state, ids: [...state.ids, message.id] } }
+        case "Opened":
+          return { state: { ...state, page: Opt.some(message.id) } }
+        case "Closed":
+          return { state: { ...state, page: Opt.none() } }
+      }
+    },
+    onEvent: {
+      Row: (id) => (state) => ({ state: { ...state, ids: state.ids.filter((other) => other !== id) } }),
+      Page: () => (state) => ({ state: { ...state, page: Opt.none() } })
+    },
+    makeModel: (state) => state
+  })
+  const second = ["half a second", "half a second"] as const
+  const send = (send: MessageOf<typeof board>): Act<MessageOf<typeof board>> => ({ send })
+  const died = "a tick of a stopwatch that is stopped"
+
+  test("rows, each by its id, whose view names their instances or not", async () => {
+    const row = (id: string, _tag: "Toggled" | "RemoveClicked", instance?: number) =>
+      send({ _tag: "Row", id, ...(instance === undefined ? {} : { instance }), message: { _tag } })
+    const added = (id: string) => send({ _tag: "Added", id })
+    const { session } = await recordRun(board, [
+      added("a"),
+      added("b"),
+      added("c"),
+      row("a", "Toggled"),
+      ...second,
+      row("a", "RemoveClicked"),
+      added("d"),
+      row("b", "Toggled"),
+      ...second,
+      added("e"),
+      row("e", "Toggled", 5),
+      ...second,
+      row("e", "Toggled"),
+      ...second
+    ])
+    const tick = { _tag: "Row", id: "e", instance: 1, message: { _tag: "Ticked" } }
+    const toggle = { _tag: "Row", id: "e", message: { _tag: "Toggled" } }
+    expect(shrunk(board, session, died)).toEqual(
+      [{ _tag: "Added", id: "e" }, { ...toggle, instance: 1 }, tick, toggle, tick] as never
+    )
+  })
+
+  test("a page that starts again, whose view names its instance or not", async () => {
+    for (const names of [false, true]) {
+      const toggle = (instance: number) =>
+        send({ _tag: "Page", ...(names ? { instance } : {}), message: { _tag: "Toggled" } })
+      const opened = (id: string) => send({ _tag: "Opened", id })
+      const { session } = await recordRun(board, [
+        opened("1"),
+        toggle(1),
+        ...second,
+        send({ _tag: "Closed" }),
+        opened("2"),
+        opened("3"),
+        toggle(3),
+        ...second,
+        send({ _tag: "Closed" }),
+        opened("4"),
+        toggle(4),
+        ...second,
+        toggle(4),
+        ...second
+      ])
+      const clicked = { _tag: "Page", ...(names ? { instance: 1 } : {}), message: { _tag: "Toggled" } }
+      const tick = { _tag: "Page", instance: 1, message: { _tag: "Ticked" } }
+      const [first, ...others] = shrunk(board, session, died)
+      expect(first?._tag).toBe("Opened")
+      expect(others).toEqual([clicked, tick, clicked, tick] as never)
+    }
+  })
+
+  test("a page of a child, whose view names its instance at that level alone", async () => {
+    const site = program<{ state: object }>().withChildren({ Board: child(board) }).make({
+      init: { state: {} },
+      makeModel: (_, children) => children.Board()
+    })
+    const inBoard = (message: MessageOf<typeof board>) => ({ send: { _tag: "Board" as const, message } })
+    const toggle = inBoard({ _tag: "Page", instance: 2, message: { _tag: "Toggled" } })
+    const opened = (id: string) => inBoard({ _tag: "Opened", id })
+    const { session } = await recordRun(site, [opened("1"), opened("2"), toggle, ...second, toggle, ...second])
+    const messages = shrunk(site, session, died)
+    const clicked = inBoard({ _tag: "Page", instance: 1, message: { _tag: "Toggled" } }).send
+    expect([messages.length, messages[1], messages[3]]).toEqual([5, clicked, clicked])
+  })
+
+  test("a click on an instance that had gone, which the run ignored, is not in the part", async () => {
+    const doc = program<{ state: boolean; message: "Deleted" | "Renamed" }>().make({
+      init: { state: false },
+      update: (message) => (deleted) =>
+        deleted ? reject : message === "Deleted" ? { state: true } : defect("renamed is broken"),
+      makeModel: (deleted) => deleted
+    })
+    type Own = Readonly<{ page: number }>
+    const docs = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
+      Doc: child(doc, { key: (state: Own) => state.page })
+    }).make({
+      init: { state: { page: 1 } },
+      update: ({ page }) => () => ({ state: { page } }),
+      makeModel: (_, children) => children.Doc()
+    })
+    const session = await sent(docs, [
+      { _tag: "Opened", page: 2 },
+      { _tag: "Doc", instance: 1, message: "Deleted" },
+      { _tag: "Doc", instance: 2, message: "Renamed" }
+    ])
+    expect(session.steps.map(({ outcome }) => outcome)).toEqual(["Applied", "Ignored", "Died"])
+    expect(shrunk(docs, session, "renamed is broken")).toEqual([{ _tag: "Doc", instance: 1, message: "Renamed" }])
+  })
+
+  test("two instances that wait for the same command: an answer goes to its own", async () => {
+    let calls = 0
+    const page = program<{ state: boolean; message: "Asked" | "Loaded"; command: Readonly<{ _tag: "Load" }> }>().make({
+      init: { state: false, commands: [{ _tag: "Load" }] },
+      update: (message) => (asked) =>
+        message === "Asked" ? { state: true } : asked ? defect("loaded once asked") : { state: asked },
+      // The first one never answers.
+      runCommand: () =>
+        Effect.suspend(() => ++calls === 1 ? Effect.never : Effect.as(Effect.sleep(500), Opt.some("Loaded" as const))),
+      makeModel: (asked) => asked
+    })
+    type Own = Readonly<{ page: number }>
+    const shell = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
+      Page: child(page, { key: (state: Own) => state.page })
+    }).make({
+      init: { state: { page: 1 } },
+      update: (message) => () => ({ state: { page: message.page } }),
+      makeModel: (_, children) => children.Page()
+    })
+    const acts: ReadonlyArray<Act<MessageOf<typeof shell>>> = [
+      { send: { _tag: "Opened", page: 2 } },
+      { send: { _tag: "Page", message: "Asked" } },
+      "half a second"
+    ]
+    const { session } = await recordRun(shell, acts)
+    expect(session.steps.length).toBe(3)
+    expect(shrunk(shell, session, "loaded once asked")).toEqual([
+      { _tag: "Page", message: "Asked" },
+      { _tag: "Page", instance: 1, message: "Loaded" }
+    ])
+  })
+})
+
+describe("an answer in a part", () => {
+  test("is of the instance that is there, where the step of its own command goes", () => {
+    // The page starts again with each number, and loads as it starts and at each retry: the second dies of the answer.
+    const page = program<
+      { state: number; message: "Retried" | "Loaded"; command: Readonly<{ _tag: "Load" }>; flags: number }
+    >().make({
+      init: (number) => ({ state: number, commands: [{ _tag: "Load" }] }),
+      update: (message) => (number) =>
+        message === "Retried"
+          ? { state: number, commands: [{ _tag: "Load" }] }
+          : number === 2
+          ? defect("loaded is broken")
+          : { state: number },
+      runCommand: () => Effect.succeedNone,
+      makeModel: (number) => number
+    })
+    type Own = Readonly<{ page: number }>
+    const shell = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
+      Page: child(page, { flags: (state: Own) => state.page })
+    }).make({
+      init: { state: { page: 1 } },
+      update: (message) => () => ({ state: { page: message.page } }),
+      makeModel: (_, children) => children.Page()
+    })
+    const opened = clicked({ _tag: "Opened", page: 2 })
+    const answer = (step: number) => ({
+      message: { _tag: "Page", instance: 2, message: "Loaded" },
+      origin: { _tag: "Command", step, at: 0, tags: "Page › Load" },
+      outcome: "Died"
+    } as const)
+    const steps = [opened, clicked({ _tag: "Page", message: "Retried" }), answer(2)] as const
+    expect(Opt.getOrThrow(shrink(shell, { steps })).steps).toEqual([opened, answer(1)])
+  })
+
+  // A click loads once the door is open, and a refresh always does. It dies of the last of `most` loads.
+  const loader = (most: number) =>
+    program<{
+      state: Readonly<{ open: boolean; loads: number }>
+      message: "Opened" | "Clicked" | "Refreshed" | "Loaded"
+      command: "Load"
+    }>().make({
+      init: { state: { open: false, loads: 0 } },
+      update: (message) => (state) => {
+        switch (message) {
+          case "Opened":
+            return { state: { ...state, open: true } }
+          case "Clicked":
+            return state.open ? { state, commands: ["Load"] } : reject
+          case "Refreshed":
+            return { state, commands: ["Load"] }
+          case "Loaded":
+            return state.loads + 1 === most ? defect("loaded") : { state: { ...state, loads: state.loads + 1 } }
+        }
+      },
+      runCommand: () => Effect.succeedNone,
+      makeModel: (state) => state
+    })
+  const loaded = (step: number) =>
+    ({ message: "Loaded", origin: { _tag: "Command", step, at: 0, tags: "Load" }, outcome: "Applied" }) as const
+
+  test("is of an equal command, where its own step goes", () => {
+    const steps = [clicked("Opened"), clicked("Clicked"), clicked("Refreshed"), loaded(2)] as const
+    expect(shrunk(loader(1), { steps }, "loaded")).toEqual(["Refreshed", "Loaded"])
+  })
+
+  test("names the step of the part that decided its command, where a step before it did nothing", () => {
+    const ignored = { ...clicked("Clicked"), outcome: "Ignored" } as const
+    const small = shrink(loader(1), { steps: [ignored, clicked("Refreshed"), loaded(2)] })
+    expect(Opt.getOrThrow(small).steps).toEqual([clicked("Refreshed"), { ...loaded(1), outcome: "Died" }])
+  })
+
+  test("is of the very command that it was of, where its step stays, and not of an equal one", () => {
+    const refreshed = clicked("Refreshed")
+    const { steps } = Opt.getOrThrow(
+      shrink(loader(2), { steps: [clicked("Opened"), refreshed, refreshed, loaded(2), loaded(3)] })
+    )
+    expect(steps).toEqual([refreshed, refreshed, loaded(1), { ...loaded(2), outcome: "Died" }])
+  })
+
+  test("is the only one of its command", () => {
+    const steps = [clicked("Refreshed"), clicked("Refreshed"), clicked("Opened"), loaded(1), loaded(2)] as const
+    expect(shrunk(loader(2), { steps }, "loaded")).toEqual(["Refreshed", "Refreshed", "Loaded", "Loaded"])
+  })
+
+  test("is never of a command of other data", async () => {
+    const save = { send: { _tag: "SaveClicked" as const } }
+    const acts = [{ send: { _tag: "Typed" as const, text: "ab" } }, save, save, save, "half a second", "half a second"]
+    const { session } = await recordRun(buggyNote, acts as ReadonlyArray<Act<typeof save.send>>, { flags: "long text" })
+    expect(shrunk(buggyNote, session, "three saves under way").map(({ _tag }) => _tag)).toEqual(
+      ["Typed", "SaveClicked", "SaveClicked", "SaveClicked", "Saved"]
+    )
+  })
+})
+
+describe("what a part is asked", () => {
+  test("to die of nothing else, at a state in the middle too", async () => {
+    // Its subscriptions die at `B` where no `A` came before it.
+    const ordered = program<{ state: ReadonlyArray<string>; message: "A" | "B" | "Boom"; key: string }>().make({
+      init: { state: [] },
+      update: (message) => (state) =>
+        message === "Boom" ? state.includes("B") ? defect("boom") : reject : { state: [...state, message] },
+      subscriptions: (state) => state.includes("B") && !state.includes("A") ? defect("B with no A") : [],
+      listen: () => Channel.never,
+      makeModel: (state) => state.length
+    })
+    expect(shrunk(ordered, await sent(ordered, ["A", "A", "B", "Boom"]), "boom")).toEqual(["A", "B", "Boom"])
+  })
+
+  test("to keep what the program was told as it started, where its subscriptions die without it", () => {
+    const chat = program<{ state: string; message: "Heard"; external: string; key: string }>().make({
+      init: { state: "" },
+      update: () => () => defect("heard is broken"),
+      external: (room) => () => ({ state: room }),
+      subscriptions: (room) => room === "" ? defect("no room") : [room],
+      listen: () => Channel.never,
+      makeModel: (state) => state
+    })
+    const told = (message: string) => ({ message, origin: { _tag: "Parent" }, outcome: "Applied" }) as const
+    const heard = { message: "Heard", origin: { _tag: "Subscription", at: 0, tags: "b" }, outcome: "Died" } as const
+    expect(shrunk(chat, { steps: [told("a"), told("b"), heard] }, "heard is broken")).toEqual(["b", "Heard"])
+  })
+
+  test("to die of the same name and message, or of an equal value that is no error", () => {
+    const thrown = (what: (name: string) => unknown) =>
+      program<{ state: number; message: "Up" | "Broke" }>().make({
+        init: { state: 0 },
+        update: (message) => (count) => {
+          if (message === "Up") return { state: count + 1 }
+          throw what(count === 2 ? "two" : "other")
+        },
+        makeModel: (count) => count
+      })
+    const session = {
+      steps: [clicked("Up"), clicked("Up"), { message: "Broke", origin: { _tag: "Dispatch" }, outcome: "Died" }]
+    } as const
+    for (
+      const what of [
+        (name: string) => new Error(name),
+        (name: string) => Object.assign(new Error("broken"), { name }),
+        (_tag: string) => ({ _tag })
+      ]
+    ) expect(Opt.getOrThrow(shrink(thrown(what), session)).steps.length).toBe(3)
+  })
+
+  test("to have no step that can go, though one goes only once a later one has", async () => {
+    // A `Closed` needs an `Opened` before it, or the program dies of it.
+    const door = program<{ state: number; message: "Opened" | "Closed" | "Broke" }>().make({
+      init: { state: 0 },
+      update: (message) => (open) =>
+        message === "Opened"
+          ? { state: open + 1 }
+          : message === "Broke"
+          ? defect("broken")
+          : open === 0
+          ? defect("closed twice")
+          : { state: open - 1 },
+      makeModel: (open) => open
+    })
+    const session = await sent(door, ["Opened", "Opened", "Closed", "Broke"])
+    expect(shrunk(door, session, "broken")).toEqual(["Broke"])
+  })
+})
+
+test("a long part whose commands all change value as a step goes is found in a time of its square, not of its cube", () => {
+  let updates = 0
+  let compared = 0
+  // The number of a save is read as two values are compared.
+  const saves = (n: number) => ({
+    _tag: "Save" as const,
+    get n() {
+      compared++
+      return n
+    }
+  })
+  const most = 60
+  const editor = program<
+    {
+      state: Readonly<{ clicks: number; saved: number }>
+      message: "Clicked" | "Saved"
+      command: ReturnType<typeof saves>
+    }
+  >().make({
+    init: { state: { clicks: 0, saved: 0 } },
+    update: (message) => (state) => {
+      updates++
+      return message === "Clicked"
+        ? { state: { ...state, clicks: state.clicks + 1 }, commands: [saves(state.clicks)] }
+        : state.saved + 1 === most
+        ? defect("saved is broken")
+        : { state: { ...state, saved: state.saved + 1 } }
+    },
+    runCommand: () => Effect.succeedNone,
+    makeModel: (state) => state
+  })
+  const steps = Array.from({ length: most }, (_, click) =>
+    [
+      clicked("Clicked"),
+      { message: "Saved", origin: { _tag: "Command", step: 2 * click + 1, at: 0, tags: "Save" }, outcome: "Applied" }
+    ] as const).flat()
+  expect(Opt.getOrThrow(shrink(editor, { steps })).steps.length).toBe(2 * most)
+  expect(compared).toBeLessThan(updates * 3)
+})
+
+describe("a run that died elsewhere than in update", () => {
+  test("in a model that was read, and never in one that was not", () => {
+    const door = program<{ state: string; message: "Opened" | "Closed" | "Broke" }>().make({
+      init: { state: "Closed" },
+      update: (message) => () => message === "Broke" ? defect("broken") : { state: message },
+      makeModel: (state) => state === "Opened" ? defect("no model of an open one") : state
+    })
+    const unread = [clicked("Opened"), clicked("Closed"), { ...clicked("Broke"), outcome: "Died" }] as const
+    expect(shrunk(door, { steps: unread }, "broken")).toEqual(["Broke"])
+    const read = [clicked("Closed"), clicked("Opened")]
+    expect(shrunk(door, { steps: read }, "no model of an open one")).toEqual(["Opened"])
+  })
+
+  test("in its init: the session as it is", () => {
+    const flagged = program<{ state: number; message: "Clicked"; flags: string }>().make({
+      init: (text) => ({ state: text === "" ? defect("no text") : text.length }),
+      update: () => (state) => ({ state }),
+      makeModel: (state) => state
+    })
+    const recorder = record(flagged)
+    start(recorder.program, { flags: "" })
+    const session = Opt.getOrThrow(recorder.session())
+    expect(shrink(flagged, session)).toEqual(Opt.some({ flags: "", steps: [] }))
+  })
+
+  test("where no replay meets it: none, as on the mended program", async () => {
+    const sending = program<{ state: number; message: "Clicked"; command: "Send" }>().make({
+      init: { state: 0 },
+      update: () => (state) => ({ state: state + 1, commands: ["Send"] }),
+      runCommand: () => Effect.die("no network"),
+      makeModel: (state) => state
+    })
+    expect(shrink(sending, await sent(sending, ["Clicked"]))).toEqual(Opt.none())
+    const save = { send: { _tag: "SaveClicked" as const } }
+    const { session } = await recordRun(buggyNote, [save, save, save, "half a second"], { flags: "a" })
+    expect(shrunk(buggyNote, session, "three saves under way").length).toBe(4)
+    expect(shrink(note, session)).toEqual(Opt.none())
+    // Nor is the tick of a row whose key the mended program no longer lists.
+    const toggle = { send: { _tag: "Watch" as const, id: 1, message: { _tag: "Toggled" as const } } }
+    const wait = ["half a second", "half a second"] as const
+    const added = { send: { _tag: "AddClicked" as const } }
+    const acts: ReadonlyArray<Act<MessageOf<typeof watches>>> = [added, toggle, ...wait, toggle, ...wait]
+    const ticked = (await recordRun(buggyWatches, acts)).session
+    expect(shrunk(buggyWatches, ticked, "a tick of a stopwatch that is stopped").length).toBe(5)
+    expect(shrink(watches, ticked)).toEqual(Opt.none())
+  })
+})

@@ -2,7 +2,7 @@ import * as Opt from "effect/Option"
 import { type AnyProgram, type CommandOf, startOf, type StateOf } from "../program.ts"
 import { reject, type Step } from "../update.ts"
 import { answering, numbered, placeOf } from "./origin.ts"
-import type { AnySession, Session } from "./session.ts"
+import type { AnySession, AnyStep, Session } from "./session.ts"
 
 /**
  * What a program does with a session: what `replay` gives.
@@ -60,47 +60,109 @@ export type Replay<P> = {
  *
  * @see The guide, "Running".
  */
-export const replay = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>): Replay<P> =>
-  play(program, session as AnySession) as Replay<P>
-
-const free = () => true
-
-const play = (program: AnyProgram, session: AnySession): Replay<AnyProgram> => {
-  // One that begins at a state awaits there the answers to what was decided before it.
-  const fromState = "state" in session
-  const outcomes: Array<Replay<AnyProgram>["outcomes"][number]> = []
-  // The commands that each step decided, those of the first step first, with the places that were answered.
-  const decided: Array<Readonly<{ commands: ReadonlyArray<unknown>; answered: Set<number> }>> = []
-  const decide = (commands: ReadonlyArray<unknown> = []) => {
-    decided.push({ commands, answered: new Set() })
-  }
-  const ended = (state: Opt.Option<unknown>, died: Opt.Option<unknown>): Replay<AnyProgram> => ({
+export const replay = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>): Replay<P> => {
+  const { decided, died, outcomes, state } = play(program, session as AnySession, byTags(program))
+  return {
     state,
     outcomes,
     alike: outcomes.length === session.steps.length &&
       session.steps.every(({ outcome }, index) => outcome === outcomes[index]),
     died,
-    pending: decided.flatMap(({ answered, commands }) => commands.filter((_, at) => !answered.has(at))) as never
+    pending: decided.flatMap(({ answered, commands }) => commands.filter((_, at) => !answered.has(at)))
+  } as Replay<P>
+}
+
+/** The commands that a step decided, with the places of those that were answered. */
+type Decided = Readonly<{ commands: ReadonlyArray<unknown>; answered: Set<number> }>
+
+type Origin<Tag> = Extract<AnyStep["origin"], { readonly _tag: Tag }>
+
+/** How the message of the step at `index` finds who sends it in the history that is played. */
+export type Finds = Readonly<{
+  /** The command it answers, among those that each step decided so far, those of the first step first. */
+  command: (
+    index: number,
+    step: Readonly<{ message: unknown; origin: Origin<"Command"> }>,
+    decided: ReadonlyArray<Decided>
+  ) => Readonly<{ step: number; at: number }> | undefined
+  /** The place of its key among those of the state, or -1. */
+  key: (
+    index: number,
+    step: Readonly<{ message: unknown; origin: Origin<"Subscription"> }>,
+    keys: ReadonlyArray<unknown>
+  ) => number
+  /** What a view sends in this state in its place. */
+  dispatch: (message: unknown, state: unknown) => unknown
+}>
+
+/** What `update` was given: the message, its origin in the history played, and the command, or the key, that sent it. */
+type Sent = Readonly<{ message: unknown; origin: AnyStep["origin"]; sender: unknown }>
+
+/** What playing a session gives. */
+export type Played = Readonly<{
+  state: Opt.Option<unknown>
+  outcomes: Replay<AnyProgram>["outcomes"]
+  /** What was sent at each step of `outcomes`, and nothing where nobody sent it. */
+  sent: ReadonlyArray<Sent | undefined>
+  died: Opt.Option<unknown>
+  decided: ReadonlyArray<Decided>
+}>
+
+const free = () => true
+
+// As a replay finds them, on a program that may be another than the recorded one.
+export const byTags = (program: AnyProgram): Finds => ({
+  command: (_, { message, origin }, decided) => {
+    const { step } = origin
+    const { answered, commands } = decided[step] ?? { answered: new Set(), commands: [] }
+    const at = placeOf(program, "command", commands, origin, message, (at) => !answered.has(at))
+    return at < 0 ? undefined : { step, at }
+  },
+  key: (_, { message, origin }, keys) => placeOf(program, "key", keys, origin, message, free),
+  dispatch: (message) => message
+})
+
+/** Plays a session, whose messages find who sends them by `finds`. */
+export const play = (program: AnyProgram, session: AnySession, finds: Finds): Played => {
+  // One that begins at a state awaits there the answers to what was decided before it.
+  const fromState = "state" in session
+  const outcomes: Array<Played["outcomes"][number]> = []
+  const sent: Array<Sent | undefined> = []
+  const decided: Array<Decided> = []
+  const decide = (commands: ReadonlyArray<unknown> = []) => {
+    decided.push({ commands, answered: new Set() })
+  }
+  const ended = (state: Opt.Option<unknown>, died: Opt.Option<unknown>): Played => ({
+    state,
+    outcomes,
+    sent,
+    died,
+    decided
   })
   let state: unknown
   let keys: ReadonlyArray<unknown> = []
-  // What sent a message here, or nothing where nobody did: `None` of a sender that says nothing of the message.
-  const senderOf = (
-    origin: AnySession["steps"][number]["origin"],
-    message: unknown
-  ): Opt.Option<unknown> | undefined => {
-    if (origin._tag === "Command" && !(fromState && origin.step === 0)) {
-      const { answered, commands } = decided[origin.step] ?? { answered: new Set(), commands: [] }
-      const at = placeOf(program, "command", commands, origin, message, (at) => !answered.has(at))
-      if (at < 0) return undefined
-      answered.add(at)
-      return Opt.some(commands[at])
+  const sentAt = (index: number, { message, origin }: AnyStep): Sent | undefined => {
+    switch (origin._tag) {
+      case "Command": {
+        if (fromState && origin.step === 0) return { message, origin, sender: undefined }
+        const place = finds.command(index, { message, origin }, decided)
+        if (place === undefined) return undefined
+        const { answered, commands } = decided[place.step] as Decided
+        answered.add(place.at)
+        const sender = commands[place.at]
+        return { message: numbered(program, "command", message, sender), origin: { ...origin, ...place }, sender }
+      }
+      case "Subscription": {
+        const at = finds.key(index, { message, origin }, keys)
+        if (at < 0) return undefined
+        const sender = keys[at]
+        return { message: numbered(program, "key", message, sender), origin: { ...origin, at }, sender }
+      }
+      case "Dispatch":
+        return { message: finds.dispatch(message, state), origin, sender: undefined }
+      case "Parent":
+        return { message, origin, sender: undefined }
     }
-    if (origin._tag === "Subscription") {
-      const at = placeOf(program, "key", keys, origin, message, free)
-      return at < 0 ? undefined : Opt.some(keys[at])
-    }
-    return Opt.none()
   }
   try {
     const first: Step<unknown, unknown> = fromState ? { state: session.state } : startOf(program.init, session.flags)
@@ -115,18 +177,17 @@ const play = (program: AnyProgram, session: AnySession): Replay<AnyProgram> => {
     // then read the keys of the state after it alone.
     const told = session.steps[0]?.origin._tag === "Parent"
     if (!told) keys = program.subscriptions(state)
-    for (const [index, { message, origin }] of session.steps.entries()) {
-      const sender = senderOf(origin, message)
-      if (sender === undefined) {
+    for (const [index, step] of session.steps.entries()) {
+      const given = sentAt(index, step)
+      sent.push(given)
+      if (given === undefined) {
         decide()
         outcomes.push("Impossible")
         continue
       }
-      const kind = origin._tag === "Command" ? "command" : "key"
-      const given = Opt.isSome(sender) ? numbered(program, kind, message, sender.value) : message
       let result
       try {
-        result = answering(program, origin)(given)(state)
+        result = answering(program, given.origin)(given.message)(state)
       } catch (thrown) {
         outcomes.push("Died")
         return ended(Opt.some(state), Opt.some(thrown))
