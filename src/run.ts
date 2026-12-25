@@ -16,6 +16,7 @@ import {
   runCommandOf,
   startOf
 } from "./program.ts"
+import { type Recorded, recorderKey, toldKey } from "./recording.ts"
 import * as Shell from "./shell.ts"
 import type { Step, Update } from "./update.ts"
 
@@ -196,12 +197,21 @@ export const partsOf = <
   const end = (read: ReadonlyArray<Cause.Die>) => {
     ended = read
   }
+  // What a recorder is told of this start, once its first step is made, or has died. No closure reads it, nor the
+  // program: one would keep the first step for the whole run.
+  const { [recorderKey]: recorder, [toldKey]: told } = program as Recorded
+  const recorded = {
+    flags,
+    init: told === undefined ? program.init as Step<State, Command> : told.init,
+    told: told === undefined ? Opt.none() : Opt.some(told.message)
+  }
   // A step is data: only an `init` that makes it from the flags can throw.
   let init: Step<State, Command>
   try {
     init = startOf(program.init, flags)
   } catch (thrown) {
     const defect = Engine.recordThrown(deaths, "init", thrown)
+    recorder?.({ ...recorded, first: Opt.none() })
     thrownToReaders.add(defect)
     const dead: App<Model, Message> = {
       model: () => {
@@ -221,7 +231,8 @@ export const partsOf = <
     // The engine gives each of the two only what its source sends: `external` what the parent tells, `update` the rest.
     update: program.update as Update<State, Message | External, Command, Event>,
     external: externalOf(program) as Update<State, Message | External, Command, Event>,
-    subscriptions: program.subscriptions
+    subscriptions: program.subscriptions,
+    hears: recorder?.({ ...recorded, first: Opt.some(init) })
   })
   const modelOf = (state: State): Made<Model> => {
     try {

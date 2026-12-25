@@ -21,6 +21,7 @@ import type { RunCommand } from "./command.ts"
 import * as Core from "./core.ts"
 import type { DefectSite } from "./defect.ts"
 import { describeByTag } from "./log.ts"
+import type { Hears } from "./recording.ts"
 import { commandFiber, type Deaths, startFiber, stopping } from "./shell.ts"
 import type { Listen, Subscriptions } from "./subscription.ts"
 import type { Step, Update } from "./update.ts"
@@ -161,8 +162,17 @@ export interface RunOptions<State, Message, Command = unknown> {
   readonly onIgnored?: (ignored: Ignored<State, Message>) => void | undefined
 }
 
-const originOf = <K>(source: Core.Source<K>): Origin =>
-  source._tag === "Subscription" ? { _tag: "Subscription", key: source.key } : source
+// The command of an answer is told to a recorder alone (`docs/rejected/api.md`, "The command in the `Origin`").
+const originOf = <K>(source: Core.Source<K>): Origin => {
+  switch (source._tag) {
+    case "Subscription":
+      return { _tag: "Subscription", key: source.key }
+    case "Command":
+      return { _tag: "Command" }
+    default:
+      return source
+  }
+}
 
 /**
  * What a step leaves to the fiber of effects, in the order it is done. A job that only tells (`after`) has `done`, and
@@ -302,6 +312,8 @@ export type Config<State, Message, Command, K, Event = unknown> =
     subscriptions: Subscriptions<State, K>
     /** Hears each event of a step, as its parent. By default, nobody does. */
     onEvent?: (event: Event) => unknown
+    /** Hears each message, of a program that a recorder records. By default, nobody does. */
+    hears?: Hears | undefined
   }>
   & RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>
 
@@ -332,7 +344,8 @@ const assemble = <State, Message, Command, K, Event>(
     subscriptions,
     onApplied = () => undefined,
     onIgnored = () => undefined,
-    onEvent = () => undefined
+    onEvent = () => undefined,
+    hears
   } = config
   const { recorded, died, dead } = deaths
   // The first step, read by the body of this function alone, as `firstKeys` is: the closures below live as long as the
@@ -445,6 +458,8 @@ const assemble = <State, Message, Command, K, Event>(
       () => Core.arrive(source._tag === "Parent" ? external : update, before, active, source, message),
       () => ({ on: describeByTag(message) })
     )
+    // Before the options, which may stop the step: the recorder hears of every message that the program was given.
+    if (Opt.isNone(arrived) || arrived.value._tag !== "Dropped") hears?.({ message, source, arrived, before })
     if (Opt.isNone(arrived)) return arrived
     const step = arrived.value
     switch (step._tag) {
@@ -574,7 +589,7 @@ const assemble = <State, Message, Command, K, Event>(
       // `runCommand` and `listen` are called by the job, inside the fiber it forks (`commandFiber`, `startFiber`), so
       // that a defect in them is the command's, or the subscription's, with its key.
       const start = (command: Command) =>
-        commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand)).pipe(
+        commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand(command))).pipe(
           Effect.provideContext(context),
           FiberSet.run(fibers)
         )

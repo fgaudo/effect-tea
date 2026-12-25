@@ -414,19 +414,23 @@ type Given = Readonly<{
 // The program that `Host` starts, from the props of one render, and the events of its first step. The `tell` of that
 // render is part of the first step, as what a declaration tells a child as the child starts: so it is drawn first, on a
 // server too, and no option hears it, of a program that React may throw away. Apart from `hosted`, whose functions live
-// as long as the program, and would keep the first step.
+// as long as the program, and would keep the first step. A program told something says so to a recorder, under the key
+// that `src/recording.ts` reads (`toldKey`): its first step is no longer the one of its own `init`.
 const begin = <Model, Message>({ options, program, tell }: Given, onEvent: (event: unknown) => void) => {
   let raised: ReadonlyArray<unknown> = []
-  const init = (flags: unknown) => {
-    const first = typeof program.init === "function" ? program.init(flags) : program.init
-    if (tell === undefined) return first
-    const { events, ...step } = andThen(first, program.external(tell))
-    raised = events
-    return step
+  const told = tell === undefined ? program : {
+    ...program,
+    init: (flags: unknown) => {
+      const first = typeof program.init === "function" ? program.init(flags) : program.init
+      const { events, ...step } = andThen(first, program.external(tell))
+      raised = events
+      return step
+    },
+    "~@fgaudo/effect-tea/Program/told": { init: program.init, message: tell }
   }
   // `start`'s options are checked by `HostProps`, which the rest of `start`'s signature cannot see here.
   const started = (start as unknown as (program: unknown, options: unknown) => Started<Model, Message, never, unknown>)(
-    { ...program, init },
+    told,
     { ...options, onEvent }
   )
   return { started, raised }

@@ -86,8 +86,8 @@ engine does not.
   paints, and again as React shows what `<Suspense>` hid, gives the events of the first step (`early`), and tells the
   value of `tell` that is another by `Equal` (`give`): react.dev, "useInsertionEffect", "useLayoutEffect", "<Suspense>".
   - The first `tell` is part of the first step (`begin`), as what a declaration tells a child as it starts: a program
-    that React throws away has then told no option anything. `begin` is a function apart, so that no closure that lives
-    as long as the program keeps that step.
+    that React throws away has told no option. `begin` is apart, so that no closure of the run keeps that step.
+    `toldKey` tells a recorder what that step holds.
   - The events of the first step are heard before any other. A component of the view may send in a layout effect, or as
     an element takes the focus, before `Host`'s own effect: so each event has those that wait heard first.
   - A program that `<Activity>` starts anew is started outside a render: what it throws is told as a death, and its

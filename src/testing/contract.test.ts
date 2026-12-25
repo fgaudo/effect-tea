@@ -19,6 +19,7 @@ import { program } from "../compose.ts"
 import { ProgramDefect } from "../defect.ts"
 import type { Applied, Ignored } from "../engine.ts"
 import type { Program } from "../program.ts"
+import { type Recorder, recorderKey } from "../recording.ts"
 import { type App, start } from "../run.ts"
 import { reject, type Update } from "../update.ts"
 import { applyAll } from "./apply-all.ts"
@@ -313,6 +314,72 @@ describe("whoever starts a program, its parent, in the run and in each tool that
     expect({ model: run.model, events: run.events }).toEqual(expected)
     expect(driven).toEqual(expected)
     expect(rehearsed).toEqual(expected)
+  })
+
+  test("a recorder hears the same of the run, of drive and of rehearse, each answer with the command that asked for it", async () => {
+    // Each message with its sender. The command of an answer is the very one that a step before it decided.
+    const recording = () => {
+      const lines: Array<string> = []
+      const decided: Array<unknown> = []
+      const recorder: Recorder = () => ({ arrived, message, source }) => {
+        const step = Opt.getOrUndefined(arrived)
+        if (step?._tag === "Applied") decided.push(...step.commands)
+        const from = source._tag === "Command" ? `${source._tag} ${decided.indexOf(source.command)}` : source._tag
+        lines.push(`${(message as Edit | Role)._tag} from ${from}: ${step?._tag ?? "nothing"}`)
+      }
+      return { lines, recorder }
+    }
+    const ofRun = recording()
+    const ofDrive = recording()
+    const ofRehearse = recording()
+    const drafting = ({ recorder }: ReturnType<typeof recording>) => ({
+      ...draftProgram(Effect.void, false),
+      [recorderKey]: recorder
+    })
+    const typing = (text: string) => ({ draft }: DraftModel) =>
+      draft.isSaving ? Opt.none() : Opt.some<Edit>({ _tag: "Typed", text })
+    const storing = ({ save }: DraftModel) => save
+    const saved = (times: number) => ({ draft }: DraftModel) =>
+      draft.saved.length === times ? Opt.some(draft) : Opt.none()
+    const { app, run } = start(drafting(ofRun))
+    await Effect.runPromise(Effect.raceFirst(
+      run,
+      Effect.gen(function*() {
+        for (const [at, text] of ["Ada", "Bob"].entries()) {
+          yield* sendFrom(app, typing(text))
+          yield* sendFrom(app, storing)
+          yield* until(app, saved(at + 1))
+        }
+      })
+    ))
+    await Effect.runPromise(drive(
+      drafting(ofDrive),
+      Effect.fnUntraced(function*(driver) {
+        for (const [at, text] of ["Ada", "Bob"].entries()) {
+          yield* driver.send(typing(text))
+          yield* driver.send(storing)
+          yield* driver.waitFor(saved(at + 1))
+        }
+      })
+    ))
+    await Effect.runPromise(rehearse(
+      drafting(ofRehearse),
+      Effect.fnUntraced(function*(rehearsal) {
+        for (const text of ["Ada", "Bob"]) {
+          yield* rehearsal.send(typing(text))
+          yield* rehearsal.send(storing)
+          yield* rehearsal.runAll
+        }
+      })
+    ))
+    const heard = [0, 1].flatMap((at) => [
+      "Typed from Dispatch: Applied",
+      "Save from Dispatch: Applied",
+      `Stored from Command ${at}: Applied`
+    ])
+    expect(ofRun.lines).toEqual(heard)
+    expect(ofDrive.lines).toEqual(heard)
+    expect(ofRehearse.lines).toEqual(heard)
   })
 
   // As "Running" says: what the parent told is folded by `external`, the rest by `update`.

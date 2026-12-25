@@ -160,6 +160,12 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   does as it hears, as the guide's offers a step to a queue and a test's completes a `Deferred`, it does as a callback
   of a step ("A step, and who may enter it"). A defect in one stops the step, and one of `onApplied` leaves the state
   as it was. Neither hears a message dropped before `update`: that is the engine's.
+- **A recorder hears what the program was given, whoever started it** (`recording.ts`): a member of the program that a
+  spread keeps, read as the program starts (`partsOf` in `run.ts`), so by the run, by `Host` and by each tool alike. It
+  is told of each start, one whose `init` threw too, then of each message in its thunk, before the options, which may
+  stop the step (`applyOne`): the one that `update` dies on too, and none that is dropped. It alone hears which command
+  an answer is of, the very value that the step decided, which the source of the answer carries (`fromCommand`) and its
+  `Origin` does not. It is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
 - **The run writes no log of its own.** What the program logs is its own. Where the library names a message, in the
   `on` of a defect and in what the tools say, it names it by its tags alone (`describeByTag` in `log.ts`): a wrapped
   `message` or `command` is followed only when it is itself tagged, since a program's own field may hold data.

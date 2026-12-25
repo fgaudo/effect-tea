@@ -59,6 +59,7 @@ import { Storage } from "../examples/form/storage.ts"
 import { view as formView } from "../examples/form/view-react.tsx"
 import { view as snabbdomFormView } from "../examples/form/view-snabbdom.ts"
 import type { Message as VolumeMessage, Model as VolumeModel } from "../examples/volume/volume.ts"
+import { type Recorder, recorderKey } from "../src/recording.ts"
 import {
   type Bridge,
   bridgeTests,
@@ -2204,6 +2205,47 @@ describe("Host, whose component is the parent of the program", () => {
       const root = await hostInto(node(1))
       for (const tell of [undefined, 1, 2]) await acting(() => root.render(node(tell)))
       expect(heard).toEqual(["told 1", "told 2"])
+    })
+
+    test(named("a recorder is told of the init that Host was given, and of what its first step answers"), async () => {
+      const starts: Array<Parameters<Recorder>[0]> = []
+      const later: Array<string> = []
+      const recorder: Recorder = (begun) => {
+        starts.push(begun)
+        return ({ message, source }) => void later.push(`${(message as Role)._tag} from ${source._tag}`)
+      }
+      const recorded = { ...panel, [recorderKey]: recorder }
+      const root = await hostInto(wrap(panelFor({ id: "a", canEdit: true, program: recorded })))
+      await started()
+      await acting(() => root.render(wrap(panelFor({ id: "a", canEdit: false, program: recorded }))))
+      const state = { id: "a", name: "name of a", canEdit: true, told: 1 }
+      expect(starts.length).toBeGreaterThan(0)
+      for (const one of starts) {
+        expect(one).toEqual({
+          flags: { id: "a" },
+          init: panel.init,
+          told: Opt.some(role(true)),
+          first: Opt.some({ state, commands: [] })
+        })
+      }
+      expect(later).toEqual(["RoleChanged from Parent"])
+    })
+
+    test(named("a recorder is told of nothing told, where Host is given no tell"), async () => {
+      const starts: Array<Parameters<Recorder>[0]> = []
+      const recorder: Recorder = (begun) => {
+        starts.push(begun)
+        return () => undefined
+      }
+      const recorded = { ...echo, [recorderKey]: recorder }
+      await hostInto(wrap(host({
+        program: recorded,
+        onEvent: () => {},
+        fork: heldFork,
+        view: echoView
+      })))
+      expect(starts.length).toBeGreaterThan(0)
+      for (const { init, told } of starts) expect([init, told]).toEqual([echo.init, Opt.none()])
     })
 
     test(named("what an option hears of a later tell comes from Parent"), async () => {

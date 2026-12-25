@@ -202,18 +202,18 @@ export const reconcile = <K>(active: Active<K>, listed: ReadonlyArray<K>): Recon
 }
 
 /**
- * Where a message comes from: a dispatch, a command, a subscription, with its key and the start it comes from, or the
- * program's parent, which is whoever started it.
+ * Where a message comes from: a dispatch, a command, which is the very value that the step decided, a subscription,
+ * with its key and the start it comes from, or the program's parent, which is whoever started it.
  */
 export type Source<K> =
   | Readonly<{ _tag: "Dispatch" }>
-  | Readonly<{ _tag: "Command" }>
+  | Readonly<{ _tag: "Command"; command: unknown }>
   | Readonly<{ _tag: "Subscription"; key: K; generation: Generation }>
   | Readonly<{ _tag: "Parent" }>
 
 export const fromDispatch: Source<never> = { _tag: "Dispatch" }
 
-export const fromCommand: Source<never> = { _tag: "Command" }
+export const fromCommand = (command: unknown): Source<never> => ({ _tag: "Command", command })
 
 export const fromParent: Source<never> = { _tag: "Parent" }
 

@@ -3051,8 +3051,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a runCommand that throws before its effect in the run is no defect of its command",
     file: "src/engine.ts",
-    from: "commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand))",
-    to: "commandFiber(deaths, runCommand(command), sending(Core.fromCommand))",
+    from: "commandFiber(deaths, Effect.suspend(() => runCommand(command)), sending(Core.fromCommand(command)))",
+    to: "commandFiber(deaths, runCommand(command), sending(Core.fromCommand(command)))",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -4302,8 +4302,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the React bridge's Host does not tell its program as it starts",
     file: "bridges/react.ts",
-    from: "    if (tell === undefined) return first\n",
-    to: "    if (tell !== null) return first\n",
+    from: "  const told = tell === undefined ? program : {\n",
+    to: "  const told = tell !== null ? program : {\n",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -4536,6 +4536,97 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "bridges/snabbdom-testing.test.ts",
         "calls a listener drawn by a thunk as snabbdom does, with the thunk's node, its key and its data"
+      ]
+    ]
+  },
+  {
+    name: "a recorder does not hear the message that update dies on",
+    file: "src/engine.ts",
+    from: "if (Opt.isNone(arrived) || arrived.value._tag !== \"Dropped\") hears?.(",
+    to: "if (Opt.isSome(arrived) && arrived.value._tag !== \"Dropped\") hears?.(",
+    killedBy: [
+      ["src/engine.test.ts", "the message that update dies on, and none after it"]
+    ]
+  },
+  {
+    name: "a recorder hears a message after the options",
+    file: "src/engine.ts",
+    from: "hears?.({ message, source, arrived, before })",
+    to: "owe(() => hears?.({ message, source, arrived, before }))",
+    killedBy: [["src/engine.test.ts", "the message whose step an option stops"]]
+  },
+  {
+    name: "a recorder hears a message that is dropped",
+    file: "src/engine.ts",
+    from: "if (Opt.isNone(arrived) || arrived.value._tag !== \"Dropped\") hears?.(",
+    to: "hears?.(",
+    killedBy: [
+      ["src/engine.test.ts", "no message that is dropped, of a start that is gone"]
+    ]
+  },
+  {
+    name: "the origin of an answer says its command to the options",
+    file: "src/engine.ts",
+    from: "    case \"Command\":\n      return { _tag: \"Command\" }\n",
+    to: "",
+    killedBy: [
+      ["src/engine.test.ts", "the command of an answer, which its origin does not say to the options"]
+    ]
+  },
+  {
+    name: "the engine does not say to a recorder which command an answer is of",
+    file: "src/engine.ts",
+    from: "sending(Core.fromCommand(command)))",
+    to: "sending(Core.fromCommand(undefined)))",
+    killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "a recorder hears the same of the run, of drive and of rehearse, each answer with the command that asked for it"
+      ]
+    ]
+  },
+  {
+    name: "rehearse does not say to a recorder which command an answer is of",
+    file: "src/testing/rehearse.ts",
+    from: "applying(fromCommand(command), message)",
+    to: "applying(fromCommand(undefined), message)",
+    killedBy: [
+      [
+        "src/testing/contract.test.ts",
+        "a recorder hears the same of the run, of drive and of rehearse, each answer with the command that asked for it"
+      ]
+    ]
+  },
+  {
+    name: "a recorder is not told of a start whose init threw",
+    file: "src/run.ts",
+    from: "    recorder?.({ ...recorded, first: Opt.none() })\n",
+    to: "",
+    killedBy: [
+      ["src/run.test.ts", "a start whose init threw, with no first step"]
+    ]
+  },
+  {
+    name: "a recorder is given the init that Host made in the place of the program's own",
+    file: "src/run.ts",
+    from: "init: told === undefined ? program.init as Step<State, Command> : told.init,",
+    to: "init: program.init as Step<State, Command>,",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "a recorder is told of the init that Host was given, and of what its first step answers"
+      ]
+    ]
+  },
+  {
+    name: "Host does not say to a recorder what it told the program as it started",
+    file: "bridges/react.ts",
+    from: "    \"~@fgaudo/effect-tea/Program/told\": { init: program.init, message: tell }\n",
+    to: "",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "a recorder is told of the init that Host was given, and of what its first step answers"
       ]
     ]
   }

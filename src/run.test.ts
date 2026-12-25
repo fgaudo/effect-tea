@@ -25,6 +25,7 @@ import { CompositionDefect, defect, type DefectSite, InvariantDefect, ProgramDef
 import { forwardTo } from "./dispatch.ts"
 import type { Applied, Ignored, Origin, RunOptions } from "./engine.ts"
 import type { Program } from "./program.ts"
+import { type Recorder, recorderKey } from "./recording.ts"
 import { type App, start, type Started } from "./run.ts"
 import type { Subscription } from "./subscription.ts"
 import { reject, type Step } from "./update.ts"
@@ -3430,5 +3431,50 @@ describe("what a run that goes on keeps", () => {
   test("a state replaced and its model are let go of, though no model is read after it", async () => {
     const { model, state } = await leftOfTyping((typed) => typed === 100)
     expect({ read: state.includes(100), model }).toEqual({ read: false, model: [] })
+  })
+})
+
+describe("what a recorder is told as a program starts", () => {
+  // A program whose first step is its flags, and dies of a negative one, held by a recorder that lists the starts.
+  const recording = () => {
+    const starts: Array<Parameters<Recorder>[0]> = []
+    const recorder: Recorder = (begun) => {
+      starts.push(begun)
+      return () => undefined
+    }
+    const counting = program<{ state: number; model: number; message: "Increment"; flags: number; command: "Ping" }>()
+      .make({
+        init: (from) => ({ state: from < 0 ? defect("below zero") : from, commands: ["Ping"] }),
+        update: () => (state) => ({ state: state + 1 }),
+        runCommand: () => Effect.succeedNone,
+        makeModel: (state) => state
+      })
+    return { starts, counting: { ...counting, [recorderKey]: recorder } }
+  }
+
+  test("its flags, its init and its first step, once for each start", () => {
+    const { counting, starts } = recording()
+    start(counting, { flags: 3 })
+    start(counting, { flags: 4 })
+    const of = (state: number) => ({
+      flags: state,
+      init: counting.init,
+      told: Opt.none(),
+      first: Opt.some({ state, commands: ["Ping"] })
+    })
+    expect(starts).toEqual([of(3), of(4)])
+  })
+
+  test("a start whose init threw, with no first step", () => {
+    const { counting, starts } = recording()
+    start(counting, { flags: -1 })
+    expect(starts).toEqual([{ flags: -1, init: counting.init, told: Opt.none(), first: Opt.none() }])
+  })
+
+  test("the init of a program started from another first step, which is not the program's own", () => {
+    const { starts, counting } = recording()
+    const init = { state: 7 }
+    start({ ...counting, init })
+    expect(starts.map(({ init }) => init)).toEqual([init])
   })
 })

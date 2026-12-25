@@ -282,7 +282,8 @@ const rehearsing = Effect.fnUntraced(function*<
   }
   // The answer of a command, applied in a thunk of its own once the command's scope has closed. The store checks the
   // register as it applies: an answer that comes once the program has died is applied by nobody.
-  const answer = (message: Message) => Effect.suspend(() => applying(fromCommand, message))
+  const answer = (command: Command) => (message: Message) =>
+    Effect.suspend(() => applying(fromCommand(command), message))
   // Runs the effect that `runCommand` returned for `command` as the run's fiber of a command runs it (`commandFiber`),
   // in a fiber of its own: in a scope of its own, dying in `'command'`, its answer applied once the scope has closed.
   // Only the rehearsal stops that fiber, with the run's mark (`stopping`), as only the run stops a fiber of the
@@ -316,7 +317,7 @@ const rehearsing = Effect.fnUntraced(function*<
         if (Opt.isNone(taking)) return Effect.succeedNone
         const [command, taken] = taking.value
         ledger = taken
-        return inOwnFiber(command, commandFiber(register, calling(() => runCommand(command)), answer), restore)
+        return inOwnFiber(command, commandFiber(register, calling(() => runCommand(command)), answer(command)), restore)
       })
     )
   const run = (select: (command: Command) => boolean) =>

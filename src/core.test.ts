@@ -349,7 +349,7 @@ describe("a message against the state", () => {
 
   test("the very same state is no new state, and its commands still run", () => {
     const { update } = counting()
-    const arrived = arrive(update, current, noneActive, { _tag: "Command" }, "Stay")
+    const arrived = arrive(update, current, noneActive, { _tag: "Command", command: "asked" }, "Stay")
     expect(arrived).toEqual({ _tag: "Applied", next: current, changed: false, commands: ["Save"], events: [] })
     expect(arrived._tag === "Applied" && arrived.next).toBe(current)
   })

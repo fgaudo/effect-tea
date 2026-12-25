@@ -15,6 +15,7 @@ import type { Execution } from "./command.ts"
 import * as Core from "./core.ts"
 import { ProgramDefect } from "./defect.ts"
 import * as Engine from "./engine.ts"
+import type { Hears } from "./recording.ts"
 import { type Deaths, makeDeaths } from "./shell.ts"
 import type { Subscription } from "./subscription.ts"
 import { reject } from "./update.ts"
@@ -1764,7 +1765,7 @@ describe("what a testing tool, and drive, are given", () => {
       engine.dispatch({ _tag: "Listen", keys: ["b"] })
       engine.send({ _tag: "Work" }, { _tag: "Subscription", key: "a", generation: 1 })
       engine.send({ _tag: "Work" }, { _tag: "Subscription", key: "b", generation: 2 })
-      engine.send({ _tag: "Work" }, { _tag: "Command" })
+      engine.send({ _tag: "Work" }, { _tag: "Command", command: "asked" })
       return { first, later: keysOf(engine.active), heard, works: engine.current().works }
     }))
     expect(outcome).toEqual({ first: "a:1", later: "b:2", heard: ["Dispatch", "Subscription b", "Command"], works: 2 })
@@ -1785,7 +1786,7 @@ describe("what a testing tool, and drive, are given", () => {
     const first = keysOf(store.active)
     store.dispatch({ _tag: "Listen", keys: ["b"] })
     const dropped = store.send({ _tag: "Work" }, { _tag: "Subscription", key: "a", generation: 1 })
-    const worked = store.send({ _tag: "Work" }, { _tag: "Command" })
+    const worked = store.send({ _tag: "Work" }, { _tag: "Command", command: "asked" })
     expect({ first, later: keysOf(store.active), heard, told, works: store.current().works, dead: deaths.dead() })
       .toEqual({ first: "a:1", later: "b:2", heard: ["Dispatch", "Command"], told: [0, 1], works: 1, dead: false })
     expect(Opt.map(dropped, ({ _tag }) => _tag)).toEqual(Opt.some("Dropped"))
@@ -1819,4 +1820,95 @@ describe("what a testing tool, and drive, are given", () => {
     },
     20_000
   )
+})
+
+describe("what a recorder hears", () => {
+  type Asked = Readonly<{ _tag: "Asked" }>
+  type Told = "Asked" | "Closed" | "Broken" | "Wrong"
+  // Each message with its sender and what it came to, and what the options hear, in the order they hear it.
+  const recording = () => {
+    const lines: Array<string> = []
+    const states: Array<Readonly<{ before: unknown; after: unknown }>> = []
+    const origins: Array<Engine.Origin> = []
+    const sources: Array<Core.Source<unknown>> = []
+    const hears: Hears = ({ message, source, arrived, before }) => {
+      lines.push(`${String(message)} from ${source._tag}: ${Opt.isSome(arrived) ? arrived.value._tag : "nothing"}`)
+      sources.push(source)
+      const step = Opt.getOrUndefined(arrived)
+      states.push({ before, after: step?._tag === "Applied" ? step.next : before })
+    }
+    const store = Engine.store<number, Told, Asked, string>({
+      deaths: makeDeaths(() => true),
+      init: { state: 0 },
+      update: (message) => (state) => {
+        switch (message) {
+          case "Asked":
+            return { state: state + 1, commands: [{ _tag: "Asked" }] }
+          case "Closed":
+            return reject
+          case "Wrong":
+            return { state: -1 }
+          case "Broken":
+            throw new Error("broken")
+        }
+      },
+      subscriptions: () => ["clock"],
+      hears,
+      onApplied: ({ after, message, origin }) => {
+        lines.push(`onApplied ${message}`)
+        origins.push(origin)
+        if (after < 0) throw new Error("an option")
+      },
+      onIgnored: ({ message }) => void lines.push(`onIgnored ${message}`)
+    })
+    return { lines, states, origins, sources, store }
+  }
+
+  test("each message that the program is given, before the options hear it, with the states around its step", () => {
+    const { lines, states, store } = recording()
+    store.dispatch("Asked")
+    store.dispatch("Closed")
+    store.send("Asked", { _tag: "Subscription", key: "clock", generation: 1 })
+    expect(lines).toEqual([
+      "Asked from Dispatch: Applied",
+      "onApplied Asked",
+      "Closed from Dispatch: Ignored",
+      "onIgnored Closed",
+      "Asked from Subscription: Applied",
+      "onApplied Asked"
+    ])
+    expect(states).toEqual([{ before: 0, after: 1 }, { before: 1, after: 1 }, { before: 1, after: 2 }])
+  })
+
+  test("the message that update dies on, and none after it", () => {
+    const { lines, states, store } = recording()
+    store.dispatch("Asked")
+    store.dispatch("Broken")
+    store.dispatch("Asked")
+    expect(lines).toEqual(["Asked from Dispatch: Applied", "onApplied Asked", "Broken from Dispatch: nothing"])
+    expect(states.at(-1)).toEqual({ before: 1, after: 1 })
+  })
+
+  test("the message whose step an option stops", () => {
+    const { lines, states, store } = recording()
+    store.dispatch("Wrong")
+    expect(lines).toEqual(["Wrong from Dispatch: Applied", "onApplied Wrong"])
+    expect(states).toEqual([{ before: 0, after: -1 }])
+    expect(store.current()).toBe(0)
+  })
+
+  test("no message that is dropped, of a start that is gone", () => {
+    const { lines, store } = recording()
+    store.send("Asked", { _tag: "Subscription", key: "clock", generation: 7 })
+    expect(lines).toEqual([])
+  })
+
+  test("the command of an answer, which its origin does not say to the options", () => {
+    const { origins, sources, store } = recording()
+    const command: Asked = { _tag: "Asked" }
+    store.send("Asked", Core.fromCommand(command))
+    const [source] = sources
+    expect(source?._tag === "Command" && source.command).toBe(command)
+    expect(origins).toEqual([{ _tag: "Command" }])
+  })
 })
