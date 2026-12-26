@@ -51,17 +51,28 @@ longer its identity, `childWhen` takes them in `flags`, a child reads an `input`
 program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
 were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is the points from the third on, since no lead is open. The proposal of one more trial, under "For the owner",
-comes before them, if it is taken.
+left is the points from the third on, since no lead is open. They wait for step 214, and for the steps that it leaves
+before the release.
 
 The report of the audits is `docs/reports/2026-12-26-before-0.14.0.md` as of `7d43ff1`, and the commits of the steps 209
 to 213 say what came of each finding. `spike/audit-0.14-refused` stays, since
 [`docs/rejected/composition.md`](docs/rejected/composition.md) cites it.
 
-No step is open.
+### 214. The report of the second trial before 0.14.0 is analysed
 
-The three audits read a79ed44: the next one of each kind starts from it, so that it reads what came of it too. The trial
-and the check of an upgrade were of the package at a79ed44.
+[`docs/reports/2026-12-26-delivery-slot.md`](docs/reports/2026-12-26-delivery-slot.md), by
+[`docs/reports/README.md`](docs/reports/README.md), "What the step that analyses a report does". An agent wrote the
+delivery slot anew from the guide, and the program does not go wrong where the `input` changes: so the trial gives no
+reason to weigh `input` under `Host` again. It leaves D1 and D2, on what a part holds and must know as its run ends, and
+D3 and D4, on gaps of the documents. No bug of the library.
+
+- **Level**: it waits for the owner to name it. Proposed: Opus 5.6, `high`, since D1 asks whether a run should have a
+  last word, which is a question of the API.
+- **Depends on**: nothing.
+- **Done when**: each finding is decided, the report is deleted, and this step is gone.
+
+The premises and the promises were last read at a79ed44: the next audit of each kind starts from it, so that it reads
+what came of it too. The check of an upgrade was of the package at a79ed44, and the last trial of that at 74b955e.
 
 What the hunt of the premises left is under "For the owner", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits of the hunt that this file and
@@ -87,20 +98,15 @@ owner does it.
   `makeModel`, `ModelOf` and `model` become `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone
   finds `model` in each `program<{ … }>`, and `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs
   the case `'onDied'`.
-- **One more trial before 0.14.0 goes out.** Proposed on 26 December 2026, and not answered yet. An agent that never saw
-  the library writes the delivery slot of `trials/upgrade-0.14.0` (`trials-2026-12-26`) anew, from the guide as it is
-  since step 211, whose example is a quiz, and so gives nothing of it away: it is the part that `input` under `Host`
-  served worst (U1). If the program goes wrong where the `input` changes, `input` under `Host`
-  is weighed again while no release has it.
 - **After 0.14.0, no change of the API and no audit until use shows a problem.** Proposed on 26 December 2026, first for
-  the audits alone, and not answered yet. A step's own change is still reviewed. Of the six trials none found a bug of
+  the audits alone, and not answered yet. A step's own change is still reviewed. Of the seven trials none found a bug of
   the library, and what kills a program in the last audit (C1) came with an API a day old. What would show more is the
   owner's `fridgy` on 0.14.0, used for some weeks.
 - **What the library is presented for**: whole applications, with `Host` as a help for a part of a page in React.
   Proposed the same day, and not answered yet. The trials said to adopt it for two whole applications of two, and for
-  one part in React of four (`9a4001c`, `8efdc1e`, `10a9266`, `31d5f65`, `90d2036`), where the same behaviour took from
-  34 to 76 more lines in a hundred. If the owner agrees, the README and "In short" of the guide's index say so, in a
-  step before the release.
+  one part in React of five (`9a4001c`, `8efdc1e`, `10a9266`, `31d5f65`, `90d2036`, `e7dbf50`), where the same behaviour
+  took from 27 to 76 more lines in a hundred. If the owner agrees, the README and "In short" of the guide's index say
+  so, in a step before the release.
 
 ## Any time
 
