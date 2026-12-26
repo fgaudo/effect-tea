@@ -4,7 +4,7 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a breakin
 version, and everything else, features included, the patch version. Under "Guide" are only the
 rules and the advice that change how to write a program: nothing there changes what the package does.
 
-## 0.13.1 (unreleased)
+## 0.13.1 (2026-12-26)
 
 ### Added
 
