@@ -47,21 +47,58 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with one breaking change so far: a child's flags are no
-longer its identity. It goes out once steps 199 to 202 are done, so that users upgrade once. The steps come from a
-review of the whole API that the owner asked for on 26 December 2026.
+longer its identity. It goes out once steps 199 to 202 and 204 are done, so that users upgrade once. The steps come from
+a review of the whole API that the owner asked for on 26 December 2026. Step 199 was cut in two that day, before any
+code: its reading alone passed what a step may take.
 
-- **Step 199. A value of its parent that a child reads, tried and decided** (Opus 5.6, `xhigh`, its design read by a
-  subagent on Fable 5.2, `high`; waits for nothing). A parent reads its child's `output`, where a child keeps a copy of
-  what a declared `tell` gives it. A child that reads was rejected on 25 November 2026 (`docs/rejected/api.md`,
+- **Step 199. A value of its parent that a child reads, tried in the composition** (Opus 5.6, `xhigh`; waits for
+  nothing). A parent reads its child's `output`, where a child keeps a copy of what a declared `tell` gives it. A child
+  that reads was rejected on 25 November 2026 (`docs/rejected/api.md`,
   [`condition-down.md`](docs/records/condition-down.md)). What the entry does not weigh: `Host` hands conditions down
   too; 0.13.0 fixed two bugs of the order of a declared `tell`; and the school's piece of work now copies its save.
   Against it: `update` would no longer rest on its message and its state alone, which `applyAll`, `stateOf` and the
-  recorder do. It is tried on a local branch, on `list`, on the two levels of `school` and under `Host`, and says
-  whether it takes the place of the declared `tell`, of the flags, or of neither. It comes before the steps that it may
-  change, 200 to 202, since breaking changes go out together.
+  recorder do. It is tried on a local branch, `spike/child-input`, and changes no code of `main`. The spike of that day
+  (`79a984e`) is not on the owner's Linux machine: this one is written anew.
+  - **The form to try**, reasoned on 26 December 2026 from the code, and not run. The child names the type of the value
+    in `program`, as `input` for now, the mirror of `output`. Its `update` and `external` take the value after the
+    message, and after `children` in a parent; its `makeModel`, `subscriptions` and `output` take it last. A declaration
+    gives it, `input: (state) => …`, one value for all of its children, required exactly when the child names one.
+  - **Not in the place of the flags**, by the same reasoning: flags are read once, so a child alone that has them must
+    have a `key`, where a lock that is read live needs none. As one thing, the types would ask a `key` of every child
+    that has a lock, or of none. The trial confirms it on `school`, whose course has both, or finds otherwise.
+  - What the trial answers:
+    1. Which program must answer a change with a step. In the examples, `list`, the two pages of `school` and the
+       recipe of a customer only copy what they are told. The piece of work takes up its save, and may derive it: what
+       is typed as an `Option`, which `SaveClicked` empties.
+    2. What a condition forgotten does. `tell` is optional, in a declaration and in `Host`: a parent that leaves it out
+       compiles, and its child keeps the value that its `init` made up, as `Unlocked`.
+    3. A parent whose `there`, `ids`, `flags` or `key` must read its own value, as a role given from above. A change
+       then starts children with no step of that parent's, which its `external` makes today. To try: the composed
+       program reconciles again, from the top down, where the value is another by `Equal`.
+    4. What a change costs, with 1000 and 10,000 rows. The models, keys and outputs kept by instance (`keptByEntry` in
+       `src/compose.ts`) must be kept by the value too, so all are made anew where one row alone is concerned, as by a
+       save in `school`: with and without the model of before kept where the new one is equal to it.
+    5. What goes from `src/compose.ts`: `sync`, `takeTurn`, `waiting`, what `stateOf` tells, and the defect of an event
+       raised as the program starts, some hundred lines, with their invariant and their mutations.
+    6. The types, with TypeScript 5.9, 6.0 and 7.0. The readers of a program's types (`MessageOf` and its kin) refuse a
+       piece of two parameters as they are. To try: `(message: infer M, input: any) => any`.
+  - Done when `list` and the two levels of `school` pass their tests in this form on the branch, and step 204 holds what
+    was found for each of the six, with the commit.
+- **Step 204. The same value for whoever starts a program, and the decision** (Opus 5.6, `xhigh`, its design read by a
+  subagent on Fable 5.2, `high`; after 199, on its branch). It says whether a value that a child reads takes the place
+  of the declared `tell`, of the flags, or of neither. It comes before the steps that it may change, 200 to 202, since
+  breaking changes go out together.
+  - A program that reads starts only where it is given a value: `start`, `rehearse`, `drive` and `Host` take the first
+    one, as they take flags, and must change it as the run goes. A change is then a step with no message: the keys and
+    the model are made anew though the state is the same. The trial says what `onApplied` and the recorder hear of it.
+  - Under `Host`, tried on `examples/recipes/customer.tsx`, the first value would no longer be a part of the first step:
+    `hearEarly` and most of `begin`, in `bridges/react.ts`, and `toldKey` of `src/recording.ts` are there for that
+    alone.
+  - `applyAll` and `dispatchViolations` would be given `(message) => update(message, input)`: the trial writes the tests
+    of `list` and of the recipe so, and says what they lose.
   - Done when a record holds what was run and the decision, and either the steps that apply it are written here, or the
     entry has its new reasons. No code of `main` changes.
-- **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 199, which may take
+- **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 204, which may take
   the flags away). `flags` gives a value in `child` and a list of pairs in `childById`, and `there` gives a boolean, or
   an `Option` of the flags. Each other form is tried with TypeScript 5.9, 6.0 and 7.0 against the precedents of
   `docs/rejected/api.md`, of which one list for every `childById` and one function for a child alone.
