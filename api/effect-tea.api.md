@@ -13,15 +13,19 @@ import { VoidIfEmpty } from 'effect/Types';
 import { YieldableError } from 'effect/Cause';
 
 // @public (undocumented)
-type AlwaysOptions<State, P> = [FlagsOf<P>] extends [never] ? [
+type AlwaysOptions<State, P, Input> = [FlagsOf<P>] extends [never] ? [InputOf<P>] extends [never] ? [
 options?: Readonly<{
-    key?: (state: State) => unknown;
-}> & Listening<State> & Telling<State, P>
+    key?: (state: State, input: Input) => unknown;
+}> & Listening<State, Input>
 ] : [
 options: Readonly<{
-    flags: (state: State) => FlagsOf<P>;
-    key: (state: State) => unknown;
-}> & Listening<State> & Telling<State, P>
+    key?: (state: State, input: Input) => unknown;
+}> & Listening<State, Input> & Reading<State, P, Input>
+] : [
+options: Readonly<{
+    flags: (state: State, input: Input) => FlagsOf<P>;
+    key: (state: State, input: Input) => unknown;
+}> & Listening<State, Input> & Reading<State, P, Input>
 ];
 
 // @public
@@ -61,52 +65,52 @@ type At<C> = C extends ChildByIdOf<infer Id, any> ? Readonly<{
 }> : unknown;
 
 // @public
-type ByIdOptions<State, Id, P> = [FlagsOf<P>] extends [never] ? Readonly<{
-    ids: (state: State) => Iterable<Id>;
-    listening?: (state: State) => Iterable<NoInfer<Id>>;
+type ByIdOptions<State, Id, P, Input> = [FlagsOf<P>] extends [never] ? Readonly<{
+    ids: (state: State, input: Input) => Iterable<Id>;
+    listening?: (state: State, input: Input) => Iterable<NoInfer<Id>>;
 }> : Readonly<{
-    flags: (state: State) => Iterable<readonly [Id, FlagsOf<P>]>;
-    listening?: (state: State) => Iterable<NoInfer<Id>>;
+    flags: (state: State, input: Input) => Iterable<readonly [Id, FlagsOf<P>]>;
+    listening?: (state: State, input: Input) => Iterable<NoInfer<Id>>;
 }>;
 
 // @public
-export class Child<State, P, in out There extends "always" | "sometimes"> {
-    protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildDeclaration<State, P, There>;
+export class Child<State, P, in out There extends "always" | "sometimes", Input = unknown> {
+    protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildDeclaration<State, P, There, Input>;
 }
 
 // @public
 export const child: DeclareChild;
 
 // @public
-export class ChildById<State, in out Id, P> {
-    protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildByIdDeclaration<State, Id, P>;
+export class ChildById<State, in out Id, P, Input = unknown> {
+    protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildByIdDeclaration<State, Id, P, Input>;
 }
 
 // @public
 export const childById: DeclareChildById;
 
 // @public (undocumented)
-type ChildByIdDeclaration<State, Id, P> = {
+type ChildByIdDeclaration<State, Id, P, Input> = {
     readonly _tag: "ChildById";
     readonly program: P;
-    readonly listed: (state: State) => Iterable<unknown>;
+    readonly listed: (state: State, input: Input) => Iterable<unknown>;
     readonly flagged: boolean;
-    readonly listening?: (state: State) => Iterable<Id>;
-    readonly tell?: (state: State) => ExternalOf<P>;
+    readonly listening?: (state: State, input: Input) => Iterable<Id>;
+    readonly input?: (state: State, input: Input) => InputOf<P>;
 };
 
 // @public (undocumented)
-type ChildByIdOf<Id, P> = ChildById<any, Id, P>;
+type ChildByIdOf<Id, P> = ChildById<any, Id, P, never>;
 
 // @public (undocumented)
-type ChildDeclaration<State, P, There> = {
+type ChildDeclaration<State, P, There, Input> = {
     readonly _tag: "Child";
     readonly program: P;
     readonly there: There;
-    readonly from: (state: State) => Opt.Option<unknown>;
-    readonly key?: (state: State) => unknown;
-    readonly listening?: (state: State) => boolean;
-    readonly tell?: (state: State) => ExternalOf<P>;
+    readonly from: (state: State, input: Input) => Opt.Option<unknown>;
+    readonly key?: (state: State, input: Input) => unknown;
+    readonly listening?: (state: State, input: Input) => boolean;
+    readonly input?: (state: State, input: Input) => InputOf<P>;
 };
 
 // @public
@@ -132,7 +136,7 @@ type ChildOf<Message, Name> = Extract<Routed<Message>, Readonly<{
 }>>;
 
 // @public (undocumented)
-type Children<State> = Readonly<Record<string, Child<State, any, any> | ChildById<State, any, any> | ChildById<State, never, any>>>;
+type Children<State, Input> = Readonly<Record<string, Child<State, any, any, Input> | ChildById<State, any, any, Input> | ChildById<State, never, any, Input>>>;
 
 // @public
 export const childWhen: DeclareChildWhen;
@@ -168,16 +172,16 @@ type CompositionFields = Readonly<{
 }>;
 
 // @public
-export type DeclareChild = <State, P extends AnyProgram>(program: P, ...options: AlwaysOptions<State, P>) => Child<State, P, "always">;
+export type DeclareChild = <State, P extends AnyProgram, Input>(program: P, ...options: AlwaysOptions<State, P, Input>) => Child<State, P, "always", Input>;
 
 // @public
-export type DeclareChildById = <State, P extends AnyProgram, Id>(program: P, options: ByIdOptions<State, Id, P> & Telling<State, P>) => ChildById<State, NoInfer<Id>, P>;
+export type DeclareChildById = <State, P extends AnyProgram, Id, Input>(program: P, options: ByIdOptions<State, Id, P, Input> & Reading<State, P, Input>) => ChildById<State, NoInfer<Id>, P, Input>;
 
 // @public
-export type DeclareChildren<T extends DeclaredTypes> = <C extends Children<Field<T, "state">>>(children: C) => ParentMaker<T, C>;
+export type DeclareChildren<T extends DeclaredTypes> = <C extends Children<Field<T, "state">, InputFor<T>>>(children: C) => ParentMaker<T, C>;
 
 // @public
-export type DeclareChildWhen = <State, P extends AnyProgram>(program: P, options: WhenOptions<State, P>) => Child<State, P, "sometimes">;
+export type DeclareChildWhen = <State, P extends AnyProgram, Input>(program: P, options: WhenOptions<State, P, Input>) => Child<State, P, "sometimes", Input>;
 
 // @public
 type DeclaredTypes = Readonly<{
@@ -189,6 +193,7 @@ type DeclaredTypes = Readonly<{
     external?: unknown;
     flags?: unknown;
     output?: unknown;
+    input?: unknown;
     key?: unknown;
     commandServices?: Inferred;
     subscriptionServices?: Inferred;
@@ -221,7 +226,7 @@ type ExternalHandlerOf<External, Piece> = [External] extends [never] ? unknown :
 
 // @public
 export type ExternalOf<P> = P extends {
-    readonly external: (message: infer E) => any;
+    readonly external: (message: infer E, input: any) => any;
 } ? E : never;
 
 // @public
@@ -287,6 +292,17 @@ type Inferred = Readonly<{
 export type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, Command> : (flags: Flags) => Step<State, Command>;
 
 // @public
+export type InputArgs<Input> = [Input] extends [never] ? [] : [input: Input];
+
+// @public (undocumented)
+type InputFor<T> = [Field<T, "input">] extends [never] ? unknown : Field<T, "input">;
+
+// @public
+export type InputOf<P> = P extends {
+    readonly makeModel: (...args: infer A) => any;
+} ? A extends readonly [any, infer I] ? I : never : never;
+
+// @public
 export type Instance<State> = {
     readonly instance: number;
     readonly key: unknown;
@@ -309,7 +325,7 @@ const InvariantDefect_base: new <A extends Record<string, any> = {}>(args: VoidI
 } & Readonly<A>;
 
 // @public
-type IsAlways<C> = C extends Child<any, any, "always"> ? true : false;
+type IsAlways<C> = C extends Child<any, any, "always", never> ? true : false;
 
 // @public
 type IsUnion<Name, Whole = Name> = Name extends unknown ? [Whole] extends [Name] ? false : true : never;
@@ -326,7 +342,7 @@ export type Kept<Own, Children> = {
 
 // @public
 export type KeyOf<P> = P extends {
-    readonly subscriptions: (state: never) => ReadonlyArray<infer K>;
+    readonly subscriptions: (state: never, input: any) => ReadonlyArray<infer K>;
 } ? K : never;
 
 // @public
@@ -338,8 +354,8 @@ type Listed<T> = T extends {
 export type Listen<Key, Message, R = never> = (key: Key) => Subscription<Message, R>;
 
 // @public
-type Listening<State> = Readonly<{
-    listening?: (state: State) => boolean;
+type Listening<State, Input> = Readonly<{
+    listening?: (state: State, input: Input) => boolean;
 }>;
 
 // @public
@@ -349,7 +365,7 @@ type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknow
 }>;
 
 // @public
-export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "state">>> = <Model, Ran = never, Heard = never>(config: ParentConfig<Field<T, "state">, C, Field<T, "message">, Field<T, "command">, Field<T, "event">, Named<T, "model", Model>, Ran, Heard, Field<T, "key">, Field<T, "external">, Field<T, "flags">, Field<T, "output">>) => Program<Present<{
+export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "state">, InputFor<T>>> = <Model, Ran = never, Heard = never>(config: ParentConfig<Field<T, "state">, C, Field<T, "message">, Field<T, "command">, Field<T, "event">, Named<T, "model", Model>, Ran, Heard, Field<T, "key">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "input">>) => Program<Present<{
     state: Kept<Field<T, "state">, {
         readonly [K in keyof C & string]: C[K] extends ChildByIdOf<infer Id, infer P> ? HashMap.HashMap<Id, Instance<StateOf<P>>> : Opt.Option<Instance<StateOf<ProgramOf<C[K]>>>>;
     }>;
@@ -378,6 +394,7 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
     external: Field<T, "external">;
     flags: Field<T, "flags">;
     output: Field<T, "output">;
+    input: Field<T, "input">;
     key: Field<T, "key"> | {
         [K in keyof C & string]: [KeyOf<ProgramOf<C[K]>>] extends [never] ? never : Readonly<{
             _tag: K;
@@ -388,7 +405,7 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
 }>>;
 
 // @public
-export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = never>(config: ProgramConfig<Field<T, "state">, Field<T, "message">, Field<T, "command">, Field<T, "event">, Named<T, "model", Model>, Ran, Heard, Field<T, "key">, Field<T, "external">, Field<T, "flags">, Field<T, "output">>) => Program<Present<{
+export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = never>(config: ProgramConfig<Field<T, "state">, Field<T, "message">, Field<T, "command">, Field<T, "event">, Named<T, "model", Model>, Ran, Heard, Field<T, "key">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "input">>) => Program<Present<{
     state: Field<T, "state">;
     model: Named<T, "model", Model>;
     message: Field<T, "message">;
@@ -399,17 +416,18 @@ export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = 
     external: Field<T, "external">;
     flags: Field<T, "flags">;
     output: Field<T, "output">;
+    input: Field<T, "input">;
     key: Field<T, "key">;
 }>>;
 
 // @public
 export type MessageOf<P> = P extends {
-    readonly update: (message: infer M) => any;
+    readonly update: (message: infer M, input: any) => any;
 } ? M : never;
 
 // @public
 export type ModelOf<P> = P extends {
-    readonly makeModel: (state: any) => infer M;
+    readonly makeModel: (state: any, input: any) => infer M;
 } ? M : never;
 
 // @public
@@ -457,13 +475,13 @@ type OfInstance = Readonly<{
 }>;
 
 // @public
-type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Event>] extends [never] ? unknown : Readonly<{
-    onEvent: OnEvents<State, C, Command, Event>;
+type OnEventOf<State, C, Command, Event, Input> = [keyof OnEvents<State, C, Command, Event, Input>] extends [never] ? unknown : Readonly<{
+    onEvent: OnEvents<State, C, Command, Event, Input>;
 }>;
 
 // @public (undocumented)
-type OnEvents<State, C, Command, Event> = {
-    readonly [K in keyof C & string as [EventOf<ProgramOf<C[K]>>] extends [never] ? never : K]: C[K] extends ChildByIdOf<infer Id, infer P> ? (id: Id, event: EventOf<P>, children: OutputsOf<C>) => (state: State) => Step<State, Command, Event, TellOf<C>> : (event: EventOf<ProgramOf<C[K]>>, children: OutputsOf<C>) => (state: State) => Step<State, Command, Event, TellOf<C>>;
+type OnEvents<State, C, Command, Event, Input> = {
+    readonly [K in keyof C & string as [EventOf<ProgramOf<C[K]>>] extends [never] ? never : K]: C[K] extends ChildByIdOf<infer Id, infer P> ? (id: Id, event: EventOf<P>, children: OutputsOf<C>, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event, TellOf<C>> : (event: EventOf<ProgramOf<C[K]>>, children: OutputsOf<C>, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event, TellOf<C>>;
 };
 
 // @public
@@ -485,7 +503,7 @@ type OutputHandlerOf<Output, Piece> = [Output] extends [never] ? unknown : Reado
 
 // @public
 export type OutputOf<P> = P extends {
-    readonly output: (state: any) => infer O;
+    readonly output: (state: any, input: any) => infer O;
 } ? O : never;
 
 // @public
@@ -496,13 +514,13 @@ export type OutputsOf<C> = C extends unknown ? {
 } : never;
 
 // @public
-type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, External, Flags, Output> = OnEventOf<State, C, OwnCommand, Event> & ListenOf<OwnKey, (state: State, children: OutputsOf<C>) => ReadonlyArray<OwnKey>, Own, Heard> & NoKeyClash<OwnKey, C> & RunCommandOf<OwnCommand, Own, Ran> & UpdateOf<Own, (message: Own, children: OutputsOf<C>) => (state: State) => Transition<State, OwnCommand, Event, TellOf<C>>> & ExternalHandlerOf<External, (message: External, children: OutputsOf<C>) => (state: State) => Step<State, OwnCommand, Event, TellOf<C>>> & OutputHandlerOf<Output, (state: State, children: OutputsOf<C>) => Output> & NoClash<Own, OwnCommand, C> & Readonly<{
-    init: Init<State, OwnCommand, Flags>;
-    makeModel: (state: State, children: Models<C>) => Model;
+type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, External, Flags, Output, Input> = OnEventOf<State, C, OwnCommand, Event, Input> & ListenOf<OwnKey, (state: State, children: OutputsOf<C>, ...input: InputArgs<Input>) => ReadonlyArray<OwnKey>, Own, Heard> & NoKeyClash<OwnKey, C> & RunCommandOf<OwnCommand, Own, Ran> & UpdateOf<Own, (message: Own, children: OutputsOf<C>, ...input: InputArgs<Input>) => (state: State) => Transition<State, OwnCommand, Event, TellOf<C>>> & ExternalHandlerOf<External, (message: External, children: OutputsOf<C>, ...input: InputArgs<Input>) => (state: State) => Step<State, OwnCommand, Event, TellOf<C>>> & OutputHandlerOf<Output, (state: State, children: OutputsOf<C>, ...input: InputArgs<Input>) => Output> & NoClash<Own, OwnCommand, C> & Readonly<{
+    init: [Input] extends [never] ? Init<State, OwnCommand, Flags> : [Flags] extends [never] ? () => Step<State, OwnCommand> : Init<State, OwnCommand, Flags>;
+    makeModel: (state: State, children: Models<C>, ...input: InputArgs<Input>) => Model;
 }>;
 
 // @public
-export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T, "state">>> {
+export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T, "state">, InputFor<T>>> {
     readonly make: MakeParent<T, C>;
 }
 
@@ -516,15 +534,15 @@ type Present<T> = Extract<{
 }>;
 
 // @public
-export type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">>;
+export type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
 
 // @public
 export const program: <T extends DeclaredTypes>() => ProgramMaker<T>;
 
 // @public
-type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, External, Flags, Output> = ListenOf<Key, Subscriptions<State, Key>, Message, Heard> & RunCommandOf<Command, Message, Ran> & UpdateOf<Message, Update<State, Message, Command, Event>> & ExternalHandlerOf<External, (message: External) => (state: State) => Step<State, Command, Event>> & OutputHandlerOf<Output, (state: State) => Output> & Readonly<{
+type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, External, Flags, Output, Input> = ListenOf<Key, Subscriptions<State, Key, Input>, Message, Heard> & RunCommandOf<Command, Message, Ran> & UpdateOf<Message, Update<State, Message, Command, Event, Input>> & ExternalHandlerOf<External, (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>> & OutputHandlerOf<Output, (state: State, ...input: InputArgs<Input>) => Output> & Readonly<{
     init: Init<State, Command, Flags>;
-    makeModel: (state: State) => Model;
+    makeModel: (state: State, ...input: InputArgs<Input>) => Model;
 }>;
 
 // @public
@@ -548,7 +566,7 @@ export interface ProgramMaker<T extends DeclaredTypes> {
 }
 
 // @public (undocumented)
-type ProgramOf<C> = C extends Child<any, infer P, any> | ChildById<any, infer _, infer P> ? P : never;
+type ProgramOf<C> = C extends Child<any, infer P, any, never> | ChildById<any, infer _, infer P, never> ? P : never;
 
 // @public
 type ProgramTypes = Readonly<{
@@ -563,15 +581,28 @@ type ProgramTypes = Readonly<{
     external?: unknown;
     flags?: unknown;
     output?: unknown;
+    input?: unknown;
 }>;
 
 // @public
 type Raised<P> = P extends {
-    readonly update: (message: never) => (state: any) => infer T;
+    readonly update: (message: never, input: any) => (state: any) => infer T;
 } ? Listed<T> : never;
 
 // @public (undocumented)
 type RanServices<Ran> = Ran extends Execution<any, infer R> ? R : never;
+
+// @public
+type Readable<P> = ([InputOf<P>] extends [never] ? never : unknown) & ([Extract<ExternalOf<P>, {
+    readonly _tag: "InputChanged";
+}>] extends [never] ? unknown : {
+    readonly "an external message takes the name of the library's": "InputChanged";
+});
+
+// @public
+type Reading<State, P, Input> = [InputOf<P>] extends [never] ? unknown : Readonly<{
+    input: (state: State, input: Input) => InputOf<P>;
+}>;
 
 // @public
 type ReadInstance<C> = C extends ChildByIdOf<infer Id, any> ? (id: Id) => number : IsAlways<C> extends true ? () => number : () => Opt.Option<number>;
@@ -606,12 +637,40 @@ export interface RunOptions<State, Message, Command = unknown> {
 }
 
 // @public (undocumented)
-type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never> = {
-    readonly init: Init<State, Command, Flags>;
-    readonly update: Update<State, Message, Command, Event>;
-    readonly subscriptions: Subscriptions<State, Key>;
-    readonly makeModel: (state: State) => Model;
-} & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event> & WithOutput<Output, State>;
+type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
+    readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>;
+    readonly update: Update<State, Message, Command, Event, Input>;
+    readonly subscriptions: Subscriptions<State, Key, Input>;
+    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model;
+} & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
+
+// @public
+export type Standalone<P> = Program<{
+    state: Readonly<{
+        input: InputOf<P>;
+        state: StateOf<P>;
+    }>;
+    model: ModelOf<P>;
+    message: MessageOf<P>;
+    command: CommandOf<P>;
+    commandServices: CommandServicesOf<P>;
+    subscriptionServices: SubscriptionServicesOf<P>;
+    event: EventOf<P>;
+    external: ExternalOf<P> | Readonly<{
+        _tag: "InputChanged";
+        input: InputOf<P>;
+    }>;
+    flags: Readonly<{
+        input: InputOf<P>;
+    }> & ([FlagsOf<P>] extends [never] ? unknown : Readonly<{
+        flags: FlagsOf<P>;
+    }>);
+    output: OutputOf<P>;
+    key: KeyOf<P>;
+}>;
+
+// @public
+export const standalone: <P extends AnyProgram & Readable<P>>(program: P) => Standalone<P>;
 
 // @public
 export const start: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Output = never, Event = never>(program: Program<{
@@ -638,7 +697,7 @@ export type Started<Model, Message, R = never, External = never> = {
 
 // @public
 export type StateOf<P> = P extends {
-    readonly makeModel: (state: infer S) => any;
+    readonly makeModel: (state: infer S, input: any) => any;
 } ? S : never;
 
 // @public
@@ -653,7 +712,7 @@ export type Step<State, Command = never, Event = never, Tell = never> = {
 export type Subscription<Message, R = never> = Channel.Channel<Message, never, Message, unknown, unknown, unknown, R>;
 
 // @public
-export type Subscriptions<State, Key = unknown> = (state: State) => ReadonlyArray<Key>;
+export type Subscriptions<State, Key = unknown, Input = never> = (state: State, ...input: InputArgs<Input>) => ReadonlyArray<Key>;
 
 // @public
 export type SubscriptionServicesOf<P> = P extends {
@@ -662,11 +721,6 @@ export type SubscriptionServicesOf<P> = P extends {
 
 // @public
 type TagsTaken<M, Names> = M extends unknown ? "_tag" extends keyof M ? Extract<M[keyof M & "_tag"], Names> : never : never;
-
-// @public
-type Telling<State, P> = [ExternalOf<P>] extends [never] ? unknown : Readonly<{
-    tell?: (state: State) => ExternalOf<P>;
-}>;
 
 // @public
 export type TellOf<C> = C extends unknown ? {
@@ -680,25 +734,28 @@ export type TellOf<C> = C extends unknown ? {
 export type Transition<State, Command = never, Event = never, Tell = never> = Step<State, Command, Event, Tell> | Rejected;
 
 // @public
-export type Update<State, Message, Command = never, Event = never> = (message: Message) => (state: State) => Transition<State, Command, Event>;
+export type Update<State, Message, Command = never, Event = never, Input = never> = (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>;
 
 // @public
 type UpdateOf<Own, Piece> = [Own] extends [never] ? unknown : Readonly<{
     update: Piece;
 }>;
 
-// @public
-type WhenOptions<State, P> = ([FlagsOf<P>] extends [never] ? Readonly<{
-    there: (state: State) => boolean;
-    key?: (state: State) => unknown;
-}> : Readonly<{
-    there: (state: State) => Opt.Option<FlagsOf<P>>;
-    key: (state: State) => unknown;
-}>) & Listening<State> & Telling<State, P>;
+// @public (undocumented)
+type Waiting<State, Command, Flags, Input> = [Input] extends [never] ? never : [Flags] extends [never] ? () => Step<State, Command> : never;
 
 // @public
-type WithExternal<External, State, Command, Event> = [External] extends [never] ? object : {
-    readonly external: (message: External) => (state: State) => Step<State, Command, Event>;
+type WhenOptions<State, P, Input> = ([FlagsOf<P>] extends [never] ? Readonly<{
+    there: (state: State, input: Input) => boolean;
+    key?: (state: State, input: Input) => unknown;
+}> : Readonly<{
+    there: (state: State, input: Input) => Opt.Option<FlagsOf<P>>;
+    key: (state: State, input: Input) => unknown;
+}>) & Listening<State, Input> & Reading<State, P, Input>;
+
+// @public
+type WithExternal<External, State, Command, Event, Input = never> = [External] extends [never] ? object : {
+    readonly external: (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>;
 };
 
 // @public
@@ -707,8 +764,8 @@ export type WithListen<Key, Message, R> = [Key] extends [never] ? object : {
 };
 
 // @public
-type WithOutput<Output, State> = [Output] extends [never] ? object : {
-    readonly output: (state: State) => Output;
+type WithOutput<Output, State, Input> = [Output] extends [never] ? object : {
+    readonly output: (state: State, ...input: InputArgs<Input>) => Output;
 };
 
 // @public

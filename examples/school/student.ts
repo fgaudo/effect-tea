@@ -18,7 +18,7 @@ import {
   Route,
   type StudentId
 } from "./route.ts"
-import { saveOf, type Saves, type SavesChanged } from "./save.ts"
+import { saveOf, type Saves } from "./save.ts"
 import { type Grade, Records } from "./services.ts"
 
 export type Flags = Readonly<{ student: StudentId }>
@@ -32,7 +32,7 @@ export type Load = Data.TaggedEnum<{
 
 export const Load = Data.taggedEnum<Load>()
 
-export type State = Readonly<{ student: StudentId; load: Load; saves: Saves }>
+export type State = Readonly<{ student: StudentId; load: Load }>
 
 export type Own = Data.TaggedEnum<{
   GradesLoaded: { grades: ReadonlyArray<Grade> }
@@ -62,19 +62,19 @@ const Shown = Data.taggedEnum<Shown>()
 const courseIds = Object.keys(courses) as ReadonlyArray<CourseId>
 
 /** The grade in a course: the one saved since the page opened, which the load may not have read, or the one loaded. */
-const scoreIn = (state: State, grades: ReadonlyArray<Grade>, course: CourseId): Opt.Option<number> =>
-  saveOf(state.saves, { course, student: state.student }).pipe(
+const scoreIn = (state: State, saves: Saves, grades: ReadonlyArray<Grade>, course: CourseId): Opt.Option<number> =>
+  saveOf(saves, { course, student: state.student }).pipe(
     Opt.filter((save) => save.status === "Saved"),
     Opt.orElse(() => Arr.findFirst(grades, (grade) => grade.course === course)),
     Opt.map(({ score }) => score)
   )
 
 /** The grades shown, each linking to its course: `update` follows these links, and `makeModel` draws them. */
-const shownOf = (state: State): ReadonlyArray<GradeShown> => {
+const shownOf = (state: State, saves: Saves): ReadonlyArray<GradeShown> => {
   const { load } = state
   if (load._tag !== "Loaded") return []
   return courseIds.flatMap((course) =>
-    Opt.toArray(scoreIn(state, load.grades, course)).map((score) => ({
+    Opt.toArray(scoreIn(state, saves, load.grades, course)).map((score) => ({
       course: linkTo(Route.Course({ course }), courses[course]),
       score: String(score)
     }))
@@ -85,18 +85,18 @@ export const student = program<
   {
     state: State
     message: Own | LinkFollowed
-    external: SavesChanged
+    input: Saves
     key: Key
     event: Opened
     flags: Flags
   }
 >().make({
-  init: ({ student }) => ({ state: { student, load: Load.Loading(), saves: [] } }),
-  update: (message) => (state) => {
+  init: ({ student }) => ({ state: { student, load: Load.Loading() } }),
+  update: (message, saves) => (state) => {
     switch (message._tag) {
       // The page links only to the courses it shows a grade of.
       case "LinkFollowed":
-        return shownOf(state).some((grade) => Equal.equals(grade.course.follow.target, message.target))
+        return shownOf(state, saves).some((grade) => Equal.equals(grade.course.follow.target, message.target))
           ? { state, events: [{ _tag: "Opened", target: message.target }] }
           : reject
       case "GradesLoaded":
@@ -113,7 +113,6 @@ export const student = program<
           : reject
     }
   },
-  external: ({ saves }) => (state) => ({ state: { ...state, saves } }),
   subscriptions: ({ load, student }) => load._tag === "Loading" ? [{ student }] : [],
   listen: ({ student }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.grades(student)).pipe(
@@ -124,9 +123,9 @@ export const student = program<
       }),
       Channel.fromEffectDone
     ),
-  makeModel: (state) => {
+  makeModel: (state, saves) => {
     const { load } = state
-    const grades = shownOf(state)
+    const grades = shownOf(state, saves)
     return {
       grades: load._tag === "Loading"
         ? Shown.Loading()

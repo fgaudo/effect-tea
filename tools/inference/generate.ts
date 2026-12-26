@@ -63,7 +63,7 @@ const readJson = Effect.fnUntraced(function*(file: string) {
   return JSON.parse(yield* fs.readFileString(file))
 })
 
-type Name = "model" | "message" | "command" | "event" | "external" | "flags" | "output"
+type Name = "model" | "message" | "command" | "event" | "external" | "flags" | "output" | "input"
 // `message` is named exactly when the program has an `update`: it follows from the form of `update`.
 const names: ReadonlyArray<Name> = ["model", "command", "event", "external", "flags"]
 // What the program listens to: nothing, a key whose subscription answers an own message, or one that answers none (it
@@ -74,8 +74,18 @@ type Subs = "none" | "emits" | "silent"
 type Comp = "none" | "child" | "childById" | "pair"
 // What the child lacks, beside the child of the prelude, which lacks nothing: its commands, its events, its external
 // message, its output, its keys, the services of its commands and subscriptions, or all of them and its messages too.
-type KidShape = "full" | "commands" | "events" | "external" | "output" | "keys" | "services" | "bare"
-const kidShapes: ReadonlyArray<KidShape> = ["commands", "events", "external", "output", "keys", "services", "bare"]
+// `reads` lacks nothing, and reads a value of its parent.
+type KidShape = "full" | "commands" | "events" | "external" | "output" | "keys" | "services" | "bare" | "reads"
+const kidShapes: ReadonlyArray<KidShape> = [
+  "commands",
+  "events",
+  "external",
+  "output",
+  "keys",
+  "services",
+  "bare",
+  "reads"
+]
 // `outside`: a constant given to `make` by name, typed `Update<…>`, or, for a parent, returning a `Transition<…>`
 // that names what it tells.
 type UpdateForm = "absent" | "annotated" | "contextual" | "outside"
@@ -115,6 +125,9 @@ type Violation =
   | "tellInInit"
   | "tellMissingId"
   | "tellWrongId"
+  | "missingInput"
+  | "inputToChild"
+  | "initReads"
 
 type Case = Readonly<{
   id: string
@@ -191,7 +204,7 @@ const kidsModule = () =>
     "import * as Effect from 'effect/Effect'",
     "import * as Opt from 'effect/Option'",
     "import { program } from '../src/index.ts'",
-    "import { KidDb, KidFeed, type KidCommand, type KidEvent, type KidMessage, type KidState, type KReset } from"
+    "import { KidDb, KidFeed, type KidCommand, type KidEvent, type KidMessage, type KidState, type KReset, type Rd } from"
     + " '../tools/inference/prelude.ts'",
     ...kidShapes.flatMap((shape) =>
       [false, true].map((flags) => {
@@ -206,7 +219,8 @@ const kidsModule = () =>
           ...named("external", t.external),
           ...(flags ? ["flags: number"] : []),
           ...named("output", t.output),
-          ...named("key", t.key)
+          ...named("key", t.key),
+          ...(shape === "reads" ? ["input: Rd"] : [])
         ]
         const commands = t.command === "never" ? "" : ", commands: [{ _tag: 'KSave' }]"
         const free = shape === "services"
@@ -229,7 +243,9 @@ const kidsModule = () =>
               ? "listen: () => Channel.never,"
               : "listen: () => Channel.unwrap(Effect.map(Effect.service(KidFeed), (feed) => feed.ticks)),"
           ]),
-          "makeModel: (state) => state.k,",
+          shape === "reads"
+            ? "makeModel: (state, input) => input.locked ? 0 : state.k,"
+            : "makeModel: (state) => state.k,",
           ...(t.output === "never" ? [] : ["output: (state) => state.k > 0,"])
         ]
         return [
@@ -270,23 +286,36 @@ const tellsOf = (c: Case, tag: "KInc" | "KReset") =>
 
 // The child's options, the second argument of `child`, `childWhen` or `childById`, as the case writes it.
 const childOptionsOf = (c: Case, a: (type: string) => string) => {
-  const s = `state${a(S[c.comp])}`
+  // Each option takes what the parent reads last.
+  const reading = c.named.has("input")
+  const s = `state${a(S[c.comp])}${reading ? `, input${a("Rd")}` : ""}`
+  const holds = reading ? " && input.locked" : ""
+  const given = (c.kid === "reads" && c.violation !== "missingInput") || c.violation === "inputToChild"
+    ? [`input: (${s}) => ({ locked: state.n > 0${holds} })`]
+    : []
   if (c.comp === "childById") {
     const listed = c.kidFlags
       ? `flags: (${s}) => state.ids.map((id) => [id, state.n] as const)`
       : `ids: (${s}) => state.ids`
     // Written before the list that gives the ids, which it lists among.
-    const listening = c.childOptions === "listening" ? `listening: (${s}) => state.ids.filter((id) => id > 0), ` : ""
-    return `, { ${listening}${listed} }`
+    const listening = c.childOptions === "listening"
+      ? [`listening: (${s}) => state.ids.filter((id) => id > 0${holds})`]
+      : []
+    return `, { ${[...listening, listed, ...given].join(", ")} }`
   }
   const fields = [
     ...(c.kidFlags && c.childOptions !== "there" ? [`flags: (${s}) => state.n`] : []),
     // A child alone with flags says who it is, in each form.
     ...(c.childOptions === "key" || c.kidFlags ? [`key: (${s}) => state.open`] : []),
     ...(c.childOptions === "there"
-      ? [c.kidFlags ? `there: (${s}) => state.open ? Opt.some(state.n) : Opt.none()` : `there: (${s}) => state.open`]
+      ? [
+        c.kidFlags
+          ? `there: (${s}) => state.open${holds} ? Opt.some(state.n) : Opt.none()`
+          : `there: (${s}) => state.open${holds}`
+      ]
       : []),
-    ...(c.childOptions === "listening" ? [`listening: (${s}) => state.n > 0`] : [])
+    ...(c.childOptions === "listening" ? [`listening: (${s}) => state.n > 0${holds}`] : []),
+    ...given
   ]
   return fields.length === 0 ? "" : `, { ${fields.join(", ")} }`
 }
@@ -312,6 +341,7 @@ type Types = Readonly<{
   subscriptionServices: string
   key: string
   output: string
+  input: string
 }>
 const readers: Readonly<Record<keyof Types, string>> = {
   state: "StateOf",
@@ -324,7 +354,8 @@ const readers: Readonly<Record<keyof Types, string>> = {
   commandServices: "CommandServicesOf",
   subscriptionServices: "SubscriptionServicesOf",
   key: "KeyOf",
-  output: "OutputOf"
+  output: "OutputOf",
+  input: "InputOf"
 }
 const readerLines = (name: string, types: Types, prefix = "") =>
   Object.entries(readers).map(([key, reader]) =>
@@ -334,7 +365,7 @@ const fieldsOf = (types: Types) => Object.entries(types).map(([key, type]) => `$
 
 // The functions that take a program (step 16, point 3), and `Program<…>`, the type a function that takes one names.
 // Each is given the program, and must take it or refuse it as the table below says, and give back its types.
-type Use = "typed" | "start" | "drive" | "rehearse" | "record" | "child" | "childWhen" | "childById"
+type Use = "typed" | "start" | "drive" | "rehearse" | "record" | "child" | "childWhen" | "childById" | "standalone"
 const uses: ReadonlyArray<Use> = [
   "typed",
   "start",
@@ -343,8 +374,35 @@ const uses: ReadonlyArray<Use> = [
   "record",
   "child",
   "childWhen",
-  "childById"
+  "childById",
+  "standalone"
 ]
+
+// What takes a program that reads only as `standalone` makes it: whoever has no parent's value to give it.
+const alone: ReadonlySet<Use> = new Set<Use>(["start", "drive", "rehearse", "record"])
+
+// The types of what `standalone` gives, of a program of `types`.
+const aloneTypes = (types: Types): Types => {
+  const changed = `Readonly<{ _tag: 'InputChanged'; input: ${types.input} }>`
+  return {
+    ...types,
+    state: `Readonly<{ input: ${types.input}; state: ${types.state} }>`,
+    external: types.external === "never" ? changed : `${types.external} | ${changed}`,
+    flags: `Readonly<{ input: ${types.input} }>${
+      types.flags === "never" ? "" : ` & Readonly<{ flags: ${types.flags} }>`
+    }`,
+    input: "never"
+  }
+}
+
+// The flags that a program is given, or nothing: 3, or what a program that stands alone starts from.
+const flagsGiven = ({ flags }: Types): string | undefined =>
+  flags === "never"
+    ? undefined
+    : flags === "number"
+    ? "3"
+    : `{ input: { locked: true }${flags.includes("flags:") ? ", flags: 3" : ""} }`
+const flagsOption = (types: Types) => flagsGiven(types) === undefined ? "" : `, { flags: ${flagsGiven(types)} }`
 
 // The pieces of a program a function may check, with the parent's `onEvent` for a child's events.
 type Piece =
@@ -392,7 +450,9 @@ const checks: Readonly<Record<Use, ReadonlySet<Piece>>> = {
   record: new Set(),
   child: new Set(pieces),
   childWhen: new Set(pieces),
-  childById: new Set(pieces)
+  childById: new Set(pieces),
+  // It takes a program that reads, which none of the broken ones is.
+  standalone: new Set(pieces)
 }
 // The forms of a program written as an object that a function refuses as the owner decided, each a form that repeats
 // another: what such a function refuses there is a note when it compiles, never a lead.
@@ -448,7 +508,8 @@ const parentTypes = (types: Types, declare: Declare): Types => {
     commandServices: types.commandServices,
     subscriptionServices: types.subscriptionServices,
     key: types.key === "never" ? "never" : `Readonly<{ _tag: 'Inner'; instance: number; key: ${types.key} }>${at}`,
-    output: "never"
+    output: "never",
+    input: "never"
   }
 }
 
@@ -459,15 +520,21 @@ const parentLines = (declare: Declare, program: string, types: Types, assert: bo
   const external = types.external !== "never"
   const flagged = types.flags !== "never"
   const id = byId ? ", id: 1" : ""
-  const childOptions = byId
-    ? flagged
-      ? ", { flags: (): ReadonlyArray<readonly [number, number]> => [[1, 3]] }"
-      : ", { ids: (): ReadonlyArray<number> => [1] }"
-    : declare === "childWhen"
-    ? flagged ? ", { there: () => Opt.some(3), key: () => 3 }" : ", { there: () => true }"
-    : flagged
-    ? ", { flags: () => 3, key: () => 3 }"
-    : ""
+  const options = [
+    ...(byId
+      ? [
+        flagged
+          ? "flags: (): ReadonlyArray<readonly [number, number]> => [[1, 3]]"
+          : "ids: (): ReadonlyArray<number> => [1]"
+      ]
+      : declare === "childWhen"
+      ? flagged ? ["there: () => Opt.some(3)", "key: () => 3"] : ["there: () => true"]
+      : flagged
+      ? ["flags: () => 3", "key: () => 3"]
+      : []),
+    ...(types.input === "never" ? [] : ["input: () => ({ locked: true })"])
+  ]
+  const childOptions = options.length === 0 ? "" : `, { ${options.join(", ")} }`
   const lines = [
     `  const Parent = program<{ state: OuterOwn${external ? `; message: Go; external: ${types.external}` : ""} }>()`,
     `  const parent = Parent.withChildren({ Inner: ${declare}(${program}${childOptions}) }).make({`,
@@ -510,7 +577,7 @@ const forkLines = (started: string, services: string) =>
 // The options that `start` asks for: the flags, and what hears the events, whose types it gives.
 const startOptions = (types: Types, assert = false) => {
   const options = [
-    ...(types.flags === "never" ? [] : ["flags: 3"]),
+    ...(flagsGiven(types) === undefined ? [] : [`flags: ${flagsGiven(types)}`]),
     ...(types.event === "never"
       ? []
       : [
@@ -525,7 +592,7 @@ const startOptions = (types: Types, assert = false) => {
 // What one function makes of `program`, an expression: a name, or the object written in the call. `assert` checks the
 // types it gives back, which a broken program, taken by a function that does not check what is broken, need not keep.
 const useLines = (use: Use, program: string, types: Types, assert: boolean, onEvent: boolean) => {
-  const flags = types.flags === "never" ? "" : ", { flags: 3 }"
+  const flags = flagsOption(types)
   const services = servicesOf(types)
   const read = (reader: string, name: string, fields: Readonly<Record<string, string>>) =>
     assert
@@ -589,6 +656,11 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
     case "childWhen":
     case "childById":
       return parentLines(use, program, types, assert, onEvent)
+    case "standalone":
+      return [
+        `  const stands = standalone(${program})`,
+        ...(assert && types.input !== "never" ? readerLines("stands", aloneTypes(types), "stands_") : [])
+      ]
   }
 }
 
@@ -599,24 +671,34 @@ const usesOf = (
   given: ReadonlyArray<Use>,
   options: Readonly<{ broken?: Piece | undefined; onEvent?: boolean; form?: string }> = {}
 ): ReadonlyArray<Part> => [
-  ...given.map((use): Part => ({
-    label: use,
-    valid: verdictFor(use, options.broken, options.form),
-    lines: [
-      "  {",
-      ...useLines(use, program, types, options.broken === undefined, options.onEvent ?? true).map((line) =>
-        `  ${line}`
-      ),
-      "  }"
-    ]
-  })),
-  ...(given.includes("start") && types.event !== "never"
+  ...given.map((use): Part => {
+    const reads = types.input !== "never"
+    const [taken, given] = reads && alone.has(use) ? [`standalone(${program})`, aloneTypes(types)] : [program, types]
+    return {
+      label: use,
+      // A program that reads nothing stands alone as it is.
+      valid: use === "standalone" && !reads ? false : verdictFor(use, options.broken, options.form),
+      lines: [
+        "  {",
+        ...useLines(use, taken, given, options.broken === undefined, options.onEvent ?? true).map((line) =>
+          `  ${line}`
+        ),
+        "  }"
+      ]
+    }
+  }),
+  ...(given.includes("start") && types.event !== "never" && types.input === "never"
     ? [{
       label: "start.unheard",
       valid: false,
-      lines: [`  start(${program}${types.flags === "never" ? "" : ", { flags: 3 }"})`]
+      lines: [`  start(${program}${flagsOption(types)})`]
     }]
-    : [])
+    : []),
+  ...(types.input === "never" ? [] : [...alone].filter((use) => use !== "record" && given.includes(use)).map((use) => ({
+    label: `${use}.reads`,
+    valid: false,
+    lines: ["  {", ...useLines(use, program, types, false, true).map((line) => `  ${line}`), "  }"]
+  })))
 ]
 
 // A case's program, `made`, and the types a valid one gives back.
@@ -629,6 +711,10 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   const kidded = isKid(c.comp)
   const pair = c.comp === "pair"
   const kt = kidTypesOf(c.kid)
+  // Whether the program reads a value of its own parent, which each piece that takes it takes last, and how far `n` goes.
+  const reading = has("input")
+  const last = (contextual: boolean) => reading ? (contextual ? ", input" : ", input: Rd") : ""
+  const top = reading ? "(input.locked ? 9 : 8)" : "9"
   // Whether the parent reads its child's output: where the child has one.
   const reads = kidded && kt.output !== "never"
   const typeFields = [`state: ${state}`]
@@ -643,6 +729,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   if (has("external")) typeFields.push("external: Ext")
   if (has("flags")) typeFields.push("flags: number")
   if (has("output")) typeFields.push("output: boolean")
+  if (reading) typeFields.push("input: Rd")
   const ownKey = c.subs === "emits" ? "'own'" : c.subs === "silent" ? "'lock'" : "never"
   if (c.subs !== "none") typeFields.push(`key: ${ownKey}`)
   const T = `{ ${typeFields.join("; ")} }`
@@ -665,7 +752,13 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   const initCommands = ownCommands.length > 0 ? `, commands: [${ownCommands.join(", ")}]` : ""
   const initTell = v === "tellInInit" ? `, tell: [${itemOf(c, "KReset")}]` : ""
   const initStep = `{ state: ${stateValue}${initCommands}${initTell} }`
-  entries.push(flagsHere ? `    init: (flags${a("number")}) => (${initStep}),` : `    init: ${initStep},`)
+  entries.push(
+    flagsHere
+      ? `    init: (flags${a("number")}) => (${initStep}),`
+      : reading && kidded && v !== "initReads"
+      ? `    init: () => (${initStep}),`
+      : `    init: ${initStep},`
+  )
   // What the parent's `update` reads of its child's output, and its type, for a step written apart: by id for children
   // by id, an `Option` for a child alone that may not be there.
   const output = c.comp === "childById"
@@ -677,7 +770,9 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
     c.comp === "childById" ? "(id: number) => boolean" : sometimes(c) ? "() => Opt.Option<boolean>" : "() => boolean"
   } }>${pair ? "; Pal: Readonly<{ output: (id: number) => number }>" : ""} }>`
   // What a parent's step takes last, where it reads its child's output.
-  const children = (contextual: boolean) => reads ? (contextual ? ", children" : `, children: ${outputs}`) : ""
+  const children = (contextual: boolean) =>
+    (reads || (kidded && reading) ? (contextual ? ", children" : `, children: ${reads ? outputs : "object"}`) : "")
+    + last(contextual)
   // The type of what the parent tells its children, for a step written apart: nothing to a child without `external`.
   const told = [
     ...(kt.external === "never"
@@ -698,7 +793,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
       ? kidded
         ? `(message: ${message}${read}) => (state: ${state}): `
           + `Transition<${state}, ${commandType}, ${eventType}, ${told}> =>`
-        : "(message) => (state) =>"
+        : `(message${last(true)}) => (state) =>`
       : `(message${has("message") && v !== "wrongMessage" ? "" : `: ${message}`}${read}) => (state) =>`
     const tellVia = v === "tellWithoutChildren" ? `, tell: [${itemOf(c, "KReset")}]` : ""
     const zero = reads ? `${output} ? 0 : 1` : "0"
@@ -720,18 +815,18 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
       ? [
         "      switch (message._tag) {",
         `        case 'Reset': return ${reset}`,
-        `        case 'Inc': return state.n > 9 ? reject : ${advance}`,
+        `        case 'Inc': return state.n > ${top} ? reject : ${advance}`,
         "      }"
       ]
       : c.tell === "ternary"
       ? [
-        `      if (message._tag === 'Reset') return state.n > 9 ? reject : ${reset}`,
+        `      if (message._tag === 'Reset') return state.n > ${top} ? reject : ${reset}`,
         // Bounded, as in every form: a command's answer starts the command again.
-        `      return state.n > 9 ? reject : ${advance}`
+        `      return state.n > ${top} ? reject : ${advance}`
       ]
       : [
         `      if (message._tag === 'Reset') return ${reset}`,
-        "      if (state.n > 9) return reject",
+        `      if (state.n > ${top}) return reject`,
         `      return ${advance}`
       ]
     const body = [`${head} {`, ...steps, "    }"].join("\n")
@@ -739,7 +834,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
       lines.push(
         kidded
           ? `  const update = ${body.replace(/\n {4}/g, "\n  ")}`
-          : `  const update: Update<${state}, ${message}, ${commandType}, ${eventType}> = ${
+          : `  const update: Update<${state}, ${message}, ${commandType}, ${eventType}${reading ? ", Rd" : ""}> = ${
             body.replace(/\n {4}/g, "\n  ")
           }`
       )
@@ -752,6 +847,8 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   // its literal tags would widen there, as anywhere a step is written without the type it returns.
   if ((has("external") && v !== "missingExternal") || v === "externalUnnamed") {
     const form = c.update === "absent" ? (c.annotate ? "annotated" : "contextual") : c.update
+    // It takes its children's outputs only to reach what the program reads.
+    const read = (contextual: boolean) => reading ? children(contextual) : ""
     const message = v === "wrongExternal" ? "Readonly<{ _tag: 'Other' }>" : "Ext"
     const tells = kidded && c.tell !== "none" && form !== "outside"
       ? tellsOf(c, v === "externalToChild" ? "KInc" : "KReset")
@@ -760,19 +857,19 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
       ? "({ state: { ...state, n: 0 } })"
       : `({ state: { ...state, n: 0 }, tell: ${tells} })`
     const answer = v === "externalRejects"
-      ? `state.n > 9 ? reject : ${reset}`
+      ? `state.n > ${top} ? reject : ${reset}`
       : tells !== undefined && c.tell === "ternary"
-      ? `(state.n > 9 ? { state } : { state: { ...state, n: 0 }, tell: ${tells} })`
+      ? `(state.n > ${top} ? { state } : { state: { ...state, n: 0 }, tell: ${tells} })`
       : tells !== undefined && c.tell === "switch"
       ? `{ switch (message._tag) { case 'Reset': return { state, tell: ${tells} } } }`
       : reset
     if (form === "outside") {
-      lines.push(`  const answer = (message: ${message}) => (state: ${state}) => ${answer}`)
+      lines.push(`  const answer = (message: ${message}${read(false)}) => (state: ${state}) => ${answer}`)
       entries.push("    external: answer,")
     } else {
       const head = form === "annotated"
-        ? `(message: ${message}) => (state: ${state}) =>`
-        : `(message${v === "wrongExternal" ? `: ${message}` : ""}) => (state) =>`
+        ? `(message: ${message}${read(false)}) => (state: ${state}) =>`
+        : `(message${v === "wrongExternal" ? `: ${message}` : ""}${read(true)}) => (state) =>`
       entries.push(`    external: ${head} ${answer},`)
     }
   }
@@ -787,18 +884,26 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   }
   if (c.subs !== "none") {
     const listened = c.subs === "emits" ? (c.services ? "feed" : "ticked") : (c.services ? "held" : "idle")
-    entries.push(`    subscriptions: (state${a(state)}) => state.n > 0 ? [${ownKey}] : [],`)
+    const read = reading ? children(!c.annotate) : ""
+    entries.push(
+      `    subscriptions: (state${a(state)}${read}) => state.n > 0${
+        reading ? " && input.locked" : ""
+      } ? [${ownKey}] : [],`
+    )
     entries.push(`    listen: (key${a(ownKey)}) => ${listened},`)
   }
   if (kidded) {
+    const read = reading ? children(!c.annotate) : ""
     const handler = c.comp === "childById"
-      ? (c.annotate ? `(id: number, event: KidEvent) => (state: ${state}) =>` : "(id, event) => (state) =>")
-      : (c.annotate ? `(event: KidEvent) => (state: ${state}) =>` : "(event) => (state) =>")
+      ? (c.annotate
+        ? `(id: number, event: KidEvent${read}) => (state: ${state}) =>`
+        : `(id, event${read}) => (state) =>`)
+      : (c.annotate ? `(event: KidEvent${read}) => (state: ${state}) =>` : `(event${read}) => (state) =>`)
     const tells = c.tell === "none" ? undefined : tellsOf(c, "KReset")
     const answer = tells === undefined
       ? "({ state })"
       : c.tell === "ternary"
-      ? `(state.n > 9 ? { state } : { state, tell: ${tells} })`
+      ? `(state.n > ${top} ? { state } : { state, tell: ${tells} })`
       : c.tell === "switch"
       ? `{ switch (event._tag) { case 'KDone': return { state, tell: ${tells} } } }`
       : `({ state, tell: ${tells} })`
@@ -816,24 +921,25 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
     if (handlers.length > 0) entries.push(`    onEvent: { ${handlers.join(", ")} },`)
   }
   // makeModel
-  const model = v === "wrongModel" ? "String(state.n)" : "state.n"
+  const model = v === "wrongModel" ? "String(state.n)" : reading ? "input.locked ? 0 : state.n" : "state.n"
+  const input = reading ? `, input${a("Rd")}` : ""
   const s = `state${a(state)}`
   const kidModel = sometimes(c) ? "Opt.getOrElse(children.Kid(), () => 0)" : "children.Kid()"
   switch (c.comp) {
     case "none":
-      entries.push(`    makeModel: (${s}) => ({ count: ${model} }),`)
+      entries.push(`    makeModel: (${s}${input}) => ({ count: ${model} }),`)
       break
     case "child":
-      entries.push(`    makeModel: (${s}, children) => ({ count: ${model}, kid: ${kidModel} }),`)
+      entries.push(`    makeModel: (${s}, children${input}) => ({ count: ${model}, kid: ${kidModel} }),`)
       break
     case "childById":
       entries.push(
-        `    makeModel: (${s}, children) => ({ count: ${model}, kids: state.ids.map((id) => children.Kid(id)) }),`
+        `    makeModel: (${s}, children${input}) => ({ count: ${model}, kids: state.ids.map((id) => children.Kid(id)) }),`
       )
       break
     case "pair":
       entries.push(
-        `    makeModel: (${s}, children) => ({ count: ${model}, kid: ${kidModel}, pals: state.ids.map((id) => children.Pal(id)) }),`
+        `    makeModel: (${s}, children${input}) => ({ count: ${model}, kid: ${kidModel}, pals: state.ids.map((id) => children.Pal(id)) }),`
       )
       break
   }
@@ -842,7 +948,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
     entries.push(`    output: (${s}${children(!c.annotate)}) => state.n > 0${reads ? ` && ${output}` : ""},`)
   }
   const kidProgram = kidName(c.kid, c.kidFlags)
-  const pal = pair ? `, Pal: childById(pal, { ids: (state${a(state)}) => state.ids })` : ""
+  const pal = pair ? `, Pal: childById(pal, { ids: (state${a(state)}${input}) => state.ids })` : ""
   lines.push(
     kidded
       ? `  const made = withChildren({ Kid: ${declare}(${kidProgram}${childOptionsOf(c, a)})${pal} }).make({`
@@ -884,7 +990,8 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
       ownKey,
       ...(kidded && kt.key !== "never" ? [`Readonly<{ _tag: 'Kid'; instance: number; key: 'kid' }>${kidAt}`] : [])
     ].join(" | "),
-    output: has("output") ? "boolean" : "never"
+    output: has("output") ? "boolean" : "never",
+    input: reading ? "Rd" : "never"
   }
   return { lines, expected }
 }
@@ -901,7 +1008,7 @@ const generate = (c: Case): ReadonlyArray<Part> => {
   }
   return [
     { label: "program", valid: true, lines: [...lines, ...readerLines("made", expected)] },
-    ...usesOf("made", expected, representative(c) ? uses : ["typed", "child"]),
+    ...usesOf("made", expected, representative(c) ? uses : ["typed", "child", "standalone"]),
     ...(representative(c) ? restarted("made", expected) : [])
   ]
 }
@@ -998,7 +1105,8 @@ const handOf = (c: HandCase): Readonly<{ lines: ReadonlyArray<string>; expected:
     // As the services of the commands: those named for subscriptions that the program does not have read back as none.
     subscriptionServices: has("subscriptionServices") && c.subs ? "Feed" : "never",
     key: c.subs ? "'own'" : "never",
-    output: "never"
+    output: "never",
+    input: "never"
   }
   return { lines, expected }
 }
@@ -1162,7 +1270,7 @@ const layoutsTold = (comp: Comp, told: boolean) => new Set(layoutsOf(comp).map((
 const kids: ReadonlyArray<KidShape> = ["full", ...kidShapes]
 const toggles: ReadonlyArray<boolean> = [false, true]
 const listened: ReadonlyArray<Subs> = ["none", "emits", "silent"]
-const toggled = ["command", "event", "external", "flags", "output"] as const
+const toggled = ["command", "event", "external", "flags", "output", "input"] as const
 const factors: ReadonlyArray<ReadonlyArray<unknown>> = [kernels, layouts, kids, listened, ...toggled.map(() => toggles)]
 // A row of indices, read as the values of its factors, each `undefined` where the row gives none.
 const drawn = (row: Row) => {
@@ -1196,10 +1304,11 @@ for (const row of crossings) {
   if (kernel === undefined || kid === undefined || layout === undefined || subs === undefined) continue
   const named = new Set<Name>([
     ...(kernel.model ? ["model" as const] : []),
-    ...toggled.filter((name, index) => on[index] === true && name !== "output")
+    ...toggled.filter((name, index) => on[index] === true && name !== "output" && name !== "input")
   ])
   if (kernel.update !== "absent") named.add("message")
   if (on[toggled.indexOf("output")] === true) named.add("output")
+  if (on[toggled.indexOf("input")] === true) named.add("input")
   const c: Omit<Case, "id"> = {
     named,
     comp: kernel.comp,
@@ -1245,7 +1354,18 @@ const violations: ReadonlyArray<
   { violation: "tellWithoutChildren", applies: (c) => !isKid(c.comp) && c.update !== "absent" },
   { violation: "tellInInit", applies: (c) => isKid(c.comp) },
   { violation: "tellMissingId", applies: (c) => c.comp === "childById" },
-  { violation: "tellWrongId", applies: (c) => c.comp === "childById" }
+  { violation: "tellWrongId", applies: (c) => c.comp === "childById" },
+  // A child that reads is given a value, and no other is; and a parent that reads waits for one before it starts.
+  { violation: "missingInput", applies: (c) => c.comp === "child" || c.comp === "childById" },
+  { violation: "inputToChild", applies: (c) => isKid(c.comp) },
+  {
+    violation: "initReads",
+    applies: (c) => isKid(c.comp),
+    named: (named) => {
+      named.add("input")
+      named.delete("flags")
+    }
+  }
 ]
 for (const comp of comps) {
   for (const update of ["absent", "annotated", "contextual"] as const) {
@@ -1264,7 +1384,7 @@ for (const comp of comps) {
         order: "canonical",
         annotate: false,
         services: true,
-        kid: "full",
+        kid: violation === "missingInput" ? "reads" : "full",
         violation
       }
       if (!applies(c)) continue
@@ -1378,7 +1498,8 @@ const objectTypes = (o: ObjectCase): Types => {
     commandServices: has("command") ? "Db" : "never",
     subscriptionServices: o.subs === "emits" ? "Feed" : o.subs === "silent" ? "Lock" : "never",
     key: key ?? "never",
-    output: has("output") ? "boolean" : "never"
+    output: has("output") ? "boolean" : "never",
+    input: "never"
   }
 }
 
@@ -1826,7 +1947,7 @@ const takerLines = (
   target: Target,
   form: MessageForm
 ): ReadonlyArray<string> => {
-  const flags = types.flags === "never" ? "" : ", { flags: 3 }"
+  const flags = flagsOption(types)
   const given = givenIn(target, form, "message")
   const sent = (to: string) => given.messages.map((message) => `  ${to}(() => Opt.some(${message}))`)
   const takes = (type: string) => `const takes: Exactly<${type}, ${target.type}> = true`
@@ -1896,7 +2017,7 @@ const tellerLines = (teller: Teller, program: string, types: Types, form: Messag
     entries: [{ kind: "own", tag: "Reset", fields: "" }]
   }
   const given = givenIn(target, form, "message")
-  const flags = types.flags === "never" ? "" : ", { flags: 3 }"
+  const flags = flagsOption(types)
   const [open, tell, close] = teller === "tell"
     ? [`const { tell } = start(${program}${startOptions(types)})`, "tell", ""]
     : teller === "driver.tell"
@@ -1993,7 +2114,7 @@ import * as HashMap from 'effect/HashMap'
 import * as Opt from 'effect/Option'
 import {
   andThen, child, childById, childWhen, type CommandOf, forwardTo, type CommandServicesOf, type EventOf, type ExternalOf, type FlagsOf, type Instance, type Kept, type KeyOf,
-  type MessageOf, type ModelOf, type OutputOf, type Program, program, type ProgramDefect, reject, start, type StateOf,
+  type MessageOf, type ModelOf, type InputOf, type OutputOf, type Program, program, type ProgramDefect, reject, standalone, start, type StateOf,
   type SubscriptionServicesOf, type Transition, type Update,
 } from '../src/index.ts'
 import { record, replay, shrink } from '../src/recorder/index.ts'
@@ -2002,7 +2123,7 @@ import {
   type Cmd, Db, type DriveRead, type Ev, type Exactly, type Ext, type Feed, feed, type Go, held, idle, inc, type Lock,
   kid, type KidCommand, type KidDb, type KidEvent, type KidFeed, type KidMessage, type KidState, kidF, type KReset,
   type MChild, type MChildById, type MNone, type MPair, other,
-  type OuterOwn, type Own, pal, type PalEvent, type PalMessage, type PalState, type PClear, type RecordRead, type RehearseRead,
+  type OuterOwn, type Own, pal, type PalEvent, type PalMessage, type PalState, type PClear, type Rd, type RecordRead, type RehearseRead,
   type SChild, type SChildById, type SPair, save, saved,
   savedState, type SNone, type StartRead, stray, ticked,
 } from '../tools/inference/prelude.ts'
@@ -2065,7 +2186,9 @@ const runnables: ReadonlyArray<Runnable> = [
 // A parent's messages are those of the program, wrapped as its view sends them, and its own, which tells the program
 // its external message.
 const runLines = (r: Runnable) => {
-  const from = r.types.flags === "never" ? "made.init" : "made.init(3)"
+  const reads = r.types.input !== "never"
+  const flags = flagsGiven(reads ? aloneTypes(r.types) : r.types)
+  const from = flags === undefined ? "top.init" : `top.init(${flags})`
   const go = r.types.external === "never" ? [] : ["{ _tag: 'Go' }"]
   const parent = (name: string, byId: boolean, wrapped: ReadonlyArray<string>) => [
     `  const ${name} = (() => {`,
@@ -2078,7 +2201,8 @@ const runLines = (r: Runnable) => {
   ]
   return [
     ...r.lines,
-    `  const alone = played<typeof made>('${r.id}', made, ${from}, [${r.messages.join(", ")}])`,
+    `  const top = ${reads ? "standalone(made)" : "made"}`,
+    `  const alone = played<typeof top>('${r.id}', top, ${from}, [${r.messages.join(", ")}])`,
     ...parent(
       "asChild",
       false,

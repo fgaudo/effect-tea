@@ -69,12 +69,6 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   beside the step that the engine takes (values 3 and 5), and would tie a test of the parent to the messages it sends
   rather than to what they did. _Reopen if_ what a child is told can leave nothing in its state or its commands that a
   test reads, or a test must tell apart two messages told that leave the same state.
-- **`stateOf` refusing a state given that being told would change**, in place of telling each child once it is in the
-  state given for it. Reasoned, 26 November 2026, in step 93: the check would rest on a child's `external` leaving an
-  equal state when it is told again what its state holds, a premise of each program and false of one that counts what
-  it is told, and on comparing states by `Equal`. Telling the child as a start does keeps "A child was last told what
-  its parent's state gives" by construction, and a rule of the guide asking a test for such states was the last rung
-  (value 2). _Reopen if_ a test must hold a child in a state that its declared `tell` would change.
 - **A message that `hear` gives and `update` rejects failing the test**, as one that `send` gives does. Reasoned, 2
   December 2026: `hear` stands for a subscription, and a message that arrives while its key is still listed, and no
   longer applies, is an order owed to a program of the guide, which `rehearse` alone puts between commands. A wrong

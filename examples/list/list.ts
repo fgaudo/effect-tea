@@ -1,9 +1,9 @@
 // The stopwatches are children by id, which the library keeps. The parent's own state is their ids, in their order,
 // and its lock: adding one, locking, and halting those that run, are the parent's own messages, and it says what a
 // stopwatch's event means. Which ones run it reads from their output, and keeps no copy of it in its own state. The
-// lock is a fact that all the stopwatches see as one: the list says once, in their declaration, what they are told,
-// and the library tells each the lock as it starts, and again whenever it changes. Halting is in a module of its
-// own, `halting.ts`, to show a parent split by concern: a program this small would keep it here.
+// lock is a fact that all the stopwatches see as one: the list gives it once, in their declaration, and each reads it.
+// Halting is in a module of its own, `halting.ts`, to show a parent split by concern: a program this small would keep
+// it here.
 import { childById, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
@@ -19,13 +19,13 @@ const OwnMessage = Data.taggedEnum<OwnMessage>()
 
 /**
  * The stopwatches, declared apart from `withChildren`, so that `halting.ts` types its functions by them: apart from it,
- * `ids` and `tell` name the parent's state. One is there while its id is listed: one removed is not, and its late
+ * `ids` and `input` name the parent's state. One is there while its id is listed: one removed is not, and its late
  * messages are rejected.
  */
 export const stopwatches = {
   Stopwatch: childById(Stopwatch.stopwatch, {
     ids: (state: Own) => state.ids,
-    tell: (state: Own) => ({ _tag: "LockChanged", lock: state.lock })
+    input: (state: Own) => state.lock
   })
 }
 

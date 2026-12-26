@@ -18,7 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 import type * as Tracer from "effect/Tracer"
 import { gate } from "../test/gate.test_helper.ts"
-import { collectGarbage, heapKept, heapTest } from "../test/gc.test_helper.ts"
+import { collectGarbage, collectUntil, heapKept, heapTest } from "../test/gc.test_helper.ts"
 import type { Execution, RunCommand } from "./command.ts"
 import { child, childById, childWhen, program } from "./compose.ts"
 import { CompositionDefect, defect, type DefectSite, InvariantDefect, ProgramDefect } from "./defect.ts"
@@ -27,6 +27,7 @@ import type { Applied, Ignored, Origin, RunOptions } from "./engine.ts"
 import type { Program } from "./program.ts"
 import { type Recorder, recorderKey } from "./recording.ts"
 import { type App, start, type Started } from "./run.ts"
+import { standalone } from "./standalone.ts"
 import type { Subscription } from "./subscription.ts"
 import { reject, type Step } from "./update.ts"
 
@@ -1070,11 +1071,14 @@ describe("defects", () => {
     update: () => ({ count }: Count) => ({ state: { count: count + 1 } })
   }
   const plain = program<{ state: Count }>().make({ init: { state: { count: 0 } }, makeModel: () => null })
-  const hearing = program<{ state: Count; external: "Told" }>().make({
+  const reading = program<{ state: Count; input: number }>().make({
     init: { state: { count: 0 } },
-    external: () => ({ count }) => ({ state: { count: count + 1 } }),
     makeModel: () => null
   })
+  // A parent, which another value settles.
+  const settled = program<{ state: Count; input: number }>()
+    .withChildren({ Plain: childById(plain, { ids: (_, input) => input === 1 ? boom() : [] }) })
+    .make({ init: () => ({ state: { count: 0 } }), makeModel: () => null })
   const seeded = program<{ state: Count; flags: number }>().make({
     init: (count) => count === 1 ? boom() : { state: { count } },
     makeModel: () => null
@@ -1157,12 +1161,34 @@ describe("defects", () => {
         )
     ],
     [
-      "the tell of a declaration",
+      "the input of a child that is a parent",
       "update",
       () =>
         steppedOnce(
           start(
-            Parent.withChildren({ Child: child(hearing, { tell: (state) => once(state) ? boom() : "Told" }) })
+            Parent.withChildren({ Child: child(settled, { input: (state) => once(state) ? boom() : 0 }) })
+              .make({ ...counted, makeModel: () => null })
+          )
+        )
+    ],
+    [
+      "the ids that another value lists",
+      "update",
+      () =>
+        steppedOnce(
+          start(
+            Parent.withChildren({ Child: child(settled, { input: (state) => state.count }) })
+              .make({ ...counted, makeModel: () => null })
+          )
+        )
+    ],
+    [
+      "the input of a child without children",
+      "subscriptions",
+      () =>
+        steppedOnce(
+          start(
+            Parent.withChildren({ Child: child(reading, { input: (state) => once(state) ? boom() : 0 }) })
               .make({ ...counted, makeModel: () => null })
           )
         )
@@ -1334,12 +1360,12 @@ describe("defects", () => {
         )
     ],
     [
-      "the tell of a declaration as a parent with flags starts",
+      "the input of a declaration as a parent with flags starts",
       "init",
       () =>
         startedAtOne(
           start(
-            Flagged.withChildren({ Child: child(hearing, { tell: (state) => once(state) ? boom() : "Told" }) })
+            Flagged.withChildren({ Child: child(reading, { input: (state) => once(state) ? boom() : 0 }) })
               .make({ init: (count) => ({ state: { count } }), makeModel: () => null }),
             { flags: 1 }
           )
@@ -3434,6 +3460,29 @@ describe("what a run that goes on keeps", () => {
     const { command, key, state } = await leftOfTyping(() => false, "another first step")
     expect({ first: state.includes(0), command, key }).toEqual({ first: false, command: [], key: [] })
   })
+
+  test("so is one of a program that reads, standing alone", async () => {
+    const reader = program<{ state: Doc; message: "Typed"; input: boolean }>().make({
+      init: { state: { text: "" } },
+      update: () => ({ text }) => ({ state: { text: `${text}.` } }),
+      makeModel: ({ text }, isLocked) => `${text} ${isLocked}`
+    })
+    // In a function of its own, whose frame is gone when collecting.
+    const begin = () => {
+      const state: Doc = { text: "a document" }
+      const started = start(standalone({ ...reader, init: { state } }), { flags: { input: true } })
+      return { first: new WeakRef(state), ...started }
+    }
+    const { app, first, run } = begin()
+    const fiber = Effect.runFork(run)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    app.dispatch("Typed")
+    expect(app.model()).toBe("a document. true")
+    await collectUntil(() => first.deref() === undefined)
+    expect(first.deref()).toBeUndefined()
+    expect(fiber.pollUnsafe()).toBeUndefined()
+    expect(wheres(await interrupted(fiber))).toEqual([])
+  }, 60_000)
 
   // The two ends alone: a collector that scans the stack conservatively may find any one of those between.
   test("the first message applied and the last, the first rejected and the last, and what onApplied or onIgnored heard of each, are let go of", async () => {

@@ -139,18 +139,17 @@ describe("a session as JSON", () => {
 })
 
 // A parent of every kind of child: a page that is there while it is open, again as another is opened, and rows by id,
-// which start from flags and are told its lock, and a lamp that starts again as the lock changes. It is a child itself,
-// of a parent with no message.
+// which start from flags and read its lock, and a lamp that starts again as the lock changes. It is a child itself, of a
+// parent with no message, whose theme it reads, in the key of its lamp too.
 const Seed = Schema.Struct({ seed: Schema.Int })
 type Seed = typeof Seed.Type
-const Part = Schema.Struct({ seed: Schema.Int, bumps: Schema.Int, locked: Schema.Boolean })
+const Part = Schema.Struct({ seed: Schema.Int, bumps: Schema.Int })
 const part = program<
-  { state: typeof Part.Type; message: "Bumped"; flags: Seed; external: Readonly<{ locked: boolean }> }
+  { state: typeof Part.Type; message: "Bumped"; flags: Seed; input: boolean }
 >().make({
-  init: ({ seed }) => ({ state: { seed, bumps: 0, locked: false } }),
+  init: ({ seed }) => ({ state: { seed, bumps: 0 } }),
   update: () => (state) => ({ state: { ...state, bumps: state.bumps + 1 } }),
-  external: ({ locked }) => (state) => ({ state: { ...state, locked } }),
-  makeModel: (state) => state
+  makeModel: (state, isLocked) => ({ ...state, isLocked })
 })
 const lamp = program<{ state: number; message: "Pressed"; command: "Warm" }>().make({
   init: { state: 0, commands: ["Warm"] },
@@ -170,19 +169,19 @@ const ShelfMessage = Schema.TaggedUnion({
   LockClicked: {}
 })
 type ShelfMessage = typeof ShelfMessage.Type
-const shelf = program<{ state: Shelf; message: ShelfMessage }>().withChildren({
+const shelf = program<{ state: Shelf; message: ShelfMessage; input: string }>().withChildren({
   Page: childWhen(part, {
     there: (state: Shelf) => state.page,
     key: (state) => state.page,
-    tell: ({ locked }: Shelf) => ({ locked })
+    input: ({ locked }: Shelf) => locked
   }),
   Row: childById(part, {
     flags: (state: Shelf) => state.rows.map(({ flags: { seed }, id }) => [id, { seed }] as const),
-    tell: ({ locked }: Shelf) => ({ locked })
+    input: ({ locked }: Shelf) => locked
   }),
-  Lamp: child(lamp, { key: ({ locked }: Shelf) => [locked] })
+  Lamp: child(lamp, { key: ({ locked }: Shelf, theme: string) => [locked, theme] })
 }).make({
-  init: { state: { page: Opt.none(), rows: [], locked: false } },
+  init: () => ({ state: { page: Opt.none(), rows: [], locked: false } }),
   update: (message) => (state) => {
     switch (message._tag) {
       case "PageOpened":
@@ -197,10 +196,12 @@ const shelf = program<{ state: Shelf; message: ShelfMessage }>().withChildren({
   },
   makeModel: (_, children) => children.Page()
 })
-const shelves = program<{ state: object }>().withChildren({ Shelf: child(shelf) }).make({
-  init: { state: {} },
-  makeModel: (_, children) => children.Shelf()
-})
+const shelves = program<{ state: Readonly<{ theme: string }> }>()
+  .withChildren({ Shelf: child(shelf, { input: ({ theme }) => theme }) })
+  .make({
+    init: { state: { theme: "dark" } },
+    makeModel: (_, children) => children.Shelf()
+  })
 const partSchemas = { message: Schema.Literal("Bumped"), state: Part }
 const shelfSchemas = {
   message: ShelfMessage,
@@ -240,7 +241,7 @@ test(
   "a parent plays on from the state that its JSON gives as from that of the run, its children's children too",
   async () => {
     const codec = sessionCodec(shelves, {
-      state: Schema.Struct({}),
+      state: Schema.Struct({ theme: Schema.String }),
       children: { Shelf: shelfSchemas }
     })
     let cut = 0

@@ -5,23 +5,28 @@ import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
 import { childById, childWhen, program } from "./compose.ts"
-import { CompositionDefect } from "./defect.ts"
-import { type Program, startOf } from "./program.ts"
+import { type Program, startOf, type StateOf } from "./program.ts"
+import { standalone } from "./standalone.ts"
 import { reject, type Rejected, type Step, type Transition } from "./update.ts"
 
 // The composition, checked against a model of it written apart, over random histories, at two levels and at three.
-// The parent has children by id and a child alone, told a value by their declaration. Each reaction of a script is one
-// step of the parent's own code, and may do at once all that a step may: change the value, add, drop, start again or
-// reorder children, run commands, raise events, and tell children. A child answers what it hears with events, and each
-// makes its parent take the next reaction, so that steps nest. Each of the parent's functions writes down what it read
-// of its children, and each child what it was told, so that the states show the order in which all of it happened.
-// The model plays the same functions of the parent by the rules that the doc comment of `ParentMaker`'s `make`, and the
-// guide, say of a parent and its children, with a list searched from its start where the library has its shortcuts. An
-// order that they do not say is not compared: that of the commands and of the keys, and see `Reading`.
+// The parent has children by id and a child alone, and reads a value itself, as each child does. Each reaction of a
+// script is one step of the parent's own code, and may do at once all that a step may: change what the children read,
+// add, drop, start again or reorder children, run commands, raise events, and tell children. A child answers what it
+// hears with events, and each makes its parent take the next reaction, so that steps nest. What the parent reads says
+// which children are there too, so another value starts and drops some with no step of the parent's. Each of the
+// parent's functions writes down what it read, of its children and of its own parent, and each child what it was told,
+// so that the states show the order in which all of it happened. The model plays the same functions of the parent by
+// the rules that the doc comment of `ParentMaker`'s `make`, and the guide, say of a parent and its children, with a list
+// searched from its start, and every child settled at every step, where the library has its shortcuts. An order that
+// they do not say is not compared: that of the commands and of the keys. The program is played as it stands alone, so
+// that a history gives it values too.
 
 type RowId = Readonly<{ row: number }>
-/** What a child is told: the value, by its declaration, or a poke, by a step, answered with that many events. */
-type External = Readonly<{ _tag: "Valued"; value: number }> | Readonly<{ _tag: "Poked"; raises: number }>
+/** What a program reads of its parent, from 0 to 3: an object made anew at each call. */
+type Value = Readonly<{ value: number }>
+/** What a child is told, by a step: it answers with that many events. */
+type External = Readonly<{ _tag: "Poked"; raises: number }>
 type Raised = Readonly<{ _tag: "Raised"; at: number }>
 
 const raised = (count: number, from = 0): ReadonlyArray<Raised> =>
@@ -31,7 +36,7 @@ type LeafFlags = Readonly<{ gen: number }>
 type Leaf = Readonly<{ gen: number; heard: ReadonlyArray<string> }>
 type LeafMessage = Readonly<{ _tag: "Clicked"; raises: number }> | Readonly<{ _tag: "Refused" }>
 type LeafCommand = "First" | "Click" | "Answer"
-type LeafKey = Readonly<{ gen: number; odd: boolean }>
+type LeafKey = Readonly<{ gen: number; odd: boolean; value: number }>
 
 const hears = (leaf: Leaf, what: string): Leaf => ({ ...leaf, heard: [...leaf.heard, what] })
 
@@ -43,24 +48,27 @@ const leaf = program<{
   external: External
   flags: LeafFlags
   output: unknown
+  input: Value
   key: LeafKey
 }>().make({
   init: ({ gen }) => ({ state: { gen, heard: [] }, commands: ["First"] }),
-  update: (message) => (state) =>
+  update: (message, { value }) => (state) =>
     message._tag === "Refused"
       ? reject
       : message.raises === 0
       ? { state }
-      : { state: hears(state, "click"), commands: ["Click"], events: raised(message.raises) },
-  external: (message) => (state) =>
-    message._tag === "Valued"
-      ? { state: hears(state, `value ${message.value}`), commands: ["Answer"], events: raised(state.gen % 3) }
-      : { state: hears(state, "poke"), events: raised(message.raises) },
-  output: (state) => state.heard.length,
+      : { state: hears(state, `click at ${value}`), commands: ["Click"], events: raised(message.raises) },
+  external: ({ raises }, { value }) => (state) => ({
+    state: hears(state, `poke at ${value}`),
+    commands: ["Answer"],
+    events: raised(raises)
+  }),
+  output: (state, { value }) => [state.heard.length, value],
   runCommand: () => Effect.succeedNone,
-  subscriptions: ({ gen, heard }) => heard.length % 3 === 0 ? [] : [{ gen, odd: heard.length % 3 === 1 }],
+  subscriptions: ({ gen, heard }, { value }) =>
+    heard.length % 3 === 0 ? [] : [{ gen, odd: heard.length % 3 === 1, value }],
   listen: () => Channel.never,
-  makeModel: (state) => state
+  makeModel: (state, { value }) => ({ state, value })
 })
 
 /** What a parent starts from: its first value, and the children of its first state, each with its own flags. */
@@ -121,40 +129,49 @@ const reacted = <Flags extends LeafFlags>(own: Own<Flags>, reaction: Reaction<Fl
   }
 }
 
-const telling = <Flags>(own: Own<Flags>, tells: ReadonlyArray<Telling>) =>
-  tells.filter((tell) => tell._tag === "Row" ? own.rows.some(isRow(tell.id)) : own.solo !== undefined)
+// The rows but the one that has the number of the value read. The very same list while there is none.
+const shown = <Flags>(own: Own<Flags>, { value }: Value) =>
+  value === 0 ? own.rows : own.rows.filter(([{ row }]) => row !== value)
+const soloOf = <Flags>(own: Own<Flags>, { value }: Value) => value === 3 ? Opt.none() : Opt.fromUndefinedOr(own.solo)
 
-const stepOf = <Flags extends LeafFlags>(own: Own<Flags>, reaction: Reaction<Flags>): OwnStep<Flags> => {
+const telling = <Flags>(own: Own<Flags>, tells: ReadonlyArray<Telling>, read: Value) =>
+  tells.filter((tell) => tell._tag === "Row" ? shown(own, read).some(isRow(tell.id)) : Opt.isSome(soloOf(own, read)))
+
+const stepOf = <Flags extends LeafFlags>(own: Own<Flags>, reaction: Reaction<Flags>, read: Value): OwnStep<Flags> => {
   const state = reacted(own, reaction)
   // Numbered by the step too, so that the events of two steps taken in one message are told apart.
   const events = raised(reaction.raises, own.seen.length * 10)
-  return { state, commands: reaction.commands, events, tell: telling(state, reaction.tells) }
+  return { state, commands: reaction.commands, events, tell: telling(state, reaction.tells, read) }
 }
 
-/** The next reaction of the script, with what the function that takes it read: none leaves the very same state. */
-const scripted = <Flags extends LeafFlags>(own: Own<Flags>, read: unknown): OwnStep<Flags> => {
+/** The next reaction of the script, with what the function that takes it saw: none leaves the very same state. */
+const scripted = <Flags extends LeafFlags>(own: Own<Flags>, saw: unknown, read: Value): OwnStep<Flags> => {
   const [reaction, ...script] = own.script
-  return reaction === undefined ? { state: own } : stepOf({ ...own, script, seen: [...own.seen, read] }, reaction)
+  return reaction === undefined ? { state: own } : stepOf({ ...own, script, seen: [...own.seen, saw] }, reaction, read)
 }
 
-const outputsOf = <Flags>(own: Own<Flags>, children: Outputs): ReadonlyArray<unknown> => [
-  ...own.rows.map(([id]) => children.Row.output(id)),
+const outputsOf = <Flags>(own: Own<Flags>, children: Outputs, read: Value): ReadonlyArray<unknown> => [
+  read.value,
+  ...shown(own, read).map(([id]) => children.Row.output(id)),
   children.Solo.output()
 ]
+
+const valueOf = <Flags>(own: Own<Flags>, read: Value) => (own.value + read.value) % 4
 
 /** What the declarations of the children say, for `withChildren` and for the model. */
 const declared = <Flags extends LeafFlags>() => ({
   Row: {
-    flags: (own: Own<Flags>) => own.rows,
-    listening: (own: Own<Flags>) => own.rows.flatMap(([id]) => id.row === own.value ? [] : [id]),
-    tell: (own: Own<Flags>): External => ({ _tag: "Valued", value: own.value })
+    flags: (own: Own<Flags>, read: Value) => shown(own, read),
+    listening: (own: Own<Flags>, read: Value) =>
+      own.rows.flatMap(([id]) => id.row === valueOf(own, read) + 1 ? [] : [id]),
+    input: (own: Own<Flags>, read: Value): Value => ({ value: valueOf(own, read) })
   },
   Solo: {
-    there: (own: Own<Flags>) => Opt.fromUndefinedOr(own.solo),
-    // A part of the flags alone, so that other flags often leave the child as it is.
-    key: (own: Own<Flags>) => own.solo === undefined ? 0 : own.solo.gen % 2,
-    // Two values alone, so that a step often changes what the rows are told, and not what this child is.
-    tell: (own: Own<Flags>): External => ({ _tag: "Valued", value: own.value >= 2 ? 2 : 0 })
+    there: (own: Own<Flags>, read: Value) => soloOf(own, read),
+    // A part of the flags alone, so that other flags often leave the child as it is, and of what the parent reads.
+    key: (own: Own<Flags>, read: Value) => own.solo === undefined ? 0 : (own.solo.gen + (read.value === 2 ? 1 : 0)) % 2,
+    // Two values alone, so that a step often changes what the rows read, and not what this child does.
+    input: (own: Own<Flags>, read: Value): Value => ({ value: valueOf(own, read) >= 2 ? 2 : 0 })
   }
 })
 
@@ -162,40 +179,40 @@ const declared = <Flags extends LeafFlags>() => ({
 const pieces = <Flags extends LeafFlags>() => ({
   init: (flags: ParentFlags<Flags>): Step<Own<Flags>, "Own"> => ({ state: { ...flags, seen: [] }, commands: ["Own"] }),
   update:
-    (message: OwnMessage<Flags>, children: Outputs) =>
+    (message: OwnMessage<Flags>, children: Outputs, read: Value) =>
     (own: Own<Flags>): Transition<Own<Flags>, "Own", Raised, Telling> => {
       switch (message._tag) {
         case "Reacted":
-          return stepOf({ ...own, seen: [...own.seen, outputsOf(own, children)] }, message.reaction)
+          return stepOf({ ...own, seen: [...own.seen, outputsOf(own, children, read)] }, message.reaction, read)
         case "Scripted":
           return { state: { ...own, script: [...own.script, ...message.script] } }
         case "Told":
-          return { state: own, tell: telling(own, message.tells) }
+          return { state: own, tell: telling(own, message.tells, read) }
         case "Refused":
           return reject
       }
     },
-  external: (message: External, children: Outputs) => (own: Own<Flags>): OwnStep<Flags> => {
-    const read = outputsOf(own, children)
-    if (message._tag === "Valued") return scripted({ ...own, value: message.value }, read)
-    const step = scripted(own, read)
+  external: ({ raises }: External, children: Outputs, read: Value) => (own: Own<Flags>): OwnStep<Flags> => {
+    const step = scripted(own, outputsOf(own, children, read), read)
     const { events = [], state } = step
-    return { ...step, events: [...events, ...raised(message.raises, state.seen.length * 10 + events.length)] }
+    return { ...step, events: [...events, ...raised(raises, state.seen.length * 10 + events.length)] }
   },
   onEvent: {
-    Row: (id: RowId, event: Raised, children: Outputs) => (own: Own<Flags>) =>
-      scripted(own, [id, event, outputsOf(own, children)]),
-    Solo: (event: Raised, children: Outputs) => (own: Own<Flags>) => scripted(own, [event, outputsOf(own, children)])
+    Row: (id: RowId, event: Raised, children: Outputs, read: Value) => (own: Own<Flags>) =>
+      scripted(own, [id, event, outputsOf(own, children, read)], read),
+    Solo: (event: Raised, children: Outputs, read: Value) => (own: Own<Flags>) =>
+      scripted(own, [event, outputsOf(own, children, read)], read)
   },
-  output: (own: Own<Flags>, children: Outputs): unknown => [own.value, outputsOf(own, children)],
+  output: (own: Own<Flags>, children: Outputs, read: Value): unknown => [own.value, outputsOf(own, children, read)],
   runCommand: () => Effect.succeedNone,
-  subscriptions: (own: Own<Flags>, children: Outputs): ReadonlyArray<OwnKey> => [
-    { _tag: "Own", read: outputsOf(own, children) }
+  subscriptions: (own: Own<Flags>, children: Outputs, read: Value): ReadonlyArray<OwnKey> => [
+    { _tag: "Own", read: outputsOf(own, children, read) }
   ],
   listen: () => Channel.never,
-  makeModel: (own: Own<Flags>, children: Models): unknown => ({
+  makeModel: (own: Own<Flags>, children: Models, read: Value): unknown => ({
     own,
-    rows: own.rows.map(([id]) => [children.Row(id), children.Row.instance(id)]),
+    read,
+    rows: shown(own, read).map(([id]) => [children.Row(id), children.Row.instance(id)]),
     solo: [children.Solo(), children.Solo.instance()]
   })
 })
@@ -208,6 +225,7 @@ type ParentTypes<Flags> = {
   external: External
   flags: ParentFlags<Flags>
   output: unknown
+  input: Value
   key: OwnKey
 }
 
@@ -216,7 +234,10 @@ const parent = program<ParentTypes<LeafFlags>>()
   .withChildren({
     // The list made anew at each call, as from rows that hold more than their flags. That of `grandparent` is the same
     // one while the own state keeps it.
-    Row: childById(leaf, { ...ofLeaves.Row, flags: (own) => own.rows.map(([id, flags]) => [id, flags] as const) }),
+    Row: childById(leaf, {
+      ...ofLeaves.Row,
+      flags: (own, read) => shown(own, read).map(([id, flags]) => [id, flags] as const)
+    }),
     Solo: childWhen(leaf, ofLeaves.Solo)
   })
   .make(pieces<LeafFlags>())
@@ -226,29 +247,21 @@ const grandparent = program<ParentTypes<ParentFlags<LeafFlags>>>()
   .withChildren({ Row: childById(parent, ofParents.Row), Solo: childWhen(parent, ofParents.Solo) })
   .make(pieces<ParentFlags<LeafFlags>>())
 
-/**
- * How a message is played. One order is said by no sentence, and the library may take any: it comes up while a step is
- * telling the children what their declaration gives, and a child's answer makes the parent take another step that lists
- * them in another order.
- *
- * - `relisted`: whether those still to be told are told in that order, or in the one of the step that is telling them.
- */
-type Reading = Readonly<{ relisted: boolean }>
-// What the library does comes first: another is played only where it does not agree.
-const readings: ReadonlyArray<Reading> = [{ relisted: false }, { relisted: true }]
-/** One play of a message by a reading: `unsaid` once the reading made a difference, and what the play reached. */
-type Play = { readonly reading: Reading; readonly reached: Set<string>; unsaid: boolean }
-
 type Played<State> = Readonly<{ state: State; commands: ReadonlyArray<unknown>; events: ReadonlyArray<Raised> }>
 
-/** The model of a program: its functions, each with all that its children did. */
+/** Where a play writes down what it reached. */
+type Reached = Set<string>
+
+/** The model of a program: its functions, each with all that its children did, under the value that it reads. */
 type Modelled<Flags, Message, State> = Readonly<{
-  start: (flags: Flags, play: Play) => Played<State>
-  update: (message: Message, play: Play) => (state: State) => Played<State> | Rejected
-  external: (message: External, play: Play) => (state: State) => Played<State>
-  output: (state: State) => unknown
-  keys: (state: State) => ReadonlyArray<unknown>
-  model: (state: State) => unknown
+  start: (flags: Flags, read: Value, reached: Reached) => Played<State>
+  update: (message: Message, read: Value, reached: Reached) => (state: State) => Played<State> | Rejected
+  external: (message: External, read: Value, reached: Reached) => (state: State) => Played<State>
+  /** What another value does by itself, which any value may be: every child is settled, whatever it read before. */
+  settle: (read: Value, reached: Reached) => (state: State) => Played<State>
+  output: (state: State, read: Value) => unknown
+  keys: (state: State, read: Value) => ReadonlyArray<unknown>
+  model: (state: State, read: Value) => unknown
 }>
 
 const whole = <State>({ commands = [], events = [], state }: Step<State, unknown, Raised>): Played<State> => ({
@@ -259,18 +272,19 @@ const whole = <State>({ commands = [], events = [], state }: Step<State, unknown
 
 const leafModel: Modelled<LeafFlags, LeafMessage, Leaf> = {
   start: (flags) => whole(startOf(leaf.init, flags)),
-  update: (message) => (state) => {
-    const step = leaf.update(message)(state)
+  update: (message, read) => (state) => {
+    const step = leaf.update(message, read)(state)
     return step === reject ? reject : whole(step as Step<Leaf, LeafCommand, Raised>)
   },
-  external: (message) => (state) => whole(leaf.external(message)(state)),
+  external: (message, read) => (state) => whole(leaf.external(message, read)(state)),
+  settle: () => (state) => whole({ state }),
   output: leaf.output,
   keys: leaf.subscriptions,
   model: leaf.makeModel
 }
 
 type Name = "Row" | "Solo"
-/** A child that is there: its place, the number of its start, its key, its state, and what its declaration told. */
+/** A child that is there: its place, the number of its start, its key and its state. */
 type Slot<State> = Readonly<{
   name: Name
   id: RowId | undefined
@@ -278,7 +292,6 @@ type Slot<State> = Readonly<{
   // Of the child alone: an id says who a row is.
   key: number | undefined
   state: State
-  told: External | undefined
 }>
 type ParentState<Flags, State> = Readonly<{
   own: Own<Flags>
@@ -290,12 +303,6 @@ type ParentMessage<Flags, Message> =
   | Readonly<{ _tag: "Row"; id: RowId; message: Message; instance?: number }>
   | Readonly<{ _tag: "Solo"; message: Message; instance?: number }>
 
-/** What the model throws where the library throws a `CompositionDefect`: an event raised as the program starts. */
-const raisedAsItStarts = new Error("raised as it starts")
-
-/** What the model throws where it breaks a promise itself: a child was last told what its parent's state gives. */
-const untold = new Error("the model left a child that does not wait without what its declaration gives")
-
 const parentModel = <Flags extends LeafFlags, Message, State>(
   child: Modelled<Flags, Message, State>
 ): Modelled<ParentFlags<Flags>, ParentMessage<Flags, Message>, ParentState<Flags, State>> => {
@@ -303,11 +310,14 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
   type Whole = ParentState<Flags, State>
   const functions = pieces<Flags>()
   const { Row, Solo } = declared<Flags>()
-  const valueOf = (name: Name, own: Own<Flags>) => (name === "Row" ? Row : Solo).tell(own)
-  const listedBy = (own: Own<Flags>): ReadonlyArray<Pick<Kept, "name" | "id" | "key"> & Readonly<{ flags: Flags }>> => [
-    ...Row.flags(own).map(([id, flags]) => ({ name: "Row", id, key: undefined, flags }) as const),
-    ...Opt.toArray(Solo.there(own)).map((flags) =>
-      ({ name: "Solo", id: undefined, key: Solo.key(own), flags }) as const
+  const givenTo = (name: Name, own: Own<Flags>, read: Value) => (name === "Row" ? Row : Solo).input(own, read)
+  const listedBy = (
+    own: Own<Flags>,
+    read: Value
+  ): ReadonlyArray<Pick<Kept, "name" | "id" | "key"> & Readonly<{ flags: Flags }>> => [
+    ...Row.flags(own, read).map(([id, flags]) => ({ name: "Row", id, key: undefined, flags }) as const),
+    ...Opt.toArray(Solo.there(own, read)).map((flags) =>
+      ({ name: "Solo", id: undefined, key: Solo.key(own, read), flags }) as const
     )
   ]
   const find = (slots: ReadonlyArray<Kept>, name: Name, id: RowId | undefined) =>
@@ -326,9 +336,9 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
     },
     Solo: () => Opt.map(Opt.fromUndefinedOr(find(slots, "Solo", undefined)), read)
   })
-  const childrenOf = (slots: ReadonlyArray<Kept>): Models => {
-    const models = readBy(slots, (slot) => child.model(slot.state))
-    const outputs = readBy(slots, (slot) => child.output(slot.state))
+  const childrenOf = ({ own, slots }: Pick<Whole, "own" | "slots">, read: Value): Models => {
+    const models = readBy(slots, (slot) => child.model(slot.state, givenTo(slot.name, own, read)))
+    const outputs = readBy(slots, (slot) => child.output(slot.state, givenTo(slot.name, own, read)))
     const instances = readBy(slots, (slot) => slot.instance) as { Row: () => number; Solo: () => Opt.Option<number> }
     return {
       Row: Object.assign(models.Row, { output: outputs.Row, instance: instances.Row }),
@@ -337,141 +347,93 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
   }
   // What one message does, from the whole state that it finds: `take` is a step of the parent's own code, to its end,
   // and `answer` one of the child of an instance.
-  const playing = (began: Whole, play: Play, starting: boolean) => {
+  const playing = (began: Whole, read: Value, reached: Reached) => {
     let { own, slots, starts } = began
     const commands: Array<unknown> = []
     const events: Array<Raised> = []
-    // The instances whose turn to be told what their declaration gives is still to come.
-    const waiting = new Set<number>()
-    const reach = (what: string) => play.reached.add(what)
     const at = (instance: number) => slots.find((slot) => slot.instance === instance)
-    const put = (slot: Kept) => {
-      slots = slots.map((other) => other.instance === slot.instance ? slot : other)
-    }
-    const isDue = (slot: Kept) => !Equal.equals(slot.told, valueOf(slot.name, own))
     const answer = (slot: Kept, step: Played<State>) => {
-      put({ ...slot, state: step.state })
+      slots = slots.map((other) => other.instance === slot.instance ? { ...slot, state: step.state } : other)
       for (const command of step.commands) commands.push(lift(slot, { command }))
       for (const event of step.events) {
         const { onEvent } = functions
-        const children = childrenOf(slots)
+        const children = childrenOf({ own, slots }, read)
         take(
-          (slot.id === undefined ? onEvent.Solo(event, children) : onEvent.Row(slot.id, event, children))(own),
+          (slot.id === undefined ? onEvent.Solo(event, children, read) : onEvent.Row(slot.id, event, children, read))(
+            own
+          ),
           "onEvent"
         )
       }
     }
-    // What its declaration gives a child, from the own state as it is.
-    const declare = (slot: Kept) => {
-      const told = valueOf(slot.name, own)
-      put({ ...slot, told })
-      answer({ ...slot, told }, child.external(told, play)(slot.state))
-    }
-    const reconcile = () => {
-      const started = new Set<number>()
+    // The children are those that the own state lists under the value read, each settled under the value that it reads.
+    const reconcile = (by: string) => {
       const before = slots
-      slots = listedBy(own).map(({ flags, id, key, name }) => {
+      slots = listedBy(own, read).map(({ flags, id, key, name }) => {
+        const given = givenTo(name, own, read)
         const found = find(before, name, id)
-        if (found !== undefined && found.key === key) return found
-        if (found !== undefined) reach("a child started again")
-        const { commands: first, state } = child.start(flags, play)
+        if (found !== undefined && found.key === key) {
+          const { commands: more, state } = child.settle(given, reached)(found.state)
+          if (more.length > 0) reached.add(`a child of a child started by ${by}`)
+          for (const command of more) commands.push(lift(found, { command }))
+          return { ...found, state }
+        }
+        reached.add(`a child started ${found === undefined ? "" : "again "}by ${by}`)
+        const { commands: first, state } = child.start(flags, given, reached)
         starts += 1
-        const slot: Kept = { name, id, instance: starts, key, state, told: undefined }
-        started.add(starts)
+        const slot: Kept = { name, id, instance: starts, key, state }
         for (const command of first) commands.push(lift(slot, { command }))
         return slot
       })
-      if (before.some(({ id, name }) => find(slots, name, id) === undefined)) reach("a child dropped")
-      return started
-    }
-    // The children that a step tells what their declaration gives, each to its end: those of a name whose value it
-    // changes, and those that it starts, but for those that wait for their turn in a step that this one is taken in.
-    // "Each to its end" is read of one step: the step of a handler is a part of the end of the child that it answers.
-    const declareAll = (changed: (name: Name) => boolean, started: ReadonlySet<number>) => {
-      const mine = slots.filter(({ instance, name }) => changed(name) || started.has(instance))
-        .map(({ instance }) => instance).filter((instance) => {
-          if (!waiting.has(instance)) return true
-          reach("a child left to its turn, by a step that gives another value")
-          return false
-        })
-      if (started.size > 0 && slots.some((slot) => waiting.has(slot.instance) && isDue(slot))) {
-        reach("a child left to its turn, by a step that starts another")
-      }
-      for (const instance of mine) waiting.add(instance)
-      for (;;) {
-        const left = slots.filter(({ instance }) => mine.includes(instance) && waiting.has(instance))
-        const [relisted] = left
-        const [next] = [...left].sort((a, b) => mine.indexOf(a.instance) - mine.indexOf(b.instance))
-        if (relisted === undefined || next === undefined) return
-        if (relisted !== next) {
-          play.unsaid = true
-          reach("siblings still to be told, in another order")
-        }
-        takeTurn(play.reading.relisted ? relisted : next)
-      }
-    }
-    const takeTurn = (slot: Kept) => {
-      waiting.delete(slot.instance)
-      if (isDue(slot)) declare(slot)
+      if (before.some(({ id, name }) => find(slots, name, id) === undefined)) reached.add(`a child dropped by ${by}`)
     }
     const take = (step: OwnStep<Flags>, by: "init" | "update" | "external" | "onEvent") => {
-      const before = own
+      if (own !== step.state) reached.add(`state of ${by}`)
       own = step.state
-      if (own !== before) reach(`state of ${by}`)
       for (const part of ["commands", "events", "tell"] as const) {
-        if ((step[part] ?? []).length > 0) reach(`${part} of ${by}`)
+        if ((step[part] ?? []).length > 0) reached.add(`${part} of ${by}`)
       }
-      if (starting && (step.events ?? []).length > 0) throw raisedAsItStarts
       commands.push(...(step.commands ?? []))
       events.push(...(step.events ?? []))
-      const started = reconcile()
-      // What the step lists is for the children that are there now, whatever the answers to the declarations do.
+      reconcile(by)
+      // What the step lists is for the children that are there now, whatever the answers to it do.
       const listed = (step.tell ?? []).map((tell) => {
         const slot = find(slots, tell._tag, tell._tag === "Row" ? tell.id : undefined)
         if (slot === undefined) throw new Error("a step of the test tells a child that is not there")
         return { ...slot, message: tell.message }
       })
-      const now = own
-      declareAll((name) => by === "init" || !Equal.equals(valueOf(name, before), valueOf(name, now)), started)
       for (const { id, instance, message, name } of listed) {
-        const slot = at(instance)
-        if (slot !== undefined && !waiting.has(instance) && isDue(slot)) throw untold
-        if (slot !== undefined && waiting.has(instance)) {
-          reach(`a ${name} that a handler tells before its turn`)
-          takeTurn(slot)
-        }
         const told = at(instance)
         if (told === undefined) {
-          reach(`a child to tell that an answer ${find(slots, name, id) === undefined ? "dropped" : "started again"}`)
+          reached.add(
+            `a child to tell that an answer ${find(slots, name, id) === undefined ? "dropped" : "started again"}`
+          )
           continue
         }
-        answer(told, child.external(message, play)(told.state))
+        answer(told, child.external(message, givenTo(name, own, read), reached)(told.state))
       }
     }
-    const end = (): Played<Whole> => {
-      if (slots.some(isDue)) throw untold
-      return { state: { own, starts, slots }, commands, events }
-    }
-    return { answer, take, end }
+    const end = (): Played<Whole> => ({ state: { own, starts, slots }, commands, events })
+    return { answer, take, reconcile, end }
   }
   return {
-    start: (flags, play) => {
+    start: (flags, read, reached) => {
       const step = functions.init(flags)
-      const { end, take } = playing({ own: step.state, starts: 0, slots: [] }, play, true)
+      const { end, take } = playing({ own: step.state, starts: 0, slots: [] }, read, reached)
       take(step, "init")
       return end()
     },
-    update: (message, play) => (state) => {
-      const { answer, end, take } = playing(state, play, false)
+    update: (message, read, reached) => (state) => {
+      const { answer, end, take } = playing(state, read, reached)
       if (message._tag !== "Row" && message._tag !== "Solo") {
-        const step = functions.update(message, childrenOf(state.slots))(state.own)
+        const step = functions.update(message, childrenOf(state, read), read)(state.own)
         if (step === reject) return reject
         take(step as OwnStep<Flags>, "update")
         return end()
       }
       const slot = find(state.slots, message._tag, message._tag === "Row" ? message.id : undefined)
       const there = message.instance === undefined || message.instance === slot?.instance
-      play.reached.add(
+      reached.add(
         slot === undefined
           ? "a message for a child that is not there"
           : message.instance === undefined
@@ -481,24 +443,31 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
           : "a message for another instance"
       )
       if (slot === undefined || !there) return reject
-      const step = child.update(message.message, play)(slot.state)
+      const step = child.update(message.message, givenTo(slot.name, state.own, read), reached)(slot.state)
       if (step === reject) return reject
       answer(slot, step as Played<State>)
       return end()
     },
-    external: (message, play) => (state) => {
-      const { end, take } = playing(state, play, false)
-      take(functions.external(message, childrenOf(state.slots))(state.own), "external")
+    external: (message, read, reached) => (state) => {
+      const { end, take } = playing(state, read, reached)
+      take(functions.external(message, childrenOf(state, read), read)(state.own), "external")
       return end()
     },
-    output: ({ own, slots }) => functions.output(own, childrenOf(slots)),
-    keys: ({ own, slots }) => [
-      ...functions.subscriptions(own, childrenOf(slots)),
-      ...slots
-        .filter(({ id }) => id === undefined || Row.listening(own).some((other) => Equal.equals(id, other)))
-        .flatMap((slot) => child.keys(slot.state).map((key) => lift(slot, { key })))
+    settle: (read, reached) => (state) => {
+      const { end, reconcile } = playing(state, read, reached)
+      reconcile("a value")
+      return end()
+    },
+    output: (state, read) => functions.output(state.own, childrenOf(state, read), read),
+    keys: (state, read) => [
+      ...functions.subscriptions(state.own, childrenOf(state, read), read),
+      ...state.slots
+        .filter(({ id }) => id === undefined || Row.listening(state.own, read).some((other) => Equal.equals(id, other)))
+        .flatMap((slot) =>
+          child.keys(slot.state, givenTo(slot.name, state.own, read)).map((key) => lift(slot, { key }))
+        )
     ],
-    model: ({ own, slots }) => functions.makeModel(own, childrenOf(slots))
+    model: (state, read) => functions.makeModel(state.own, childrenOf(state, read), read)
   }
 }
 
@@ -525,20 +494,13 @@ const reactionOf = <Flags>(flags: fc.Arbitrary<Flags>, raises: number): fc.Arbit
     tells
   }, { noNullPrototype: true })
 const leafFlags: fc.Arbitrary<LeafFlags> = fc.integer({ min: 0, max: 5 }).map((gen) => ({ gen }))
-/** The events of the first script are few: one that a handler raises as the program starts ends the history. */
 const parentFlags = <Flags>(flags: fc.Arbitrary<Flags>): fc.Arbitrary<ParentFlags<Flags>> =>
   fc.record({
     gen: fc.integer({ min: 0, max: 2 }),
     value: fc.integer({ min: 0, max: 3 }),
     rows: fc.uniqueArray(fc.tuple(id, flags), { minLength: 1, maxLength: 4, selector: ([{ row }]) => row }),
     solo: maybe(flags),
-    script: fc.array(
-      fc.oneof(
-        { weight: 12, arbitrary: reactionOf(flags, 0) },
-        { weight: 1, arbitrary: reactionOf(flags, 2) }
-      ),
-      { maxLength: 4 }
-    )
+    script: fc.array(reactionOf(flags, 2), { maxLength: 4 })
   }, { noNullPrototype: true })
 const leafMessage: fc.Arbitrary<LeafMessage> = fc.integer({ min: -1, max: 3 }).map((raises) =>
   raises === -1 ? { _tag: "Refused" } : { _tag: "Clicked", raises }
@@ -573,10 +535,9 @@ const parentMessage = <Flags, Message>(
   )
 }
 
-/** What a message came to, as it is compared: `Rejected`, `Died` of an event raised as a program started, or a step. */
+/** What a message came to, as it is compared: `Rejected`, or a step. */
 type Outcome =
   | "Rejected"
-  | "Died"
   | Readonly<{
     model: unknown
     output: unknown
@@ -597,30 +558,31 @@ type Reader<State> = Readonly<{
 }>
 const outcomeOf = <State>(
   reader: Reader<State>,
-  act: () => Step<State, unknown, unknown> | Rejected
+  step: Step<State, unknown, unknown> | Rejected
 ): Readonly<{ outcome: Outcome; state?: State }> => {
-  try {
-    const step = act()
-    if (step === reject) return { outcome: "Rejected" }
-    const { commands = [], events = [], state } = step as Step<State, unknown, unknown>
-    return {
-      state,
-      outcome: {
-        model: reader.model(state),
-        output: reader.output(state),
-        keys: unordered(reader.keys(state)),
-        commands: unordered(commands),
-        events
-      }
+  if (step === reject) return { outcome: "Rejected" }
+  const { commands = [], events = [], state } = step as Step<State, unknown, unknown>
+  return {
+    state,
+    outcome: {
+      model: reader.model(state),
+      output: reader.output(state),
+      keys: unordered(reader.keys(state)),
+      commands: unordered(commands),
+      events
     }
-  } catch (error) {
-    const raised = error instanceof CompositionDefect && error.message.includes("as the program starts")
-    if (raised || error === raisedAsItStarts) return { outcome: "Died" }
-    throw error
   }
 }
 
-/** Plays a history on a program and on its model, and compares what each message comes to. */
+/** What a history gives a program that stands alone: another value, something told, or a message. */
+type Sent<Message> =
+  | Readonly<{ _tag: "InputChanged"; input: Value }>
+  // Started again elsewhere, from the state that it is in, under another value.
+  | Readonly<{ _tag: "Restarted"; input: Value }>
+  | External
+  | Readonly<{ _tag: "Sent"; message: Message }>
+
+/** Plays a history on a program that stands alone and on its model, and compares what each message comes to. */
 const agree = <Flags, Message, State, Command, Key, Kept>(
   composed: Program<{
     state: State
@@ -628,76 +590,107 @@ const agree = <Flags, Message, State, Command, Key, Kept>(
     message: Message
     command: Command
     event: Raised
-    external: External
-    flags: Flags
+    external: Exclude<Sent<unknown>, { _tag: "Sent" | "Restarted" }>
+    flags: Readonly<{ input: Value; flags: Flags }>
     output: unknown
     key: Key
   }>,
+  restart: (state: State, input: Value) => Step<State, unknown, never>,
   modelled: Modelled<Flags, Message, Kept>,
-  flags: Flags,
-  messages: ReadonlyArray<Message>,
-  reached: Set<string> = new Set()
+  { first, flags }: Readonly<{ first: Value; flags: Flags }>,
+  history: ReadonlyArray<Sent<Message>>,
+  reached: Reached = new Set()
 ) => {
   const reader: Reader<State> = {
     model: composed.makeModel,
     output: composed.output,
     keys: composed.subscriptions
   }
-  // The model's state by the first reading that the program agrees with, where the message has an order left unsaid.
-  const compare = (
-    act: () => Step<State, unknown, unknown> | Rejected,
-    play: (play: Play) => Played<Kept> | Rejected
-  ) => {
-    const actual = outcomeOf(reader, act)
+  let read = first
+  const compare = (act: () => Step<State, unknown, unknown> | Rejected, expected: Played<Kept> | Rejected) => {
+    const actual = outcomeOf(reader, act())
     // Pure: called again, as a tool or a test may, it gives the same.
-    expect(Equal.equals(outcomeOf(reader, act).outcome, actual.outcome)).toBe(true)
-    let first: Outcome | undefined
-    for (const reading of readings) {
-      const played: Play = { reading, reached, unsaid: false }
-      const expected = outcomeOf(modelled, () => play(played))
-      if (Equal.equals(expected.outcome, actual.outcome)) {
-        reached.add(typeof actual.outcome === "string" ? actual.outcome : "a step")
-        return { state: actual.state, kept: expected.state, outcome: actual.outcome }
-      }
-      first ??= expected.outcome
-      if (!played.unsaid) break
+    expect(Equal.equals(outcomeOf(reader, act()).outcome, actual.outcome)).toBe(true)
+    const { outcome, state: kept } = outcomeOf<Kept>({
+      model: (state) => modelled.model(state, read),
+      output: (state) => modelled.output(state, read),
+      keys: (state) => modelled.keys(state, read)
+    }, expected)
+    if (!Equal.equals(outcome, actual.outcome)) {
+      expect(actual.outcome).toEqual(outcome)
+      throw new Error("the program and its model disagree")
     }
-    expect(actual.outcome).toEqual(first as Outcome)
-    throw new Error("the program and its model disagree")
+    reached.add(typeof outcome === "string" ? outcome : "a step")
+    return { state: actual.state, kept }
   }
-  let { kept, state } = compare(() => startOf(composed.init, flags), (play) => modelled.start(flags, play))
-  for (const message of messages) {
-    if (state === undefined || kept === undefined) return
+  let { kept, state } = compare(
+    () => startOf(composed.init, { input: first, flags }),
+    modelled.start(flags, first, reached)
+  ) as Readonly<{ state: State; kept: Kept }>
+  for (const sent of history) {
     const [before, was] = [state, kept]
+    if (sent._tag === "InputChanged" || sent._tag === "Restarted") read = sent.input
     const next = compare(
-      () => composed.update(message)(before) as Step<State, unknown, unknown> | Rejected,
-      (play) => modelled.update(message, play)(was)
+      () =>
+        sent._tag === "Sent"
+          ? composed.update(sent.message)(before)
+          : sent._tag === "Restarted"
+          ? restart(before, sent.input)
+          : composed.external(sent)(before),
+      sent._tag === "Sent"
+        ? modelled.update(sent.message, read, reached)(was)
+        : sent._tag === "Poked"
+        ? modelled.external(sent, read, reached)(was)
+        : modelled.settle(read, reached)(was)
     )
-    if (next.outcome === "Rejected") continue
+    if (next.state === undefined || next.kept === undefined) continue
     kept = next.kept
     state = next.state
   }
 }
 
-const ofParent = fc.tuple(parentFlags(leafFlags), fc.array(parentMessage(leafFlags, leafMessage), { maxLength: 12 }))
-const ofGrandparent = fc.tuple(
+const value = fc.integer({ min: 0, max: 3 }).map((value): Value => ({ value }))
+const historyOf = <Flags, Message>(flags: fc.Arbitrary<Flags>, message: fc.Arbitrary<Message>) =>
+  fc.tuple(
+    fc.record({ first: value, flags }, { noNullPrototype: true }),
+    fc.array(
+      fc.oneof(
+        { weight: 2, arbitrary: value.map((input): Sent<Message> => ({ _tag: "InputChanged", input })) },
+        { weight: 1, arbitrary: value.map((input): Sent<Message> => ({ _tag: "Restarted", input })) },
+        { weight: 1, arbitrary: poke },
+        { weight: 9, arbitrary: message.map((message): Sent<Message> => ({ _tag: "Sent", message })) }
+      ),
+      { maxLength: 14 }
+    )
+  )
+const ofParent = historyOf(parentFlags(leafFlags), parentMessage(leafFlags, leafMessage))
+const ofGrandparent = historyOf(
   parentFlags(parentFlags(leafFlags)),
-  fc.array(parentMessage(parentFlags(leafFlags), parentMessage(leafFlags, leafMessage)), { maxLength: 12 })
+  parentMessage(parentFlags(leafFlags), parentMessage(leafFlags, leafMessage))
 )
 const parentModelled = parentModel(leafModel)
 const grandparentModelled = parentModel(parentModelled)
+const parentAlone = standalone(parent)
+const grandparentAlone = standalone(grandparent)
+const parentAgain = ({ state }: StateOf<typeof parentAlone>, input: Value) =>
+  standalone({ ...parent, init: { state } }).init({ input })
+const grandparentAgain = ({ state }: StateOf<typeof grandparentAlone>, input: Value) =>
+  standalone({ ...grandparent, init: { state } }).init({ input })
 
 // Each runs in one call, and shrinks a failure in it: the memory guard ends one that never does.
 test("a parent of children does what its model does, over random histories", async () => {
   await fc.assert(
-    fc.property(ofParent, ([flags, messages]) => agree(parent, parentModelled, flags, messages)),
+    fc.property(ofParent, ([flags, messages]) => agree(parentAlone, parentAgain, parentModelled, flags, messages)),
     { numRuns: 300 }
   )
 }, Infinity)
 
 test("a parent of parents does what its model does, over random histories", async () => {
   await fc.assert(
-    fc.property(ofGrandparent, ([flags, messages]) => agree(grandparent, grandparentModelled, flags, messages)),
+    fc.property(
+      ofGrandparent,
+      ([flags, messages]) => agree(grandparentAlone, grandparentAgain, grandparentModelled, flags, messages)
+    ),
     { numRuns: 300 }
   )
 }, Infinity)
@@ -706,40 +699,40 @@ test(
   "the histories reach each part of a step from each place that makes one, and each case that the model tells apart",
   async () => {
     const reached = new Set<string>()
-    // The rarest case, siblings told in another order, comes in some 30 histories of 2000. `external` is called
-    // only on a parent that is a child, and its rarest part comes in one history in eight.
     await fc.assert(
-      fc.property(ofParent, ([flags, messages]) => agree(parent, parentModelled, flags, messages, reached)),
+      fc.property(
+        ofParent,
+        ([flags, messages]) => agree(parentAlone, parentAgain, parentModelled, flags, messages, reached)
+      ),
       { numRuns: 2000 }
     )
+    // Its rarest part comes in one history of 14: 100 would miss it in one run of some 2000.
     await fc.assert(
       fc.property(
         ofGrandparent,
-        ([flags, messages]) => agree(grandparent, grandparentModelled, flags, messages, reached)
+        ([flags, messages]) => agree(grandparentAlone, grandparentAgain, grandparentModelled, flags, messages, reached)
       ),
-      { numRuns: 100 }
+      { numRuns: 300 }
     )
     const expected = [
       "commands of init",
       ...["update", "external", "onEvent"].flatMap((place) =>
         ["state", "commands", "events", "tell"].map((part) => `${part} of ${place}`)
       ),
-      "a Row that a handler tells before its turn",
-      "a Solo that a handler tells before its turn",
+      ...["init", "update", "external", "onEvent", "a value"].map((by) => `a child started by ${by}`),
+      ...["update", "external", "onEvent", "a value"].flatMap((by) => [
+        `a child dropped by ${by}`,
+        `a child started again by ${by}`,
+        `a child of a child started by ${by}`
+      ]),
       "a child to tell that an answer dropped",
       "a child to tell that an answer started again",
-      "a child dropped",
-      "a child started again",
-      "a child left to its turn, by a step that gives another value",
-      "a child left to its turn, by a step that starts another",
-      "siblings still to be told, in another order",
       "a message for a child that is not there",
       "a message that names no instance",
       "a message for the instance there",
       "a message for another instance",
       "a step",
-      "Rejected",
-      "Died"
+      "Rejected"
     ]
     expect(expected.filter((what) => !reached.has(what))).toEqual([])
   },

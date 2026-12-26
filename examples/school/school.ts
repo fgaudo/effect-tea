@@ -33,12 +33,12 @@ import {
   students,
   type Target
 } from "./route.ts"
-import { type Outcome, type Save, saveOf, type Saves, type SavesChanged, withSave, type Work } from "./save.ts"
+import { type Outcome, type Save, saveOf, type Saves, withSave, type Work } from "./save.ts"
 import { Records } from "./services.ts"
 import * as Student from "./student.ts"
 import type { Graded } from "./submission.ts"
 
-/** The page shown, the saves that its pages are told, and how many grades were saved. */
+/** The page shown, the saves that its pages read, and how many grades were saved. */
 export type Own = Readonly<{ route: Route; saves: Saves; saved: number }>
 
 /** What the program starts from: the query of the address the page was opened at. */
@@ -76,7 +76,7 @@ const isSaving = (save: Save): boolean => save.status === "Saving"
 
 /**
  * A grade to save. A second save of one work would race the first, and the records keep the last to end: so the work,
- * which is told its save, asks for none while one is under way.
+ * which reads its save, asks for none while one is under way.
  */
 const graded = ({ course, score, student }: Graded) => (state: Own) => ({
   state: { ...state, saves: withSave(state.saves, { course, student, score, status: "Saving" }) },
@@ -93,8 +93,8 @@ const runCommand = ({ score, work }: Command): Execution<OwnMessage, Records> =>
     Effect.asSome
   )
 
-// A page is told the saves, those that an earlier page asked for among them.
-const tellSaves = (state: Own): SavesChanged => ({ _tag: "SavesChanged", saves: state.saves })
+// A page reads the saves, those that an earlier page asked for among them.
+const savesFor = (state: Own): Saves => state.saves
 
 const titleOf = (route: Route): string => {
   switch (route._tag) {
@@ -133,12 +133,12 @@ export const school = program<
   Course: childWhen(Course.course, {
     there: (state) => state.route._tag === "Course" ? Opt.some({ course: state.route.course }) : Opt.none(),
     key: (state) => state.route,
-    tell: tellSaves
+    input: savesFor
   }),
   Student: childWhen(Student.student, {
     there: (state) => state.route._tag === "Student" ? Opt.some({ student: state.route.student }) : Opt.none(),
     key: (state) => state.route,
-    tell: tellSaves
+    input: savesFor
   })
 }).make({
   init: ({ query }) => ({ state: { route: routeOf(query), saves: [], saved: 0 } }),

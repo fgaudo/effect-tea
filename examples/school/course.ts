@@ -7,7 +7,7 @@ import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { type CourseId, courses, type StudentId } from "./route.ts"
-import type { Saves, SavesChanged } from "./save.ts"
+import type { Saves } from "./save.ts"
 import { Records, type Submission } from "./services.ts"
 import * as Work from "./submission.ts"
 
@@ -22,7 +22,7 @@ export type Load = Data.TaggedEnum<{
 
 export const Load = Data.taggedEnum<Load>()
 
-export type Own = Readonly<{ course: CourseId; load: Load; saves: Saves }>
+export type Own = Readonly<{ course: CourseId; load: Load }>
 
 export type OwnMessage = Data.TaggedEnum<{
   SubmissionsLoaded: { submissions: ReadonlyArray<Submission> }
@@ -46,10 +46,10 @@ export type Shown = Data.TaggedEnum<{
 const Shown = Data.taggedEnum<Shown>()
 
 export const course = program<
-  { state: Own; message: OwnMessage; external: SavesChanged; key: Key; event: Work.Event; flags: Flags }
+  { state: Own; message: OwnMessage; input: Saves; key: Key; event: Work.Event; flags: Flags }
 >().withChildren({
-  // A piece of work is there once the course has loaded, and starts from what the load gave of it. It is told the saves
-  // as it starts, and at each change: so what a load read before a save ended is never shown as the grade.
+  // A piece of work is there once the course has loaded, and starts from what the load gave of it. It reads the saves
+  // that the course reads: so what a load read before a save ended is never shown as the grade.
   Submission: childById(Work.submission, {
     flags: (state) =>
       state.load._tag === "Loaded"
@@ -57,10 +57,10 @@ export const course = program<
           [student, { course: state.course, student, score }] as const
         )
         : [],
-    tell: (state) => ({ _tag: "SavesChanged", saves: state.saves })
+    input: (_, saves) => saves
   })
 }).make({
-  init: ({ course }) => ({ state: { course, load: Load.Loading(), saves: [] } }),
+  init: ({ course }) => ({ state: { course, load: Load.Loading() } }),
   update: (message) => (state) => {
     switch (message._tag) {
       case "SubmissionsLoaded":
@@ -77,7 +77,6 @@ export const course = program<
           : reject
     }
   },
-  external: ({ saves }) => (state) => ({ state: { ...state, saves } }),
   onEvent: { Submission: (_, event) => (state) => ({ state, events: [event] }) },
   subscriptions: ({ course, load }) => load._tag === "Loading" ? [{ course }] : [],
   listen: ({ course }) =>

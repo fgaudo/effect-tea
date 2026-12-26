@@ -138,14 +138,14 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   child is there, and each child that can be hidden would keep a state and an external message for it. _Reopen if_ a
   child must know that it does not listen, as one that waits for an end that its subscription sends.
 - **A condition that a declaration tells a child**, by a `tell` that gives an external message from the parent's state,
-  which the child's `external` copies. Shipped in 0.9.0. Step 204 decided to take it out, 26 December 2026
-  ([`child-input.md`](../records/child-input.md)), and step 205 does, once a child that reads the value was tried in the
-  composition, the tools, the recorder and `Host`: a `tell` left out compiled, each child kept a copy of its parent's
-  state, and the order in which the children were told was one more thing to keep. The one form that it had and reading
-  has not is a child that answers a change in the same step. Refused there too: an option `input` in each tool, the
-  pieces as a function of the value, both forms at once, and a value in the place of the flags. _Reopen if_ a program
-  shows a child that must answer a change in the step that makes it, where what it stored cannot say the answer, and its
-  parent's step cannot tell it.
+  which the child's `external` copies. Shipped in 0.9.0, and taken out on 26 December 2026
+  ([`child-input.md`](../records/child-input.md)), once a child that reads the value was tried in the composition, the
+  tools, the recorder and `Host`: a `tell` left out compiled, each child kept a copy of its parent's state, and the
+  order in which the children were told was one more thing to keep. The one form that it had and reading has not is a
+  child that answers a change in the same step. Refused there too: an option `input` in each tool, the pieces as a
+  function of the value, both forms at once, and a value in the place of the flags. _Reopen if_ a program shows a child
+  that must answer a change in the step that makes it, where what it stored cannot say the answer, and its parent's step
+  cannot tell it.
 - **`forEach`**, the n-ary `andThen`. Removed with the store, 22 November 2026: a parent lists what it tells in one
   `tell`, which `Arr.map` makes. `andThen` stays, the one place where two steps combine. _Reopen if_ a program must
   fold steps over items that each read the state before, and `andThen` in a reduce does not read well.
@@ -326,9 +326,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `events`. Reasoned, in the same step, where the owner's choice of `external`
   ([`external-handler.md`](../records/external-handler.md), "Decided") was weighed by the values: `external` has the
   name of its type in `program<{ … }>`, as `output` has, and is one function of a message, as `update` is, where
-  `onEvent` is a record of handlers by child. `tell` is one word in a step and in a declaration, the guide's verb for
-  what a parent does: a step lists the commands and the events that it made, and tells its children. _Reopen if_ a
-  reader looks for `external` under `on…`, or takes the `tell` of a step for something else than a list.
+  `onEvent` is a record of handlers by child. `tell` is the guide's verb for what a parent does: a step lists the
+  commands and the events that it made, and tells its children. _Reopen if_ a reader looks for `external` under `on…`,
+  or takes the `tell` of a step for something else than a list.
 - **A link from a doc comment to the site.** Spiked, 16 November 2026: the site keeps no older release, so a hover would
   show the next release's promises; `tools/comments.ts` refuses one. _Reopen if_ the site keeps each release.
 - **A site that keeps each release.** Reasoned: infrastructure the owner declined for a rule of the documentation.

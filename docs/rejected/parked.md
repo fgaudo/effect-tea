@@ -12,31 +12,17 @@ reopened goes back there; one decided against becomes an entry of the file of wh
   drawing it saved, and drawing a thousand rows again about 1 ms. The bridge to snabbdom skips a model that is the very
   one it drew last. _Reopen if_ a browser, or a heavier row, shows drawing an unchanged model to cost more than its
   comparison by `Equal`.
-- **A first step that carries events**, so that a parent may raise an event of its own as it starts. Deferred in
-  step 79, 25 November 2026, reasoned and not run ([`condition-down.md`](../records/condition-down.md)): with a `tell`
-  declared from the state, a child may answer what it is told as it starts with an event, and its parent's handler may
-  raise one of the parent's own, which is a `CompositionDefect`, since `init` gives a state and commands alone. To
-  carry it, the `init` of every program, `Core.init` and each tool that starts a program would take events, and a
-  parent would handle those of the children that it starts. Added later, it turns a defect into a step, and breaks
-  nothing. _Reopen if_ a program is found whose child must answer what it is told as it starts with an event that its
-  parent passes on.
 - **A child by id that starts again at its id**, as by a key listed beside its flags, `[id, flags, key]`. Deferred on 26
-  December 2026, tried on `examples/school`: an id says who a child by id is, so its parent tells it what changes. That
-  costs the school a message told and the save kept in its state, where a third item of the pair is one line. Added
-  later, it breaks nothing. _Reopen if_ a program must start a row again in one step, so that the answers of its
-  commands under way are rejected, and another id cannot say it.
-- **A declared `tell` that gives several messages**, as a list, or one `tell` for each. Asked by an application on 26
-  November 2026 ([`application-report-0.9.md`](../records/application-report-0.9.md), point 2), which told a time and a
-  lock as one message made for it. Deferred the same day, reasoned and not run: a declared `tell` is a condition, one
-  value that holds in a state and is compared with `Equal`, and a message with a field for each fact says it. A list
-  would keep what each child was last told item by item, and say which items a change tells again, for one case.
-  _Reopen if_ a child that two parents use must shape its external messages for the declaration of one of them, or a
-  child must tell which of two conditions changed and its own state cannot say.
-- **A `listening` that reads the children's outputs**, as a parent's own `subscriptions` does since step 95, 26
-  November 2026 ([`subscriptions-read-outputs.md`](../records/subscriptions-read-outputs.md)). Deferred the same day,
-  reasoned: `listening` is read once every child is in place, so it could, with no order among the children, but every
-  option of a declaration reads the parent's own state alone, and no program has asked for it. Added later, it breaks
-  nothing. _Reopen if_ a program must run a child's subscriptions only while another child's output says so.
+  December 2026, tried on `examples/school`: an id says who a child by id is, and what changes while it is there it
+  reads as its `input`, as a piece of work reads the saves of its course. Added later, it breaks nothing. _Reopen if_ a
+  program must start a row again in one step, so that the answers of its commands under way are rejected, and another id
+  cannot say it.
+- **A `listening` that reads the children's outputs**, as a parent's own `subscriptions` does since step 95, 26 November
+  2026 ([`subscriptions-read-outputs.md`](../records/subscriptions-read-outputs.md)). Deferred the same day, reasoned:
+  `listening` is read once every child is in place, so it could, with no order among the children, but every option of a
+  declaration reads the parent's own state and what the parent reads, alone, and no program has asked for it. Added
+  later, it breaks nothing. _Reopen if_ a program must run a child's subscriptions only while another child's output
+  says so.
 - **A child whose program is loaded as the run goes**, so that a bundler may split its code from its parent's. Deferred
   on 2 December 2026, reasoned, on no report: `child`, `childWhen` and `childById` take the program itself, so the code
   of a parent holds its children's. A declaration that took an effect giving the program would have the library run the

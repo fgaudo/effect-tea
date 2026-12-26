@@ -7,12 +7,13 @@ the engine keeps its invariants, [`docs/premises.md`](docs/premises.md) what the
 of [`docs/records/`](docs/records) are history. Each rule has one place, and other places link to it.
 
 Read the skill of the task first, in `.agents/skills/`: [`change-api`](.agents/skills/change-api/SKILL.md) for an
-export; [`change-engine`](.agents/skills/change-engine/SKILL.md) for the engine (`src/core.ts`, `shell.ts`,
-`engine.ts`, `run.ts`, `compose.ts`, `dispatch.ts`, `log.ts`, `recording.ts`), a testing tool (`src/testing/`), their
-tests, `tools/mutations/` or `test/scheduled.test_scheduler.ts`; [`add-example`](.agents/skills/add-example/SKILL.md)
-for an example or a bridge; [`upgrade-effect`](.agents/skills/upgrade-effect/SKILL.md) for a newer Effect or a
-dependency; [`release`](.agents/skills/release/SKILL.md) for the changelog, the version, a release or the site; and for
-an audit, [`premise-review`](.agents/skills/premise-review/SKILL.md) of the premises,
+export; [`change-engine`](.agents/skills/change-engine/SKILL.md) for the engine (`src/core.ts`, `shell.ts`, `engine.ts`,
+`run.ts`, `compose.ts`, `standalone.ts`, `dispatch.ts`, `log.ts`, `recording.ts`), a testing tool (`src/testing/`),
+their tests, `tools/mutations/` or `test/scheduled.test_scheduler.ts`;
+[`add-example`](.agents/skills/add-example/SKILL.md) for an example or a bridge;
+[`upgrade-effect`](.agents/skills/upgrade-effect/SKILL.md) for a newer Effect or a dependency;
+[`release`](.agents/skills/release/SKILL.md) for the changelog, the version, a release or the site; and for an audit,
+[`premise-review`](.agents/skills/premise-review/SKILL.md) of the premises,
 [`promise-reading`](.agents/skills/promise-reading/SKILL.md) of the promises and of the examples, or
 [`guide-reader`](.agents/skills/guide-reader/SKILL.md), a trial by an agent that never saw the library.
 

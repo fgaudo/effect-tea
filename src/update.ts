@@ -180,6 +180,16 @@ export const andThen: {
  *
  * @see The guide, "Update".
  */
-export type Update<State, Message, Command = never, Event = never> = (
-  message: Message
+export type Update<State, Message, Command = never, Event = never, Input = never> = (
+  message: Message,
+  ...input: InputArgs<Input>
 ) => (state: State) => Transition<State, Command, Event>
+
+/**
+ * The parameters by which a piece of a program takes the value that the program reads of its parent, last: one where the
+ * program names an `input`, and none where it does not.
+ *
+ * @group Types of the signatures
+ * @see The guide, "Composition".
+ */
+export type InputArgs<Input> = [Input] extends [never] ? [] : [input: Input]

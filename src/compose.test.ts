@@ -5,12 +5,13 @@ import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { pipe } from "effect/Function"
+import * as Hash from "effect/Hash"
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
-import * as fc from "fast-check"
 import { collectGarbage, heapKept, heapTest } from "../test/gc.test_helper.ts"
 import type { Execution } from "./command.ts"
 import {
@@ -35,6 +36,7 @@ import {
   type EventOf,
   type ExternalOf,
   type FlagsOf,
+  type InputOf,
   type KeyOf,
   type MessageOf,
   type ModelOf,
@@ -45,6 +47,7 @@ import {
   type SubscriptionServicesOf
 } from "./program.ts"
 import { start, type Started } from "./run.ts"
+import { standalone } from "./standalone.ts"
 import type { Subscription } from "./subscription.ts"
 import { applyAll } from "./testing/apply-all.ts"
 import { drive } from "./testing/drive.ts"
@@ -1515,729 +1518,6 @@ describe("what a parent tells its children", () => {
   })
 })
 
-describe("what a declaration tells its children", () => {
-  type Heard = Readonly<{ heard: ReadonlyArray<string> }>
-  type Said = Readonly<{ _tag: "Cond"; value: string }> | Readonly<{ _tag: "Poke" }>
-  // A child that keeps what it was told, in order. Told "b", it raises an event, and told "x", or poked, it runs a
-  // command.
-  const hearing = program<{
-    state: Heard
-    message: "Bump"
-    external: Said
-    event: "Bounced"
-    command: "First" | "Answered"
-  }>().make({
-    init: { state: { heard: [] }, commands: ["First"] },
-    update: () => () => reject,
-    external: (message) => (state): Step<Heard, "First" | "Answered", "Bounced"> => {
-      const value = message._tag === "Cond" ? message.value : "poke"
-      return {
-        state: { heard: [...state.heard, value] },
-        ...(value === "b" ? { events: ["Bounced"] } : {}),
-        ...(value === "x" || value === "poke" ? { commands: ["Answered"] } : {})
-      }
-    },
-    runCommand: () => Effect.die("not run"),
-    makeModel: (state) => state
-  })
-  type Own = Readonly<{ condition: string; ids: ReadonlyArray<number>; bounces: number }>
-  type Message =
-    | Readonly<{ _tag: "Set"; condition: string }>
-    | Readonly<{ _tag: "Added"; id: number }>
-    | Readonly<{ _tag: "SetAndPoke"; condition: string; id: number }>
-    | Readonly<{ _tag: "Touched" }>
-    | Readonly<{ _tag: "Told"; id: number; value: string }>
-  const Telling = program<{ state: Own; message: Message; external: Readonly<{ _tag: "Set"; condition: string }> }>()
-  const parent = (
-    first: Own,
-    onBounce: (state: Own) => Own = (state) => state,
-    say: (condition: string) => string = (condition) => condition
-  ) =>
-    Telling.withChildren({
-      Kid: childById(hearing, {
-        ids: (state) => state.ids,
-        // A new object at each call: what was told is compared by value.
-        tell: (state) => ({ _tag: "Cond", value: say(state.condition) })
-      })
-    }).make({
-      init: { state: first },
-      update: (message) => (state) => {
-        switch (message._tag) {
-          case "Set":
-            return { state: { ...state, condition: message.condition } }
-          case "Added":
-            return { state: { ...state, ids: [...state.ids, message.id] } }
-          case "SetAndPoke":
-            return {
-              state: { ...state, condition: message.condition },
-              tell: [{ _tag: "Kid", id: message.id, message: { _tag: "Poke" } }]
-            }
-          case "Touched":
-            return { state: { ...state } }
-          case "Told":
-            return {
-              state: { ...state },
-              tell: [{ _tag: "Kid", id: message.id, message: { _tag: "Cond", value: message.value } }]
-            }
-        }
-      },
-      external: ({ condition }) => (state) => ({ state: { ...state, condition } }),
-      onEvent: { Kid: () => (state) => ({ state: { ...onBounce(state), bounces: state.bounces + 1 } }) },
-      makeModel: (state, children) => state.ids.map((id) => children.Kid(id).heard)
-    })
-  const start: Own = { condition: "a", ids: [1, 2], bounces: 0 }
-  const heard = (state: { readonly children: { readonly Kid: HashMap.HashMap<number, Instance<Heard>> } }) =>
-    [...HashMap.entries(state.children.Kid)].sort(([a], [b]) => a - b).map(([, kept]) => kept.state.heard)
-
-  test("the children of the first state are told as they start, after the first commands of every child", () => {
-    const app = parent({ ...start, condition: "x" })
-    expect(heard(app.init.state)).toEqual([["x"], ["x"]])
-    expect(app.init.commands).toEqual([
-      { _tag: "Kid", id: 1, instance: 1, command: "First" },
-      { _tag: "Kid", id: 2, instance: 2, command: "First" },
-      { _tag: "Kid", id: 1, instance: 1, command: "Answered" },
-      { _tag: "Kid", id: 2, instance: 2, command: "Answered" }
-    ])
-  })
-
-  test("a child that starts later is told as it starts, and the others are told nothing", () => {
-    const app = parent(start)
-    const { state } = accepted(app.update({ _tag: "Added", id: 3 })(app.init.state))
-    expect(heard(state)).toEqual([["a"], ["a"], ["a"]])
-  })
-
-  test("a step that gives another value, by Equal, tells every child, and one that gives an equal value tells none", () => {
-    const app = parent(start)
-    const { state: changed } = accepted(app.update({ _tag: "Set", condition: "c" })(app.init.state))
-    expect(heard(changed)).toEqual([["a", "c"], ["a", "c"]])
-    // Another own state, and an equal value in another object.
-    const { state: touched } = accepted(app.update({ _tag: "Touched" })(changed))
-    expect(heard(touched)).toEqual([["a", "c"], ["a", "c"]])
-    expect(touched.children).toBe(changed.children)
-  })
-
-  test("children by id are told in the order their ids are listed, and two names in the order of withChildren", () => {
-    const app = parent({ ...start, ids: [2, 1] })
-    expect(accepted(app.update({ _tag: "Set", condition: "x" })(app.init.state)).commands).toEqual([
-      { _tag: "Kid", id: 2, instance: 1, command: "Answered" },
-      { _tag: "Kid", id: 1, instance: 2, command: "Answered" }
-    ])
-    const Named = program<{ state: Readonly<{ condition: string }>; message: "Set" }>()
-    const named = Named.withChildren({
-      Second: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) }),
-      First: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) })
-    }).make({
-      init: { state: { condition: "a" } },
-      update: () => () => ({ state: { condition: "x" } }),
-      onEvent: { Second: () => (state) => ({ state }), First: () => (state) => ({ state }) },
-      makeModel: () => null
-    })
-    expect(accepted(named.update("Set")(named.init.state)).commands).toEqual([
-      { _tag: "Second", instance: 1, command: "Answered" },
-      { _tag: "First", instance: 2, command: "Answered" }
-    ])
-  })
-
-  test("what the declaration tells is told before what the step lists in tell", () => {
-    const app = parent(start)
-    const { state, commands } = accepted(app.update({ _tag: "SetAndPoke", condition: "x", id: 1 })(app.init.state))
-    expect(heard(state)).toEqual([["a", "x", "poke"], ["a", "x"]])
-    // Every child is told what the declaration gives, not only the one that the step tells.
-    expect(commands).toEqual([
-      { _tag: "Kid", id: 1, instance: 1, command: "Answered" },
-      { _tag: "Kid", id: 2, instance: 2, command: "Answered" },
-      { _tag: "Kid", id: 1, instance: 1, command: "Answered" }
-    ])
-  })
-
-  test("what a handler lists in tell for a child that the step has not reached yet comes after what the declaration tells it", () => {
-    // The first child, told "b", bounces, and the parent pokes each other one, there before the step or started by it.
-    // Its handler keeps the own state, or makes another that gives an equal value.
-    const Poking = program<{ state: Own; message: "SetAndAdded" }>()
-    const poking = (onBounce: (state: Own) => Own) =>
-      Poking.withChildren({
-        Kid: childById(hearing, {
-          ids: (state) => state.ids,
-          tell: (state) => ({ _tag: "Cond", value: state.condition })
-        })
-      }).make({
-        init: { state: start },
-        update: () => (state) => ({ state: { ...state, condition: "b", ids: [...state.ids, 3] } }),
-        onEvent: {
-          Kid: (id) => (state) => ({
-            state: onBounce(state),
-            tell: id === 1
-              ? Arr.map(Arr.filter(state.ids, (other) => other !== id), (id) => ({
-                _tag: "Kid",
-                id,
-                message: { _tag: "Poke" }
-              }))
-              : []
-          })
-        },
-        makeModel: () => null
-      })
-    for (const onBounce of [(state: Own) => state, (state: Own) => ({ ...state, bounces: state.bounces + 1 })]) {
-      const app = poking(onBounce)
-      const { state } = accepted(app.update("SetAndAdded")(app.init.state))
-      expect(heard(state)).toEqual([["a", "b"], ["a", "b", "poke"], ["b", "poke"]])
-    }
-  })
-
-  test("a step of the parent's external that gives another value tells every child, and one that gives an equal value tells none", () => {
-    const app = parent(start)
-    const { state: changed } = app.external({ _tag: "Set", condition: "c" })(app.init.state)
-    expect(heard(changed)).toEqual([["a", "c"], ["a", "c"]])
-    const { state: same } = app.external({ _tag: "Set", condition: "c" })(changed)
-    expect(heard(same)).toEqual([["a", "c"], ["a", "c"]])
-  })
-
-  test("what a step lists in tell is told apart: even the value the declaration gives, and it is not what the declaration last told", () => {
-    const app = parent(start)
-    // The declaration last told "a", and the step tells "a" again.
-    const { state: again } = accepted(app.update({ _tag: "Told", id: 2, value: "a" })(app.init.state))
-    expect(heard(again)).toEqual([["a"], ["a", "a"]])
-    // The step tells "z", while the declaration still gives "a".
-    const { state: other } = accepted(app.update({ _tag: "Told", id: 2, value: "z" })(again))
-    expect(heard(other)).toEqual([["a"], ["a", "a", "z"]])
-    // A step that keeps the declaration's value tells nothing more: what it last told is still "a".
-    const { state: kept } = accepted(app.update({ _tag: "Touched" })(other))
-    expect(heard(kept)).toEqual([["a"], ["a", "a", "z"]])
-  })
-
-  test("what a step lists in tell is bound first: a child that an answer to the declaration dropped is told nothing", () => {
-    // The first child, told "b", bounces, and the parent drops the second, which the step tells.
-    const app = parent(start, (state) => state.condition === "b" ? { ...state, ids: [1] } : state)
-    const { state } = accepted(app.update({ _tag: "SetAndPoke", condition: "b", id: 2 })(app.init.state))
-    expect(state.own.ids).toEqual([1])
-    expect(heard(state)).toEqual([["a", "b"]])
-  })
-
-  test("what a step lists in tell is bound first: a child that an answer to the declaration started again is told nothing", () => {
-    type Keyed = Readonly<{ condition: string; generation: number }>
-    const Keyed = program<{ state: Keyed; message: Readonly<{ _tag: "SetAndPoke"; condition: string }> }>()
-    // The first child, told "b", bounces, and the parent starts the second, which the step tells, again.
-    const app = Keyed.withChildren({
-      Kid: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) }),
-      Other: child(hearing, { key: (state) => state.generation })
-    }).make({
-      init: { state: { condition: "a", generation: 0 } },
-      update: ({ condition }) => (state) => ({
-        state: { ...state, condition },
-        tell: [{ _tag: "Other", message: { _tag: "Poke" } }]
-      }),
-      onEvent: {
-        Kid: () => (state) => ({ state: { ...state, generation: state.generation + 1 } }),
-        Other: () => (state) => ({ state })
-      },
-      makeModel: (_, children) => [children.Kid().heard, children.Other().heard]
-    })
-    const { state } = accepted(app.update({ _tag: "SetAndPoke", condition: "b" })(app.init.state))
-    expect(Opt.map(state.children.Other, (kept) => kept.instance)).toEqual(Opt.some(3))
-    expect(app.makeModel(state)).toEqual([["a", "b"], []])
-  })
-
-  test("a child whose answer makes the parent change the value again: each child ends with the last one", () => {
-    // The first child, told "b", bounces, and the parent goes to "c" at once.
-    const app = parent(start, (state) => state.condition === "b" ? { ...state, condition: "c" } : state)
-    const { state } = accepted(app.update({ _tag: "Set", condition: "b" })(app.init.state))
-    expect(state.own).toEqual({ condition: "c", ids: [1, 2], bounces: 1 })
-    // The second child is told "c" once, and never "b", which no longer held at its turn.
-    expect(heard(state)).toEqual([["a", "b", "c"], ["a", "c"]])
-  })
-
-  test("a child whose answer makes the parent go back to the value of before: the others are told nothing", () => {
-    const app = parent(start, (state) => state.condition === "b" ? { ...state, condition: "a" } : state)
-    const { state } = accepted(app.update({ _tag: "Set", condition: "b" })(app.init.state))
-    expect(heard(state)).toEqual([["a", "b", "a"], ["a"]])
-  })
-
-  test("a child that raises an event as the program starts has it handled, in the first step", () => {
-    const app = parent({ ...start, condition: "b" })
-    expect(app.init.state.own.bounces).toBe(2)
-    expect(heard(app.init.state)).toEqual([["b"], ["b"]])
-  })
-
-  test("a child alone is told as it starts, and again when it starts again", () => {
-    type Alone = Readonly<{ open: Opt.Option<number>; condition: string }>
-    const Alone = program<{ state: Alone; message: "Opened" | "Reopened" }>()
-    const app = Alone.withChildren({
-      Kid: childWhen(hearing, {
-        there: (state) => Opt.isSome(state.open),
-        key: (state) => state.open,
-        tell: (state) => ({ _tag: "Cond", value: state.condition })
-      })
-    }).make({
-      init: { state: { open: Opt.none(), condition: "a" } },
-      update: (message) => (state) => ({ state: { ...state, open: Opt.some(message === "Opened" ? 1 : 2) } }),
-      onEvent: { Kid: () => (state) => ({ state }) },
-      makeModel: (_, children) => children.Kid()
-    })
-    const opened = accepted(app.update("Opened")(app.init.state))
-    expect(app.makeModel(opened.state)).toEqual(Opt.some({ heard: ["a"] }))
-    const again = accepted(app.update("Reopened")(opened.state))
-    expect(app.makeModel(again.state)).toEqual(Opt.some({ heard: ["a"] }))
-    expect(again.commands).toEqual([{ _tag: "Kid", instance: 2, command: "First" }])
-  })
-
-  test("a name whose value is equal, and that started no child, costs two calls of its tell, whatever another name started", () => {
-    type Both = Readonly<{ condition: string; ids: ReadonlyArray<number>; others: ReadonlyArray<number> }>
-    const Both = program<{ state: Both; message: "OtherAdded" | "Touched" }>()
-    let calls = 0
-    let reads = 0
-    const app = Both.withChildren({
-      Kid: childById(hearing, {
-        ids: (state) => {
-          reads += 1
-          return state.ids
-        },
-        tell: (state) => {
-          calls += 1
-          return { _tag: "Cond", value: state.condition }
-        }
-      }),
-      Other: childById(hearing, { ids: (state) => state.others, tell: () => ({ _tag: "Poke" }) })
-    }).make({
-      init: { state: { condition: "a", ids: [1, 2, 3], others: [] } },
-      update: (message) => (state) =>
-        message === "Touched"
-          ? { state: { ...state } }
-          : { state: { ...state, others: [...state.others, state.others.length + 1] } },
-      onEvent: { Kid: () => (state) => ({ state }), Other: () => (state) => ({ state }) },
-      makeModel: () => null
-    })
-    // What a step that starts no child costs the name: its children are not read one by one.
-    const cost = (message: "OtherAdded" | "Touched") => {
-      calls = 0
-      reads = 0
-      const { state } = accepted(app.update(message)(app.init.state))
-      return { calls, reads, others: HashMap.size(state.children.Other) }
-    }
-    // The two reads of the ids are of the reconciliation.
-    expect(cost("Touched")).toEqual({ calls: 2, reads: 2, others: 0 })
-    expect(cost("OtherAdded")).toEqual({ calls: 2, reads: 2, others: 1 })
-  })
-
-  test("a tell of a step reads no declaration of a child that does not wait to be told, and the turns of a name share what they read", () => {
-    type Many = Readonly<{ condition: string; ids: ReadonlyArray<number> }>
-    const Many = program<{ state: Many; message: "Poked" | "TouchedAndPoked" | "Changed" }>()
-    // Each child, told "b", bounces, and its handler pokes the one child of a name whose turn comes last. The handlers
-    // of the children in `anew` make the own state anew, and the others keep it.
-    const cost = (
-      children: number,
-      message: "Poked" | "TouchedAndPoked" | "Changed",
-      anew: ReadonlyArray<number> = []
-    ) => {
-      let calls = 0
-      let kids = 0
-      const app = Many.withChildren({
-        Kid: childById(hearing, {
-          ids: (state) => state.ids,
-          tell: (state) => {
-            kids += 1
-            return { _tag: "Cond", value: state.condition }
-          }
-        }),
-        Last: child(hearing, {
-          tell: () => {
-            calls += 1
-            return { _tag: "Cond", value: "same" }
-          }
-        })
-      }).make({
-        init: { state: { condition: "a", ids: Arr.range(1, children) } },
-        update: (message) => (state) =>
-          message === "Changed"
-            ? { state: { ...state, condition: "b" } }
-            : {
-              state: message === "Poked" ? state : { ...state },
-              tell: [{ _tag: "Last", message: { _tag: "Poke" } }]
-            },
-        onEvent: {
-          Kid: (id) => (state) => ({
-            state: anew.includes(id) ? { ...state } : state,
-            tell: [{ _tag: "Last", message: { _tag: "Poke" } }]
-          }),
-          Last: () => (state) => ({ state })
-        },
-        makeModel: () => null
-      })
-      calls = 0
-      kids = 0
-      accepted(app.update(message)(app.init.state))
-      return { calls, kids }
-    }
-    expect(cost(3, "Poked")).toEqual({ calls: 0, kids: 0 })
-    // The two that compare the values of the own state before the step and after it.
-    expect(cost(3, "TouchedAndPoked")).toEqual({ calls: 2, kids: 2 })
-    expect(cost(3, "Changed")).toEqual({ calls: 2, kids: 2 })
-    expect(cost(30, "Changed")).toEqual(cost(3, "Changed"))
-    // Each own state that a handler makes costs those that compare, and one that the turns after it share.
-    expect(cost(3, "Changed", [2])).toEqual({ calls: 4, kids: 5 })
-    expect(cost(30, "Changed", [2])).toEqual(cost(3, "Changed", [2]))
-    expect(cost(30, "Changed", [2, 15])).toEqual({ calls: 6, kids: 8 })
-  })
-
-  test("a child that waits for its turn, started again by a handler, is told as it starts, and once", () => {
-    type Two = Readonly<{ condition: string; generation: number }>
-    const app = program<{ state: Two; message: "Set" }>().withChildren({
-      First: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) }),
-      Second: child(hearing, {
-        key: (state) => state.generation,
-        tell: (state) => ({ _tag: "Cond", value: state.condition })
-      })
-    }).make({
-      init: { state: { condition: "a", generation: 1 } },
-      update: () => (state) => ({ state: { ...state, condition: "b" } }),
-      onEvent: {
-        First: () => (state) => ({ state: { ...state, generation: state.generation + 1 } }),
-        Second: () => (state) => ({ state })
-      },
-      makeModel: (_, children) => [children.First().heard, children.Second().heard]
-    })
-    expect(app.makeModel(accepted(app.update("Set")(app.init.state)).state)).toEqual([["a", "b"], ["b"]])
-  })
-
-  test("what a handler lists in tell for children of names still to come comes after what each one's declaration gives", () => {
-    type Three = Readonly<{ condition: string }>
-    const Three = program<{ state: Three; message: "Set" }>()
-    const told = (name: string) => ({
-      tell: (state: Three) => ({ _tag: "Cond", value: name + state.condition }) as const
-    })
-    const app = Three.withChildren({
-      First: child(hearing, { tell: (state) => ({ _tag: "Cond", value: state.condition }) }),
-      Second: child(hearing, told("second ")),
-      Third: child(hearing, told("third "))
-    }).make({
-      init: { state: { condition: "a" } },
-      update: () => () => ({ state: { condition: "b" } }),
-      onEvent: {
-        First: () => (state) => ({
-          state,
-          tell: [{ _tag: "Second", message: { _tag: "Poke" } }, { _tag: "Third", message: { _tag: "Poke" } }]
-        }),
-        Second: () => (state) => ({ state }),
-        Third: () => (state) => ({ state })
-      },
-      makeModel: (_, children) => [children.Second().heard, children.Third().heard]
-    })
-    const { state } = accepted(app.update("Set")(app.init.state))
-    expect(app.makeModel(state)).toEqual([
-      ["second a", "second b", "poke"],
-      ["third a", "third b", "poke"]
-    ])
-  })
-
-  test("a handler that raises an event of the parent's own as the program starts is a CompositionDefect naming the child", () => {
-    const Raising = program<{ state: Own; event: "Up"; flags: string }>()
-    const raising = (state: Own) =>
-      Raising.withChildren({
-        Kid: childById(hearing, {
-          ids: (state) => state.ids,
-          tell: (state) => ({ _tag: "Cond", value: state.condition })
-        })
-      }).make({
-        init: (condition) => ({ state: { ...state, condition } }),
-        onEvent: { Kid: () => (state) => ({ state, events: ["Up"] }) },
-        makeModel: () => null
-      })
-    const expected = {
-      _tag: "CompositionDefect",
-      message: "The parent raised the event Up for \"Kid\" as the program starts, where no step takes events",
-      child: "Kid",
-      id: 1,
-      on: "Up"
-    }
-    const error = thrown(() => startOf(raising(start).init, "b"))
-    expect(error).toBeInstanceOf(CompositionDefect)
-    expect(error).toMatchObject(expected)
-    // The same, where a step of its own parent starts it: the defect is of that step.
-    const Outer = program<{ state: Readonly<{ open: boolean }>; message: "Opened"; event: "Up" }>()
-    const outer = Outer.withChildren({
-      Inner: childWhen(raising(start), {
-        there: (state) => state.open ? Opt.some("b") : Opt.none(),
-        key: (state) => state.open
-      })
-    }).make({
-      init: { state: { open: false } },
-      update: () => () => ({ state: { open: true } }),
-      onEvent: { Inner: (event) => (state) => ({ state, events: [event] }) },
-      makeModel: () => null
-    })
-    expect(thrown(() => outer.update("Opened")(outer.init.state))).toMatchObject(expected)
-    // A value that raises nothing starts.
-    expect(heard(startOf(raising(start).init, "a").state as never)).toEqual([["a"], ["a"]])
-  })
-
-  test("stateOf tells each child it starts once it is in the state given for it, as a start tells it from its init", () => {
-    const app = parent(start)
-    const state = stateOf(app, { condition: "c", ids: [1, 2], bounces: 0 }, { Kid: [[2, { heard: ["given"] }]] })
-    expect(heard(state)).toEqual([["c"], ["given", "c"]])
-    // Each child was last told what the own state gives: a step that keeps the value tells it nothing.
-    expect(heard(accepted(app.update({ _tag: "Touched" })(state)).state)).toEqual([["c"], ["given", "c"]])
-    // A handler that answers what a child is told, by telling it again, reaches the state given.
-    const Poking = program<{ state: Own }>()
-    const poking = Poking.withChildren({
-      Kid: childById(hearing, {
-        ids: (state) => state.ids,
-        tell: (state) => ({ _tag: "Cond", value: state.condition })
-      })
-    }).make({
-      init: { state: start },
-      onEvent: { Kid: (id) => (state) => ({ state, tell: [{ _tag: "Kid", id, message: { _tag: "Poke" } }] }) },
-      makeModel: () => null
-    })
-    const poked = stateOf(poking, { condition: "b", ids: [1], bounces: 0 }, { Kid: [[1, { heard: ["given"] }]] })
-    expect(heard(poked)).toEqual([["given", "b", "poke"]])
-  })
-
-  test("stateOf refuses a handler that gives another own state, and one that raises an event of the parent's own", () => {
-    const app = parent(start)
-    expect(() => stateOf(app, { condition: "b", ids: [1], bounces: 0 })).toThrow(
-      "stateOf: a handler of onEvent gives another own state, in answer to what a child is told"
-    )
-    // An equal copy is another state too.
-    const Copying = program<{ state: Own }>()
-    const copying = Copying.withChildren({
-      Kid: childById(hearing, {
-        ids: (state) => state.ids,
-        tell: (state) => ({ _tag: "Cond", value: state.condition })
-      })
-    }).make({
-      init: { state: start },
-      onEvent: { Kid: () => (state) => ({ state: { ...state } }) },
-      makeModel: () => null
-    })
-    expect(() => stateOf(copying, { condition: "b", ids: [1], bounces: 0 })).toThrow(
-      "stateOf: a handler of onEvent gives another own state, in answer to what a child is told"
-    )
-    const Raising = program<{ state: Own; event: "Up" }>()
-    const raising = Raising.withChildren({
-      Kid: childById(hearing, {
-        ids: (state) => state.ids,
-        tell: (state) => ({ _tag: "Cond", value: state.condition })
-      })
-    }).make({
-      init: { state: start },
-      onEvent: { Kid: () => (state) => ({ state, events: ["Up"] }) },
-      makeModel: () => null
-    })
-    expect(thrown(() => stateOf(raising, { condition: "b", ids: [1], bounces: 0 }))).toBeInstanceOf(CompositionDefect)
-  })
-
-  test("after each message of the parent's, a tell is asked only of a state where a child of its declaration is there, alone or by id", () => {
-    type Pages = Readonly<{ page: Opt.Option<string>; tabs: ReadonlyArray<number>; theme: string }>
-    const Shown = program<{ state: Pages; message: Partial<Pages> }>()
-    const shown = Shown.withChildren({
-      Page: childWhen(hearing, {
-        there: (state) => Opt.isSome(state.page),
-        tell: (state) => ({
-          _tag: "Cond",
-          value: Opt.getOrElse(state.page, () => defect("the page is told only while it is there"))
-        })
-      }),
-      Tab: childById(hearing, {
-        ids: (state) => state.tabs,
-        tell: (state) =>
-          state.tabs.length === 0
-            ? defect("the tabs are told only while one is there")
-            : { _tag: "Cond", value: state.theme }
-      })
-    }).make({
-      init: { state: { page: Opt.none(), tabs: [], theme: "light" } },
-      update: (change) => (state) => ({ state: { ...state, ...change } }),
-      onEvent: { Page: () => (state) => ({ state }), Tab: () => (state) => ({ state }) },
-      makeModel: ({ tabs }, { Page, Tab }) => ({
-        page: Opt.map(Page(), ({ heard }) => heard),
-        tabs: tabs.map((id) => Tab(id).heard)
-      })
-    })
-    const steps: ReadonlyArray<Partial<Pages>> = [
-      { theme: "dark" },
-      { page: Opt.some("a") },
-      { tabs: [1] },
-      { page: Opt.some("b"), tabs: [1, 2], theme: "light" },
-      { tabs: [3] },
-      { page: Opt.none(), tabs: [] },
-      { page: Opt.some("b"), tabs: [1] }
-    ]
-    let state = shown.init.state
-    const models = steps.map((step) => {
-      const next = shown.update(step)(state)
-      state = next === reject ? state : next.state
-      return shown.makeModel(state)
-    })
-    expect(models).toEqual([
-      { page: Opt.none(), tabs: [] },
-      { page: Opt.some(["a"]), tabs: [] },
-      { page: Opt.some(["a"]), tabs: [["dark"]] },
-      { page: Opt.some(["a", "b"]), tabs: [["dark", "light"], ["light"]] },
-      { page: Opt.some(["a", "b"]), tabs: [["light"]] },
-      { page: Opt.none(), tabs: [] },
-      { page: Opt.some(["b"]), tabs: [["light"]] }
-    ])
-  })
-})
-
-describe("what a declaration tells the children of a state that stateOf makes, over random histories", () => {
-  // Each child, a child alone and children by id, answers what it is told with an event, and each event makes its
-  // parent take the next reaction of a script in its own state: change the value, or add, drop or start again a child.
-  // Only what `stateOf` makes is checked here: `composition.test.ts` checks the rest against a model.
-  type Heard = Readonly<{ heard: ReadonlyArray<string> }>
-  type Cond = Readonly<{ _tag: "Cond"; value: string }>
-  const hearing = program<
-    { state: Heard; message: "Ping"; external: Cond; event: "Heard"; flags: number }
-  >().make({
-    init: () => ({ state: { heard: [] } }),
-    update: () => (state) => ({ state, events: ["Heard"] }),
-    external: ({ value }) => (state) => ({ state: { heard: [...state.heard, value] }, events: ["Heard"] }),
-    makeModel: (state) => state.heard
-  })
-  type Reaction =
-    | Readonly<{ _tag: "Set"; value: number }>
-    | Readonly<{ _tag: "Add"; id: number }>
-    | Readonly<{ _tag: "Drop"; id: number }>
-    | Readonly<{ _tag: "Reflag"; id: number }>
-    | Readonly<{ _tag: "Solo" }>
-    | Readonly<{ _tag: "SoloOff" }>
-  type Own = Readonly<{
-    value: number
-    // Each id with its flags: others leave it as it is.
-    kids: ReadonlyArray<readonly [number, number]>
-    solo: Opt.Option<number>
-    script: ReadonlyArray<Reaction>
-  }>
-  type Message =
-    | Readonly<{ _tag: "Do"; reaction: Reaction }>
-    | Readonly<{ _tag: "Queued"; reactions: ReadonlyArray<Reaction> }>
-  const react = (reaction: Reaction) => (state: Own): Own => {
-    switch (reaction._tag) {
-      case "Set":
-        return { ...state, value: reaction.value }
-      case "Add":
-        return Arr.some(state.kids, ([id]) => id === reaction.id)
-          ? state
-          : { ...state, kids: [...state.kids, [reaction.id, 0] as const] }
-      case "Drop":
-        return { ...state, kids: Arr.filter(state.kids, ([id]) => id !== reaction.id) }
-      case "Reflag":
-        return {
-          ...state,
-          kids: Arr.map(state.kids, ([id, flags]) => [id, id === reaction.id ? flags + 1 : flags] as const)
-        }
-      case "Solo":
-        return { ...state, solo: Opt.some(Opt.getOrElse(Opt.map(state.solo, (flags) => flags + 1), () => 0)) }
-      case "SoloOff":
-        return { ...state, solo: Opt.none() }
-    }
-  }
-  const next = (state: Own): Step<Own> =>
-    Arr.match(state.script, {
-      onEmpty: () => ({ state }),
-      onNonEmpty: ([reaction, ...script]) => ({ state: react(reaction)({ ...state, script }) })
-    })
-  const kidValue = (state: Own) => `k${state.value}`
-  const soloValue = (state: Own) => state.value >= 1 ? "high" : "low"
-  const Scripted = program<{ state: Own; message: Message; flags: Own }>()
-  const scripted = Scripted.withChildren({
-    Kid: childById(hearing, {
-      flags: (state) => state.kids,
-      tell: (state) => ({ _tag: "Cond", value: kidValue(state) })
-    }),
-    Solo: childWhen(hearing, {
-      there: (state) => state.solo,
-      key: (state) => state.solo,
-      tell: (state) => ({ _tag: "Cond", value: soloValue(state) })
-    })
-  }).make({
-    init: (state) => ({ state }),
-    update: (message) => (state) =>
-      message._tag === "Do"
-        ? { state: react(message.reaction)(state) }
-        : { state: { ...state, script: [...state.script, ...message.reactions] } },
-    onEvent: { Kid: () => next, Solo: () => next },
-    makeModel: () => null
-  })
-  const id = fc.integer({ min: 1, max: 4 })
-  const reaction: fc.Arbitrary<Reaction> = fc.oneof(
-    fc.integer({ min: 0, max: 2 }).map((value) => ({ _tag: "Set", value }) as const),
-    id.map((id) => ({ _tag: "Add", id }) as const),
-    id.map((id) => ({ _tag: "Drop", id }) as const),
-    id.map((id) => ({ _tag: "Reflag", id }) as const),
-    fc.constant({ _tag: "Solo" } as const),
-    fc.constant({ _tag: "SoloOff" } as const)
-  )
-  const script = fc.array(reaction, { maxLength: 6 })
-  const first: fc.Arbitrary<Own> = fc.record({
-    value: fc.integer({ min: 0, max: 2 }),
-    kids: fc.uniqueArray(id, { maxLength: 4 }).map(Arr.map((id) => [id, 0] as const)),
-    solo: fc.boolean().map((there) => there ? Opt.some(0) : Opt.none()),
-    script
-  })
-  const message: fc.Arbitrary<MessageOf<typeof scripted>> = fc.oneof(
-    reaction.map((reaction) => ({ _tag: "Do", reaction }) as const),
-    script.map((reactions) => ({ _tag: "Queued", reactions }) as const),
-    id.map((id) => ({ _tag: "Kid", id, message: "Ping" }) as const),
-    fc.constant({ _tag: "Solo", message: "Ping" } as const)
-  )
-  // Every child was last told what the own state gives, and never one value twice in a row. What a child given to
-  // `stateOf` heard before is the test's, by the instance's number: only what follows it is checked. The instances are
-  // distinct, and none is above the number of starts.
-  const agrees = (state: StateOf<typeof scripted>, given: ReadonlyMap<number, number>) => {
-    const instances = [
-      ...Arr.map([...HashMap.values(state.children.Kid)], (kept) => kept.instance),
-      ...Arr.map(Opt.toArray(state.children.Solo), (kept) => kept.instance)
-    ]
-    expect(new Set(instances).size).toBe(instances.length)
-    for (const instance of instances) expect(instance).toBeLessThanOrEqual(state.starts)
-    const told = (kept: Instance<Heard>, value: string) => {
-      const heard = kept.state.heard.slice(given.get(kept.instance) ?? 0)
-      expect(heard.at(-1)).toBe(value)
-      expect(Arr.filter(heard, (said, at) => at > 0 && heard[at - 1] === said)).toEqual([])
-    }
-    const ascending = (ids: Iterable<number>) => [...ids].sort((a, b) => a - b)
-    expect(ascending(HashMap.keys(state.children.Kid))).toEqual(ascending(Arr.map(state.own.kids, ([id]) => id)))
-    for (const kept of HashMap.values(state.children.Kid)) told(kept, kidValue(state.own))
-    expect(Opt.isSome(state.children.Solo)).toBe(Opt.isSome(state.own.solo))
-    for (const kept of Opt.toArray(state.children.Solo)) told(kept, soloValue(state.own))
-  }
-
-  // An own state of an empty script, since a handler that changes the own state is an error of `stateOf`, and for each
-  // child that it lists, maybe what it heard before.
-  const said = fc.array(fc.constantFrom("k0", "k1", "k2", "low", "high"), { maxLength: 3 })
-  const placed = first.map((own): Own => ({ ...own, script: [] })).chain((own) =>
-    fc.record({
-      kid: fc.array(fc.option(said, { nil: undefined }), { minLength: own.kids.length, maxLength: own.kids.length }),
-      solo: fc.option(said, { nil: undefined })
-    }).map(({ kid, solo }) => ({ own, kid, solo }))
-  )
-
-  test("every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows", async () => {
-    await fc.assert(
-      fc.property(placed, fc.array(message, { maxLength: 20 }), ({ kid, own, solo }, messages) => {
-        const kids = Arr.flatMap(own.kids, ([id], at) => {
-          const heard = kid[at]
-          return heard === undefined ? [] : [[id, { heard }] as const]
-        })
-        const alone = Opt.isSome(own.solo) && solo !== undefined
-        let state = stateOf(scripted, own, { Kid: kids, ...(alone ? { Solo: { heard: solo } } : {}) })
-        const given = new Map<number, number>()
-        for (const [id, { heard }] of kids) {
-          given.set(Opt.getOrThrow(HashMap.get(state.children.Kid, id)).instance, heard.length)
-        }
-        if (alone) given.set(Opt.getOrThrow(state.children.Solo).instance, solo.length)
-        agrees(state, given)
-        for (const message of messages) {
-          const result = scripted.update(message)(state)
-          if (result !== reject) state = result.state
-          agrees(state, given)
-        }
-      }),
-      { numRuns: 300 }
-    )
-  })
-})
-
 describe("what a parent reads of its children", () => {
   // A lamp that its button flips, telling its parent, and that its parent may flip: whether it is on is its output.
   type Lamp = Readonly<{ on: boolean }>
@@ -2633,6 +1913,366 @@ describe("what a parent reads of its children", () => {
     expect(thrown(() => shelf.makeModel(shelf.init.state))).toBe(failure)
   })
 })
+
+// What the children of a parent that reads are, and what each piece reads, over random histories, is in
+// `composition.test.ts`.
+describe("what a child reads of its parent", () => {
+  type Role = Readonly<{ name: "guest" | "editor" | "admin" }>
+  const role = (name: Role["name"]): Role => ({ name })
+  type Load = Readonly<{ _tag: "Load"; name: string }>
+  // A row starts with a command, and keeps what it answers.
+  const row = program<{
+    state: Readonly<{ name: string; loaded: boolean }>
+    message: "Loaded"
+    command: Load
+    input: Role
+    flags: string
+  }>().make({
+    init: (name) => ({ state: { name, loaded: false }, commands: [{ _tag: "Load", name }] }),
+    update: () => (state) => ({ state: { ...state, loaded: true } }),
+    runCommand: () => Effect.succeedSome("Loaded" as const),
+    makeModel: ({ loaded, name }, role) => ({ name, loaded, canEdit: role.name !== "guest" })
+  })
+  // Its rows are there for an editor, and an admin has one more. Its own state says nothing of the role.
+  let listings = 0
+  const board = program<{ state: Readonly<{ rows: ReadonlyArray<string> }>; input: Role }>().withChildren({
+    Admin: childWhen(row, {
+      there: (_, role) => role.name === "admin" ? Opt.some("admin") : Opt.none(),
+      key: () => null,
+      input: (_, role) => role
+    }),
+    Row: childById(row, {
+      flags: (state, role) => {
+        listings++
+        return role.name === "guest" ? [] : state.rows.map((row) => [row, row] as const)
+      },
+      input: (_, role) => role
+    })
+  }).make({
+    init: () => ({ state: { rows: ["a"] } }),
+    makeModel: (state, children, role) => ({
+      admin: children.Admin(),
+      rows: role.name === "guest" ? [] : state.rows.map((row) => children.Row(row))
+    })
+  })
+  // A level between, which hands the role down and does nothing else.
+  const frame = program<{ state: null; input: Role }>()
+    .withChildren({ Board: child(board, { input: (_, role) => role }) })
+    .make({ init: () => ({ state: null }), makeModel: (_, children) => children.Board() })
+  type Own = Readonly<{ role: Role; opened: number }>
+  const app = program<{ state: Own; message: Partial<Own> }>()
+    .withChildren({ Frame: childWhen(frame, { there: ({ opened }) => opened > 0, input: (state) => state.role }) })
+    .make({
+      init: { state: { role: role("guest"), opened: 1 } },
+      update: (change) => (state) => ({ state: { ...state, ...change } }),
+      makeModel: (_, children) => children.Frame()
+    })
+  type State = StateOf<typeof app>
+  const step = (change: Partial<Own>, state: State) => accepted(app.update(change)(state))
+  const loadsOf = (commands: ReadonlyArray<CommandOf<typeof app>> | undefined) =>
+    (commands ?? []).map(({ command: { command: { command: { name } } } }) => name)
+  const namesOf = (state: State) =>
+    Opt.map(app.makeModel(state), ({ admin, rows }) => [...Opt.toArray(admin), ...rows].map(({ name }) => name))
+
+  test("another value starts and drops the children of a parent that takes no step, two levels down", () => {
+    expect([namesOf(app.init.state), loadsOf(app.init.commands)]).toEqual([Opt.some([]), []])
+    const editor = step({ role: role("editor") }, app.init.state)
+    expect([namesOf(editor.state), loadsOf(editor.commands)]).toEqual([Opt.some(["a"]), ["a"]])
+    const admin = step({ role: role("admin") }, editor.state)
+    expect([namesOf(admin.state), loadsOf(admin.commands)]).toEqual([Opt.some(["admin", "a"]), ["admin"]])
+    const guest = step({ role: role("guest") }, admin.state)
+    expect([namesOf(guest.state), loadsOf(guest.commands)]).toEqual([Opt.some([]), []])
+    // The answer to a row dropped so does not apply, though its parent took no step.
+    const [load] = editor.commands ?? []
+    if (load === undefined) throw new Error("no command")
+    const { command: { command: { command: _, ...at }, instance: board }, instance: frame } = load
+    const answer: MessageOf<typeof app> = {
+      _tag: "Frame",
+      instance: frame,
+      message: { _tag: "Board", instance: board, message: { ...at, message: "Loaded" } }
+    } as never
+    expect(app.update(answer)(editor.state)).not.toBe(reject)
+    expect(app.update(answer)(guest.state)).toBe(reject)
+  })
+
+  test("a step that starts the parent under another value than the last starts its children once", () => {
+    const { state: closed } = step({ opened: 0 }, app.init.state)
+    expect(loadsOf(step({ opened: 1, role: role("admin") }, closed).commands)).toEqual(["admin", "a"])
+  })
+
+  test("an equal value, made anew, settles nothing, and leaves the very same children and model", () => {
+    const { state } = step({ role: role("editor") }, app.init.state)
+    const model = app.makeModel(state)
+    listings = 0
+    const again = step({ role: role("editor") }, state)
+    expect([again.commands, listings]).toEqual([[], 0])
+    expect(again.state.children).toBe(state.children)
+    expect(Opt.getOrThrow(app.makeModel(again.state))).toBe(Opt.getOrThrow(model))
+  })
+
+  test("a child's model is the very same object under another value that leaves it equal", () => {
+    const { state: editor } = step({ role: role("editor") }, app.init.state)
+    const { state: admin } = step({ role: role("admin") }, editor)
+    const rowOf = (state: State) => Opt.getOrThrow(app.makeModel(state)).rows[0]
+    expect(rowOf(editor)).toEqual({ name: "a", loaded: false, canEdit: true })
+    expect(rowOf(admin)).toBe(rowOf(editor))
+  })
+
+  test("a value made anew at each call is asked for and compared once for all the children, once each was drawn", () => {
+    let asked = 0
+    let compared = 0
+    class Counted {
+      [Equal.symbol](that: Equal.Equal): boolean {
+        compared++
+        return that instanceof Counted
+      }
+      [Hash.symbol](): number {
+        return 1
+      }
+    }
+    const leaf = program<{ state: number; input: Counted; flags: number }>().make({
+      init: (id) => ({ state: id }),
+      makeModel: (id) => id
+    })
+    const list = program<{ state: ReadonlyArray<number>; message: number }>()
+      .withChildren({
+        Leaf: childById(leaf, {
+          flags: (ids) => ids.map((id) => [id, id] as const),
+          input: () => {
+            asked++
+            return new Counted()
+          }
+        })
+      })
+      .make({
+        init: { state: [] },
+        update: (id) => (ids) => ({ state: [...ids, id] }),
+        makeModel: (ids, children) => ids.map((id) => children.Leaf(id))
+      })
+    // Each is first drawn under a value of its own.
+    let state = list.init.state
+    for (const id of [1, 2, 3, 4]) {
+      state = accepted(list.update(id)(state)).state
+      expect(list.makeModel(state)).toHaveLength(id)
+    }
+    asked = compared = 0
+    expect(list.makeModel(state)).toEqual([1, 2, 3, 4])
+    expect({ asked, compared }).toEqual({ asked: 1, compared: 1 })
+  })
+
+  test("the input of a declaration is asked only of a state where a child of it is there, alone or by id", () => {
+    type Pages = Readonly<{ page: Opt.Option<string>; tabs: ReadonlyArray<number>; theme: string }>
+    const leaf = program<{ state: null; input: string }>().make({
+      init: { state: null },
+      makeModel: (_, value) => value
+    })
+    // A parent, which each other value settles.
+    const page = program<{ state: null; input: string }>()
+      .withChildren({ Leaf: child(leaf, { input: (_, value) => value }) })
+      .make({ init: () => ({ state: null }), makeModel: (_, children) => children.Leaf() })
+    const shown = program<{ state: Pages; message: Partial<Pages> }>().withChildren({
+      Page: childWhen(page, {
+        there: (state) => Opt.isSome(state.page),
+        input: (state) => Opt.getOrElse(state.page, () => defect("the page reads only while it is there"))
+      }),
+      Tab: childById(page, {
+        ids: (state) => state.tabs,
+        input: (state) => state.tabs.length === 0 ? defect("the tabs read only while one is there") : state.theme
+      })
+    }).make({
+      init: { state: { page: Opt.none(), tabs: [], theme: "light" } },
+      update: (change) => (state) => ({ state: { ...state, ...change } }),
+      makeModel: ({ tabs }, { Page, Tab }) => ({ page: Page(), tabs: tabs.map((id) => Tab(id)) })
+    })
+    const changes: ReadonlyArray<Partial<Pages>> = [
+      { theme: "dark" },
+      { page: Opt.some("a") },
+      { tabs: [1] },
+      { page: Opt.some("b"), tabs: [1, 2], theme: "light" },
+      { tabs: [3], theme: "dark" },
+      { page: Opt.none(), tabs: [] },
+      { page: Opt.some("b"), tabs: [1] }
+    ]
+    let state = shown.init.state
+    const models = changes.map((change) => {
+      state = accepted(shown.update(change)(state)).state
+      expect(shown.subscriptions(state)).toEqual([])
+      return shown.makeModel(state)
+    })
+    expect(models).toEqual([
+      { page: Opt.none(), tabs: [] },
+      { page: Opt.some("a"), tabs: [] },
+      { page: Opt.some("a"), tabs: ["dark"] },
+      { page: Opt.some("b"), tabs: ["light", "light"] },
+      { page: Opt.some("b"), tabs: ["dark"] },
+      { page: Opt.none(), tabs: [] },
+      { page: Opt.some("b"), tabs: ["dark"] }
+    ])
+  })
+
+  test("nor, where a value starts that child with no step of its parent's, of the value before", () => {
+    const leaf = program<{ state: null; input: string }>().make({ init: { state: null }, makeModel: (_, it) => it })
+    const page = program<{ state: null; input: string }>()
+      .withChildren({ Leaf: child(leaf, { input: (_, it) => it }) })
+      .make({ init: () => ({ state: null }), makeModel: (_, children) => children.Leaf() })
+    const book = standalone(
+      program<{ state: null; input: Opt.Option<string> }>().withChildren({
+        Page: childWhen(page, {
+          there: (_, open) => Opt.isSome(open),
+          input: (_, open) => Opt.getOrElse(open, () => defect("the page reads only while it is there"))
+        })
+      }).make({ init: () => ({ state: null }), makeModel: (_, children) => children.Page() })
+    )
+    const { state } = book.init({ input: Opt.none() })
+    const opened = book.external({ _tag: "InputChanged", input: Opt.some("a") })(state)
+    expect(book.makeModel(opened.state)).toEqual(Opt.some("a"))
+  })
+
+  test("another value that lists the very same ids reconciles none of them", () => {
+    let walked = 0
+    class Walked extends Set<number> {
+      override [Symbol.iterator]() {
+        walked++
+        return super[Symbol.iterator]()
+      }
+    }
+    const list = standalone(
+      program<{ state: ReadonlySet<number>; input: string }>().withChildren({
+        Row: childById(plain, { ids: (ids) => ids })
+      })
+        .make({ init: () => ({ state: new Walked([1, 2]) }), makeModel: (_, __, it) => it })
+    )
+    const { state } = list.init({ input: "a" })
+    walked = 0
+    const changed = list.external({ _tag: "InputChanged", input: "b" })(state)
+    expect([walked, list.makeModel(changed.state)]).toEqual([0, "b"])
+  })
+
+  test("a step that gives another value settles the child before it tells it something", () => {
+    const row = program<{ state: string; external: string }>().make({
+      init: { state: "" },
+      external: (said) => () => ({ state: said }),
+      makeModel: (said) => said
+    })
+    // It tells a row that is there only for whoever may edit it.
+    const rows = program<{ state: null; external: string; input: boolean }>()
+      .withChildren({ Row: childWhen(row, { there: (_, canEdit) => canEdit }) })
+      .make({
+        init: () => ({ state: null }),
+        external: (message, _, canEdit) => (state) => ({ state, tell: canEdit ? [{ _tag: "Row", message }] : [] }),
+        makeModel: (_, children) => children.Row()
+      })
+    const page = program<{ state: boolean; message: "Unlocked" }>()
+      .withChildren({ Rows: child(rows, { input: (canEdit) => canEdit }) })
+      .make({
+        init: { state: false },
+        update: () => () => ({ state: true, tell: [{ _tag: "Rows", message: "hello" }] }),
+        makeModel: (_, children) => children.Rows()
+      })
+    expect(page.makeModel(accepted(page.update("Unlocked")(page.init.state)).state)).toEqual(Opt.some("hello"))
+  })
+
+  test("a parent that a declaration starts from a state kept under another value is settled as it starts", () => {
+    const kept = stateOf(standalone(board), { input: role("guest"), state: { rows: ["x"] } }).state
+    const parent = program<{ state: Role }>()
+      .withChildren({ Board: child({ ...board, init: { state: kept } }, { input: (role) => role }) })
+      .make({
+        init: { state: role("admin") },
+        makeModel: (_, children) => children.Board()
+      })
+    expect(parent.makeModel(parent.init.state).rows).toHaveLength(1)
+    expect((parent.init.commands ?? []).map(({ command: { command } }) => command.name)).toEqual(["admin", "x"])
+  })
+
+  test("a function that starts a program is given its flags alone, whatever the program reads", () => {
+    // A second parameter with a default is none that the types refuse.
+    const first = (name: string, isDraft = false) => ({ state: { name, isDraft } })
+    const draft = program<{ state: Readonly<{ name: string; isDraft: boolean }>; input: Role; flags: string }>()
+      .make({ init: first, makeModel: (state) => state })
+    const parent = program<{ state: null }>()
+      .withChildren({ Draft: child(draft, { flags: () => "a", key: () => null, input: () => role("guest") }) })
+      .make({ init: { state: null }, makeModel: (_, children) => children.Draft() })
+    expect(parent.makeModel(parent.init.state)).toEqual({ name: "a", isDraft: false })
+  })
+
+  test("stateOf settles a parent given in a state kept under another value", () => {
+    const given = stateOf(standalone(board), { input: role("guest"), state: { rows: ["x"] } }).state
+    const placed = stateOf(app, { role: role("admin"), opened: 1 }, {
+      Frame: stateOf(standalone(frame), { input: role("guest"), state: null }, { Board: given }).state
+    })
+    expect(namesOf(placed)).toEqual(Opt.some(["admin", "x"]))
+  })
+
+  test("the types: a value is given exactly to a child that reads one, and an option reads what its parent reads", () => {
+    expectTypeOf<InputOf<typeof row>>().toEqualTypeOf<Role>()
+    expectTypeOf<InputOf<typeof board>>().toEqualTypeOf<Role>()
+    expectTypeOf<InputOf<typeof app>>().toEqualTypeOf<never>()
+    expectTypeOf<MessageOf<typeof row>>().toEqualTypeOf<"Loaded">()
+    expectTypeOf<StateOf<typeof row>>().toEqualTypeOf<Readonly<{ name: string; loaded: boolean }>>()
+    expectTypeOf<ModelOf<typeof row>>().toEqualTypeOf<{ name: string; loaded: boolean; canEdit: boolean }>()
+    expectTypeOf<FlagsOf<typeof row>>().toEqualTypeOf<string>()
+    expectTypeOf<FlagsOf<typeof board>>().toEqualTypeOf<never>()
+    const full = program<
+      { state: null; event: "Up"; external: "Reset"; output: number; key: "ticks"; message: Tick; input: Role }
+    >().make({
+      init: { state: null },
+      update: (_, role) => (state) => role.name === "guest" ? reject : { state, events: ["Up"] },
+      external: (_, role) => (state) => ({ state, events: role.name === "guest" ? [] : ["Up"] }),
+      output: (_, role) => role.name.length,
+      subscriptions: (_, role) => role.name === "guest" ? [] : ["ticks"],
+      listen: () => Channel.never,
+      makeModel: () => null
+    })
+    expectTypeOf<EventOf<typeof full>>().toEqualTypeOf<"Up">()
+    expectTypeOf<ExternalOf<typeof full>>().toEqualTypeOf<"Reset">()
+    expectTypeOf<OutputOf<typeof full>>().toEqualTypeOf<number>()
+    expectTypeOf<KeyOf<typeof full>>().toEqualTypeOf<"ticks">()
+    type Lists = Readonly<{ role: Role; ids: ReadonlyArray<number> }>
+    const ids = (state: Lists) => state.ids
+    // A value forgotten does not compile, in each of the three declarations, with flags and without.
+    // @ts-expect-error: `input` is missing.
+    expect(child(row, { flags: () => "x", key: () => null })).toBeDefined()
+    // @ts-expect-error: `input` is missing.
+    expect(child(frame)).toBeDefined()
+    // @ts-expect-error: `input` is missing.
+    expect(childWhen(frame, { there: () => true })).toBeDefined()
+    // @ts-expect-error: `input` is missing.
+    expect(childById(frame, { ids })).toBeDefined()
+    // @ts-expect-error: another value than the one that the child reads.
+    expect(child(frame, { input: () => ({ name: "owner" }) })).toBeDefined()
+    // @ts-expect-error: a child that reads nothing is given nothing.
+    expect(child(plain, { input: () => role("guest") })).toBeDefined()
+    // @ts-expect-error: by id too.
+    expect(childById(plain, { ids, input: () => role("guest") })).toBeDefined()
+    // @ts-expect-error: a program that reads is not started alone.
+    expect(() => start(frame)).toBeDefined()
+    // @ts-expect-error: nor played by a tool.
+    expect(() => rehearse(frame, () => Effect.void)).toBeDefined()
+    const { withChildren } = program<{ state: Lists }>()
+    // @ts-expect-error: an option of a parent that reads nothing is given no value.
+    expect(withChildren({ Frame: child(frame, { input: (_: Lists, role: Role) => role }) })).toBeDefined()
+    // Taken: a literal, with no `as const`, and the parent's own state, typed by `withChildren` in each declaration.
+    expect(withChildren({
+      Always: child(frame, { input: () => ({ name: "admin" }) }),
+      Keyed: child(frame, { key: (state) => state.ids, input: (state) => state.role }),
+      When: childWhen(frame, { there: (state) => state.ids.length > 0, input: (state) => state.role }),
+      Row: childById(row, {
+        flags: (state) => state.ids.map((id) => [id, `${id}`] as const),
+        input: (state) => state.role
+      }),
+      ById: childById(frame, { ids: (state) => state.ids, input: (state) => state.role })
+    })).toBeDefined()
+    // @ts-expect-error: the first step of a parent that reads waits for a value: it is a function, and has no state.
+    expect(board.init.state).toBeUndefined()
+    const reads = program<{ state: Lists; input: Role }>().withChildren({ Plain: child(plain) })
+    expect(() =>
+      // @ts-expect-error: a parent that reads gives its `init` as a function.
+      reads.make({ init: { state: { role: role("guest"), ids: [] } }, makeModel: () => null })
+    ).toBeDefined()
+  })
+})
+
+const plain = program<{ state: null }>().make({ init: { state: null }, makeModel: () => null })
 
 describe("the very same objects", () => {
   test("a step that changes nothing leaves the very same state", () => {
@@ -3138,106 +2778,6 @@ describe("steps that add up", () => {
     expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 3, 2])
   })
 
-  test("what a declaration tells reaches the children that were there in order, each to its end, though a handler starts another child of their name", () => {
-    type Locked = Readonly<{ _tag: "Locked"; locked: boolean }>
-    const row = program<{ state: null; event: "first" | "second"; external: Locked }>().make({
-      init: { state: null },
-      external: (message) => (state) => ({ state, events: message.locked ? ["first", "second"] : [] }),
-      makeModel: () => null
-    })
-    type Own = Readonly<{ ids: ReadonlyArray<number>; locked: boolean; heard: ReadonlyArray<string> }>
-    const list = program<{ state: Own; message: Locked }>()
-      .withChildren({
-        Row: childById(row, {
-          ids: (state) => state.ids,
-          tell: (state) => ({ _tag: "Locked", locked: state.locked })
-        })
-      })
-      .make({
-        init: { state: { ids: [1, 2], locked: false, heard: [] } },
-        update: (message) => (state) => ({ state: { ...state, locked: message.locked } }),
-        onEvent: {
-          // The first event of the first row adds a row, and leaves the value declared as it is.
-          Row: (id, event) => (state) => ({
-            state: {
-              ...state,
-              ids: id === 1 && event === "first" ? [...state.ids, 3] : state.ids,
-              heard: [...state.heard, `${id} ${event}`]
-            }
-          })
-        },
-        makeModel: (state) => state.heard
-      })
-    const { heard } = accepted(list.update({ _tag: "Locked", locked: true })(list.init.state)).state.own
-    expect(heard.filter((said) => !said.startsWith("3"))).toEqual(["1 first", "1 second", "2 first", "2 second"])
-  })
-
-  // Each child answers what it is told with two events, which the parent writes down.
-  type Valued = Readonly<{ _tag: "Valued"; value: number }>
-  type Said = Readonly<{ id: number; value: number; at: "first" | "second" }>
-  const saying = program<{ state: number; event: Said; external: Valued; flags: number }>().make({
-    init: (id) => ({ state: id }),
-    external: ({ value }) => (id) => ({
-      state: id,
-      events: [{ id, value, at: "first" }, { id, value, at: "second" }]
-    }),
-    makeModel: () => null
-  })
-  type Heard = Readonly<{
-    ids: ReadonlyArray<number>
-    value: number
-    // The value that the handler of the next event declares.
-    next: number | undefined
-    heard: ReadonlyArray<string>
-  }>
-  const heardBy = program<{ state: Heard; message: Partial<Heard> }>()
-    .withChildren({
-      Row: childById(saying, {
-        flags: (state) => state.ids.map((id) => [id, id] as const),
-        tell: (state) => ({ _tag: "Valued", value: state.value })
-      })
-    })
-    .make({
-      init: { state: { ids: [], value: 0, next: undefined, heard: [] } },
-      update: (change) => (state) => ({ state: { ...state, ...change, heard: [] } }),
-      onEvent: {
-        Row: (_, { at, id, value }) => (state) => ({
-          state: {
-            ...state,
-            value: state.next ?? state.value,
-            next: undefined,
-            heard: [...state.heard, `${id} ${at} of ${value}`]
-          }
-        })
-      },
-      makeModel: (state) => state.heard
-    })
-  const heardAfter = (messages: ReadonlyArray<Partial<Heard>>) =>
-    messages.reduce((state, message) => accepted(heardBy.update(message)(state)).state, heardBy.init.state).own.heard
-
-  test("a handler that gives another value tells it to the child in its turn, and leaves those that wait to theirs", () => {
-    expect(heardAfter([{ ids: [1, 2] }, { value: 1, next: 2 }])).toEqual([
-      "1 first of 1",
-      "1 first of 2",
-      "1 second of 2",
-      "1 second of 1",
-      "2 first of 2",
-      "2 second of 2"
-    ])
-  })
-
-  test("a child that a step has nothing to tell does not wait: a handler that gives another value tells it at once", () => {
-    // The step starts row 2, which it tells, and row 1 was told the same value before.
-    expect(heardAfter([{ ids: [1] }, { ids: [2, 1], next: 2 }])).toEqual([
-      "2 first of 0",
-      "2 first of 2",
-      "2 second of 2",
-      "1 first of 2",
-      "1 second of 2",
-      "2 second of 0"
-    ])
-  })
-
   test("a parent's own step, then one that tells a child, keeps the parent's state and both steps' effects", () => {
     const result = accepted(grand.update({ _tag: "Reset" })(grand.init.state))
     // The child is told once the parent's state is the step's: the event is heard after the reset.
@@ -3481,7 +3021,7 @@ describe("flags", () => {
       .toBeDefined()
   })
 
-  test("a child alone with flags says who it is by its key, one by id by its id, and the tell of these takes no id", () => {
+  test("a child alone with flags says who it is by its key, one by id by its id", () => {
     // @ts-expect-error: other flags would leave it as it is, and nothing would say so.
     expect(childWhen(seeded, { there: () => Opt.some(1) })).toBeDefined()
     // @ts-expect-error: nor where it is always there.
@@ -3489,15 +3029,11 @@ describe("flags", () => {
     const flags = (): ReadonlyArray<readonly [number, number]> => [[1, 1]]
     // @ts-expect-error: its id says it.
     expect(childById(seeded, { flags, key: (state: Ticks) => state.ticks })).toBeDefined()
-    const ids = (): ReadonlyArray<number> => [1]
-    // @ts-expect-error: one value for all the children of the declaration.
-    expect(childById(counter, { ids, tell: (_: Ticks, id: number) => (id > 0 ? cleared : cleared) })).toBeDefined()
     expect([
       childWhen(seeded, { there: () => Opt.some(1), key: (state: Ticks) => state.ticks }),
       child(seeded, { flags: () => 1, key: (state: Ticks) => state.ticks }),
-      childById(seeded, { flags }),
-      childById(counter, { ids, tell: () => cleared })
-    ]).toHaveLength(4)
+      childById(seeded, { flags })
+    ]).toHaveLength(3)
   })
 
   test("a child is declared in one form, always there or not", () => {
@@ -3952,77 +3488,6 @@ describe("what the types reject", () => {
     )
   })
 
-  test("a declared tell gives an external message of the child, a literal with no as const, and nothing to a child without", () => {
-    type Locked = Readonly<{ _tag: "LockChanged"; locked: boolean }>
-    type Own = Readonly<{ ids: ReadonlyArray<number>; locked: boolean }>
-    const lockable = program<{ state: boolean; external: Locked }>().make({
-      init: { state: false },
-      external: (message) => () => ({ state: message.locked }),
-      makeModel: (state) => state
-    })
-    const flagged = program<{ state: boolean; external: Locked; flags: boolean }>().make({
-      init: (flags) => ({ state: flags }),
-      external: (message) => () => ({ state: message.locked }),
-      makeModel: (state) => state
-    })
-    const LOCKED: Locked = { _tag: "LockChanged", locked: true }
-    const ids = (state: Own) => state.ids
-    // Literals, with no `as const`: of each form of declaration, a branch for each value, and a value made apart.
-    const taken = [
-      childById(lockable, { ids, tell: (state) => ({ _tag: "LockChanged", locked: state.locked }) }),
-      childById(lockable, { ids, tell: () => ({ _tag: "LockChanged", locked: true }) }),
-      childById(lockable, { ids, tell: () => LOCKED }),
-      childById(lockable, {
-        ids,
-        tell: (state) => state.locked ? { _tag: "LockChanged", locked: true } : { _tag: "LockChanged", locked: false }
-      }),
-      childById(flagged, {
-        flags: (state: Own) => Arr.map(state.ids, (id) => [id, false] as const),
-        tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
-      }),
-      child(lockable, { tell: (state: Own) => ({ _tag: "LockChanged", locked: state.locked }) }),
-      child(lockable, {
-        key: (state: Own) => state.ids,
-        tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
-      }),
-      childWhen(lockable, {
-        there: (state: Own) => state.locked,
-        tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
-      }),
-      childWhen(flagged, {
-        there: (state: Own) => state.locked ? Opt.some(true) : Opt.none(),
-        key: (state) => state.locked,
-        tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
-      }),
-      child(flagged, {
-        flags: (state: Own) => state.locked,
-        key: (state) => state.locked,
-        tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
-      })
-    ]
-    // Refused: a message that is no external message of the child, of a tag or of a field. TypeScript 7.0.2 reports
-    // one of `childById` at `ids`, as the error of its last overload.
-    // @ts-expect-error: `Unlocked` is no external message of the child.
-    childById(lockable, { ids, tell: (state) => ({ _tag: "Unlocked", locked: state.locked }) })
-    // @ts-expect-error: `locked` is a boolean.
-    childById(lockable, { ids, tell: (state) => ({ _tag: "LockChanged", locked: String(state.locked) }) })
-    // @ts-expect-error: alone too.
-    child(lockable, { tell: () => ({ _tag: "Unlocked" }) })
-    // @ts-expect-error: and with flags.
-    child(flagged, { flags: () => true, key: () => 1, tell: () => ({ _tag: "Unlocked" }) })
-    // @ts-expect-error: there in some states too.
-    childWhen(flagged, { there: () => Opt.some(true), key: () => 1, tell: () => ({ _tag: "Unlocked" }) })
-    // A child that has no external messages is told nothing.
-    const silent = program<{ state: number }>().make({ init: { state: 0 }, makeModel: (state) => state })
-    // @ts-expect-error: by id.
-    childById(silent, { ids, tell: () => LOCKED })
-    // @ts-expect-error: alone.
-    child(silent, { tell: () => LOCKED })
-    // @ts-expect-error: there in some states.
-    childWhen(silent, { there: () => true, tell: () => LOCKED })
-    expect(taken).toHaveLength(10)
-  })
-
   test("a parent's own command answers with the parent's own messages, never with a child's", () => {
     const resettable: Program<{ state: Ticks; model: number; message: Tick; external: Reset }> = {
       init: { state: noTicks },
@@ -4260,7 +3725,7 @@ describe("what the types reject", () => {
     }
     const { make, withChildren } = program<{ state: Ticks; event: "Up" }>()
     withChildren({ Counter: child(resettable) }).make({
-      // @ts-expect-error: a child is given what it starts from by its flags, and told what its declaration gives.
+      // @ts-expect-error: a child is given what it starts from by its flags, and reads the rest.
       init: { state: noTicks, tell: [{ _tag: "Counter", message: { _tag: "Reset" } }] },
       makeModel: () => null
     })

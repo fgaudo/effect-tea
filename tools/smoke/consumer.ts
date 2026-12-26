@@ -23,6 +23,7 @@ import {
   program,
   ProgramDefect,
   reject,
+  standalone,
   start,
   type SubscriptionServicesOf,
   type TellOf,
@@ -99,15 +100,14 @@ export const quiet = program<{ state: CounterState; model: CounterState; message
   })
 
 // Exported, as a package that publishes a program would: its declarations name what `child`, `childWhen` and
-// `childById` give. A child always there, children by id, told a literal as each starts, a child started again on
-// another key, one there in some states, one with flags there in some states, and one with flags always there.
+// `childById` give. A child always there, children by id, some of which listen, a child started again on another key,
+// one there in some states, one with flags there in some states, and one with flags always there.
 // Declared apart from `withChildren`, the first option of each names the parent's state.
 export const children = {
   Main: child(counter),
   Row: childById(counter, {
     ids: (state: State) => state.ids,
-    listening: (state) => state.ids.filter((id) => id > 0),
-    tell: () => ({ _tag: "Reset" })
+    listening: (state) => state.ids.filter((id) => id > 0)
   }),
   Keyed: child(quiet, { key: (state: State) => state.fulls }),
   Shown: childWhen(quiet, { there: (state: State) => state.fulls > 0, listening: (state) => state.fulls < 10 }),
@@ -221,11 +221,36 @@ withChildren(children).make({
   makeModel: () => null
 })
 
-// What a declaration tells is an external message of the child, and a child without one is told nothing.
+// A program that reads a value of its parent, a parent that reads one and hands it down, and that one standing alone.
+export type Lock = Readonly<{ _tag: "Locked" }> | Readonly<{ _tag: "Unlocked" }>
+
+export const door = program<{ state: Readonly<{ open: boolean }>; message: "Pushed"; input: Lock }>().make({
+  init: { state: { open: false } },
+  update: (_, lock) => (state) => lock._tag === "Locked" ? reject : { state: { open: !state.open } },
+  makeModel: (state, lock) => ({ open: state.open, isLocked: lock._tag === "Locked" })
+})
+
+const hallOf = program<{ state: Readonly<{ ids: ReadonlyArray<number> }>; input: Lock }>()
+
+export const hall = hallOf.withChildren({
+  // There while the hall is unlocked: the options of a parent that reads take the value too.
+  Door: childById(door, { ids: (state, lock) => lock._tag === "Locked" ? [] : state.ids, input: (_, lock) => lock })
+}).make({
+  init: () => ({ state: { ids: [1, 2] } }),
+  makeModel: (state, children, lock) => lock._tag === "Locked" ? [] : state.ids.map((id) => children.Door(id))
+})
+
+export const hallAlone = standalone(hall)
+
+// A child that reads is given a value, of its type, and one that reads nothing is given none.
 // @ts-expect-error
-childById(counter, { ids: (state: State) => state.ids, tell: () => ({ _tag: "Increment" }) })
+child(door)
 // @ts-expect-error
-child(quiet, { tell: () => ({ _tag: "Increment" }) })
+child(door, { input: () => ({ _tag: "Ajar" }) })
+// @ts-expect-error
+child(quiet, { input: () => ({ _tag: "Locked" }) })
+// @ts-expect-error
+export const unread = () => start(hall)
 
 // A program with external messages and none of its own passes them on to its child, in its `external`.
 const relaying = program<{ state: Readonly<{ relayed: number }>; event: Full; external: Reset }>()
@@ -572,7 +597,6 @@ assert(
 )
 
 // A whole state for a test, from the own state and the states of the children it lists.
-// A row is then told what its declaration's `tell` gives, `Reset`, as a start tells it.
 const placed = stateOf(app, { ...first, ids: [1, 2] }, {
   Main: { count: 2 },
   Keyed: { count: 3 },
@@ -580,8 +604,8 @@ const placed = stateOf(app, { ...first, ids: [1, 2] }, {
 })
 const placedModel = app.makeModel(placed)
 assert(
-  placedModel.main.count === 2 && placedModel.keyed.count === 3 && placedModel.rows[1]?.model.count === 0,
-  "stateOf puts the children in place, and tells them"
+  placedModel.main.count === 2 && placedModel.keyed.count === 3 && placedModel.rows[1]?.model.count === 1,
+  "stateOf puts the children in place"
 )
 // @ts-expect-error
 stateOf(app, first, { Main: { count: "2" } })
@@ -599,6 +623,11 @@ assert(
     watched.subscriptions(pressedLamp.state).length === 0,
   "a parent's subscriptions read its children's outputs"
 )
+
+const hallStarted = start(hallAlone, { flags: { input: { _tag: "Locked" } } })
+assert(hallStarted.app.model().length === 0, "a parent starts the children that it lists under its first value")
+hallStarted.tell({ _tag: "InputChanged", input: { _tag: "Unlocked" } })
+assert(hallStarted.app.model().length === 2, "another value starts the children that it lists")
 
 const relayed = applyAll(outer.update, [{ _tag: "ResetAll" }], outer.init.state)
 assert(relayed.state.own.heard === 0, "a parent of parents tells its child, which tells its own")

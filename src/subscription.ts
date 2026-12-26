@@ -1,4 +1,5 @@
 import type * as Channel from "effect/Channel"
+import type { InputArgs } from "./update.ts"
 
 /**
  * Listens to the world while its key is among a program's subscriptions: an Effect `Channel` of messages, which the
@@ -39,10 +40,15 @@ export type Subscription<Message, R = never> = Channel.Channel<Message, never, M
  * const subscriptions: Subscriptions<State, 'ticks'> = (state) => state.phase._tag === 'Running' ? ['ticks'] : []
  * ```
  *
+ * It takes the value that the program reads of its parent last, where the program names an `input`.
+ *
  * @see The guide, "Subscriptions".
  * @see The guide, "Guarantees".
  */
-export type Subscriptions<State, Key = unknown> = (state: State) => ReadonlyArray<Key>
+export type Subscriptions<State, Key = unknown, Input = never> = (
+  state: State,
+  ...input: InputArgs<Input>
+) => ReadonlyArray<Key>
 
 /**
  * Makes the subscription of a key, from the key alone.

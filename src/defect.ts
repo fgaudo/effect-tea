@@ -6,13 +6,13 @@ import * as Data from "effect/Data"
  * - `'init'` is the `init` of a program that starts from flags, with what its children's declarations run as it
  *   starts.
  * - `'update'` includes `external`, a parent's `onEvent`, a child's `external`, a child's `init` when a step of its
- *   parent starts it, `there`, `key`, `flags`, `ids`, the declared `tell`, and an output read in `update`. The message
- *   is in `on`.
+ *   parent starts it, `there`, `key`, `flags`, `ids`, and an output read in `update`. The message is in `on`.
  * - `'subscriptions'` includes `listening`, a child's `subscriptions`, and an output read in `subscriptions`.
  * - `'subscription'` is a subscription, and `listen` as it makes one, a child's too. The key is in `key`.
  * - `'command'` is a command, and `runCommand` as it makes the command's effect.
  * - `'render'` is `makeModel`, a child's too, wherever the model is read, an output read in `makeModel`, a listener of
  *   the `App`, and what a renderer gives `die`.
+ * - The `input` of a declaration is in the place where the child is given it: any of the first three, or `'render'`.
  * - An option's name means that option.
  * - A defect in a log that the program writes is in the place it logs from.
  *

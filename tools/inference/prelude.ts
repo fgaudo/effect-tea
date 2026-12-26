@@ -16,6 +16,8 @@ export type Own = Inc | Reset
 export type Ext = Reset
 export type Cmd = Readonly<{ _tag: "Save" }>
 export type Ev = Readonly<{ _tag: "Saved" }>
+/** What a program reads of its parent. */
+export type Rd = Readonly<{ locked: boolean }>
 
 // A program written as an object names its commands, events and answers by these: two literals of one tag `as const`
 // are two types, whose union is not the type a program names.

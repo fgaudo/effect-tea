@@ -85,7 +85,7 @@ does not hold.
 - A view sends only what its model holds
 - The advice of structuring a program
 - What `key` gives, made of values that `Equal` compares by value
-- Telling a child what changes in its flags
+- What changes in a child's flags is its `input`
 - A parent starts elsewhere from a state that it made
 - What must stay private is in a service, not in a key
 - `update`, `external`, `makeModel`, `output` and `subscriptions` are pure, and no value is ever mutated
@@ -97,7 +97,7 @@ does not hold.
 - Outdated clicks are harmless
 - A parent's children are those its own state lists
 - An answer reaches the instance that asked for it, or is rejected
-- A child was last told what its parent's state gives
+- A child reads its parent's state as it is
 - Subscriptions follow their keys
 - Nothing outlives what acquired it
 - Logs do not pile up in a span

@@ -6,14 +6,24 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ## 0.14.0 (unreleased)
 
+### Added
+
+- `standalone` makes a program that names an `input` into one that reads nothing, to `start` it, or to give it to a
+  testing tool, with no parent: its flags hold the first value, and `InputChanged` tells it another.
+
 ### Changed
 
 - **Breaking**: other flags no longer start a child again: it starts from its flags, and takes no others. A child alone
   with flags, of `child` or `childWhen`, says who it is with `key`, which is required: another key starts it again.
   Upgrade: `child(p, { flags })` becomes `child(p, { flags, key: flags })`, and `childWhen(p, { there })` becomes
   `childWhen(p, { there, key: there })`. The compiler finds these. It does not find `childById(p, { flags })`, where a
-  row keeps its state under other flags: tell the row what changes, by an external message, or list it under another id.
+  row keeps its state under other flags: the row reads what changes as its `input`, or is listed under another id.
   Where an id is a place in the list, a row dropped gives its state to the next: give each row an id of its own.
+- **Breaking**: the `tell` of a declaration is gone: a child names an `input`, which its declaration gives from the
+  parent's state, and which each of its functions of a state takes last. The `tell` of a step stays.
+  Upgrade: `childById(row, { ids, tell: (s) => ({ _tag: 'LockChanged', lock: s.lock }) })` becomes
+  `childById(row, { ids, input: (s) => s.lock })`, and the child loses the external message and the field that kept it.
+  A parent that names an `input` gives its `init` as a function. The compiler finds each.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 
 ### Guide

@@ -19,7 +19,6 @@ const unlocked: Message = { _tag: "UnlockClicked" }
 const to = (id: number, message: Stopwatch.Message): Message => ({ _tag: "Stopwatch", id, message })
 
 // Any valid state, made anew on each draw. The ids ascend, as each is added after the last, below the next one.
-// Each stopwatch knows the lock of the list, as it was told it.
 const state: fc.Arbitrary<State> = fc.record({
   lock: fc.boolean().map((locked) => locked ? Stopwatch.Lock.Locked() : Stopwatch.Lock.Unlocked()),
   drawn: fc.uniqueArray(
@@ -35,7 +34,7 @@ const state: fc.Arbitrary<State> = fc.record({
   .map(({ drawn, lock }) => {
     const entries = [...drawn].sort((one, other) => one.id - other.id)
     return stateOf(list, { nextId: 21, ids: entries.map((entry) => entry.id), lock }, {
-      Stopwatch: entries.map(({ id, seconds, watch }) => [id, { seconds, watch, lock }] as const)
+      Stopwatch: entries.map(({ id, seconds, watch }) => [id, { seconds, watch }] as const)
     })
   })
 
@@ -95,8 +94,8 @@ describe("list", () => {
         list.init.state
       )
       expect(stopwatches(state)).toEqual([
-        { id: 1, stopwatch: { seconds: 1, watch: Stopwatch.Watch.Running(), lock: Stopwatch.Lock.Unlocked() } },
-        { id: 2, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped(), lock: Stopwatch.Lock.Unlocked() } }
+        { id: 1, stopwatch: { seconds: 1, watch: Stopwatch.Watch.Running() } },
+        { id: 2, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped() } }
       ])
     })
 
@@ -105,7 +104,7 @@ describe("list", () => {
       const { commands, events, state } = applyAll(list.update, [to(1, { _tag: "Stopped" })], running)
       expect({ stopwatches: stopwatches(state), commands, events }).toEqual({
         stopwatches: [
-          { id: 1, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped(), lock: Stopwatch.Lock.Unlocked() } }
+          { id: 1, stopwatch: { seconds: 0, watch: Stopwatch.Watch.Stopped() } }
         ],
         commands: [],
         events: []
@@ -159,10 +158,10 @@ describe("list", () => {
       expect(list.makeModel(running).stopAll).toEqual(Opt.some(stoppedAll))
     })
 
-    // The lock is declared once, as the stopwatches' `tell`: the library tells it to each as it starts, and at each
-    // change. A stopwatch added while the list is locked is told it as it starts.
+    // The lock is declared once, as the stopwatches' `input`, which each reads.
     test("locking locks every stopwatch, one added while locked too, and unlocking unlocks them", () => {
-      const lockOf = (state: State) => stopwatches(state).map((entry) => entry.stopwatch.lock._tag)
+      const lockOf = (state: State) =>
+        list.makeModel(state).stopwatches.map(({ model }) => Opt.isNone(model.controls) ? "Locked" : "Unlocked")
       const { state: before } = applyAll(list.update, [added, added, to(1, { _tag: "Started" })], list.init.state)
       const { state: locking } = applyAll(list.update, [locked], before)
       expect(lockOf(locking)).toEqual(["Locked", "Locked"])
@@ -180,26 +179,28 @@ describe("list", () => {
     })
 
     test("a locked stopwatch rejects what its view sends, and still ticks and halts", () => {
-      const running = { seconds: 3, watch: Stopwatch.Watch.Running(), lock: Stopwatch.Lock.Locked() }
-      expect(Stopwatch.update({ _tag: "Stopped" })(running)).toBe(reject)
-      expect(Stopwatch.update({ _tag: "RemoveClicked" })(running)).toBe(reject)
-      expect(Stopwatch.update({ _tag: "Started" })({ ...running, watch: Stopwatch.Watch.Stopped() })).toBe(reject)
-      expect(applyAll(Stopwatch.update, [{ _tag: "Ticked", seconds: 1 }], running).state.seconds).toBe(4)
-      expect(applyAll(Stopwatch.stopwatch.external, [{ _tag: "Halted" }], running).state.watch).toEqual(
+      const running = { seconds: 3, watch: Stopwatch.Watch.Running() }
+      // `applyAll` folds an `update` of the message alone: a program that reads a value is given it here.
+      const update = (message: Stopwatch.Message) => Stopwatch.update(message, Stopwatch.Lock.Locked())
+      expect(update({ _tag: "Stopped" })(running)).toBe(reject)
+      expect(update({ _tag: "RemoveClicked" })(running)).toBe(reject)
+      expect(update({ _tag: "Started" })({ ...running, watch: Stopwatch.Watch.Stopped() })).toBe(reject)
+      expect(applyAll(update, [{ _tag: "Ticked", seconds: 1 }], running).state.seconds).toBe(4)
+      expect(applyAll(Stopwatch.external, [{ _tag: "Halted" }], running).state.watch).toEqual(
         Stopwatch.Watch.Stopped()
       )
     })
 
     test("a halt stops a running stopwatch, and leaves a stopped one as it was", () => {
       const halted: Stopwatch.External = { _tag: "Halted" }
-      const running = { seconds: 3, watch: Stopwatch.Watch.Running(), lock: Stopwatch.Lock.Unlocked() }
-      const stopped = { seconds: 3, watch: Stopwatch.Watch.Stopped(), lock: Stopwatch.Lock.Unlocked() }
-      expect(applyAll(Stopwatch.stopwatch.external, [halted], running)).toEqual({
+      const running = { seconds: 3, watch: Stopwatch.Watch.Running() }
+      const stopped = { seconds: 3, watch: Stopwatch.Watch.Stopped() }
+      expect(applyAll(Stopwatch.external, [halted], running)).toEqual({
         state: stopped,
         commands: [],
         events: []
       })
-      expect(applyAll(Stopwatch.stopwatch.external, [halted], stopped)).toEqual({
+      expect(applyAll(Stopwatch.external, [halted], stopped)).toEqual({
         state: stopped,
         commands: [],
         events: []

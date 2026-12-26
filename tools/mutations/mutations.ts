@@ -548,31 +548,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a child's model, its keys and its output are made anew for a state they were made for",
     guarantees: ["A model is made only when it is read", "Subscriptions follow their keys"],
     file: "src/compose.ts",
-    from: "    if (found !== undefined) return found.made\n",
-    to: "",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a child's model is the same object while its instance keeps its state, through a step of another child too, and a child started again makes its own"
-      ],
-      [
-        "src/compose.test.ts",
-        "in a run, a nested child that did not change keeps its model from one state to the next"
-      ],
-      [
-        "src/compose.test.ts",
-        "a child's keys are kept while its instance is the same object, and made again for a new state"
-      ]
-    ]
-  },
-  {
-    name: "a child's makeModel is called for a state whose model is kept",
-    guarantees: ["A model is made only when it is read"],
-    file: "src/compose.ts",
-    from: "    if (found !== undefined) return found.made\n"
-      + "    const made = make(place, entry)\n",
-    to: "    const made = make(place, entry)\n"
-      + "    if (found !== undefined) return found.made\n",
+    from: "    if (found !== undefined && Equal.equals(found.input, input)) {\n",
+    to: "    if (false) {\n",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -583,8 +560,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a child's output is computed at each read",
     file: "src/compose.ts",
-    from: "const outputOf = keptByEntry((place, entry) =>",
-    to: "const outputOf = ((place: Place, entry: Entry) =>",
+    from: "const outputOf = keptByEntry((place, entry, input) =>",
+    to: "const outputOf = ((place: Place, entry: Entry, input: unknown) =>",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -822,24 +799,24 @@ export const mutations: ReadonlyArray<Mutation> = [
       + "    }\n"
       + "    for (const command of result.commands ?? []) gathered.commands.push(wrapCommand(place, entry.instance)(command))\n"
       + "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, gathered.children)(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, gathered)(gathered.own)\n",
     to: "    const read = gathered.children\n"
       + "    if (!Object.is(result.state, entry.state)) {\n"
       + "      putAt(gathered, place, { instance: entry.instance, key: entry.key, state: result.state })\n"
       + "    }\n"
       + "    for (const command of result.commands ?? []) gathered.commands.push(wrapCommand(place, entry.instance)(command))\n"
       + "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, read)(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, { ...gathered, children: read })(gathered.own)\n",
     killedBy: [["src/compose.test.ts", "a handler of onEvent reads the outputs as the child's step left them"]]
   },
   {
     name: "a handler of onEvent reads the outputs of before the earlier handlers of the child's step",
     file: "src/compose.ts",
     from: "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, gathered.children)(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, gathered)(gathered.own)\n",
     to: "    const read = gathered.children\n"
       + "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, read)(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, { ...gathered, children: read })(gathered.own)\n",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -884,8 +861,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step of the parent's own is not reconciled",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "    const started = changed ? reconcile(gathered, Opt.some(before)) : nothing\n",
-    to: "    const started = nothing\n",
+    from: "      reconcile(gathered, under)\n",
+    to: "",
     killedBy: [
       ["src/compose.test.ts", "a child that the step lists anew is started before it is told"],
       [
@@ -899,8 +876,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
     from:
-      "    const gathered = opening(step.state, [...(step.commands ?? [])])\n    const started = reconcile(gathered, Opt.none())\n",
-    to: "    const gathered = opening(step.state, [...(step.commands ?? [])])\n    const started = nothing\n",
+      "    const gathered = opening(step.state, [...(step.commands ?? [])], input)\n    reconcile(gathered, Opt.none())\n",
+    to: "    const gathered = opening(step.state, [...(step.commands ?? [])], input)\n",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -909,262 +886,281 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a first step tells no child what its declaration gives",
-    guarantees: ["A child was last told what its parent's state gives"],
+    name: "a step settles no child that reads another value",
+    guarantees: ["A parent's children are those its own state lists", "A child reads its parent's state as it is"],
     file: "src/compose.ts",
-    from: "    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)\n    return {\n",
-    to: "    return {\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "the children of the first state are told as they start, after the first commands of every child"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
-  },
-  {
-    name: "a step of the parent's own tells no child what its declaration gives",
-    guarantees: ["A child was last told what its parent's state gives"],
-    file: "src/compose.ts",
-    from: "    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started, starts)\n",
+    from: "      settleBelow(gathered, under, starts)\n",
     to: "",
-    killedBy: [
-      ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
-      [
-        "src/compose.test.ts",
-        "a step that gives another value, by Equal, tells every child, and one that gives an equal value tells none"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    killedBy: [[
+      "src/compose.test.ts",
+      "another value starts and drops the children of a parent that takes no step, two levels down"
+    ], ["src/composition.test.ts", "a parent of parents does what its model does, over random histories"]]
   },
   {
-    name: "a name whose value is equal is skipped where it started a child",
-    guarantees: ["A child was last told what its parent's state gives"],
+    name: "another value settles no child of a child",
+    guarantees: ["A parent's children are those its own state lists", "A child reads its parent's state as it is"],
     file: "src/compose.ts",
-    from: "      if (turn.same && listed === undefined) continue\n",
-    to: "      if (turn.same) continue\n",
-    killedBy: [
-      ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    from: "    settleBelow(gathered, before, starts)\n"
+      + "    return close(gathered, state)\n",
+    to: "    return close(gathered, state)\n",
+    killedBy: [[
+      "src/compose.test.ts",
+      "another value starts and drops the children of a parent that takes no step, two levels down"
+    ]]
   },
   {
-    name: "a name whose value is equal is read child by child where a child of another name started",
+    name: "another value is reconciled as the value of before",
+    guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "      const listed = started.has(name) ? listedOf(gathered, name) : undefined\n",
-    to: "      const listed = started.size > 0 ? listedOf(gathered, name) : undefined\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a name whose value is equal, and that started no child, costs two calls of its tell, whatever another name started"
-      ]
-    ]
+    from: "    const before = Opt.isSome(was) ? Opt.some({ own, input: was.value }) : Opt.none()\n",
+    to: "    const before = Opt.some({ own, input: now })\n",
+    killedBy: [[
+      "src/compose.test.ts",
+      "another value starts and drops the children of a parent that takes no step, two levels down"
+    ], ["src/composition.test.ts", "a parent of parents does what its model does, over random histories"]]
   },
   {
-    name: "a name whose value is equal is read child by child",
+    name: "an equal value settles the children that read it",
     file: "src/compose.ts",
-    from: "      if (turn.same && listed === undefined) continue\n",
+    from: "      if (Opt.isSome(was) && Equal.equals(was.value, now)) continue\n",
     to: "",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a name whose value is equal, and that started no child, costs two calls of its tell, whatever another name started"
-      ]
-    ]
+    killedBy: [[
+      "src/compose.test.ts",
+      "an equal value, made anew, settles nothing, and leaves the very same children and model"
+    ]]
   },
   {
-    name: "a child is told again the value it was told last",
+    name: "a value made anew is another",
     file: "src/compose.ts",
-    from: "    if (turn.same && instance <= turn.starts) return\n",
+    from: "Opt.isSome(was) && Equal.equals(was.value, now)",
+    to: "Opt.isSome(was) && was.value === now",
+    killedBy: [[
+      "src/compose.test.ts",
+      "an equal value, made anew, settles nothing, and leaves the very same children and model"
+    ]]
+  },
+  {
+    name: "an input is asked of a state where no child of its declaration is there",
+    file: "src/compose.ts",
+    from: "      if (!wasThere(gathered.children[name] as Slot, starts)) continue\n",
     to: "",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a child whose answer makes the parent go back to the value of before: the others are told nothing"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    killedBy: [[
+      "src/compose.test.ts",
+      "the input of a declaration is asked only of a state where a child of it is there, alone or by id"
+    ]]
   },
   {
-    name: "a child is told the value of the own state as the name's turn began",
-    guarantees: ["A child was last told what its parent's state gives"],
+    name: "an input is asked of the state before the step that starts the only child of its declaration",
     file: "src/compose.ts",
-    from: "    if (!Object.is(turn.own, gathered.own)) {\n",
-    to: "    if (false) {\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a child whose answer makes the parent change the value again: each child ends with the last one"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    from: "instance <= starts)\n"
+      + "      : Opt.isSome(slot) && slot.value.instance <= starts",
+    to: "instance > 0)\n"
+      + "      : Opt.isSome(slot)",
+    killedBy: [[
+      "src/compose.test.ts",
+      "the input of a declaration is asked only of a state where a child of it is there, alone or by id"
+    ]]
   },
   {
-    name: "a child that a step started is not told a value equal to the one before the step",
-    guarantees: ["A child was last told what its parent's state gives"],
+    name: "a parent that reads, started from another init, is not settled",
+    guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "    if (turn.same && instance <= turn.starts) return\n",
-    to: "    if (turn.same) return\n",
-    killedBy: [
-      ["src/compose.test.ts", "a child that starts later is told as it starts, and the others are told nothing"],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    from: "  if (settle === undefined) return first\n",
+    to: "  if (first.state !== undefined) return first\n",
+    killedBy: [[
+      "src/compose.test.ts",
+      "a parent that a declaration starts from a state kept under another value is settled as it starts"
+    ], ["src/standalone.test.ts", "a parent started from a state kept under another value is settled as it starts"]]
   },
   {
-    name: "what a handler lists in tell reaches a child before what its declaration gives",
-    guarantees: ["A child was last told what its parent's state gives"],
+    name: "a program started from another init keeps the commands of the children settled to itself",
     file: "src/compose.ts",
-    from: "      takeTurn(gathered, place, instance)\n      const entry",
-    to: "      const entry",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "what a handler lists in tell for a child that the step has not reached yet comes after what the declaration tells it"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    from: "  return { state, commands: [...(first.commands ?? []), ...commands] }\n",
+    to: "  return { state, commands: first.commands ?? [] }\n",
+    killedBy: [[
+      "src/compose.test.ts",
+      "a parent that a declaration starts from a state kept under another value is settled as it starts"
+    ]]
   },
   {
-    name: "a child whose turn has come waits still",
-    guarantees: ["A child was last told what its parent's state gives"],
+    name: "the init of a program is given the value that the program reads",
     file: "src/compose.ts",
-    from: "    gathered.waiting.delete(instance)\n",
+    from: "  const first = startOf(program.init, flags) as Step<unknown, unknown>\n",
+    to: "  const first = (typeof program.init === \"function\"\n"
+      + "    ? (program.init as unknown as Begins)(flags, input)\n"
+      + "    : program.init) as Step<unknown, unknown>\n",
+    killedBy: [[
+      "src/compose.test.ts",
+      "a function that starts a program is given its flags alone, whatever the program reads"
+    ]]
+  },
+  {
+    name: "stateOf leaves a child in a state kept under another value",
+    file: "src/compose.ts",
+    from: "    settleBelow(gathered, Opt.none(), gathered.starts)\n",
     to: "",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a handler that gives another value tells it to the child in its turn, and leaves those that wait to theirs"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    killedBy: [["src/compose.test.ts", "stateOf settles a parent given in a state kept under another value"]]
   },
   {
-    name: "a handler's step tells the children that wait for their turn in the step it answers",
+    name: "what is made of a child is kept under another value",
+    guarantees: ["A child reads its parent's state as it is"],
     file: "src/compose.ts",
-    from: " || gathered.waiting.has(instance)) continue\n",
-    to: ") continue\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a handler that gives another value tells it to the child in its turn, and leaves those that wait to theirs"
-      ],
-      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
-    ]
+    from: "found !== undefined && Equal.equals(found.input, input)",
+    to: "found !== undefined",
+    killedBy: [["src/composition.test.ts", "a parent of children does what its model does, over random histories"]]
   },
   {
-    name: "a child that a step has nothing to tell waits for a turn in it",
+    name: "what is made of a child under another value is another object, though equal",
     file: "src/compose.ts",
-    from: "        if ((turn.same && instance <= starts) || gathered",
-    to: "        if (gathered",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a child that a step has nothing to tell does not wait: a handler that gives another value tells it at once"
-      ]
-    ]
+    from: "found !== undefined && Equal.equals(found.made, again) ? found.made : again",
+    to: "again",
+    killedBy: [[
+      "src/compose.test.ts",
+      "a child's model is the very same object under another value that leaves it equal"
+    ]]
   },
   {
-    name: "the children of a name each read what the declaration gives",
+    name: "an input is asked for once for each child",
     file: "src/compose.ts",
-    from: "    if (!Object.is(turn.own, gathered.own)) {\n",
-    to: "    if (true) {\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a tell of a step reads no declaration of a child that does not wait to be told, and the turns of a name share what they read"
-      ]
-    ]
+    from: "(read ??= { value: givenTo(name, under) }).value",
+    to: "(read = { value: givenTo(name, under) }).value",
+    killedBy: [[
+      "src/compose.test.ts",
+      "a value made anew at each call is asked for and compared once for all the children, once each was drawn"
+    ]]
   },
   {
-    name: "a turn tells the child started again at the place of the one that waited",
+    name: "the value that a child read last is not kept",
     file: "src/compose.ts",
-    from: "    if (Opt.isNone(entry) || entry.value.instance !== instance) return\n",
-    to: "    if (Opt.isNone(entry)) return\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a child that waits for its turn, started again by a handler, is told as it starts, and once"
-      ]
-    ]
-  },
-  {
-    name: "a tell is asked of a state where no child of its declaration is there",
-    file: "src/compose.ts",
-    from: "      if (listed === undefined && !kept) continue\n",
+    from: "      if (!Object.is(found.input, input)) kept.set(entry, { made: found.made, input })\n",
     to: "",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "after each message of the parent's, a tell is asked only of a state where a child of its declaration is there, alone or by id"
-      ]
-    ]
+    killedBy: [[
+      "src/compose.test.ts",
+      "a value made anew at each call is asked for and compared once for all the children, once each was drawn"
+    ]]
   },
   {
-    name: "a tell is asked of the state before the step that starts the only child of its declaration",
-    file: "src/compose.ts",
-    from: "      const was = kept && Opt.isSome(before)",
-    to: "      const was = Opt.isSome(before)",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "after each message of the parent's, a tell is asked only of a state where a child of its declaration is there, alone or by id"
-      ]
-    ]
+    name: "a value equal to the last makes a new state of a program that stands alone",
+    file: "src/standalone.ts",
+    from: "      if (Equal.equals(input, whole.input)) return { state: whole }\n",
+    to: "",
+    killedBy: [[
+      "src/standalone.test.ts",
+      "start gives it the first value and tells it another, each a step that the options hear"
+    ]]
   },
   {
-    name: "what a step lists in tell is bound after its declaration tells",
-    file: "src/compose.ts",
-    from: "    const tells = step.tell ?? none\n",
-    to: "    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started, starts)\n"
-      + "    const tells = step.tell ?? none\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "what a step lists in tell is bound first: a child that an answer to the declaration dropped is told nothing"
-      ]
-    ]
+    name: "a step that keeps the state of a program that stands alone makes a new one",
+    file: "src/standalone.ts",
+    from: "Object.is(step.state, whole.state) ? whole : { input: whole.input, state: step.state }",
+    to: "{ input: whole.input, state: step.state }",
+    killedBy: [[
+      "src/standalone.test.ts",
+      "a test folds it, and finds what its model wrongly shows, with the value in its state"
+    ]]
   },
   {
-    name: "what a step lists in tell is told before what its declaration gives",
+    name: "an input is asked of the value before the one that starts the only child of its declaration",
     file: "src/compose.ts",
-    from: "    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started, starts)\n"
+    from: "    settleBelow(gathered, before, starts)\n"
+      + "    return close",
+    to: "    settleBelow(gathered, before, gathered.starts)\n"
+      + "    return close",
+    killedBy: [[
+      "src/compose.test.ts",
+      "nor, where a value starts that child with no step of its parent's, of the value before"
+    ]]
+  },
+  {
+    name: "another value reconciles the children that it lists as the one before did",
+    file: "src/compose.ts",
+    from: "Opt.isSome(was) ? Opt.some({ own, input: was.value }) : Opt.none()",
+    to: "Opt.none()",
+    killedBy: [["src/compose.test.ts", "another value that lists the very same ids reconciles none of them"]]
+  },
+  {
+    name: "a program that stands alone settles as under no value before",
+    file: "src/standalone.ts",
+    from: "settle(Opt.some(whole.input), input)",
+    to: "settle(Opt.none(), input)",
+    killedBy: [["src/compose.test.ts", "another value that lists the very same ids reconciles none of them"]]
+  },
+  {
+    name: "a step tells a child before it settles it",
+    guarantees: ["A child reads its parent's state as it is"],
+    file: "src/compose.ts",
+    from: "      settleBelow(gathered, under, starts)\n"
+      + "    }\n"
+      + "    const tells = step.tell ?? none\n"
+      + "    const bound = tells.map((tell) => {\n"
+      + "      const place = placeOf(tell)\n"
+      + "      const message = field(tell, \"message\")\n"
+      + "      // Unreachable through the types: a step tells only the children that the parent declares.\n"
+      + "      if (!isChildName(place.name)) throw new Error(`make: a step tells \"${String(place.name)}\", which is no child`)\n"
+      + "      const entry = entryAt(gathered.children, place)\n"
+      + "      if (Opt.isNone(entry)) {\n"
+      + "        const on = describeByTag(message)\n"
+      + "        throw defectAt(place, `The external message ${String(on)} to \"${place.name}\", which is not in this state`, on)\n"
+      + "      }\n"
+      + "      return [place, entry.value.instance, message] as const\n"
+      + "    })\n"
       + "    for (const [place, instance, message] of bound) {\n"
-      + "      // A handler's step may tell a child that waits for its turn in an enclosing one: its turn comes now, so that what\n"
-      + "      // the declaration gives it comes first there too.\n"
-      + "      takeTurn(gathered, place, instance)\n"
       + "      const entry = entryAt(gathered.children, place)\n"
       + "      if (Opt.isNone(entry) || entry.value.instance !== instance) continue\n"
       + "      tellAt(gathered, place, entry.value, message)\n"
       + "    }\n",
-    to: "    for (const [place, instance, message] of bound) {\n"
-      + "      // A handler's step may tell a child that waits for its turn in an enclosing one: its turn comes now, so that what\n"
-      + "      // the declaration gives it comes first there too.\n"
-      + "      takeTurn(gathered, place, instance)\n"
+    to: "    }\n"
+      + "    const tells = step.tell ?? none\n"
+      + "    const bound = tells.map((tell) => {\n"
+      + "      const place = placeOf(tell)\n"
+      + "      const message = field(tell, \"message\")\n"
+      + "      // Unreachable through the types: a step tells only the children that the parent declares.\n"
+      + "      if (!isChildName(place.name)) throw new Error(`make: a step tells \"${String(place.name)}\", which is no child`)\n"
+      + "      const entry = entryAt(gathered.children, place)\n"
+      + "      if (Opt.isNone(entry)) {\n"
+      + "        const on = describeByTag(message)\n"
+      + "        throw defectAt(place, `The external message ${String(on)} to \"${place.name}\", which is not in this state`, on)\n"
+      + "      }\n"
+      + "      return [place, entry.value.instance, message] as const\n"
+      + "    })\n"
+      + "    for (const [place, instance, message] of bound) {\n"
       + "      const entry = entryAt(gathered.children, place)\n"
       + "      if (Opt.isNone(entry) || entry.value.instance !== instance) continue\n"
       + "      tellAt(gathered, place, entry.value, message)\n"
       + "    }\n"
-      + "    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started, starts)\n",
-    killedBy: [
-      ["src/compose.test.ts", "what the declaration tells is told before what the step lists in tell"]
-    ]
+      + "    if (changed) settleBelow(gathered, under, starts)\n",
+    killedBy: [[
+      "src/compose.test.ts",
+      "a step that gives another value settles the child before it tells it something"
+    ]]
   },
   {
-    name: "an event that a handler raises as the program starts goes nowhere",
-    guarantees: ["Nothing ends in silence"],
-    file: "src/compose.ts",
-    from: "if (gathered.starting && handled.events !== undefined",
-    to: "if (false && handled.events !== undefined",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "a handler that raises an event of the parent's own as the program starts is a CompositionDefect naming the child"
-      ],
-      [
-        "src/compose.test.ts",
-        "stateOf refuses a handler that gives another own state, and one that raises an event of the parent's own"
-      ]
-    ]
+    name: "another value settles nothing of a program that stands alone",
+    guarantees: ["A child reads its parent's state as it is"],
+    file: "src/standalone.ts",
+    from: "const step: AnyStep = settle === undefined\n",
+    to: "const step: AnyStep = settle !== null\n",
+    killedBy: [[
+      "src/standalone.test.ts",
+      "start gives it the first value and tells it another, each a step that the options hear"
+    ]]
+  },
+  {
+    name: "a program that stands alone loses the commands of the children that another value starts",
+    file: "src/standalone.ts",
+    from: "return { ...step, state: { input, state: step.state } }",
+    to: "return { state: { input, state: step.state } }",
+    killedBy: [[
+      "src/standalone.test.ts",
+      "start gives it the first value and tells it another, each a step that the options hear"
+    ]]
+  },
+  {
+    name: "a program that stands alone keeps its first step for the whole run",
+    file: "src/standalone.ts",
+    from: "    init: startsOf(program),\n",
+    to: "    init: (given: Readonly<{ input: unknown; flags?: unknown }>) => startsOf(program)(given),\n",
+    killedBy: [["src/run.test.ts", "so is one of a program that reads, standing alone"]]
   },
   {
     name: "stateOf forgets the key that a child started under",
@@ -1175,53 +1171,6 @@ export const mutations: ReadonlyArray<Mutation> = [
       [
         "src/compose.test.ts",
         "a child put in the state given is the one of its id, or of its key, which a step that gives it again keeps"
-      ]
-    ]
-  },
-  {
-    name: "stateOf tells no child what its declaration gives",
-    file: "src/compose.ts",
-    from: "    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)\n"
-      + "    if (!Object.is(gathered.own, own)) {\n",
-    to: "    if (!Object.is(gathered.own, own)) {\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "stateOf tells each child it starts once it is in the state given for it, as a start tells it from its init"
-      ],
-      [
-        "src/compose.test.ts",
-        "every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows"
-      ]
-    ]
-  },
-  {
-    name: "stateOf tells the children before it puts them in the states given",
-    file: "src/compose.ts",
-    from: "    const started = reconcile(gathered, Opt.none())\n    for (const name of Object.keys(states)) {\n",
-    to: "    const started = reconcile(gathered, Opt.none())\n"
-      + "    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)\n"
-      + "    for (const name of Object.keys(states)) {\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "stateOf tells each child it starts once it is in the state given for it, as a start tells it from its init"
-      ],
-      [
-        "src/compose.test.ts",
-        "every child of a state that stateOf makes, whatever state it was given, was last told what that state gives, and so in what follows"
-      ]
-    ]
-  },
-  {
-    name: "stateOf takes an own state that a handler changed",
-    file: "src/compose.ts",
-    from: "    if (!Object.is(gathered.own, own)) {\n",
-    to: "    if (false) {\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "stateOf refuses a handler that gives another own state, and one that raises an event of the parent's own"
       ]
     ]
   },
@@ -1255,7 +1204,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a child alone is started again for other flags",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "        const key = child.key?.(gathered.own)\n",
+    from: "        const key = child.key?.(gathered.own, input)\n",
     to: "        const key = wanted.value\n",
     killedBy: [
       [
@@ -1280,8 +1229,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "children by id are reconciled when their ids are the very same object",
     file: "src/compose.ts",
-    from: "      if (Opt.isSome(before) && sameListing(now, listed(before.value), child.flagged === true)) continue\n",
-    to: "",
+    from: "        Opt.isSome(before) &&\n        sameListing(",
+    to: "        false && Opt.isSome(before) &&\n        sameListing(",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -1400,7 +1349,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a child alone listens where listening does not hold",
     guarantees: ["Subscriptions follow their keys"],
     file: "src/compose.ts",
-    from: "(listening === undefined || listening(whole.own) === true)",
+    from: "(listening === undefined || listening(whole.own, input) === true)",
     to: "true",
     killedBy: [
       ["src/compose.test.ts", "a child listens under its name and its instance, and only where listening holds"],
@@ -5214,8 +5163,18 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a session begins at a state where a child of a child has no key",
     file: "src/recorder/replay.ts",
-    from: "state: keyed(program, state) }] as const",
+    from: "state: keyed(program, state, given(own, input)) }] as const",
     to: "state }] as const",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"
+    ]]
+  },
+  {
+    name: "a session begins at a state where the children of a child that reads have the keys of no value",
+    file: "src/recorder/replay.ts",
+    from: "keyed(program, state, given(own, input))",
+    to: "keyed(program, state)",
     killedBy: [[
       "src/recorder/codec.test.ts",
       "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"

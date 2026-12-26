@@ -15,12 +15,13 @@ import * as Opt from "effect/Option"
 import * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
 import type * as Tracer from "effect/Tracer"
-import { program } from "../compose.ts"
+import { childById, program } from "../compose.ts"
 import { ProgramDefect } from "../defect.ts"
 import type { Applied, Ignored } from "../engine.ts"
 import type { Program } from "../program.ts"
 import { type Recorder, recorderKey } from "../recording.ts"
 import { type App, start } from "../run.ts"
+import { standalone } from "../standalone.ts"
 import { reject, type Update } from "../update.ts"
 import { applyAll } from "./apply-all.ts"
 import { drive } from "./drive.ts"
@@ -464,6 +465,85 @@ describe("whoever starts a program, its parent, in the run and in each tool that
       expect(reasonsOf(exit)).toEqual(["update"])
       expect(String(Exit.isFailure(exit) && Cause.squash(exit.cause))).toContain("on RoleChanged")
     }
+  })
+})
+
+// A board that reads a role, whose rows are there for an editor alone, each loaded by a command: whoever starts it gives
+// it the role, before the answers and after them.
+describe("a program that reads a value, standing alone, in the run and in each tool", () => {
+  type Row = Readonly<{ id: number; isLoaded: boolean }>
+  type Role = "guest" | "editor"
+  const boardOf = (answer: Effect.Effect<void> = Effect.void) => {
+    const row = program<{ state: Row; message: "Loaded"; command: "Load"; flags: number; input: Role }>().make({
+      init: (id) => ({ state: { id, isLoaded: false }, commands: ["Load"] }),
+      update: () => (state) => ({ state: { ...state, isLoaded: true } }),
+      runCommand: () => Effect.as(answer, Opt.some("Loaded" as const)),
+      makeModel: (state, role) => ({ ...state, role })
+    })
+    const board = program<{ state: ReadonlyArray<number>; message: number; input: Role }>().withChildren({
+      Row: childById(row, {
+        flags: (ids, role) => role === "guest" ? [] : ids.map((id) => [id, id] as const),
+        input: (_, role) => role
+      })
+    }).make({
+      init: () => ({ state: [1] }),
+      update: (id) => (ids) => ({ state: [...ids, id] }),
+      makeModel: (ids, children, role) => role === "guest" ? [] : ids.map((id) => children.Row(id))
+    })
+    return standalone(board)
+  }
+  type Model = ReturnType<ReturnType<typeof boardOf>["makeModel"]>
+  const flags = { input: "guest" as Role }
+  const given = (input: Role) => ({ _tag: "InputChanged", input }) as const
+  const adding = () => Opt.some(2)
+  const loaded = (rows: Model) => rows.length === 2 && rows.every((row) => row.isLoaded) ? Opt.some(rows) : Opt.none()
+  const shown: Model = [{ id: 1, isLoaded: true, role: "editor" }, { id: 2, isLoaded: true, role: "editor" }]
+
+  test("the run, drive and rehearse, given the same values, come to the same models, and answer no row that a value dropped", async () => {
+    const answer = Deferred.makeUnsafe<void>()
+    const { app, run, tell } = start(boardOf(Deferred.await(answer)), { flags })
+    const ran = await Effect.runPromise(Effect.raceFirst(
+      run,
+      Effect.gen(function*() {
+        const guest = app.model()
+        tell(given("editor"))
+        tell(given("guest"))
+        tell(given("editor"))
+        app.dispatch(2)
+        yield* Deferred.succeed(answer, undefined)
+        return [guest, yield* until(app, loaded)]
+      })
+    ))
+    const driven = await Effect.runPromise(drive(
+      boardOf(),
+      Effect.fnUntraced(function*(driver) {
+        const guest = yield* driver.model
+        yield* driver.tell(given("editor"))
+        yield* driver.tell(given("guest"))
+        yield* driver.tell(given("editor"))
+        yield* driver.send(adding)
+        return [guest, yield* driver.waitFor(loaded)]
+      }),
+      { flags }
+    ))
+    const rehearsed = await Effect.runPromise(rehearse(
+      boardOf(),
+      Effect.fnUntraced(function*(rehearsal) {
+        const guest = yield* rehearsal.model
+        yield* rehearsal.tell(given("editor"))
+        yield* rehearsal.tell(given("guest"))
+        yield* rehearsal.tell(given("editor"))
+        yield* rehearsal.send(adding)
+        // The first answer is of the row that the second value dropped.
+        yield* rehearsal.run(() => true)
+        const dropped = yield* rehearsal.model
+        yield* rehearsal.runAll
+        return [guest, yield* rehearsal.model, dropped.map((row) => row.isLoaded)]
+      }),
+      { flags }
+    ))
+    expect([ran, driven]).toEqual([[[], shown], [[], shown]])
+    expect(rehearsed).toEqual([[], shown, [false, false]])
   })
 })
 

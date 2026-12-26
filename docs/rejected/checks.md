@@ -79,8 +79,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   does not hash, is a second `Equal`. A container of the library's own for the children compares ids by value again.
   `expect.addEqualityTesters` does not exist in Bun. Taken: "Testing" says to compare such a state with `Equal.equals`,
   and so a value that holds a `BigDecimal` or a `Chunk`, in which Effect keeps what it has computed too (the hunt of 24
-  December 2026). A comparison of the tools' own would not mend those: a declared `tell` that gives a price compares it
-  in the step. _Reopen if_ Bun registers equality testers, or Effect keeps these where `toEqual` does not read them.
+  December 2026). A comparison of the tools' own would not mend those: an `input` that gives a price is compared as a
+  child is drawn. _Reopen if_ Bun registers equality testers, or Effect keeps these where `toEqual` does not read them.
 - **Random histories of `Host` under React's own scheduler, as a property of the suite**
   (`bridges/review-react-wide.test.ts` of the local branch `step-190-prototypes`). Tried on 25 December 2026. On the
   bridge before step 191, 18 of 1000 histories fail, and 5 of them alone show the page of error in the place of a new

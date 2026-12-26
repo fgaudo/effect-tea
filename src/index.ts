@@ -43,6 +43,7 @@ export type {
   FlagsOf,
   FlagsOption,
   Init,
+  InputOf,
   KeyOf,
   MessageOf,
   ModelOf,
@@ -53,9 +54,19 @@ export type {
   WithListen,
   WithRunCommand
 } from "./program.ts"
+export { type Standalone, standalone } from "./standalone.ts"
 
 // What `update` returns.
-export { andThen, type Folded, reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
+export {
+  andThen,
+  type Folded,
+  type InputArgs,
+  reject,
+  type Rejected,
+  type Step,
+  type Transition,
+  type Update
+} from "./update.ts"
 
 // The effects it describes: commands, and subscriptions to the world.
 export type { Execution, RunCommand } from "./command.ts"

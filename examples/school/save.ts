@@ -1,5 +1,5 @@
 // The saves of the grades, as the school keeps them. A command cannot be cancelled, so a save goes on once the page
-// that asked for it is left: the school, which is always there, asks for it, hears its answer, and tells the pages.
+// that asked for it is left: the school, which is always there, asks for it, hears its answer, and the pages read it.
 import * as Arr from "effect/Array"
 import type * as Opt from "effect/Option"
 import type { CourseId, StudentId } from "./route.ts"
@@ -12,9 +12,6 @@ export type Save = Readonly<{ course: CourseId; student: StudentId; score: numbe
 
 /** The saves that the school keeps: at most one for each piece of work, so one at a time is under way for it. */
 export type Saves = ReadonlyArray<Save>
-
-/** What the school tells the page it shows, as the page opens and at each change. */
-export type SavesChanged = Readonly<{ _tag: "SavesChanged"; saves: Saves }>
 
 /** A piece of work: a student's, in a course. */
 export type Work = Readonly<{ course: CourseId; student: StudentId }>

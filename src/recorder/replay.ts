@@ -131,17 +131,17 @@ type Slot = Opt.Option<Instance<unknown>> | HashMap.HashMap<unknown, Instance<un
 
 // The state that a session begins at, as the program keeps it: each child with the `key` that its parent's own state
 // gives, which the JSON of a session leaves out. In a state that the program made, it is equal to the one kept.
-const keyed = (program: AnyProgram, state: unknown): unknown => {
+const keyed = (program: AnyProgram, state: unknown, input?: unknown): unknown => {
   const said = childrenOf(program)
   if (said === undefined) return state
   const { children, own, starts } = state as Kept<unknown, Readonly<Record<string, Slot>>>
-  const slots = Object.entries(said).map(([name, { listed, program }]) => {
+  const slots = Object.entries(said).map(([name, { given, listed, program }]) => {
     const slot = children[name] as Slot
-    const kept = listed(own).flatMap(([id, key]) => {
+    const kept = listed(own, input).flatMap(([id, key]) => {
       const found = Opt.isOption(slot) ? slot : HashMap.get(slot, id)
       if (Opt.isNone(found)) return []
       const { instance, state } = found.value
-      return [[id, { instance, key, state: keyed(program, state) }] as const]
+      return [[id, { instance, key, state: keyed(program, state, given(own, input)) }] as const]
     })
     return [name, Opt.isOption(slot) ? Opt.fromUndefinedOr(kept[0]?.[1]) : HashMap.fromIterable(kept)]
   })

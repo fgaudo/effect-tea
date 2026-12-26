@@ -2,7 +2,7 @@
 import { absurd } from "effect/Function"
 import type { RunCommand } from "./command.ts"
 import type { Listen, Subscriptions } from "./subscription.ts"
-import type { Step, Update } from "./update.ts"
+import type { InputArgs, Step, Update } from "./update.ts"
 
 /**
  * A program's `runCommand`, required exactly when `Command` has values, so that none goes uninterpreted.
@@ -74,6 +74,8 @@ type ProgramTypes = Readonly<{
   flags?: unknown
   /** What its parent reads of it: what its `output` returns. */
   output?: unknown
+  /** What it reads of its parent: the value that its pieces take last. */
+  input?: unknown
 }>
 
 /**
@@ -102,6 +104,9 @@ export type Field<T, K extends string> = T extends { readonly [P in K]: infer V 
  *   exactly when it has external messages.
  * - The run makes the model of a state with `makeModel(state)`. A test can call `makeModel` the same way, on any state,
  *   and `output(state)` for its output: no tool reads the output of a program that has no parent.
+ * - A program that names an `input` reads a value of its parent: `update`, `external`, `makeModel`, `subscriptions` and
+ *   `output` take it last. Such a program is started, or given to a testing tool, only as `standalone` makes it, and
+ *   its first state is read from that: `standalone(p).init({ input }).state`.
  * - Every program has `subscriptions`: one that `make` makes without them listens to nothing. A test calls
  *   `subscriptions(state)` as the run does, on any state, and `listen(key)` for the subscription of a key.
  * - `update`, `external`, `makeModel`, `subscriptions` and `output` are pure, and so is an `init` that takes flags.
@@ -135,11 +140,13 @@ export type Program<T extends ProgramTypes> = Shape<
   Field<T, "external">,
   Field<T, "flags">,
   Field<T, "output">,
-  Field<T, "key">
+  Field<T, "key">,
+  Field<T, "input">
 >
 
 /** A program's `output`, required exactly when `Output` has values: what its parent reads of it. */
-type WithOutput<Output, State> = [Output] extends [never] ? object : { readonly output: (state: State) => Output }
+type WithOutput<Output, State, Input> = [Output] extends [never] ? object
+  : { readonly output: (state: State, ...input: InputArgs<Input>) => Output }
 
 /**
  * A program's `external`, required exactly when `External` has values: how the program answers each message its parent
@@ -155,8 +162,10 @@ type WithOutput<Output, State> = [Output] extends [never] ? object : { readonly 
  *
  * @see The guide, "Events and external messages".
  */
-type WithExternal<External, State, Command, Event> = [External] extends [never] ? object
-  : { readonly external: (message: External) => (state: State) => Step<State, Command, Event> }
+type WithExternal<External, State, Command, Event, Input = never> = [External] extends [never] ? object
+  : {
+    readonly external: (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>
+  }
 
 /**
  * How a program starts: its first step, or, for a program with flags, a function that makes the first step from the
@@ -228,21 +237,28 @@ type Shape<
   External,
   Flags = never,
   Output = never,
-  Key = never
+  Key = never,
+  Input = never
 > =
   & {
-    readonly init: Init<State, Command, Flags>
-    readonly update: Update<State, Message, Command, Event>
-    readonly subscriptions: Subscriptions<State, Key>
-    readonly makeModel: (state: State) => Model
+    readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>
+    readonly update: Update<State, Message, Command, Event, Input>
+    readonly subscriptions: Subscriptions<State, Key, Input>
+    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model
   }
   // Inferred from `update` alone: an answer of `runCommand` or a message of `listen` names one message, which would
   // otherwise narrow the messages of a program inferred by the function that takes it.
   & WithRunCommand<Command, NoInfer<Message>, CommandServices>
   & WithListen<Key, NoInfer<Message>, SubscriptionServices>
   // A parameter: a program may be given a type that names fewer external messages than it takes, never more.
-  & WithExternal<External, State, Command, Event>
-  & WithOutput<Output, State>
+  & WithExternal<External, State, Command, Event, Input>
+  & WithOutput<Output, State, Input>
+
+// The `init` of a parent that reads and has no flags waits for the value, as a function, and no type tells a parent from
+// another program: so the `init` of a program that reads is not read as a step. `standalone` starts it.
+type Waiting<State, Command, Flags, Input> = [Input] extends [never] ? never
+  : [Flags] extends [never] ? () => Step<State, Command>
+  : never
 
 // Only what every program has: `Shape<any, …>` would demand a `runCommand` (`[any] extends [never]` is false).
 /**
@@ -280,7 +296,7 @@ export const startOf = <State, Command>(
  *
  * @see The guide, "Anatomy of a program".
  */
-export type StateOf<P> = P extends { readonly makeModel: (state: infer S) => any } ? S : never
+export type StateOf<P> = P extends { readonly makeModel: (state: infer S, input: any) => any } ? S : never
 /**
  * A program's model, read back from what its `makeModel` returns.
  *
@@ -291,7 +307,7 @@ export type StateOf<P> = P extends { readonly makeModel: (state: infer S) => any
  *
  * @see The guide, "Anatomy of a program".
  */
-export type ModelOf<P> = P extends { readonly makeModel: (state: any) => infer M } ? M : never
+export type ModelOf<P> = P extends { readonly makeModel: (state: any, input: any) => infer M } ? M : never
 /**
  * The messages a program's `update` takes.
  *
@@ -303,7 +319,7 @@ export type ModelOf<P> = P extends { readonly makeModel: (state: any) => infer M
  * @see The guide, "Anatomy of a program".
  * @see The guide, "Composition".
  */
-export type MessageOf<P> = P extends { readonly update: (message: infer M) => any } ? M : never
+export type MessageOf<P> = P extends { readonly update: (message: infer M, input: any) => any } ? M : never
 /**
  * The commands of a program: those its `runCommand` takes.
  *
@@ -342,7 +358,7 @@ export type FlagsOf<P> = P extends { readonly init: (flags: infer F) => any } ? 
  *
  * @see The guide, "Anatomy of a program".
  */
-export type ExternalOf<P> = P extends { readonly external: (message: infer E) => any } ? E : never
+export type ExternalOf<P> = P extends { readonly external: (message: infer E, input: any) => any } ? E : never
 /**
  * What a program's parent reads of it: what its `output` returns, a value of its state.
  *
@@ -355,7 +371,23 @@ export type ExternalOf<P> = P extends { readonly external: (message: infer E) =>
  *
  * @see The guide, "Anatomy of a program".
  */
-export type OutputOf<P> = P extends { readonly output: (state: any) => infer O } ? O : never
+export type OutputOf<P> = P extends { readonly output: (state: any, input: any) => infer O } ? O : never
+/**
+ * What a program reads of its parent: the value that its pieces take last. It is `never` for a program that names no
+ * `input`.
+ *
+ * @example
+ * ```ts
+ * type Lock = InputOf<typeof stopwatch> // the lock of the list that holds it
+ * ```
+ *
+ * @see The guide, "Anatomy of a program".
+ * @see The guide, "Composition".
+ */
+// From how many parameters `makeModel` takes: `infer` alone gives `unknown` for a parameter that is not there.
+export type InputOf<P> = P extends { readonly makeModel: (...args: infer A) => any }
+  ? A extends readonly [any, infer I] ? I : never
+  : never
 /** The events that a step of type `T` lists, for each step of a union: none in a step without the list. */
 type Listed<T> = T extends { readonly events?: infer L } ? Items<L> : never
 // `L` is `undefined` where an object literal of the union lacks the list, and `unknown` where no type names it.
@@ -363,7 +395,8 @@ type Items<L> = L extends ReadonlyArray<infer I> ? I : never
 // `never` for the message, which any function of a message takes: one of a program that names no messages takes
 // nothing else.
 /** The events that the steps of `update` list: its type names every event of the program. */
-type Raised<P> = P extends { readonly update: (message: never) => (state: any) => infer T } ? Listed<T> : never
+type Raised<P> = P extends { readonly update: (message: never, input: any) => (state: any) => infer T } ? Listed<T>
+  : never
 
 /**
  * The events that a program raises for its parent.
@@ -419,4 +452,5 @@ export type SubscriptionServicesOf<P> = P extends { readonly listen: Listen<any,
  *
  * @see The guide, "Anatomy of a program".
  */
-export type KeyOf<P> = P extends { readonly subscriptions: (state: never) => ReadonlyArray<infer K> } ? K : never
+export type KeyOf<P> = P extends { readonly subscriptions: (state: never, input: any) => ReadonlyArray<infer K> } ? K
+  : never

@@ -32,7 +32,7 @@ type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "comman
 
 // @public
 type ExternalOf<P> = P extends {
-    readonly external: (message: infer E) => any;
+    readonly external: (message: infer E, input: any) => any;
 } ? E : never;
 
 // @public (undocumented)
@@ -95,7 +95,7 @@ type MessageAt<Message, Name> = Extract<Message, {
 
 // @public
 type MessageOf<P> = P extends {
-    readonly update: (message: infer M) => any;
+    readonly update: (message: infer M, input: any) => any;
 } ? M : never;
 
 // @public
@@ -213,7 +213,7 @@ type StateAt<Slot> = Slot extends HashMap.HashMap<any, Instance<infer State>> | 
 
 // @public
 type StateOf<P> = P extends {
-    readonly makeModel: (state: infer S) => any;
+    readonly makeModel: (state: infer S, input: any) => any;
 } ? S : never;
 
 // @public

@@ -59,34 +59,32 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     before the step in `update` and `external`, as the child's step and the handlers of its earlier events left them in
     a handler of `onEvent`, of the state given in `makeModel`, `output` and `subscriptions`.
   - What a parent tells is data of its step, `tell`, given to the children once the step's state is reconciled, in
-    order, each to its end (`ownStep`). An item bound to an instance that an earlier item, or an answer to
-    a declaration, dropped or started again is told nothing.
-  - What the `tell` of a declaration gives is told to a child as it starts, and again where it is another, by `Equal`,
-    than the last the child was told (`sync`), once the step is reconciled and what it lists is bound, and before that
-    is told. No field of the state keeps what a child was told: as a step is taken, every child was last told what the
-    own state before it gives, for a state that the program made, one that a session read back too, and for one of
-    `stateOf`, which tells each child once it is in the state given for it (`placer`), but for a child whose turn in an
-    enclosing step of the call is still to come. So a name whose value is the one of the own state before the step, and
-    that started no child, is skipped for two calls of `tell`. A step marks the children that it is to tell as waiting
-    (`waiting`), with the value of before: all of a name whose value it changed, and else those that it started. Those
-    that wait already are left to their turn in the enclosing step, so that each child is taken to its end before the
-    next. A turn comes once (`takeTurn`): in the order, or just before the first thing that a handler's step lists for
-    the child. So what a step lists reaches a child only once its declaration has told it the value of the own state,
-    and a step reads no declaration for what it lists for a child that does not wait. A handler that raises an event of
-    the parent's own in a start, `init` or `stateOf`, where no step takes events, is a `CompositionDefect`.
+    order, each to its end (`ownStep`). An item bound to an instance that an earlier item dropped or started again is
+    told nothing.
+  - What the `input` of a declaration gives is asked for as the child is given it, from the own state as it is then
+    (`givenTo` in `compose.ts`), and no state keeps it. It is asked only of an own state where a child of the name is
+    there, as `key` and `listening` are.
+  - A parent that reads a value is settled under each. Once a step of its parent's own is reconciled, and before what
+    the step lists in `tell` is told, a child that is a parent too, and reads another value than before the step, has
+    its own children reconciled under it, at every level below (`settleBelow`, `settle`). So each child in a state is
+    settled under what that state gives it, and in one of `stateOf`, which settles the states given (`placer`). A child
+    settled raises no event: only the commands of the children that it starts come of it. Its `init` is made under the
+    value too (`startUnder`), and one given elsewhere, whose state may be of another value, is settled as it starts.
+  - Whoever starts a program has no value to give it, so one that reads is started as `standalone` makes it
+    (`standalone.ts`): the value is a field of its state, and another is an external message, which settles it. The
+    engine, the run and the tools know nothing of a value.
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
-    when a child has events, `external` exactly when it names external messages, a `tell`, of a step or of a
-    declaration, only with what the child's `external` takes, own subscriptions and commands that send only the
+    when a child has events, `external` exactly when it names external messages, a `tell` only with what the child's
+    `external` takes, an `input` exactly when the child names one, own subscriptions and commands that send only the
     parent's own messages (`RunCommandOf`), and no own message or command named like a child. The events
     of a step that no type names are `unknown`, read as `never` (`Items` in `program.ts`), so that they open none of
     these checks.
 - **The children are those the parent's own state lists, and an answer reaches the instance that asked for it, or is
   rejected.** After each step of the parent's own code (`init`, `update`, `external`, a handler of `onEvent`), the
   library starts each child the own state lists anew, with its first commands, drops each it no longer lists, and
-  starts again one alone whose key differs by `Equal` (`reconcile` in `compose.ts`), and gives the names that started
-  a child to `sync`. A first step runs a child's `external`, and the parent's `onEvent`, only through what a
-  declaration tells. So the state stays the fold of `update` over the messages, and the engine and the tools know
-  nothing of children.
+  starts again one alone whose key differs by `Equal` (`reconcile` in `compose.ts`). A first step runs no child's
+  `external`, and no `onEvent` of the parent's. So the state stays the fold of `update` over the messages, and the
+  engine and the tools know nothing of children.
   - Each start has a number, counted in the state (`starts`), which the child's lifted commands, answers and keys
     carry. A message whose number is not that of the child there is rejected, so a child closed and opened again, or
     started again in one step, never gets the answer of the one before. A message of a view carries the number that
@@ -370,8 +368,12 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 
 - **What a parent makes of a child is kept by its instance**: its model, its lifted keys and its output (`keptByEntry`
   in `compose.ts`), for as long as that object lives, since the functions of a program are pure. The instance is at one
-  place, and replaced with the child's state, so what is kept needs no check, and the very same state keeps the very
-  same model.
+  place, and replaced with the child's state, so what is kept needs one check, that the value which the child reads is
+  equal to the one that it was made for, and the very same state keeps the very same model.
+  - What is made under another value, and is equal to what was made before, gives the object of before, so that a
+    renderer draws no child that the value leaves as it was. The value read last takes the place of an equal one: one
+    made anew at each call is then compared once for all the children, since `Equal` keeps what it found of two objects.
+    So an instance holds the value that its model, its keys and its output were each last read under, one at most.
   - A key that is an object keeps, weakly, what its parent last wrapped it in (`wrapped`), so a message of one row makes
     one key anew at each level above its list. It is used only for the name, the id and the instance it was made for,
     since lists that start from one state share their rows' keys, and remake them in turn.
@@ -490,8 +492,7 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   is heard, and what fails the test; it makes no step, no scope of a subscription or a command, and no site of a defect.
   A state it makes is one that a start makes, `stateOf` with the states given for the children in place of their first
   states: so what holds of the states that the program makes holds of it, and a test over random histories starts from
-  each: `composition.test.ts` from a start, against a model of the composition written apart, and `compose.test.ts`
-  ("what a declaration tells the children of a state that stateOf makes, over random histories"). The lint holds its
+  a start: `composition.test.ts`, against a model of the composition written apart. The lint holds its
   boundary with the engine: a module of `src/testing/`, its tests aside, takes of `core.ts` and `shell.ts` only the
   names of the allow-list in `.oxlintrc.json`, by name, and a name added there is read against this rule.
   `src/testing/contract.test.ts` gives the same program and messages to each tool and to the run, and a difference found

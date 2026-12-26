@@ -99,6 +99,9 @@ type Ignored<State, Message> = {
 type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, Command> : (flags: Flags) => Step<State, Command>;
 
 // @public
+type InputArgs<Input> = [Input] extends [never] ? [] : [input: Input];
+
+// @public
 type Listen<Key, Message, R = never> = (key: Key) => Subscription<Message, R>;
 
 // @public
@@ -114,7 +117,7 @@ type Origin = {
 };
 
 // @public
-type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">>;
+type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
 
 // @public
 type ProgramTypes = Readonly<{
@@ -129,6 +132,7 @@ type ProgramTypes = Readonly<{
     external?: unknown;
     flags?: unknown;
     output?: unknown;
+    input?: unknown;
 }>;
 
 // @public
@@ -147,12 +151,12 @@ interface RunOptions<State, Message, Command = unknown> {
 }
 
 // @public (undocumented)
-type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never> = {
-    readonly init: Init<State, Command, Flags>;
-    readonly update: Update<State, Message, Command, Event>;
-    readonly subscriptions: Subscriptions<State, Key>;
-    readonly makeModel: (state: State) => Model;
-} & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event> & WithOutput<Output, State>;
+type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
+    readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>;
+    readonly update: Update<State, Message, Command, Event, Input>;
+    readonly subscriptions: Subscriptions<State, Key, Input>;
+    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model;
+} & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
 
 // @public
 type Step<State, Command = never, Event = never, Tell = never> = {
@@ -166,20 +170,23 @@ type Step<State, Command = never, Event = never, Tell = never> = {
 type Subscription<Message, R = never> = Channel.Channel<Message, never, Message, unknown, unknown, unknown, R>;
 
 // @public
-type Subscriptions<State, Key = unknown> = (state: State) => ReadonlyArray<Key>;
+type Subscriptions<State, Key = unknown, Input = never> = (state: State, ...input: InputArgs<Input>) => ReadonlyArray<Key>;
 
 // @public
 type Transition<State, Command = never, Event = never, Tell = never> = Step<State, Command, Event, Tell> | Rejected;
 
 // @public
-type Update<State, Message, Command = never, Event = never> = (message: Message) => (state: State) => Transition<State, Command, Event>;
+type Update<State, Message, Command = never, Event = never, Input = never> = (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>;
 
 // @public
 export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => ReactNode;
 
+// @public (undocumented)
+type Waiting<State, Command, Flags, Input> = [Input] extends [never] ? never : [Flags] extends [never] ? () => Step<State, Command> : never;
+
 // @public
-type WithExternal<External, State, Command, Event> = [External] extends [never] ? object : {
-    readonly external: (message: External) => (state: State) => Step<State, Command, Event>;
+type WithExternal<External, State, Command, Event, Input = never> = [External] extends [never] ? object : {
+    readonly external: (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>;
 };
 
 // @public
@@ -188,8 +195,8 @@ type WithListen<Key, Message, R> = [Key] extends [never] ? object : {
 };
 
 // @public
-type WithOutput<Output, State> = [Output] extends [never] ? object : {
-    readonly output: (state: State) => Output;
+type WithOutput<Output, State, Input> = [Output] extends [never] ? object : {
+    readonly output: (state: State, ...input: InputArgs<Input>) => Output;
 };
 
 // @public

@@ -46,43 +46,41 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. 0.14.0 is under way, with one breaking change so far: a child's flags are no
-longer its identity. It goes out once steps 205 to 207 and 200 to 202 are done, so that users upgrade once. The steps
-come from a review of the whole API that the owner asked for on 26 December 2026.
+0.13.1 was published on 26 December 2026. 0.14.0 is under way, with two breaking changes so far: a child's flags are no
+longer its identity, and it reads an `input` in the place of a declared `tell`. It goes out once steps 206 to 208 and
+200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the owner asked for
+on 26 December 2026.
 
-- **Step 205. A child reads an `input`, in the place of the declared `tell`** (Opus 5.6, `high`; waits for nothing).
-  Decided in step 204 ([`child-input.md`](docs/records/child-input.md), 1 to 6). The code is on the local branch
-  `spike/child-input-no-tell`, a trial with no doc comments: `src/compose.ts`, `src/program.ts`, `src/update.ts`,
-  `src/standalone.ts` and `src/testing/state-of.ts`, with the examples `list` and `school`. Names are free: `input`,
-  `standalone`, `InputChanged` and the state `{ input, state }` are those of the trial. Its `standalone.ts` holds a
-  recorder too, by `insideKey` and `recorderKey` of `src/recording.ts`: that is left to step 206.
-  - It is read in part, since whole it passes the 300K tokens of a step: of `src/compose.test.ts` and
-    `tools/mutations/mutations.ts`, what a search for `tell`, `sync` and `takeTurn` finds. If it does not fit all the
-    same, it is cut before the pages of the guide, which then come right after, in a step of their own.
-  - Goes: `sync`, `takeTurn`, `waiting` and `Turn`; the defect of an event raised as the program starts, and the error
-    of `stateOf` for a handler that gives another own state; 28 tests of `src/compose.test.ts`, and 22 mutations. The
-    model of `src/composition.test.ts` draws a declared `tell`, and draws a value read in its place, over three levels,
-    as `src/child-input-histories.test.ts` of the branch does. `Host` keeps its `tell`, which rests on `external` alone.
-  - What the trial does not show: each check of `settle`, `settleBelow` and `startUnder`, and of what is kept by the
-    value read (`keptByEntry`), needs its mutation; the search has no parent that starts a child by a value; and
-    `standalone` needs a row of `contract.test.ts`, the test of its first step let go of
-    (`src/standalone-memory.test.ts`) among those of `run.test.ts`, and a place in `tools/inference/generate.ts`.
-  - The entries that it makes moot go: in `composition.md` the order of the children still to be told, the declared
-    `tell` that takes an id, and the first step that tells; in `testing-tools.md` the state given to `stateOf` that
-    being told would change; in `parked.md` the declared `tell` of several messages, and the first step that carries
-    events, whose reason was a child told as it starts.
-  - The guide: "Composition", "Events and external messages" ("A child that must wait for its parent"), "Guarantees" ("A
-    child was last told what its parent's state gives"), "Testing", the glossary, and the skill. The changelog says how
-    a `tell` becomes an `input`, and that the compiler finds each.
-  - Done when the checks of `change-engine` and `change-api` pass, and no page shows a declared `tell`.
-- **Step 206. The recorder of a program that reads** (Opus 5.6, `high`; after 205). A session is of the program that
-  stands alone: `record(panel)` keeps sessions of `standalone(panel)`, and `replay`, `sessionCodec` and `shrink` take
-  that program, and refuse, by their types, one that reads. The codec takes a schema of the value, `input`, beside those
-  of the program's own pieces. The code is on the same branch, in `src/recorder/`, `src/recording.ts` and `src/run.ts`,
-  which tell the recorder the program that is started, without its `init` (`docs/invariants.md`, "A run that goes on
-  keeps nothing"). Those files there have `toldKey`, `told` and `initialOf` taken out already, which the `tell` of
-  `Host` needs until step 207: they stay. "Recording a run" says whose sessions they are, and the schema that the codec
-  takes.
+- **Step 208. The guide of a child that reads** (Opus 5.6, `high`; waits for nothing). What step 205 left, cut where it
+  said: `input` and `standalone` are in the library, with their doc comments, "Guarantees" and the changelog, and the
+  other pages still teach the `tell` of a declaration, which no longer compiles.
+  - "Composition" ("When a child is there", "How a parent and its children start", "The parent's own pieces", "In short"):
+    what `input` is, that an option and a piece take the parent's own value last, that a parent that reads gives its
+    `init` as a function, and that another value starts and drops its children. "Events and external messages" ("A child
+    that must wait for its parent", "In short"): the lock of `examples/list` is read, and the `tell` of a step is for a
+    moment; a child that must answer a change does as 8 of [`child-input.md`](docs/records/child-input.md) says.
+    "Running" and "Testing": `standalone`, which their `@see` lines name, and `stateOf(standalone(parent), { input,
+    state })`, whose `state` is given for a child; the first state of a program that reads is in `standalone(p).init({
+    input }).state`, since its own `init` may wait for a value. "Anatomy of a program", the glossary, "Structuring a
+    program", "Coming from Elm or React" and the README: a search for `tell`, `told` and `external` finds what each
+    says. A program without a parent given values by React waits for step 207.
+  - A page over its ceiling cuts a sentence first: what the compiler says goes. The skill indexes the new titles.
+  - Done when no page shows a declared `tell`, the code blocks changed were compiled, and `bun run comments` passes.
+- **Step 206. The recorder of a program that reads** (Opus 5.6, `high`; after 208). Until then `standalone` drops the
+  recorder of the program that it is given, and a replay knows nothing of the children of one that stands alone. A
+  session is of the program that stands alone: `record(panel)` keeps sessions of `standalone(panel)`, and `replay`,
+  `sessionCodec` and `shrink` take that program, and refuse, by their types, one that reads. The codec takes a schema of
+  the value, `input`, beside those of the program's own pieces. The code is on the local branch
+  `spike/child-input-no-tell`, in `src/recorder/`, `src/recording.ts` and `src/run.ts`, which tell the recorder the
+  program that is started, without its `init` (`docs/invariants.md`, "A run that goes on keeps nothing"). Those files
+  there have `toldKey`, `told` and `initialOf` taken out already, which the `tell` of `Host` needs until step 207: they
+  stay. `src/standalone.ts` of `main` holds nothing for a recorder yet, neither `insideKey`, `childrenKey` and
+  `recorderKey` nor `madeKey`, which the branch gives it, with the tests of `src/standalone.test.ts` that record.
+  `keyed` in `src/recorder/replay.ts` gives the children of a child their value already; that `given` of `childrenKey`
+  passes on what the parent itself reads is held by no test, and wants a level whose `input` is `(_, value) => value`.
+  The check of `standalone` is in the constraint of `P`, not in the type of the parameter as on the branch, where a
+  consumer's declarations spell the program out. "Recording a run" says whose sessions they are, and the schema that the
+  codec takes.
   - Done when a session of a parent that reads, cut so that it begins at a state, goes through JSON and plays again to
     the same model, over random histories, with the checks of both skills.
 - **Step 207. `Host` gives an `input`, in the place of `tell`** (Opus 5.6, `high`; after 206). The record's 7, on the
@@ -141,7 +139,7 @@ owner does it.
   own, and so rest on the hooks that it uses. The tests of `effect-tea-persistent` pass as they are.
 - **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`.
   It does not find `childById` with `flags`: there, each row that must follow its flags, and each id that is a place in
-  the list, is found by reading. Once steps 205 and 207 are done, each `tell` of a declaration or of `Host` becomes an
+  the list, is found by reading. Once step 207 is done, each `tell` of a declaration or of `Host` becomes an
   `input`, and the compiler finds them all.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
   2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for

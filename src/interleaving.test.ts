@@ -16,7 +16,7 @@ import type * as Tracer from "effect/Tracer"
 import * as fc from "fast-check"
 import { collectGarbage } from "../test/gc.test_helper.ts"
 import { idle, prioritizedSchedules, unpreempted } from "../test/scheduled.test_scheduler.ts"
-import { childById, type Instance, type Kept, program } from "./compose.ts"
+import { child, childById, childWhen, type Instance, type Kept, program } from "./compose.ts"
 import { type DefectSite, ProgramDefect } from "./defect.ts"
 import { type Dispatch, forwardTo } from "./dispatch.ts"
 import type { Applied, Ignored } from "./engine.ts"
@@ -44,7 +44,9 @@ import { reject } from "./update.ts"
 // then sends a poke from inside the step that told it. Whoever starts the program is its parent, in plain code: it
 // tells the list a message between two acts, and hears each event of the list, those of a swap, of what the search
 // found and of the answer to what it tells; as it hears one it does nothing, tells the list another message, or
-// throws. What the user does, when the run begins, when commands complete, when ticks arrive and when releases end is
+// throws. The list has a panel too, a child that reads which field it is, and that is a parent: while the field is a
+// title its cover is there, which a swap starts and drops with no step of the panel's, and which starts with a command
+// that answers when the scheduler says. What the user does, when the run begins, when commands complete, when ticks arrive and when releases end is
 // all in the hands of the scheduler of the tests (`test/scheduled.test_scheduler.ts`), which may also make any fiber
 // yield between two of its steps; what is drawn beside it (`Fates`) says how many rows the list starts with, which
 // subscriptions end or die, which releases take time or die, which commands die, which steps `onApplied` and
@@ -99,7 +101,13 @@ type Field = Readonly<{ _tag: "Note"; text: string }> | Readonly<{ _tag: "Title"
 type RowFlags = Readonly<{ id: Id; born: number }>
 type ListOwn = Readonly<{ rows: ReadonlyArray<RowFlags>; born: number; field: Field; told: number }>
 /** The whole state of the list: its own, and the rows that the library keeps. */
-type ListState = Kept<ListOwn, Readonly<{ Rows: HashMap.HashMap<Id, Instance<Row>> }>>
+type ListState = Kept<
+  ListOwn,
+  Readonly<{ Rows: HashMap.HashMap<Id, Instance<Row>>; Panel: Opt.Option<Instance<PanelState>> }>
+>
+/** The cover of a title, by how many answers it took. */
+type Cover = Readonly<{ answers: number }>
+type PanelState = Kept<null, Readonly<{ Cover: Opt.Option<Instance<Cover>> }>>
 type Own =
   | Readonly<{ _tag: "Add"; id: Id }>
   | Readonly<{ _tag: "Remove"; id: Id }>
@@ -518,6 +526,10 @@ const goneFrom = (first: ListState, { own }: ListState) => own.born - first.own.
 const rowsOf = (state: ListState): ReadonlyArray<Row> =>
   Array.from(HashMap.values(state.children.Rows), (kept) => kept.state)
 
+/** The cover that the library keeps in a state, if any: that of a title. */
+const coverOf = (state: ListState): Opt.Option<Cover> =>
+  Opt.map(Opt.flatMap(state.children.Panel, (panel) => panel.state.children.Cover), (kept) => kept.state)
+
 /** The row that the library keeps at `id` in a state, if any. */
 const rowAt = (state: ListState, id: Id): Row | undefined =>
   Opt.getOrUndefined(Opt.map(HashMap.get(state.children.Rows, id), (kept) => kept.state))
@@ -684,13 +696,28 @@ const makeList = (fates: Fates, events: Array<Event>) => {
         )
       }))
     )
+  // It takes any answer: whether one of an earlier cover can reach this one is what the test checks.
+  let covers = 0
+  const cover = program<{ state: Cover; message: "Loaded"; command: "Load" }>().make({
+    init: { state: { answers: 0 }, commands: ["Load"] },
+    update: () => ({ answers }) => ({ state: { answers: answers + 1 } }),
+    runCommand: () => Effect.suspend(() => waits(fates, covers += 1)).pipe(Effect.as(Opt.some("Loaded" as const))),
+    makeModel: ({ answers }) => answers > 0
+  })
+  const panel = program<{ state: null; input: Field["_tag"] }>().withChildren({
+    Cover: childWhen(cover, { there: (_, field) => field === "Title" })
+  }).make({
+    init: () => ({ state: null }),
+    makeModel: (_, children) => children.Cover()
+  })
   const List = program<
     { state: ListOwn; message: Own; external: Told; event: Raised; key: readonly ["search", string] }
   >()
   // A row is there while its id is listed, started from the flags listed with it: one added again at its id is
   // another row.
   return List.withChildren({
-    Rows: childById(row, { flags: (state) => state.rows.map((flags) => [flags.id, flags] as const) })
+    Rows: childById(row, { flags: (state) => state.rows.map((flags) => [flags.id, flags] as const) }),
+    Panel: child(panel, { input: (state) => state.field._tag })
   }).make({
     init: { state: initialOwnOf(fates) },
     update: (message: Own) => (state) => {
@@ -734,6 +761,7 @@ const makeList = (fates: Fates, events: Array<Event>) => {
     listen: ([, text]) => searching(text),
     makeModel: (state, children) => ({
       field: state.field,
+      cover: children.Panel(),
       typed: { _tag: "Typed", into: state.field._tag } as const,
       swap: { _tag: "Swap" } as Own,
       add: ids.filter((id) => !state.rows.some((entry) => entry.id === id)).map((id): Own => ({ _tag: "Add", id })),
@@ -1382,6 +1410,13 @@ test("the scenarios reach every message, every way of dying, and what each prope
           reached.add("a tap for a row added again at its id")
         }
       }
+      if (event._tag === "Ignored" && event.ignored.message._tag === "Panel") {
+        reached.add(
+          `the answer of a cover that is gone, with ${
+            Opt.isSome(coverOf(event.ignored.state)) ? "another" : "none"
+          } there`
+        )
+      }
       if (event._tag === "Spanned") reached.add("a span of the program")
       if (event._tag === "Reentering") reached.add("a message a listener sends")
       if (event._tag === "Typed") reached.add("a text typed into the element")
@@ -1516,6 +1551,9 @@ test("the scenarios reach every message, every way of dying, and what each prope
     "the very same state",
     "an answer after its release",
     "an answer for a row added again at its id",
+    "Panel",
+    "the answer of a cover that is gone, with another there",
+    "the answer of a cover that is gone, with none there",
     "a tap for a row added again at its id",
     "a new state once the renderer stopped",
     "a message applied before the run began",
@@ -1734,6 +1772,13 @@ describe("An answer reaches the instance that asked for it, or is rejected", () 
     }, { numRuns: 1000 })
   }, Infinity)
 
+  test("the cover of a title takes one answer, its own", async () => {
+    await property(({ events }) => {
+      const shared = applied(events).filter(({ after }) => Opt.exists(coverOf(after), ({ answers }) => answers > 1))
+      expect(shared).toEqual([])
+    }, { numRuns: 1000 })
+  }, Infinity)
+
   // A view may be older than the state: the user acts on the model that the renderer read last. A tap whose dispatch
   // names the instance that this model held reaches the row it was drawn for, by what the parent's own state said of
   // it then, or is rejected, though a row added again at its id would accept it.
@@ -1748,6 +1793,18 @@ describe("An answer reaches the instance that asked for it, or is rejected", () 
           : [`a tap drawn for row ${drawn.get(message.instance)} reached row ${there?.born}`]
       })
       expect(astray).toEqual([])
+    }, { numRuns: 1000 })
+  }, Infinity)
+})
+
+describe("A child reads its parent's state as it is", () => {
+  // A swap starts and drops the cover, two levels down, by the value that the panel between reads.
+  test("the cover of a title is there exactly while the field is one", async () => {
+    await property(({ events }) => {
+      const wrong = applied(events).filter(({ after }) =>
+        Opt.isSome(coverOf(after)) !== (after.own.field._tag === "Title")
+      )
+      expect(wrong).toEqual([])
     }, { numRuns: 1000 })
   }, Infinity)
 })

@@ -1,6 +1,6 @@
 // A stopwatch that ticks about every second while it runs: its subscription exists only in the running state. It
 // asks its parent to be removed with an event, its parent may halt it, in any state, and reads whether it runs.
-// While its parent is locked, it is too: told the lock, it keeps it in its state, and its controls are gone.
+// While its parent is locked, it is too: it reads the lock, keeps no copy of it, and its controls are gone.
 import { defect, program, reject, type Subscription, type Update } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
@@ -17,7 +17,7 @@ export type Lock = Data.TaggedEnum<{ Unlocked: object; Locked: object }>
 export const Lock = Data.taggedEnum<Lock>()
 
 /** The seconds may have a fraction, since a tick adds the time that has gone by. */
-export type State = Readonly<{ seconds: number; watch: Watch; lock: Lock }>
+export type State = Readonly<{ seconds: number; watch: Watch }>
 
 export type Message = Data.TaggedEnum<{
   Started: object
@@ -32,20 +32,20 @@ const Message = Data.taggedEnum<Message>()
 export type Event = Readonly<{ _tag: "RemoveRequested" }>
 
 /** What only its parent sends it: no view, command or subscription of its own can. */
-export type External = Readonly<{ _tag: "Halted" }> | Readonly<{ _tag: "LockChanged"; lock: Lock }>
+export type External = Readonly<{ _tag: "Halted" }>
 
 /** What its parent reads of it: a condition that holds while it runs, where an event would say only that it began. */
 export type Output = Readonly<{ running: boolean }>
 
-export const update: Update<State, Message, never, Event> = (message) => (state) => {
+export const update: Update<State, Message, never, Event, Lock> = (message, lock) => (state) => {
   switch (message._tag) {
     // What the view sends is rejected while the stopwatch is locked.
     case "Started":
-      return state.lock._tag === "Locked" || state.watch._tag === "Running"
+      return lock._tag === "Locked" || state.watch._tag === "Running"
         ? reject
         : { state: { ...state, watch: Watch.Running() } }
     case "Stopped":
-      return state.lock._tag === "Unlocked" && state.watch._tag === "Running"
+      return lock._tag === "Unlocked" && state.watch._tag === "Running"
         ? { state: { ...state, watch: Watch.Stopped() } }
         : reject
     // A tick arrives only while running, locked too: stopping interrupts the subscription and drops what it sent. One
@@ -55,19 +55,14 @@ export const update: Update<State, Message, never, Event> = (message) => (state)
         ? { state: { ...state, seconds: state.seconds + message.seconds } }
         : defect("A tick while the stopwatch was stopped")
     case "RemoveClicked":
-      return state.lock._tag === "Locked" ? reject : { state, events: [{ _tag: "RemoveRequested" }] }
+      return lock._tag === "Locked" ? reject : { state, events: [{ _tag: "RemoveRequested" }] }
   }
 }
 
-// A halt applies in every state, locked too: a step, never `reject`. So does a change of the lock.
-export const external = (message: External) => (state: State) => {
-  switch (message._tag) {
-    case "Halted":
-      return { state: state.watch._tag === "Running" ? { ...state, watch: Watch.Stopped() } : state }
-    case "LockChanged":
-      return { state: { ...state, lock: message.lock } }
-  }
-}
+// A halt applies in every state, locked too: a step, never `reject`.
+export const external = (_: External) => (state: State) => ({
+  state: state.watch._tag === "Running" ? { ...state, watch: Watch.Stopped() } : state
+})
 
 // A wait may last longer than it asks, as in a hidden tab: each tick says how long its own lasted.
 const ticks: Subscription<Message> = Channel.forever(
@@ -90,7 +85,7 @@ export type Model = Readonly<{
   >
 }>
 
-/** A stopwatch starts unlocked, and is told the lock as it starts. */
+/** A stopwatch, which reads the lock of its parent. */
 export const stopwatch = program<{
   state: State
   model: Model
@@ -98,17 +93,18 @@ export const stopwatch = program<{
   event: Event
   external: External
   output: Output
+  input: Lock
   key: "ticks"
 }>().make({
-  init: { state: { seconds: 0, watch: Watch.Stopped(), lock: Lock.Unlocked() } },
+  init: { state: { seconds: 0, watch: Watch.Stopped() } },
   update,
   external,
   output: (state) => ({ running: state.watch._tag === "Running" }),
   subscriptions: (state) => state.watch._tag === "Running" ? ["ticks"] : [],
   listen: () => ticks,
-  makeModel: (state) => ({
+  makeModel: (state, lock) => ({
     seconds: Math.round(state.seconds),
-    controls: state.lock._tag === "Locked" ? Opt.none() : Opt.some({
+    controls: lock._tag === "Locked" ? Opt.none() : Opt.some({
       remove: Message.RemoveClicked(),
       watch: state.watch._tag === "Running"
         ? { _tag: "Running", stop: Message.Stopped() }

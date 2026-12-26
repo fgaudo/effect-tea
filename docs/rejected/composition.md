@@ -9,12 +9,6 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
   6300 on Bun. No page shows a chain whose length grows with a list, the run dies of the error in plain sight, and the
   stack is more code for every step (value 5). _Reopen if_ a user's program meets it, or a page comes to show such a
   chain. (In full: `98c9168`.)
-- **Promising in which of two orders the children still to be told hear their declared value, where the step of a
-  handler lists them anew**: the order they had, or the one that the handler's step gives them. Reasoned, 22 December
-  2026: a promise would fix how the engine nests its steps, for a program that no page shows. The order can show in what
-  the handlers store, but in either each child was last told the value of its parent's last state ("Guarantees"). That
-  the siblings that wait are left to their turn is another question, which the doc comment of `make` answers: "each
-  child to its end". _Reopen if_ a user's program rests on one of the two. (In full: `98c9168`.)
 - **A child alone kept as children by id of one id**, so that `reconcile` in `compose.ts` has one body. Reasoned, 2
   December 2026, and weighed again once the owner said that a break was no obstacle. Of the eleven places where
   `makeParent` forks on the kind of a child, six are of shapes that a user writes or reads, and are right to differ: a
@@ -39,18 +33,12 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
 
   _Reopen if_ a user's program meets the cost of a list made anew, at a step or at a step for each row, or of ids made
   anew. (In full: `98c9168`.)
-- **A declared `tell` that takes the id of a child, and what a child was last told kept in its instance.** Spiked, 25
-  November 2026 ([`condition-down.md`](../records/condition-down.md)). With the id, a step of the parent's own that
-  changes nothing costs a call and a comparison for each child, 1 ms to 9 ms at 10,000 children, where one value for the
-  children of a declaration costs 0.6 µs to 2.4 µs. Kept in each instance, what was told also sets right a state saved
-  under an older `tell`, at that same cost for each step. A condition of each child, as which row is chosen, is told by
-  hand. _Reopen if_ such a condition is handed down by hand in an application and its telling is found wrong where its
-  tests pass, or a state saved under another `tell` is found to mislead a program. (In full: `98c9168`.)
-- **A first step that tells its children.** Left in step 34 as what could be added with no break, and spiked on 25
-  November 2026, in two lines of the engine (`examples/cart/init-tells.ts` on `spike/condition-down`): of the three
-  rules of a condition handed down by hand, it removes the first value kept apart, which the declared `tell` removes
-  with the other two. _Reopen if_ a parent must tell a child a moment as the program starts, which neither the
-  child's flags nor a declared `tell` can say.
+- **An `input` that takes the id of a child**, as which row is chosen: one value serves every child of a declaration.
+  Spiked, 25 November 2026, on the declared `tell` whose place `input` took
+  ([`condition-down.md`](../records/condition-down.md)): with the id, a step that changes nothing cost a call and a
+  comparison for each child, 1 ms to 9 ms at 10,000 children, and 0.6 µs to 2.4 µs with one value. A child is given what
+  names the one chosen, and knows its own id from its flags. _Reopen if_ such a condition is found wrong in an
+  application whose tests pass. (In full: `98c9168`.)
 - **A copy of a child refused as its parent is made**: what `child` and `childById` made kept in a `WeakMap`, and a
   `CompositionDefect` for an object that has none, as `Object.assign({}, child(p))`, which the types take. Taken out by
   the owner on 26 November 2026: a copy holds the declaration that `child` made, so it cannot lie. _Reopen if_ a copy

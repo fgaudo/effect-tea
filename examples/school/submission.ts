@@ -1,7 +1,8 @@
 // A student's work in a course, as its teacher grades it. What is typed is its own, with the rules of a score, so it is
 // a child, by the student's id. What goes beyond it, it asks of its course with an event: the student's page opened,
-// and its grade saved, since the save goes on once this page is left. It is told the saves, as its course is, and takes
-// up its own as that changes: the save of another leaves what is typed here.
+// and its grade saved, since the save goes on once this page is left. It reads the saves, as its course does, and derives
+// its grade: from its save while that is under way, then from what is typed since, from how its save ended, and from what
+// the load gave.
 import { type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Equal from "effect/Equal"
@@ -16,7 +17,7 @@ import {
   type StudentId,
   students
 } from "./route.ts"
-import { type Outcome, type Save, saveOf, type SavesChanged } from "./save.ts"
+import { type Outcome, type Save, saveOf, type Saves } from "./save.ts"
 
 /** The work of a student in a course, with the grade that the load gave. */
 export type Flags = Readonly<{ course: CourseId; student: StudentId; score: Opt.Option<number> }>
@@ -32,8 +33,13 @@ export type Grading = Data.TaggedEnum<{
 
 export const Grading = Data.taggedEnum<Grading>()
 
-/** The save is its own as it was last told, where the school keeps one: what is typed since is kept beside it. */
-export type State = Readonly<{ course: CourseId; student: StudentId; grading: Grading; save: Opt.Option<Save> }>
+/** What the load gave, and what is typed since: nothing once a save is asked for, whose score is the one shown. */
+export type State = Readonly<{
+  course: CourseId
+  student: StudentId
+  score: Opt.Option<number>
+  typed: Opt.Option<string>
+}>
 
 export type Own = Data.TaggedEnum<{
   ScoreTyped: { value: string }
@@ -56,10 +62,20 @@ export const scoreOf = (text: string): Opt.Option<number> =>
 const studentOf = (state: State) => Route.Student({ student: state.student })
 
 /** The grade that a save leaves: locked while it is under way, then the score saved, with how it ended. */
-const gradingOf = ({ score, status }: Save): Grading =>
+const gradingAfter = ({ score, status }: Save): Grading =>
   status === "Saving"
     ? Grading.Saving({ text: String(score) })
     : Grading.Editing({ text: String(score), last: Opt.some(status) })
+
+/** The grade of a state, where the saves are these: `update` and `makeModel` both ask this. */
+export const gradingOf = (state: State, saves: Saves): Grading => {
+  const save = saveOf(saves, state)
+  if (Opt.isSome(save) && save.value.status === "Saving") return gradingAfter(save.value)
+  if (Opt.isSome(state.typed)) return Grading.Editing({ text: state.typed.value, last: Opt.none() })
+  return Opt.isSome(save)
+    ? gradingAfter(save.value)
+    : Grading.Editing({ text: Opt.match(state.score, { onNone: () => "", onSome: String }), last: Opt.none() })
+}
 
 /** What is typed, held without its text: the view fills the text that the field holds. */
 type Typing = Readonly<{ _tag: "ScoreTyped" }>
@@ -86,19 +102,11 @@ const editorOf = (grading: Grading): Editor => {
 }
 
 export const submission = program<
-  { state: State; message: Own | LinkFollowed; external: SavesChanged; event: Event; flags: Flags }
+  { state: State; message: Own | LinkFollowed; input: Saves; event: Event; flags: Flags }
 >().make({
-  // Told the saves as it starts: its own, where there is one, is later than what the load read.
-  init: ({ course, score, student }) => ({
-    state: {
-      course,
-      student,
-      grading: Grading.Editing({ text: Opt.match(score, { onNone: () => "", onSome: String }), last: Opt.none() }),
-      save: Opt.none()
-    }
-  }),
-  update: (message) => (state) => {
-    const { grading } = state
+  init: ({ course, score, student }) => ({ state: { course, student, score, typed: Opt.none() } }),
+  update: (message, saves) => (state) => {
+    const grading = gradingOf(state, saves)
     switch (message._tag) {
       // The only link of the work is to its student.
       case "LinkFollowed":
@@ -107,32 +115,29 @@ export const submission = program<
           : reject
       case "ScoreTyped":
         return grading._tag === "Editing"
-          ? { state: { ...state, grading: Grading.Editing({ text: message.value, last: Opt.none() }) } }
+          ? { state: { ...state, typed: Opt.some(message.value) } }
           : reject
-      // The school saves it, and tells this work the save under way, which locks it.
+      // The school saves it in this same step, and the save under way, which this work reads, locks it.
       case "SaveClicked": {
         if (grading._tag !== "Editing") return reject
         return Opt.match(scoreOf(grading.text), {
           onNone: () => reject,
           onSome: (score) => ({
-            state,
+            state: { ...state, typed: Opt.none() },
             events: [{ _tag: "Graded", course: state.course, student: state.student, score }]
           })
         })
       }
     }
   },
-  external: ({ saves }) => (state) => {
-    const save = saveOf(saves, state)
-    return Opt.isNone(save) || Equal.equals(save, state.save)
-      ? { state }
-      : { state: { ...state, save, grading: gradingOf(save.value) } }
-  },
-  makeModel: (state) => ({
-    student: linkTo(studentOf(state), students[state.student]) satisfies Link,
-    text: state.grading.text,
-    editor: editorOf(state.grading)
-  })
+  makeModel: (state, saves) => {
+    const grading = gradingOf(state, saves)
+    return {
+      student: linkTo(studentOf(state), students[state.student]) satisfies Link,
+      text: grading.text,
+      editor: editorOf(grading)
+    }
+  }
 })
 
 export type Model = ModelOf<typeof submission>

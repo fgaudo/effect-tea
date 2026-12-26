@@ -33,11 +33,9 @@ each bridge's to promise (see [view](./view.md#rules)).
   own, and its commands and its subscriptions name it. Where that instance is no longer there, its answer is rejected,
   even when the child, or a child at the same id, is there again. So is a message of a view whose dispatch names the
   instance, at each level it names one (see [composition](./composition.md#childrens-views)).
-- **A child was last told what its parent's state gives.** A child declared with `tell` is told its value as it
-  starts, and after a step of its parent only a value that is another, by `Equal`, than the one its declaration last
-  told it: a step that gives an equal value tells it nothing. What a step lists in `tell` is told apart. So
-  once a message is applied, each such child was last told by its declaration the value of its parent's state (see
-  [composition](./composition.md#when-a-child-is-there)).
+- **A child reads its parent's state as it is.** What the `input` of its declaration gives is of the parent's current
+  state wherever the child is given it, so no child holds an older value. Where the child is a parent itself, another
+  value starts and drops its own children in the step that gives it.
 - **Subscriptions follow their keys.** A new state starts the subscription of each key it brings, and interrupts that
   of each key it takes away, by the rules of [subscriptions](./subscriptions.md#rules).
   - Both happen once that state is current, and before any start of a later state. A later message may be applied
@@ -107,12 +105,12 @@ each bridge's to promise (see [view](./view.md#rules)).
 - **What `key` gives, made of values that `Equal` compares by value.** A function made anew there is another value each
   time, since `Equal` compares a function by reference. Nothing says so: the child starts again, and loses its state
   (see [composition](./composition.md#when-a-child-is-there)).
-  - An `Equal` and a `Hash` that your program writes, for a key, what `key` gives, an id or what a declared `tell`
-    gives, keep Effect's rules: values that `Equal` finds equal have the same `Hash`, both give the same answer
-    each time, and neither throws. Nothing checks them. Where one breaks them, what the library does with that value
-    is undefined: which subscriptions and children it keeps, which dispatch it gives a child, what it tells a child,
-    and whether the run dies.
-- **Telling a child what changes in its flags.** It starts from them, and takes no others: no error says so.
+  - An `Equal` and a `Hash` that your program writes, for a key, what `key` gives, an id, what `input` gives, or a child's
+    model or output, keep Effect's rules: values that `Equal` finds equal have the same `Hash`, both give the same
+    answer each time, and neither throws. Nothing checks them. Where one breaks them, what the library does with that
+    value is undefined: which subscriptions and children it keeps, which dispatch it gives a child, what it draws of a
+    child, and whether the run dies.
+- **What changes in a child's flags is its `input`.** It starts from its flags, and takes no others: no error says so.
 - **A parent starts elsewhere from a state that it made.** A parent's state given as `init: { state }` is one that this
   program made, by every function of its declarations, or one that `stateOf` made for it. What the library does with
   another, as one made before a declaration changed, or read back from JSON, is unspecified. A program without children
@@ -122,7 +120,7 @@ each bridge's to promise (see [view](./view.md#rules)).
   that `onApplied` and `onIgnored` hear (see [running](./running.md)).
 - **`update`, `external`, `makeModel`, `output` and `subscriptions` are pure, and no value is ever mutated.** So are
   an `init` that takes flags, the handlers of `onEvent`, and the functions that say which children are there, when
-  they listen and what they are told: `there`, `key`, `flags`, `ids`, `listening` and `tell`. The library calls them
+  they listen and what they read: `there`, `key`, `flags`, `ids`, `listening` and `input`. The library calls them
   when it chooses. No value that a program or a test gives the library, or that the library gives back, is mutated
   once it is made, nested objects included: a state, a message, a command, an event, flags, a key, a model, an
   output, and what a testing tool returns.

@@ -20,6 +20,7 @@ import {
   type Field,
   type FlagsOf,
   type Init,
+  type InputOf,
   type KeyOf,
   type MessageOf,
   type ModelOf,
@@ -31,7 +32,7 @@ import {
 } from "./program.ts"
 import { madeKey } from "./recording.ts"
 import type { Listen, Subscription, Subscriptions } from "./subscription.ts"
-import { reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
+import { type InputArgs, reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
 
 /**
  * A child that the library keeps: the number of its start, its key, and its state.
@@ -94,24 +95,24 @@ type Declared = { readonly [declaration]: UntypedChild }
  *
  * @see The guide, "Composition".
  */
-export class Child<State, P, in out There extends "always" | "sometimes"> {
+export class Child<State, P, in out There extends "always" | "sometimes", Input = unknown> {
   /** The declaration, as the library reads it. */
-  protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildDeclaration<State, P, There>
-  private constructor(declared: ChildDeclaration<State, P, There>) {
+  protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildDeclaration<State, P, There, Input>
+  private constructor(declared: ChildDeclaration<State, P, There, Input>) {
     this[declaration] = declared
   }
 }
 
-type ChildDeclaration<State, P, There> = {
+type ChildDeclaration<State, P, There, Input> = {
   readonly _tag: "Child"
   readonly program: P
   readonly there: There
   // What the child starts from, its flags where it has them, and `None` where it is not there.
-  readonly from: (state: State) => Opt.Option<unknown>
+  readonly from: (state: State, input: Input) => Opt.Option<unknown>
   // Who the child is, where its declaration says it.
-  readonly key?: (state: State) => unknown
-  readonly listening?: (state: State) => boolean
-  readonly tell?: (state: State) => ExternalOf<P>
+  readonly key?: (state: State, input: Input) => unknown
+  readonly listening?: (state: State, input: Input) => boolean
+  readonly input?: (state: State, input: Input) => InputOf<P>
 }
 
 /**
@@ -131,22 +132,22 @@ type ChildDeclaration<State, P, There> = {
  *
  * @see The guide, "Composition".
  */
-export class ChildById<State, in out Id, P> {
+export class ChildById<State, in out Id, P, Input = unknown> {
   /** The declaration, as the library reads it. */
-  protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildByIdDeclaration<State, Id, P>
-  private constructor(declared: ChildByIdDeclaration<State, Id, P>) {
+  protected readonly "~@fgaudo/effect-tea/Child/declaration": ChildByIdDeclaration<State, Id, P, Input>
+  private constructor(declared: ChildByIdDeclaration<State, Id, P, Input>) {
     this[declaration] = declared
   }
 }
 
-type ChildByIdDeclaration<State, Id, P> = {
+type ChildByIdDeclaration<State, Id, P, Input> = {
   readonly _tag: "ChildById"
   readonly program: P
   // The ids, or, where `flagged`, each id with its flags.
-  readonly listed: (state: State) => Iterable<unknown>
+  readonly listed: (state: State, input: Input) => Iterable<unknown>
   readonly flagged: boolean
-  readonly listening?: (state: State) => Iterable<Id>
-  readonly tell?: (state: State) => ExternalOf<P>
+  readonly listening?: (state: State, input: Input) => Iterable<Id>
+  readonly input?: (state: State, input: Input) => InputOf<P>
 }
 
 // How `child`, `childWhen` and `childById` make one: the constructor is the class's own.
@@ -155,14 +156,21 @@ const declare = (made: typeof Child | typeof ChildById, declared: unknown): unkn
 
 // Any program, which `child`, `childWhen` and `childById` checked, and only they make a child. `never` ids apart:
 // `any`, invariant, fits every id but `never`.
-type Children<State> = Readonly<
-  Record<string, Child<State, any, any> | ChildById<State, any, any> | ChildById<State, never, any>>
+type Children<State, Input> = Readonly<
+  Record<
+    string,
+    Child<State, any, any, Input> | ChildById<State, any, any, Input> | ChildById<State, never, any, Input>
+  >
 >
 
-type ProgramOf<C> = C extends Child<any, infer P, any> | ChildById<any, infer _, infer P> ? P : never
+// What an option of a declaration may read of the parent's own parent: `unknown` where the parent reads nothing, so that
+// an option that asks for a value there does not compile. `never` would let it ask for any.
+type InputFor<T> = [Field<T, "input">] extends [never] ? unknown : Field<T, "input">
+
+type ProgramOf<C> = C extends Child<any, infer P, any, never> | ChildById<any, infer _, infer P, never> ? P : never
 
 // Told by its id, which the type declares whether or not the child has a `listening` that lists it.
-type ChildByIdOf<Id, P> = ChildById<any, Id, P>
+type ChildByIdOf<Id, P> = ChildById<any, Id, P, never>
 
 /**
  * Where a child's messages and commands, and the keys of its subscriptions, carry its id: only for children by id.
@@ -170,7 +178,7 @@ type ChildByIdOf<Id, P> = ChildById<any, Id, P>
 type At<C> = C extends ChildByIdOf<infer Id, any> ? Readonly<{ id: Id }> : unknown
 
 /** Whether a child alone is there in every state of its parent. */
-type IsAlways<C> = C extends Child<any, any, "always"> ? true : false
+type IsAlways<C> = C extends Child<any, any, "always", never> ? true : false
 
 /**
  * What a step of a parent may tell its children `C`: an external message of one, by its name, with its id for children
@@ -271,18 +279,24 @@ export type OutputsOf<C> = C extends unknown ? {
   }
   : never
 
-type OnEvents<State, C, Command, Event> = {
+type OnEvents<State, C, Command, Event, Input> = {
   readonly [K in keyof C & string as [EventOf<ProgramOf<C[K]>>] extends [never] ? never : K]: C[K] extends
-    ChildByIdOf<infer Id, infer P> ?
-    (id: Id, event: EventOf<P>, children: OutputsOf<C>) => (state: State) => Step<State, Command, Event, TellOf<C>>
+    ChildByIdOf<infer Id, infer P> ? (
+      id: Id,
+      event: EventOf<P>,
+      children: OutputsOf<C>,
+      ...input: InputArgs<Input>
+    ) => (state: State) => Step<State, Command, Event, TellOf<C>>
     : (
       event: EventOf<ProgramOf<C[K]>>,
-      children: OutputsOf<C>
+      children: OutputsOf<C>,
+      ...input: InputArgs<Input>
     ) => (state: State) => Step<State, Command, Event, TellOf<C>>
 }
 
 /** `onEvent` is required exactly when a child emits events, so that none goes unhandled, and absent when none does. */
-type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Event>] extends [never] ? unknown
+type OnEventOf<State, C, Command, Event, Input> = [keyof OnEvents<State, C, Command, Event, Input>] extends [never]
+  ? unknown
   : Readonly<{
     /**
      * What the parent does with each child's events, by child: one handler for each child that has events.
@@ -299,7 +313,7 @@ type OnEventOf<State, C, Command, Event> = [keyof OnEvents<State, C, Command, Ev
      * @see The guide, "Events and external messages".
      * @see The guide, "Guarantees".
      */
-    onEvent: OnEvents<State, C, Command, Event>
+    onEvent: OnEvents<State, C, Command, Event, Input>
   }>
 
 // Each piece below is required exactly when its type is named, and absent when it is not, so that the compiler refuses
@@ -406,12 +420,15 @@ type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknow
   }>
 
 /** The pieces of a program without children: those of `Program`, of its own types alone. */
-type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, External, Flags, Output> =
-  & ListenOf<Key, Subscriptions<State, Key>, Message, Heard>
+type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, External, Flags, Output, Input> =
+  & ListenOf<Key, Subscriptions<State, Key, Input>, Message, Heard>
   & RunCommandOf<Command, Message, Ran>
-  & UpdateOf<Message, Update<State, Message, Command, Event>>
-  & ExternalHandlerOf<External, (message: External) => (state: State) => Step<State, Command, Event>>
-  & OutputHandlerOf<Output, (state: State) => Output>
+  & UpdateOf<Message, Update<State, Message, Command, Event, Input>>
+  & ExternalHandlerOf<
+    External,
+    (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>
+  >
+  & OutputHandlerOf<Output, (state: State, ...input: InputArgs<Input>) => Output>
   & Readonly<{
     /**
      * The first state and commands: a step, or, for a program with flags, the function that makes one from them. The
@@ -421,25 +438,38 @@ type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, Exter
      */
     init: Init<State, Command, Flags>
     /** What the program draws, from its state. */
-    makeModel: (state: State) => Model
+    makeModel: (state: State, ...input: InputArgs<Input>) => Model
   }>
 
 /** The pieces of a parent: its own, which read its children's outputs, and `onEvent`, for its children's events. */
-type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, External, Flags, Output> =
-  & OnEventOf<State, C, OwnCommand, Event>
-  & ListenOf<OwnKey, (state: State, children: OutputsOf<C>) => ReadonlyArray<OwnKey>, Own, Heard>
+type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, External, Flags, Output, Input> =
+  & OnEventOf<State, C, OwnCommand, Event, Input>
+  & ListenOf<
+    OwnKey,
+    (state: State, children: OutputsOf<C>, ...input: InputArgs<Input>) => ReadonlyArray<OwnKey>,
+    Own,
+    Heard
+  >
   & NoKeyClash<OwnKey, C>
   // A command's answer is an own message, as a subscription's is: a parent tells a child only in a step's `tell`.
   & RunCommandOf<OwnCommand, Own, Ran>
   & UpdateOf<
     Own,
-    (message: Own, children: OutputsOf<C>) => (state: State) => Transition<State, OwnCommand, Event, TellOf<C>>
+    (
+      message: Own,
+      children: OutputsOf<C>,
+      ...input: InputArgs<Input>
+    ) => (state: State) => Transition<State, OwnCommand, Event, TellOf<C>>
   >
   & ExternalHandlerOf<
     External,
-    (message: External, children: OutputsOf<C>) => (state: State) => Step<State, OwnCommand, Event, TellOf<C>>
+    (
+      message: External,
+      children: OutputsOf<C>,
+      ...input: InputArgs<Input>
+    ) => (state: State) => Step<State, OwnCommand, Event, TellOf<C>>
   >
-  & OutputHandlerOf<Output, (state: State, children: OutputsOf<C>) => Output>
+  & OutputHandlerOf<Output, (state: State, children: OutputsOf<C>, ...input: InputArgs<Input>) => Output>
   & NoClash<Own, OwnCommand, C>
   & Readonly<{
     /**
@@ -447,18 +477,24 @@ type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, E
      *
      * A parent's first step is of its own state. The library starts the children that this state lists, each with
      * its first commands. The step raises no events and lists no `tell`: a child is given what it starts from by its
-     * flags, and is told what the `tell` of its declaration gives, once every child has its first commands. A
-     * handler of `onEvent` that runs then raises no event of the parent's own: one is a `CompositionDefect`, which
-     * names the child it answers. The program's own flags are declared with its other types, in `program`.
+     * flags, and reads the rest by its `input`. The program's own flags are declared with its other types, in
+     * `program`.
      *
      * A parent without flags starts its children as `make` makes it. So what a child's `init`, or a function of its
      * declaration, throws there, `make` throws. An id listed twice is one such case.
      *
+     * The `init` of a parent that names an `input` is a function, `() => ({ state: … })` where it has no flags: its
+     * children start under the value that it is given. It is not given that value.
+     *
      * @see The guide, "Composition".
      */
-    init: Init<State, OwnCommand, Flags>
+    // A parent that reads a value starts its children under it, so it waits for one: as nothing at run time says that it
+    // reads, its `init` is a function, of no flags where it has none.
+    init: [Input] extends [never] ? Init<State, OwnCommand, Flags>
+      : [Flags] extends [never] ? () => Step<State, OwnCommand>
+      : Init<State, OwnCommand, Flags>
     /** What the program draws, from its own state and its children's models. */
-    makeModel: (state: State, children: Models<C>) => Model
+    makeModel: (state: State, children: Models<C>, ...input: InputArgs<Input>) => Model
   }>
 
 // The own enumerable string keys of a record alone, in the order of `Object.keys`, as the spread and `Object.hasOwn`
@@ -497,27 +533,12 @@ type WrappedKey = Readonly<{ _tag: string; id?: unknown; instance: number; key: 
 // the commands and the events of every step taken in it. It never leaves the call.
 type Gathered = {
   own: unknown
+  // What the program reads of its own parent, one value for the whole call.
+  readonly input: unknown
   starts: number
   children: Slots
   readonly commands: Array<unknown>
   readonly events: Array<unknown>
-  // Whether it is a start, `init` or `stateOf`, where no step takes events.
-  readonly starting: boolean
-  // The instances whose turn, in a `sync` under way, is still to come, each with what its step tells it: the only
-  // children that may not have been told what the own state gives.
-  readonly waiting: Map<number, Turn>
-}
-
-// What a step tells the children of one name from its declared `tell`: `was` is the value of the own state before the
-// step, `None` where no child that is there was there then, and `starts` the count of starts before it. `value` is the
-// one of `own`, the own state read last, and `same` says whether it is equal to `was`.
-type Turn = {
-  readonly tell: (own: unknown) => unknown
-  readonly was: Opt.Option<unknown>
-  readonly starts: number
-  own: unknown
-  value: unknown
-  same: boolean
 }
 
 type UntypedStep = Step<unknown, unknown, unknown, unknown>
@@ -526,14 +547,23 @@ type UntypedChild = Readonly<{
   _tag: "Child" | "ChildById"
   program: AnyProgram
   there?: "always" | "sometimes"
-  from?: (own: unknown) => Opt.Option<unknown>
-  key?: (own: unknown) => unknown
-  listed?: (own: unknown) => Iterable<unknown>
+  from?: (own: unknown, input: unknown) => Opt.Option<unknown>
+  key?: (own: unknown, input: unknown) => unknown
+  listed?: (own: unknown, input: unknown) => Iterable<unknown>
   flagged?: boolean
   // A boolean for a child alone, the ids that listen for children by id.
-  listening?: (own: unknown) => boolean | Iterable<unknown>
-  tell?: (own: unknown) => unknown
+  listening?: (own: unknown, input: unknown) => boolean | Iterable<unknown>
+  input?: (own: unknown, input: unknown) => unknown
 }>
+
+/** What a parent's declarations are functions of: its own state, and what it reads of its own parent. */
+type Under = Readonly<{ own: unknown; input: unknown }>
+
+/**
+ * Settles a parent whose value is another: the children that its own state lists under it are there, at every level
+ * below. `None` for the value of before settles it whatever that was.
+ */
+export type Settle = (was: Opt.Option<unknown>, now: unknown) => (state: unknown) => Step<unknown, unknown, unknown>
 
 type UntypedProgramConfig = Readonly<{
   init: Step<unknown, unknown> | ((flags: unknown) => Step<unknown, unknown>)
@@ -548,21 +578,43 @@ type UntypedProgramConfig = Readonly<{
 
 type UntypedConfig = Readonly<{
   init: Step<unknown, unknown> | ((flags: unknown) => Step<unknown, unknown>)
-  update?: (message: unknown, children: unknown) => (state: unknown) => UntypedStep | Rejected
-  external?: (message: unknown, children: unknown) => (state: unknown) => UntypedStep
+  update?: (message: unknown, children: unknown, input: unknown) => (state: unknown) => UntypedStep | Rejected
+  external?: (message: unknown, children: unknown, input: unknown) => (state: unknown) => UntypedStep
   onEvent?: Readonly<Record<string, (...args: ReadonlyArray<unknown>) => (state: unknown) => UntypedStep>>
   runCommand?: (command: unknown) => Execution<unknown, unknown>
-  subscriptions?: (state: unknown, children: unknown) => ReadonlyArray<unknown>
+  subscriptions?: (state: unknown, children: unknown, input: unknown) => ReadonlyArray<unknown>
   listen?: Listen<unknown, unknown, unknown>
-  makeModel: (state: unknown, children: unknown) => unknown
-  output?: (state: unknown, children: unknown) => unknown
+  makeModel: (state: unknown, children: unknown, input: unknown) => unknown
+  output?: (state: unknown, children: unknown, input: unknown) => unknown
 }>
+
+/** The `init` of a parent, as `make` makes it: the value that the parent reads comes after its flags. */
+type Begins = (flags: unknown, input: unknown) => Step<unknown, unknown>
 
 /** How `stateOf`, of the testing tools, reaches what `make` keeps to itself. */
 export const statesKey = "~@fgaudo/effect-tea/Kept/place"
 
+/** How a parent settles a child that is a parent too, once what it reads is another. */
+export const settleKey = "~@fgaudo/effect-tea/Kept/settle"
+
 /** How the recorder reads the children of a parent, each by its name (`ChildSaid`). */
 export const childrenKey = "~@fgaudo/effect-tea/Kept/children"
+
+/**
+ * The first step of a program under a value. A state that another `init` gives, `{ ...program, init }`, may have been
+ * kept under another value, so it is settled under this one.
+ */
+export const startUnder = (program: AnyProgram, flags: unknown, input: unknown): Step<unknown, unknown> => {
+  const { [madeKey]: made, [settleKey]: settle } = program as unknown as Readonly<
+    { [madeKey]?: unknown; [settleKey]?: Settle }
+  >
+  // The `init` that `make` made of a parent that reads: a function, by the types, and the only one that takes the value.
+  if (settle !== undefined && program.init === made) return (made as Begins)(flags, input)
+  const first = startOf(program.init, flags) as Step<unknown, unknown>
+  if (settle === undefined) return first
+  const { commands = [], state } = settle(Opt.none(), input)(first.state)
+  return { state, commands: [...(first.commands ?? []), ...commands] }
+}
 
 /** What a parent says to the recorder of its children of one name. */
 export type ChildSaid = Readonly<{
@@ -572,20 +624,19 @@ export type ChildSaid = Readonly<{
    * The children that an own state lists, each as its id, `undefined` for a child alone, and its key. In a state that the
    * program made, they are those that are there, and each key is equal to the one kept.
    */
-  listed: (own: unknown) => ReadonlyArray<readonly [id: unknown, key: unknown]>
+  listed: (own: unknown, input?: unknown) => ReadonlyArray<readonly [id: unknown, key: unknown]>
+  /** What the children read of the parent, of an own state and of what it reads itself. */
+  given: (own: unknown, input?: unknown) => unknown
 }>
 
 /** What a parent gives `stateOf`: the whole state made from an own state and the states given for its children. */
-export type Placer = (own: unknown, states: Readonly<Record<string, unknown>>) => unknown
+export type Placer = (own: unknown, states: Readonly<Record<string, unknown>>, input?: unknown) => unknown
 
 // What a child that has no flags starts from, where it is there.
 const present = Opt.some(undefined)
 
 // What a program without subscriptions of its own listens to, and a step tells where it lists nothing.
 const none: ReadonlyArray<unknown> = []
-
-// The names that started no child.
-const nothing: ReadonlySet<string> = new Set()
 
 // What a program without messages of its own answers.
 const rejectAll = () => () => reject
@@ -605,15 +656,23 @@ const makeProgram = (config: UntypedProgramConfig): unknown => ({
 })
 
 // What is made of a child's entry, kept for as long as the entry lives: an entry is at one place, and is replaced with
-// the child's state, and what a program makes of a state is pure, so the very same state gives the very same value. In
-// an object, since the value may be `undefined`.
-const keptByEntry = <A>(make: (place: Place, entry: Entry) => A) => {
-  const kept = new WeakMap<Entry, Readonly<{ made: A }>>()
-  return (place: Place, entry: Entry): A => {
+// the child's state, and what a program makes of a state is pure, so the very same state gives the very same value under
+// equal values of what the child reads.
+const keptByEntry = <A>(make: (place: Place, entry: Entry, input: unknown) => A) => {
+  const kept = new WeakMap<Entry, Readonly<{ made: A; input: unknown }>>()
+  return (place: Place, entry: Entry, input: unknown): A => {
     const found = kept.get(entry)
-    if (found !== undefined) return found.made
-    const made = make(place, entry)
-    kept.set(entry, { made })
+    if (found !== undefined && Equal.equals(found.input, input)) {
+      // The value read last, so that one made anew at each call is compared once for all of the children: `Equal` keeps
+      // what it found of two objects.
+      if (!Object.is(found.input, input)) kept.set(entry, { made: found.made, input })
+      return found.made
+    }
+    const again = make(place, entry, input)
+    // Another value leaves what is made of most children as it was: the very same object, where it is equal, so that a
+    // view draws the others no more (`docs/records/child-input.md`, 5).
+    const made = found !== undefined && Equal.equals(found.made, again) ? found.made : again
+    kept.set(entry, { made, input })
     return made
   }
 }
@@ -622,9 +681,9 @@ const keptByEntry = <A>(make: (place: Place, entry: Entry) => A) => {
 // it for all of them, where it is a first step too.
 const fromFlags = (
   given: (flags: unknown) => Step<unknown, unknown>,
-  begin: (first: Step<unknown, unknown>) => Step<unknown, unknown>
-) =>
-(flags: unknown) => begin(given(flags))
+  begin: (first: Step<unknown, unknown>, input: unknown) => Step<unknown, unknown>
+): Begins =>
+(flags, input) => begin(given(flags), input)
 
 // A parent: its state is its own, and the children that the library keeps for it. Its functions live as long as a run,
 // and read its `config` without the `init`, which may hold a first step that nothing else holds.
@@ -677,27 +736,33 @@ const makeParent = (
       ...(isById(place.name) ? { id: place.id } : {}),
       ...(on === undefined ? {} : { on })
     })
-  const open = (state: unknown): Gathered => {
+  // What a child reads, of the parent's own state as it is.
+  const givenTo = (name: string, { input, own }: Under): unknown => childOf(name).input?.(own, input)
+  // The same, asked for once for all the children of the name, and only where one is there: `input` may read what the own
+  // state holds only then.
+  const readTo = (name: string, under: Under): () => unknown => {
+    let read: Readonly<{ value: unknown }> | undefined
+    return () => (read ??= { value: givenTo(name, under) }).value
+  }
+  const open = (state: unknown, input: unknown): Gathered => {
     const whole = state as Kept<unknown, Slots>
     return {
       own: whole.own,
+      input,
       starts: whole.starts,
       children: whole.children,
       commands: [],
-      events: [],
-      starting: false,
-      waiting: new Map()
+      events: []
     }
   }
   // What a start gathers: no child is there yet.
-  const opening = (own: unknown, commands: Array<unknown>): Gathered => ({
+  const opening = (own: unknown, commands: Array<unknown>, input: unknown): Gathered => ({
     own,
+    input,
     starts: 0,
     children: empty,
     commands,
-    events: [],
-    starting: true,
-    waiting: new Map()
+    events: []
   })
   // The very same state where nothing of it was replaced, so that it makes no new model.
   const close = (gathered: Gathered, before: unknown): Step<unknown, unknown, unknown> => {
@@ -724,7 +789,10 @@ const makeParent = (
   }
   // A child starts with the next number, which its commands carry, and so their answers.
   const startAt = (gathered: Gathered, place: Place, from: unknown, key: unknown): Entry => {
-    const { state, commands = [] } = startOf(childOf(place.name).program.init, from)
+    const { input, program } = childOf(place.name)
+    const { state, commands = [] } = input === undefined
+      ? startOf(program.init, from)
+      : startUnder(program, from, givenTo(place.name, gathered))
     const instance = ++gathered.starts
     for (const command of commands) gathered.commands.push(wrapCommand(place, instance)(command))
     return { instance, key, state }
@@ -732,32 +800,33 @@ const makeParent = (
   // The children that the parent's own state lists are there, each under the key it gives, and no other: one that it
   // no longer lists is dropped, one that it lists anew is started, and one alone whose key is another is another child.
   // Children by id whose `listed` gives the same listing for the own state of before are as they were (`sameListing`):
-  // `listed` is pure, so it lists there the children that the last reconciliation left. It gives the names that started
-  // a child.
-  const reconcile = (gathered: Gathered, before: Opt.Option<unknown>): ReadonlySet<string> => {
-    let started: Set<string> | undefined
+  // `listed` is pure, so it lists there the children that the last reconciliation left.
+  const reconcile = (gathered: Gathered, before: Opt.Option<Under>) => {
+    const { input } = gathered
     for (const name of names) {
       const child = childOf(name)
       if (child._tag === "Child") {
-        const wanted = (child.from as (own: unknown) => Opt.Option<unknown>)(gathered.own)
+        const wanted = (child.from as (own: unknown, input: unknown) => Opt.Option<unknown>)(gathered.own, input)
         const current = gathered.children[name] as Opt.Option<Entry>
         if (Opt.isNone(wanted)) {
           if (Opt.isSome(current)) gathered.children = { ...gathered.children, [name]: Opt.none() }
           continue
         }
-        const key = child.key?.(gathered.own)
+        const key = child.key?.(gathered.own, input)
         if (Opt.isNone(current) || !Equal.equals(current.value.key, key)) {
           gathered.children = {
             ...gathered.children,
             [name]: Opt.some(startAt(gathered, { name, id: undefined }, wanted.value, key))
           }
-          started = (started ?? new Set()).add(name)
         }
         continue
       }
-      const listed = child.listed as (own: unknown) => Iterable<unknown>
-      const now = listed(gathered.own)
-      if (Opt.isSome(before) && sameListing(now, listed(before.value), child.flagged === true)) continue
+      const listed = child.listed as (own: unknown, input: unknown) => Iterable<unknown>
+      const now = listed(gathered.own, input)
+      if (
+        Opt.isSome(before) &&
+        sameListing(now, listed(before.value.own, before.value.input), child.flagged === true)
+      ) continue
       const current = gathered.children[name] as HashMap.HashMap<unknown, Entry>
       let same = true
       // Not `HashMap.mutate`: this loop throws, and no callback given to Effect may (`docs/premises.md`, "Open").
@@ -771,7 +840,6 @@ const makeParent = (
         } else {
           same = false
           HashMap.set(kept, id, startAt(gathered, { name, id }, from, undefined))
-          started = (started ?? new Set()).add(name)
         }
       }
       const next = HashMap.endMutation(kept)
@@ -779,15 +847,66 @@ const makeParent = (
         gathered.children = { ...gathered.children, [name]: next }
       }
     }
-    return started ?? nothing
   }
-  const onEventAt = (place: Place, event: unknown, slots: Slots): (state: unknown) => UntypedStep => {
+  // The children of a name that are there, in the order the own state lists them.
+  const listedOf = (gathered: Gathered, name: string): ReadonlyArray<readonly [Place, Entry]> => {
+    const child = childOf(name)
+    const ids: ReadonlyArray<unknown> = child._tag === "Child"
+      ? [undefined]
+      : Array.from(
+        (child.listed as (own: unknown, input: unknown) => Iterable<unknown>)(gathered.own, gathered.input),
+        (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
+      )
+    return ids.flatMap((id) => {
+      const place = { name, id }
+      const entry = entryAt(gathered.children, place)
+      return Opt.isSome(entry) ? [[place, entry.value] as const] : []
+    })
+  }
+  // Whether a child of a name that is there was started before the count of starts passed `starts`.
+  const wasThere = (slot: Slot, starts: number): boolean =>
+    HashMap.isHashMap(slot)
+      ? HashMap.some(slot, ({ instance }) => instance <= starts)
+      : Opt.isSome(slot) && slot.value.instance <= starts
+  // The children that are parents too, and read a value: another one may list other children of theirs.
+  const settling = Arr.filter(
+    names,
+    (name) => childOf(name).input !== undefined && Object.hasOwn(childOf(name).program, settleKey)
+  )
+  // Settles, at every level below, the children that read another value than the one that the state of `before` gives.
+  // One that was started since, numbered after `starts`, was started under this value, and settling it changes nothing.
+  // A child settled takes no message, so it raises no event: only the commands of the children that it starts come of it.
+  const settleBelow = (gathered: Gathered, before: Opt.Option<Under>, starts: number) => {
+    for (const name of settling) {
+      // `input` is asked only of an own state where a child of the name is there, as `key` and `listening` are.
+      if (!wasThere(gathered.children[name] as Slot, starts)) continue
+      const now = givenTo(name, gathered)
+      const was = Opt.isSome(before) ? Opt.some(givenTo(name, before.value)) : Opt.none()
+      if (Opt.isSome(was) && Equal.equals(was.value, now)) continue
+      const settleChild = (childOf(name).program as unknown as Readonly<{ [settleKey]: Settle }>)[settleKey]
+      for (const [place, entry] of listedOf(gathered, name)) {
+        childStep(gathered, place, entry, settleChild(was, now)(entry.state))
+      }
+    }
+  }
+  const settle: Settle = (was, now) => (state) => {
+    const gathered = open(state, now)
+    const { own, starts } = gathered
+    const before = Opt.isSome(was) ? Opt.some({ own, input: was.value }) : Opt.none()
+    reconcile(gathered, before)
+    settleBelow(gathered, before, starts)
+    return close(gathered, state)
+  }
+  const onEventAt = (place: Place, event: unknown, gathered: Gathered): (state: unknown) => UntypedStep => {
     const handle = onEvents[place.name]
     if (handle === undefined) {
       const on = describeByTag(event)
       throw defectAt(place, `The child "${place.name}" emitted the event ${String(on)}, which nothing handles`, on)
     }
-    return isById(place.name) ? handle(place.id, event, outputsOf(slots)) : handle(event, outputsOf(slots))
+    const outputs = outputsOf(gathered.children, gathered)
+    return isById(place.name)
+      ? handle(place.id, event, outputs, gathered.input)
+      : handle(event, outputs, gathered.input)
   }
   // A child's step: its state replaces the one kept, its commands are lifted, and each of its events is a step of the
   // parent's own, taken to its end before the next, whose handler reads the outputs of the children as they are then.
@@ -798,26 +917,14 @@ const makeParent = (
     }
     for (const command of result.commands ?? []) gathered.commands.push(wrapCommand(place, entry.instance)(command))
     for (const event of result.events ?? []) {
-      const handled = onEventAt(place, event, gathered.children)(gathered.own)
-      // A start has no events: one that a handler raises there, in answer to what a child was told, has nowhere to go.
-      if (gathered.starting && handled.events !== undefined && handled.events.length > 0) {
-        const on = describeByTag(handled.events[0])
-        throw defectAt(
-          place,
-          `The parent raised the event ${
-            String(on)
-          } for "${place.name}" as the program starts, where no step takes events`,
-          on
-        )
-      }
+      const handled = onEventAt(place, event, gathered)(gathered.own)
       ownStep(gathered, handled)
     }
   }
-  // A step of the parent's own code: its state, then the children that state lists, then what the declared `tell`
-  // gives them, then what the step tells them, in order, each to its end. What the step tells is bound to the
+  // A step of the parent's own code: its state, then the children that state lists, then those of the children that
+  // read another value, then what the step tells them, in order, each to its end. What the step tells is bound to the
   // children that are there once the step is reconciled: a child that is not there then is the step's own mistake, a
-  // defect, and one that the declared `tell`, or an earlier item of the same `tell`, dropped or started again is told
-  // nothing.
+  // defect, and one that an earlier item of the same `tell` dropped or started again is told nothing.
   const ownStep = (gathered: Gathered, step: UntypedStep) => {
     const before = gathered.own
     gathered.own = step.state
@@ -825,7 +932,11 @@ const makeParent = (
     for (const event of step.events ?? []) gathered.events.push(event)
     const changed = !Object.is(step.state, before)
     const starts = gathered.starts
-    const started = changed ? reconcile(gathered, Opt.some(before)) : nothing
+    const under = Opt.some({ own: before, input: gathered.input })
+    if (changed) {
+      reconcile(gathered, under)
+      settleBelow(gathered, under, starts)
+    }
     const tells = step.tell ?? none
     const bound = tells.map((tell) => {
       const place = placeOf(tell)
@@ -839,11 +950,7 @@ const makeParent = (
       }
       return [place, entry.value.instance, message] as const
     })
-    if (changed && tellers.length > 0) sync(gathered, Opt.some(before), started, starts)
     for (const [place, instance, message] of bound) {
-      // A handler's step may tell a child that waits for its turn in an enclosing one: its turn comes now, so that what
-      // the declaration gives it comes first there too.
-      takeTurn(gathered, place, instance)
       const entry = entryAt(gathered.children, place)
       if (Opt.isNone(entry) || entry.value.instance !== instance) continue
       tellAt(gathered, place, entry.value, message)
@@ -852,107 +959,33 @@ const makeParent = (
   // Unreachable through the types: a child is told only what its `external` takes, `never` for one without.
   const tellAt = (gathered: Gathered, place: Place, entry: Entry, message: unknown) => {
     const answer = (childOf(place.name).program as Readonly<{
-      external?: (message: unknown) => (state: unknown) => Step<unknown, unknown, unknown>
+      external?: (message: unknown, input: unknown) => (state: unknown) => Step<unknown, unknown, unknown>
     }>).external
     if (answer === undefined) {
       const on = describeByTag(message)
       throw defectAt(place, `The external message ${String(on)} to "${place.name}", which has no external`, on)
     }
-    childStep(gathered, place, entry, answer(message)(entry.state))
+    childStep(gathered, place, entry, answer(message, givenTo(place.name, gathered))(entry.state))
   }
-  // What the declared `tell` gives the children: a child is told it as it starts, and again where it is another, by
-  // `Equal`, than the last it was told, in the order of the names, then of the ids as the own state lists them, each to
-  // its end, the value read from the own state as it is at the child's turn. No field of the state says what a child
-  // was told: as a step is taken, every child was told what the own state before it gives, where this program made the
-  // state, and `tell` is pure, but for those that wait for their turn in a step that this one is taken in. These are
-  // left to it, so that each child is taken to its end before the next. So a step tells the children that it started,
-  // and the others of a name only where the value changes: any other name is skipped, for two calls of `tell`. It is
-  // asked only of an own state where a child of the name is there, as `key` and `listening` are.
-  const tellers = Arr.filter(names, (name) => childOf(name).tell !== undefined)
-  const isAnyThere = (gathered: Gathered, name: string): boolean => {
-    const slot = gathered.children[name] as Slot
-    return HashMap.isHashMap(slot) ? !HashMap.isEmpty(slot) : Opt.isSome(slot)
-  }
-  // The children of a name that are there, in the order the own state lists them.
-  const listedOf = (gathered: Gathered, name: string): ReadonlyArray<readonly [Place, number]> => {
-    const child = childOf(name)
-    const ids: ReadonlyArray<unknown> = child._tag === "Child"
-      ? [undefined]
-      : Array.from(
-        (child.listed as (own: unknown) => Iterable<unknown>)(gathered.own),
-        (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
-      )
-    return ids.flatMap((id) => {
-      const place = { name, id }
-      const entry = entryAt(gathered.children, place)
-      return Opt.isSome(entry) ? [[place, entry.value.instance] as const] : []
-    })
-  }
-  // `started` are the names that the step started a child of.
-  const sync = (
-    gathered: Gathered,
-    before: Opt.Option<unknown>,
-    started: ReadonlySet<string>,
-    starts: number
-  ) => {
-    const turns: Array<readonly [Place, number]> = []
-    for (const name of tellers) {
-      // Listed at once only where the step started one: the others of a name were all there before it.
-      const listed = started.has(name) ? listedOf(gathered, name) : undefined
-      const kept = listed === undefined
-        ? isAnyThere(gathered, name)
-        : listed.some(([, instance]) => instance <= starts)
-      if (listed === undefined && !kept) continue
-      const tell = childOf(name).tell as (own: unknown) => unknown
-      // Not `Opt.map`: `tell` may throw, and no callback given to Effect may (`docs/premises.md`, "Open").
-      const was = kept && Opt.isSome(before) ? Opt.some(tell(before.value)) : Opt.none()
-      const turn: Turn = { tell, was, starts, own: gathered.own, value: tell(gathered.own), same: false }
-      turn.same = Opt.isSome(was) && Equal.equals(was.value, turn.value)
-      if (turn.same && listed === undefined) continue
-      for (const [place, instance] of listed ?? listedOf(gathered, name)) {
-        if ((turn.same && instance <= starts) || gathered.waiting.has(instance)) continue
-        gathered.waiting.set(instance, turn)
-        turns.push([place, instance])
-      }
-    }
-    for (const [place, instance] of turns) takeTurn(gathered, place, instance)
-  }
-  // A turn comes once, here or just before the first thing that a handler's step lists for the child (`ownStep`), and
-  // the child waits no more before it is told: a step that its answer makes the parent take tells it again, where that
-  // step gives another value. The children of a name share what is read of an own state.
-  const takeTurn = (gathered: Gathered, place: Place, instance: number) => {
-    const turn = gathered.waiting.get(instance)
-    if (turn === undefined) return
-    gathered.waiting.delete(instance)
-    const entry = entryAt(gathered.children, place)
-    if (Opt.isNone(entry) || entry.value.instance !== instance) return
-    if (!Object.is(turn.own, gathered.own)) {
-      turn.own = gathered.own
-      turn.value = turn.tell(gathered.own)
-      turn.same = Opt.isSome(turn.was) && Equal.equals(turn.was.value, turn.value)
-    }
-    if (turn.same && instance <= turn.starts) return
-    tellAt(gathered, place, entry.value, turn.value)
-  }
-  const update = (message: unknown) => (state: unknown) => {
+  const update = (message: unknown, input: unknown) => (state: unknown) => {
     const place = placeOf(message)
     if (isChildName(place.name)) {
-      const gathered = open(state)
+      const gathered = open(state, input)
       const entry = entryAt(gathered.children, place)
       if (Opt.isNone(entry)) return reject
       // An answer names the instance that asked: one for another instance at the same place does not apply.
       const instance = field(message, "instance")
       if (instance !== undefined && instance !== entry.value.instance) return reject
-      const result = childOf(place.name).program.update(field(message, "message"))(entry.value.state) as
-        | Step<unknown, unknown, unknown>
-        | Rejected
+      const result = childOf(place.name).program.update(field(message, "message"), givenTo(place.name, gathered))(
+        entry.value.state
+      ) as Step<unknown, unknown, unknown> | Rejected
       if (result === reject) return reject
       childStep(gathered, place, entry.value, result)
       return close(gathered, state)
     }
     if (config.update === undefined) return reject
-    const gathered = open(state)
-    const result = config.update(message, outputsOf(gathered.children))(gathered.own)
+    const gathered = open(state, input)
+    const result = config.update(message, outputsOf(gathered.children, gathered), input)(gathered.own)
     if (result === reject) return reject
     ownStep(gathered, result)
     return close(gathered, state)
@@ -961,26 +994,25 @@ const makeParent = (
     programs,
     (child): Slot => child._tag === "ChildById" ? HashMap.empty<unknown, Entry>() : Opt.none()
   )
-  // A start tells each child it starts, once every child of the first state has its first commands.
-  const begin = (step: Step<unknown, unknown>): Step<unknown, unknown> => {
-    const gathered = opening(step.state, [...(step.commands ?? [])])
-    const started = reconcile(gathered, Opt.none())
-    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)
+  const begin = (step: Step<unknown, unknown>, input: unknown): Step<unknown, unknown> => {
+    const gathered = opening(step.state, [...(step.commands ?? [])], input)
+    reconcile(gathered, Opt.none())
     return {
       state: { own: gathered.own, starts: gathered.starts, children: gathered.children },
       commands: gathered.commands
     }
   }
   // A child's keys, lifted under its instance. Only keys: a child's subscription is lifted where it starts.
-  const liftedAt = keptByEntry((place, entry): ReadonlyArray<WrappedKey> =>
+  const liftedAt = keptByEntry((place, entry, input): ReadonlyArray<WrappedKey> =>
     Arr.map(
-      childOf(place.name).program.subscriptions(entry.state) as ReadonlyArray<unknown>,
+      childOf(place.name).program.subscriptions(entry.state, input) as ReadonlyArray<unknown>,
       wrapKey(place, entry.instance)
     )
   )
-  const modelOf = keptByEntry((place, entry) => childOf(place.name).program.makeModel(entry.state))
-  const outputOf = keptByEntry((place, entry) =>
-    (childOf(place.name).program as unknown as Readonly<{ output: (state: unknown) => unknown }>).output(entry.state)
+  const modelOf = keptByEntry((place, entry, input) => childOf(place.name).program.makeModel(entry.state, input))
+  const outputOf = keptByEntry((place, entry, input) =>
+    (childOf(place.name).program as unknown as Readonly<{ output: (state: unknown, input: unknown) => unknown }>)
+      .output(entry.state, input)
   )
   const there = (place: Place, entry: Opt.Option<Entry>, what: "model" | "output" | "instance"): Entry =>
     Opt.getOrThrowWith(entry, () => defectAt(place, `The ${what} of "${place.name}", which is not in this state`))
@@ -988,11 +1020,14 @@ const makeParent = (
   // that is always there, and for a listed id, an `Option` for a child alone that may not be there.
   const readAt = (
     slots: Slots,
+    { input, own }: Under,
     name: string,
     what: "model" | "output" | "instance",
-    read: (place: Place, entry: Entry) => unknown
-  ) =>
-    childOf(name)._tag === "ChildById"
+    make: (place: Place, entry: Entry, input: unknown) => unknown
+  ) => {
+    const given = readTo(name, { own, input })
+    const read = (place: Place, entry: Entry) => make(place, entry, given())
+    return childOf(name)._tag === "ChildById"
       ? (id: unknown) => read({ name, id }, there({ name, id }, entryAt(slots, { name, id }), what))
       : childOf(name).there === "always"
       ? () =>
@@ -1001,6 +1036,7 @@ const makeParent = (
         const entry = entryAt(slots, { name, id: undefined })
         return Opt.isSome(entry) ? Opt.some(read({ name, id: undefined }, entry.value)) : Opt.none()
       }
+  }
   const instanceOf = (_: Place, entry: Entry) => entry.instance
   const readable = Arr.filter(
     names,
@@ -1008,25 +1044,24 @@ const makeParent = (
   )
   // The outputs of the children of `slots`, which are replaced and never changed: a read is of the children as they
   // were when the parent's function was called, whenever it reads.
-  const outputsOf = (slots: Slots): unknown =>
-    Object.fromEntries(Arr.map(readable, (name) => [name, { output: readAt(slots, name, "output", outputOf) }]))
-  const modelsFor = (state: unknown): unknown => {
-    const slots = (state as Kept<unknown, Slots>).children
+  const outputsOf = (slots: Slots, under: Under): unknown =>
+    Object.fromEntries(Arr.map(readable, (name) => [name, { output: readAt(slots, under, name, "output", outputOf) }]))
+  const modelsFor = (state: unknown, input: unknown): unknown => {
+    const { children: slots, own } = state as Kept<unknown, Slots>
+    const under = { own, input }
     return mapOwn(programs, (_, name) =>
-      Object.assign(readAt(slots, name, "model", modelOf), {
-        instance: readAt(slots, name, "instance", instanceOf),
-        ...(Arr.contains(readable, name) ? { output: readAt(slots, name, "output", outputOf) } : {})
+      Object.assign(readAt(slots, under, name, "model", modelOf), {
+        instance: readAt(slots, under, name, "instance", instanceOf),
+        ...(Arr.contains(readable, name) ? { output: readAt(slots, under, name, "output", outputOf) } : {})
       }))
   }
   const ownOf = (state: unknown) => (state as Kept<unknown, unknown>).own
   const ownExternal = config.external
   const ownOutput = config.output
-  // The state that a start makes, where each state given stands in place of its child's first state: the children are
-  // told only once they are in place, so that each was last told what the own state gives, as in a state the program
-  // made.
-  const placer: Placer = (own, states) => {
-    const gathered = opening(own, [])
-    const started = reconcile(gathered, Opt.none())
+  // The state that a start makes, where each state given stands in place of its child's first state.
+  const placer: Placer = (own, states, input) => {
+    const gathered = opening(own, [], input)
+    reconcile(gathered, Opt.none())
     for (const name of Object.keys(states)) {
       if (!Object.hasOwn(programs, name)) throw new Error(`stateOf: "${name}" is no child`)
       const given = states[name]
@@ -1044,13 +1079,11 @@ const makeParent = (
         putAt(gathered, place, { ...entry, state: childState })
       }
     }
-    if (tellers.length > 0) sync(gathered, Opt.none(), started, 0)
-    if (!Object.is(gathered.own, own)) {
-      throw new Error("stateOf: a handler of onEvent gives another own state, in answer to what a child is told")
-    }
+    // A state given for a child that is a parent too may be of another value than the one that this state gives it.
+    settleBelow(gathered, Opt.none(), gathered.starts)
     return { own: gathered.own, starts: gathered.starts, children: gathered.children }
   }
-  const init = typeof given === "function" ? fromFlags(given, begin) : begin(given)
+  const init = typeof given === "function" ? fromFlags(given, begin) : begin(given, undefined)
   return {
     init,
     [madeKey]: init,
@@ -1077,20 +1110,24 @@ const makeParent = (
     },
     // A child's keys are under its name, its id and its instance, so two children never clash, and the types refuse an
     // own key that could take a child's name, as they refuse such a command.
-    subscriptions: (state: unknown) => {
+    subscriptions: (state: unknown, input: unknown) => {
       const whole = state as Kept<unknown, Slots>
-      const own = config.subscriptions?.(whole.own, outputsOf(whole.children)) ?? none
+      const under = { own: whole.own, input }
+      const own = config.subscriptions?.(whole.own, outputsOf(whole.children, under), input) ?? none
       // The own keys first, then each child's, in the order the children are declared: a thousand children list a
       // thousand keys on every change of state, each made once for each state of its child.
       const keys: Array<unknown> = [...own]
-      const listen = (place: Place, entry: Entry) => {
-        for (const key of liftedAt(place, entry)) keys.push(key)
-      }
       for (const name of names) {
+        const given = readTo(name, under)
+        const listen = (place: Place, entry: Entry) => {
+          for (const key of liftedAt(place, entry, given())) keys.push(key)
+        }
         const slot = whole.children[name] as Slot
         const { listening } = childOf(name)
         if (!isById(name)) {
-          if (Opt.isSome(slot as Opt.Option<Entry>) && (listening === undefined || listening(whole.own) === true)) {
+          if (
+            Opt.isSome(slot as Opt.Option<Entry>) && (listening === undefined || listening(whole.own, input) === true)
+          ) {
             listen({ name, id: undefined }, (slot as Opt.Some<Entry>).value)
           }
         } else if (listening === undefined) {
@@ -1098,7 +1135,7 @@ const makeParent = (
         } else {
           // One lookup for each id listed: a child that is not listed is not visited. An id listed twice lists its keys
           // twice, which the run counts once.
-          for (const id of listening(whole.own) as Iterable<unknown>) {
+          for (const id of listening(whole.own, input) as Iterable<unknown>) {
             const entry = HashMap.get(slot as HashMap.HashMap<unknown, Entry>, id)
             if (Opt.isSome(entry)) listen({ name, id }, entry.value)
           }
@@ -1125,31 +1162,36 @@ const makeParent = (
       if (config.listen === undefined) throw new Error("make: a key of its own, and no listen")
       return config.listen(key)
     },
-    makeModel: (state: unknown) => config.makeModel(ownOf(state), modelsFor(state)),
+    makeModel: (state: unknown, input: unknown) => config.makeModel(ownOf(state), modelsFor(state, input), input),
     // Only where the program has external messages, as `Program` writes it.
     ...(ownExternal === undefined ? {} : {
-      external: (message: unknown) => (state: unknown) => {
-        const gathered = open(state)
-        ownStep(gathered, ownExternal(message, outputsOf(gathered.children))(gathered.own))
+      external: (message: unknown, input: unknown) => (state: unknown) => {
+        const gathered = open(state, input)
+        ownStep(gathered, ownExternal(message, outputsOf(gathered.children, gathered), input)(gathered.own))
         return close(gathered, state)
       }
     }),
     // Only where the program names an output, as `Program` writes it.
     ...(ownOutput === undefined ? {} : {
-      output: (state: unknown) => ownOutput(ownOf(state), outputsOf((state as Kept<unknown, Slots>).children))
+      output: (state: unknown, input: unknown) => {
+        const { children: slots, own } = state as Kept<unknown, Slots>
+        return ownOutput(own, outputsOf(slots, { own, input }), input)
+      }
     }),
     [statesKey]: placer,
+    [settleKey]: settle,
     [childrenKey]: mapOwn(programs, (child): ChildSaid => ({
       program: child.program,
-      listed: (own) => {
+      given: (own, input) => child.input?.(own, input),
+      listed: (own, input) => {
         if (child._tag === "ChildById") {
           return Array.from(
-            (child.listed as (own: unknown) => Iterable<unknown>)(own),
+            (child.listed as (own: unknown, input: unknown) => Iterable<unknown>)(own, input),
             (item) => [child.flagged === true ? (item as readonly [unknown, unknown])[0] : item, undefined] as const
           )
         }
-        const from = (child.from as (own: unknown) => Opt.Option<unknown>)(own)
-        return Opt.isSome(from) ? [[undefined, child.key?.(own)]] : []
+        const from = (child.from as (own: unknown, input: unknown) => Opt.Option<unknown>)(own, input)
+        return Opt.isSome(from) ? [[undefined, child.key?.(own, input)]] : []
       }
     }))
   }
@@ -1157,7 +1199,7 @@ const makeParent = (
 
 /**
  * What a program declares of itself, by name, for `program`: its state, and its own messages, commands, events,
- * external messages, flags, output and keys. Its model may be named too: a model named is checked, and one not named is
+ * external messages, flags, output, input and keys. Its model may be named too: a model named is checked, and one not named is
  * inferred.
  *
  * - Each is the program's own: what its children bring is added to it.
@@ -1183,6 +1225,8 @@ type DeclaredTypes = Readonly<{
   flags?: unknown
   /** What its parent reads of it, if anything: what its `output` returns. */
   output?: unknown
+  /** What it reads of its parent, if anything: the value that its pieces take last, and that a declaration gives. */
+  input?: unknown
   /** What it listens to, as data, if anything: the keys of its own subscriptions, which its `listen` takes. */
   key?: unknown
   /** Never named: inferred from `runCommand` and the children. */
@@ -1200,7 +1244,7 @@ type Inferred = Readonly<{ "the services are inferred, never named": never }>
  * children of a parent and gives its `make`.
  *
  * Naming the types first lets `update`, `makeModel` and the rest be typed without annotations. The types also say
- * the program's own messages, commands, events, external messages, flags and keys. A type that the program does not
+ * the program's own messages, commands, events, external messages, flags, input and keys. A type that the program does not
  * name is a type that the program does not have: a program that names no messages has no `update`, and a step that
  * raises an event that the program does not name does not compile. The model may be named too. A model that is named
  * is checked, and a model that is not named is inferred. The services are never named: they are inferred.
@@ -1208,7 +1252,7 @@ type Inferred = Readonly<{ "the services are inferred, never named": never }>
  * A child is any program. A parent declares its children with `child`, `childWhen` and `childById`, in the call of
  * `withChildren`, before `make`, and their options take the parent's own state from it. The parent's own state
  * says which children are there, and the library keeps them. A parent and its children talk only through events,
- * external messages and outputs: a parent is given no child's state. The parent's messages, commands and
+ * external messages, outputs and inputs: a parent is given no child's state. The parent's messages, commands and
  * subscriptions are its own, plus each child's, wrapped:
  *
  * - a message as `{ _tag: <child>, message }`, with the `instance` it is for where it names one;
@@ -1295,6 +1339,10 @@ export interface ProgramMaker<T extends DeclaredTypes> {
    * the services of its `runCommand`, and its subscriptions the services of its `listen`. Nothing names these
    * services: they are inferred.
    *
+   * A program that names an `input` takes the value that it reads last, in its `update`, `external`, `output`,
+   * `subscriptions` and `makeModel`: `update: (message, lock) => (state) => …`. Its `init`, `runCommand` and `listen`
+   * are not given it.
+   *
    * `update`, `external`, `output`, `runCommand`, and `subscriptions` with `listen`, are each there exactly where
    * `program` names their type: `message`, `external`, `output`, `command` and `key`. Where it names none, the
    * compiler says that the piece does not exist: name the type in `program`, or leave the piece out.
@@ -1318,89 +1366,84 @@ export interface ProgramMaker<T extends DeclaredTypes> {
 }
 
 /** When a child's subscriptions run, among the states where it is there. Without it, in all of them. */
-type Listening<State> = Readonly<{ listening?: (state: State) => boolean }>
+type Listening<State, Input> = Readonly<{ listening?: (state: State, input: Input) => boolean }>
 
-// What a child is told in a state: an external message of its own, and nothing for a child that has none. A
-// conditional type, which the compiler resolves before it types the function: as a function type alone, a literal
-// that the function returns loses its tag (`_tag: string`), and needs `as const`.
-/**
- * What a child is told from its parent's state, for a child with external messages. Without it, only what a step lists
- * in `tell`.
- */
-type Telling<State, P> = [ExternalOf<P>] extends [never] ? unknown : Readonly<{
-  /**
-   * What the child is told in a state where it is there, an external message of its own: as it starts, and again only
-   * where it gives another value, by `Equal`, than the one it last told the child, apart from what a step lists in
-   * `tell`. One value for all the children of the declaration.
-   */
-  tell?: (state: State) => ExternalOf<P>
+/** What a child reads of its parent's state: required exactly when the child names an `input`. */
+type Reading<State, P, Input> = [InputOf<P>] extends [never] ? unknown : Readonly<{
+  /** The value that the child reads, from the parent's state as it is. One value for the children of the declaration. */
+  input: (state: State, input: Input) => InputOf<P>
 }>
 
 // A child with flags is declared with them. In the options, and not on the program: inferred from `P & …`, `P` would
 // be the program less the members TypeScript matches, which loses the name `Program<…>` in a consumer's declarations.
 // Their flags are given by an option of its own in each form, and not by the type of what one option returns: flags
 // may be an `Option` themselves.
-type AlwaysOptions<State, P> = [FlagsOf<P>] extends [never] ? [
-    options?:
-      & Readonly<{
-        /** A value from the parent's state: another value, by `Equal`, starts the child again. */
-        key?: (state: State) => unknown
-      }>
-      & Listening<State>
-      & Telling<State, P>
+type AlwaysOptions<State, P, Input> = [FlagsOf<P>] extends [never] ? [InputOf<P>] extends [never] ? [
+      options?:
+        & Readonly<{
+          /** A value from the parent's state: another value, by `Equal`, starts the child again. */
+          key?: (state: State, input: Input) => unknown
+        }>
+        & Listening<State, Input>
+    ]
+  : [
+    options:
+      & Readonly<{ key?: (state: State, input: Input) => unknown }>
+      & Listening<State, Input>
+      & Reading<State, P, Input>
   ]
   : [
     options:
       & Readonly<{
         /** The child's flags in each state where it is there: it starts from those of the state that it starts in. */
-        flags: (state: State) => FlagsOf<P>
+        flags: (state: State, input: Input) => FlagsOf<P>
         /** Who the child is, from the parent's state: another value, by `Equal`, starts it again. */
-        key: (state: State) => unknown
+        key: (state: State, input: Input) => unknown
       }>
-      & Listening<State>
-      & Telling<State, P>
+      & Listening<State, Input>
+      & Reading<State, P, Input>
   ]
 
 /** The states where a child that may not be there is there, and what it starts from. */
-type WhenOptions<State, P> =
+type WhenOptions<State, P, Input> =
   & ([FlagsOf<P>] extends [never] ? Readonly<{
       /** Whether the child is there in a state. */
-      there: (state: State) => boolean
+      there: (state: State, input: Input) => boolean
       /**
        * A value from the parent's state, in a state where the child is there: another value, by `Equal`, starts the
        * child again.
        */
-      key?: (state: State) => unknown
+      key?: (state: State, input: Input) => unknown
     }>
     : Readonly<{
       /**
        * The child's flags in each state where it is there, and `None` in the others: it starts from those of the state
        * that it starts in.
        */
-      there: (state: State) => Opt.Option<FlagsOf<P>>
+      there: (state: State, input: Input) => Opt.Option<FlagsOf<P>>
       /**
        * Who the child is, from the parent's state, in a state where the child is there: another value, by `Equal`,
        * starts it again, from its flags then.
        */
-      key: (state: State) => unknown
+      key: (state: State, input: Input) => unknown
     }>)
-  & Listening<State>
-  & Telling<State, P>
+  & Listening<State, Input>
+  & Reading<State, P, Input>
 
 // `Id` is inferred from `ids` or `flags` alone, in whatever order the options are written: no option takes it as a
 // parameter, which would fix it at the first one that the compiler types.
 /** The ids of the children that are there, and those that listen. */
-type ByIdOptions<State, Id, P> = [FlagsOf<P>] extends [never] ? Readonly<{
+type ByIdOptions<State, Id, P, Input> = [FlagsOf<P>] extends [never] ? Readonly<{
     /** The ids of the children that are there. */
-    ids: (state: State) => Iterable<Id>
+    ids: (state: State, input: Input) => Iterable<Id>
     /** The ids of the children that listen, among those that are there. Without it, every child does. */
-    listening?: (state: State) => Iterable<NoInfer<Id>>
+    listening?: (state: State, input: Input) => Iterable<NoInfer<Id>>
   }>
   : Readonly<{
     /** The ids of the children that are there, each with its flags: it starts from those of the state it starts in. */
-    flags: (state: State) => Iterable<readonly [Id, FlagsOf<P>]>
+    flags: (state: State, input: Input) => Iterable<readonly [Id, FlagsOf<P>]>
     /** The ids of the children that listen, among those that are there. Without it, every child does. */
-    listening?: (state: State) => Iterable<NoInfer<Id>>
+    listening?: (state: State, input: Input) => Iterable<NoInfer<Id>>
   }>
 
 // The parent's state is a parameter of each function, which TypeScript infers from the children that `withChildren`
@@ -1414,10 +1457,10 @@ type ByIdOptions<State, Id, P> = [FlagsOf<P>] extends [never] ? Readonly<{
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export type DeclareChild = <State, P extends AnyProgram>(
+export type DeclareChild = <State, P extends AnyProgram, Input>(
   program: P,
-  ...options: AlwaysOptions<State, P>
-) => Child<State, P, "always">
+  ...options: AlwaysOptions<State, P, Input>
+) => Child<State, P, "always", Input>
 
 /**
  * The type of `childWhen`.
@@ -1425,10 +1468,10 @@ export type DeclareChild = <State, P extends AnyProgram>(
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export type DeclareChildWhen = <State, P extends AnyProgram>(
+export type DeclareChildWhen = <State, P extends AnyProgram, Input>(
   program: P,
-  options: WhenOptions<State, P>
-) => Child<State, P, "sometimes">
+  options: WhenOptions<State, P, Input>
+) => Child<State, P, "sometimes", Input>
 
 // `Id` is inferred from the options alone, never from the type a child is expected to have: in the call of
 // `withChildren`, that is the `any` of `Children`. An annotation of a child declared apart gives no `Id` either:
@@ -1439,10 +1482,10 @@ export type DeclareChildWhen = <State, P extends AnyProgram>(
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export type DeclareChildById = <State, P extends AnyProgram, Id>(
+export type DeclareChildById = <State, P extends AnyProgram, Id, Input>(
   program: P,
-  options: ByIdOptions<State, Id, P> & Telling<State, P>
-) => ChildById<State, NoInfer<Id>, P>
+  options: ByIdOptions<State, Id, P, Input> & Reading<State, P, Input>
+) => ChildById<State, NoInfer<Id>, P, Input>
 
 /**
  * Declares a child alone that is always there, for `withChildren`.
@@ -1453,14 +1496,15 @@ export type DeclareChildById = <State, P extends AnyProgram, Id>(
  *   and `key` says who it is. Other flags alone leave it as it is, and another key starts it again, from the flags of
  *   that state. It does not compile without its `key`. One that never starts again gives a constant.
  * - `listening` says in which states its subscriptions run. Without it, they run in every state.
- * - `tell` gives, from a state of the parent where the child is there, an external message that the child is told: as
- *   it starts, in the first state too, and after a step of the parent's own only where it gives another value, by
- *   `Equal`, than the one it last told the child, apart from what a step lists in `tell`. It does not compile for a
- *   child without external messages, nor for a message that is not one of the child's.
+ * - `input` gives the value that the child reads, from a state of the parent where the child is there. It is asked for
+ *   again wherever the child is given it, so it is of the parent's state as it is: nothing tells the child of another
+ *   one. It is there exactly where the child's program names an `input`: a child that reads does not compile without
+ *   it, and one that reads nothing does not compile with it.
  *
  * Its options are functions of the parent's own state, which they take from `withChildren` where the child is declared
  * in its call. A child declared apart from it annotates that state, `(state: Own) => …`: without it, the state is
  * `unknown`, and an option that reads it does not compile. `withChildren` refuses a child declared for another state.
+ * Where the parent names an `input` of its own, each option takes the parent's value after the state.
  *
  * A program with flags is declared with `flags`, and one without flags is declared without them: `child` does not
  * compile otherwise. A child that may not be there is declared with `childWhen`: `child` does not compile with
@@ -1468,7 +1512,7 @@ export type DeclareChildById = <State, P extends AnyProgram, Id>(
  * any program is an overload, whose body declares a program of `unknown` types.
  *
  * @param program - The child.
- * @param options - What it starts from, when it listens and what it is told: functions of the parent's own state.
+ * @param options - What it starts from, when it listens and what it reads: functions of the parent's own state.
  * @returns The child, for `withChildren`.
  *
  * @example
@@ -1481,21 +1525,23 @@ export type DeclareChildById = <State, P extends AnyProgram, Id>(
 export const child: DeclareChild = ((
   program: AnyProgram,
   options: Readonly<{
-    flags?: (state: unknown) => unknown
-    key?: (state: unknown) => unknown
-    listening?: (state: unknown) => boolean
-    tell?: (state: unknown) => unknown
+    flags?: (state: unknown, input: unknown) => unknown
+    key?: (state: unknown, input: unknown) => unknown
+    listening?: (state: unknown, input: unknown) => boolean
+    input?: (state: unknown, input: unknown) => unknown
   }> = {}
 ) => {
-  const { flags, key, listening, tell } = options
+  const { flags, input: reads, key, listening } = options
   return declare(Child, {
     _tag: "Child",
     program,
     there: "always",
-    from: flags === undefined ? () => present : (state: unknown) => Opt.some(flags(state)),
+    from: flags === undefined
+      ? () => present
+      : (state: unknown, input: unknown) => Opt.some(flags(state, input)),
     ...(key === undefined ? {} : { key }),
     ...(listening === undefined ? {} : { listening }),
-    ...(tell === undefined ? {} : { tell })
+    ...(reads === undefined ? {} : { input: reads })
   })
 }) as never
 
@@ -1508,14 +1554,14 @@ export const child: DeclareChild = ((
  * - A child with flags is there where `there` gives `Some` of its flags, and `key` says who it is, as `child` takes it:
  *   the page of the course that a route names has the route for its key.
  * - `listening` says in which states its subscriptions run. Without it, they run whenever the child is there.
- * - `tell` is that of `child`.
+ * - `input` is that of `child`.
  *
  * It takes `there`, and does not compile without it, nor with `flags`. Its options take the parent's state as those
  * of `child` do, and the program is checked as `child` checks it.
  *
  * @param program - The child.
- * @param options - When the child is there, what it starts from, when it listens and what it is told: functions of
- * the parent's own state.
+ * @param options - When the child is there, what it starts from, when it listens and what it reads: functions of the
+ * parent's own state.
  * @returns The child, for `withChildren`.
  *
  * @example
@@ -1529,25 +1575,25 @@ export const child: DeclareChild = ((
 export const childWhen: DeclareChildWhen = ((
   program: AnyProgram,
   options: Readonly<{
-    there: (state: unknown) => boolean | Opt.Option<unknown>
-    key?: (state: unknown) => unknown
-    listening?: (state: unknown) => boolean
-    tell?: (state: unknown) => unknown
+    there: (state: unknown, input: unknown) => boolean | Opt.Option<unknown>
+    key?: (state: unknown, input: unknown) => unknown
+    listening?: (state: unknown, input: unknown) => boolean
+    input?: (state: unknown, input: unknown) => unknown
   }>
 ) => {
-  const { key, listening, tell, there } = options
+  const { input: reads, key, listening, there } = options
   return declare(Child, {
     _tag: "Child",
     program,
     there: "sometimes",
-    from: (state: unknown) => {
+    from: (state: unknown, input: unknown) => {
       // A program with flags gives them in `there`, an `Option`; one without gives a boolean.
-      const given = there(state)
+      const given = there(state, input)
       return Opt.isOption(given) ? given : given ? present : Opt.none()
     },
     ...(key === undefined ? {} : { key }),
     ...(listening === undefined ? {} : { listening }),
-    ...(tell === undefined ? {} : { tell })
+    ...(reads === undefined ? {} : { input: reads })
   })
 }) as never
 
@@ -1557,24 +1603,23 @@ export const childWhen: DeclareChildWhen = ((
  *
  * - `ids` lists the ids of the children that are there. For a program with flags, `flags` lists each id with its
  *   flags. The id says who the child is, so it is no place in the list: other flags leave the child as it is, and it
- *   takes no `key`. What must change while it is there, its parent tells it.
+ *   takes no `key`. What must change while it is there, it reads as its `input`.
  * - `listening` lists the ids of the children whose subscriptions run, among those that are there. Without it, they
  *   all run. An id that it lists and that is not there, or that it lists twice, is no defect.
  * - `children.Row(id)` is a row's model, and `forwardTo(dispatch, 'Row', id)` is the row's dispatch.
  * - Ids are compared by value, with `Equal`. An id that `ids` or `flags` lists twice is a defect, a
  *   `CompositionDefect`.
  * - A row removed, and listed again at the same id in a later step, is another instance, which starts again.
- * - `tell` gives one external message for all the children, which each is told as `child` says, in the order of
- *   the ids as `ids`, or `flags`, lists them. It takes no id.
+ * - `input` is that of `child`: one value for all the children. It takes no id.
  *
  * It takes `ids`, or `flags` for a program with flags, and does not compile without one, or with the other. The id
  * is the one they give, and `listening` lists no other, whatever the order of the options. Its options take the
- * parent's state as those of `child` do. The program is checked as `child` checks it, and `tell` too. Nor does it
+ * parent's state as those of `child` do. The program is checked as `child` checks it, and `input` too. Nor does it
  * compile for a type parameter, as `child` does not.
  *
  * @param program - The program of each child.
- * @param options - The ids of the children in a state, `listening`, the ids of those that listen, and `tell`, what
- * every child is told.
+ * @param options - The ids of the children in a state, `listening`, the ids of those that listen, and `input`, what
+ * every child reads.
  * @returns The children, for `withChildren`.
  *
  * @example
@@ -1587,10 +1632,10 @@ export const childWhen: DeclareChildWhen = ((
 export const childById: DeclareChildById = ((
   program: AnyProgram,
   options: Readonly<{
-    ids?: (state: unknown) => Iterable<unknown>
-    flags?: (state: unknown) => Iterable<readonly [unknown, unknown]>
-    listening?: (state: unknown) => Iterable<unknown>
-    tell?: (state: unknown) => unknown
+    ids?: (state: unknown, input: unknown) => Iterable<unknown>
+    flags?: (state: unknown, input: unknown) => Iterable<readonly [unknown, unknown]>
+    listening?: (state: unknown, input: unknown) => Iterable<unknown>
+    input?: (state: unknown, input: unknown) => unknown
   }>
 ) =>
   declare(ChildById, {
@@ -1599,7 +1644,7 @@ export const childById: DeclareChildById = ((
     listed: options.flags ?? options.ids,
     flagged: options.flags !== undefined,
     ...(options.listening === undefined ? {} : { listening: options.listening }),
-    ...(options.tell === undefined ? {} : { tell: options.tell })
+    ...(options.input === undefined ? {} : { input: options.input })
   })) as never
 
 /**
@@ -1608,7 +1653,7 @@ export const childById: DeclareChildById = ((
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export type DeclareChildren<T extends DeclaredTypes> = <C extends Children<Field<T, "state">>>(
+export type DeclareChildren<T extends DeclaredTypes> = <C extends Children<Field<T, "state">, InputFor<T>>>(
   children: C
 ) => ParentMaker<T, C>
 
@@ -1618,7 +1663,7 @@ export type DeclareChildren<T extends DeclaredTypes> = <C extends Children<Field
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T, "state">>> {
+export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T, "state">, InputFor<T>>> {
   /**
    * Makes the parent from its pieces, and from its children.
    *
@@ -1630,10 +1675,9 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   taken and its children are there, in order, to the instance that is there then: one that an earlier item of the
    *   same `tell` dropped or started again, through what its parent did with an event, is told nothing, and it is no
    *   defect.
-   * - What the `tell` of a declaration gives is told before what the step lists, in the order of the names in
-   *   `withChildren`, then of the ids, each child to its end, from the parent's state as it is at the child's turn. A
-   *   child that an answer to it dropped or started again is told nothing of what the step lists. A child that a
-   *   handler's step tells before its turn is first told what its declaration gives.
+   * - A parent that names an `input` takes the value that it reads last, after its children's: in each piece, and each
+   *   option of its declarations, but `init`, `runCommand` and `listen`. The step that gives it another value starts
+   *   and drops the children that its own state lists under that value, as a step of its own does.
    * - The events that it raises for one message, of its own, of a child or an external one, are handled by its own
    *   parent in the order they were raised, each to its end: those that a step lists, then those that its handlers
    *   raise for the answers to what its children are told. So where a handler of a parent that has it for a child tells
@@ -1682,7 +1726,8 @@ export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = 
     Field<T, "key">,
     Field<T, "external">,
     Field<T, "flags">,
-    Field<T, "output">
+    Field<T, "output">,
+    Field<T, "input">
   >
 ) => Program<
   Present<{
@@ -1696,6 +1741,7 @@ export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = 
     external: Field<T, "external">
     flags: Field<T, "flags">
     output: Field<T, "output">
+    input: Field<T, "input">
     key: Field<T, "key">
   }>
 >
@@ -1706,7 +1752,7 @@ export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = 
  * @group Types of the signatures
  * @see The guide, "Composition".
  */
-export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "state">>> = <
+export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "state">, InputFor<T>>> = <
   Model,
   Ran = never,
   Heard = never
@@ -1725,7 +1771,8 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
     Field<T, "key">,
     Field<T, "external">,
     Field<T, "flags">,
-    Field<T, "output">
+    Field<T, "output">,
+    Field<T, "input">
   >
 ) => Program<
   // Written in place: an alias over `C` would print with the children's declarations, each holding its whole program,
@@ -1770,6 +1817,7 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
     external: Field<T, "external">
     flags: Field<T, "flags">
     output: Field<T, "output">
+    input: Field<T, "input">
     // A key of a child's subscriptions, as its parent lists it: it names the instance that listens, as a child's
     // command does.
     key:
