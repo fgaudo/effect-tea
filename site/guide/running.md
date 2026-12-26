@@ -55,11 +55,14 @@ One with external messages is told them with `tell`, and its `external` answers 
 [events and external messages](./events-and-external-messages.md#external-messages)):
 
 ```ts
-const { app, run, tell } = start(panel, { flags: customer, onEvent: save })
-const lock = () => tell({ _tag: "PanelChanged", canEdit: false, isSaving: false })
+const { app, run, tell } = start(standalone(stopwatch), { flags: { input: Lock.Unlocked() }, onEvent: remove })
+const lock = () => tell({ _tag: "InputChanged", input: Lock.Locked() })
+const halt = () => tell({ _tag: "Halted" })
 ```
 
-`tell` applies its message as `dispatch` does. With React, `Host` does both, by its props (see
+`tell` applies its message as `dispatch` does. A program that [reads a value](./composition.md#what-a-child-reads) of
+its parent, as this stopwatch does, is started as `standalone` makes it: its flags hold the first value, beside its own
+`flags` where it has some, and `InputChanged` tells it another. With React, `Host` hears and tells by its props (see
 [with React](./bridges.md#with-react)).
 
 **The renderer gets an `App`**, `{ model, subscribe, dispatch, die }`: the model of the current state, made when it is
@@ -67,10 +70,6 @@ read; a notice of each new state, in the call that made it; the dispatch; and `d
 as it drew outside a listener. The dispatch is the very same function for the whole run, so a view
 [memoized](./glossary.md#what-the-user-sees) on it is not drawn again because of it. How a renderer reads them is in
 [writing a bridge](./writing-a-bridge.md).
-
-**A renderer reads the model when it draws.** A listener is told in the call that made the new state. So a renderer
-that waits for a microtask before it reads the model draws once the new states that a task, or a listener that the
-browser calls, made, as the bridge to snabbdom does.
 
 **A program starts elsewhere from another first step**: `{ ...program, init: { state } }`, with the step's commands,
 if any. A parent's state is one that this program made, as one that `onApplied` heard in a run of it (see

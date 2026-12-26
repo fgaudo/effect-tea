@@ -96,7 +96,7 @@ Its effects:
 A larger program:
 
 - [Composition](./composition.md): a parent declares its children, and says, from its own state, when each child is
-  there. The library keeps the children, and does the routing.
+  there and what it reads. The library keeps the children, and does the routing.
 - [Events and external messages](./events-and-external-messages.md): a child raises an event to ask its parent for
   something. A parent sends a child an external message.
 - [What an element gives](./what-an-element-gives.md): values that an element holds or reports, such as the text of a

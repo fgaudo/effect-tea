@@ -47,28 +47,13 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with two breaking changes so far: a child's flags are no
-longer its identity, and it reads an `input` in the place of a declared `tell`. It goes out once steps 206 to 208 and
-200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the owner asked for
-on 26 December 2026.
+longer its identity, and it reads an `input` in the place of a declared `tell`. It goes out once steps 206, 207
+and 200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the owner asked
+for on 26 December 2026.
 
-- **Step 208. The guide of a child that reads** (Opus 5.6, `high`; waits for nothing). What step 205 left, cut where it
-  said: `input` and `standalone` are in the library, with their doc comments, "Guarantees" and the changelog, and the
-  other pages still teach the `tell` of a declaration, which no longer compiles.
-  - "Composition" ("When a child is there", "How a parent and its children start", "The parent's own pieces", "In short"):
-    what `input` is, that an option and a piece take the parent's own value last, that a parent that reads gives its
-    `init` as a function, and that another value starts and drops its children. "Events and external messages" ("A child
-    that must wait for its parent", "In short"): the lock of `examples/list` is read, and the `tell` of a step is for a
-    moment; a child that must answer a change does as 8 of [`child-input.md`](docs/records/child-input.md) says.
-    "Running" and "Testing": `standalone`, which their `@see` lines name, and `stateOf(standalone(parent), { input,
-    state })`, whose `state` is given for a child; the first state of a program that reads is in `standalone(p).init({
-    input }).state`, since its own `init` may wait for a value. "Anatomy of a program", the glossary, "Structuring a
-    program", "Coming from Elm or React" and the README: a search for `tell`, `told` and `external` finds what each
-    says. A program without a parent given values by React waits for step 207.
-  - A page over its ceiling cuts a sentence first: what the compiler says goes. The skill indexes the new titles.
-  - Done when no page shows a declared `tell`, the code blocks changed were compiled, and `bun run comments` passes.
-- **Step 206. The recorder of a program that reads** (Opus 5.6, `high`; after 208). Until then `standalone` drops the
-  recorder of the program that it is given, and a replay knows nothing of the children of one that stands alone. A
-  session is of the program that stands alone: `record(panel)` keeps sessions of `standalone(panel)`, and `replay`,
+- **Step 206. The recorder of a program that reads** (Opus 5.6, `high`; waits for nothing). Until then `standalone`
+  drops the recorder of the program that it is given, and a replay knows nothing of the children of one that stands alone.
+  A session is of the program that stands alone: `record(panel)` keeps sessions of `standalone(panel)`, and `replay`,
   `sessionCodec` and `shrink` take that program, and refuse, by their types, one that reads. The codec takes a schema of
   the value, `input`, beside those of the program's own pieces. The code is on the local branch
   `spike/child-input-no-tell`, in `src/recorder/`, `src/recording.ts` and `src/run.ts`, which tell the recorder the
@@ -87,7 +72,9 @@ on 26 December 2026.
   same branch in `bridges/react.ts`. With `tell` go `hearEarly` and the events of a first step, `toldKey`, and what
   `record` and `replay` do for it. 13 tests of `bridges/react.test.ts` go with them, but `react-scheduler.test.ts`,
   `recorder.test.ts` and `test:browsers` still tell, and each history of theirs is to be ported: the trial did not run
-  them. The recipe `customer.tsx` reads. The pages "Bridges", "Running" and "Recipes", and `invariants/bridges.md`.
+  them. The recipe `customer.tsx` reads. The pages "Bridges" and "Recipes", what "Running", the glossary
+  ("External message") and the end of "Coming from Elm or React" say of the `tell` of `Host`, the README's "Two ways to
+  use it", and `invariants/bridges.md`.
   - Done when a recorded panel under `Host` gives a session with the values that it was given, and the checks of
     `change-engine` pass, with `test:browsers` and `test:react-native`.
 - **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 207). `flags` gives a

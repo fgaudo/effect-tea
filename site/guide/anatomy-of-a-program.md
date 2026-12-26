@@ -65,6 +65,7 @@ Its `update` is on the page [update](./update.md). Here is the program itself:
   | `external` | the messages that a parent may send it |
   | `flags`    | the program's flags                    |
   | `output`   | what a parent reads of it              |
+  | `input`    | what it reads of a parent              |
   | `key`      | the keys of its subscriptions          |
   | `model`    | the program's model                    |
 
@@ -82,6 +83,8 @@ Its `update` is on the page [update](./update.md). Here is the program itself:
   pure, as `update` is (see [what is left to you](./guarantees.md#what-is-left-to-you)). A parent gives a child its
   flags, from its own state (see [composition](./composition.md)), and `start` gives the root its own (see
   [running](./running.md)).
+- **A program that reads a value of its parent names its `input`**, as a part of a page that the page may lock. Its
+  pieces take the value last (see [what a child reads](./composition.md#what-a-child-reads)).
 - **The types need `strict`.** The library's types are checked under the compiler option `strict` alone. Without
   `strictFunctionTypes`, which `strict` turns on, the compiler accepts programs that it should refuse.
 

@@ -28,6 +28,8 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ### Guide
 
+- "Events and external messages": what holds in a parent, its children read, and the `tell` of a step is for what
+  happens. A child that must act as the value changes is told by the step that changes it, or listens under it.
 - "Structuring a program": load with a subscription, which stops when the page is left, and starts by itself in a
   program started from a state that waits for it.
 

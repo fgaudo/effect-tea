@@ -15,26 +15,26 @@ gives its reason, and the case where it does not hold, where there is one. The e
 A design answers this question for each part of a program. The table is a summary: the page that each row links says
 the rest.
 
-| The thing                                                                                  | What it is                                                           | Where                                                                                                          |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Something happened: a click, an answer, a tick                                             | A message. `update` decides what it means                            | [update](./update.md)                                                                                          |
-| A value that an element of the view holds or reports: a text, a size, the point of a press | A message that the model holds without the value, and the view fills | [what an element gives](./what-an-element-gives.md)                                                            |
-| Work whose answer must arrive, even if the state has moved on                              | A command                                                            | [commands](./commands.md)                                                                                      |
-| Listening, or work that stops when the state no longer wants it                            | A subscription, under a key                                          | [subscriptions](./subscriptions.md)                                                                            |
-| A source whose events must not be heard late                                               | The view, where an element hears it, or code bound to the `App`      | [subscriptions](./subscriptions.md#advice)                                                                     |
-| What stays open while a value it uses changes, such as a connection                        | A service, from a layer provided to `run`                            | [subscriptions](./subscriptions.md)                                                                            |
-| What follows from the state                                                                | Computed in `makeModel`, not kept in the state                       | [state and messages](#state-and-messages)                                                                      |
-| What the platform keeps by itself: a hover, the focus, a scroll                            | Not a state of the program                                           | [model and view](#model-and-view), [view](./view.md)                                                           |
-| A message that may arrive, and does not apply in the state                                 | `reject`                                                             | [rejections and defects](./rejections-and-defects.md)                                                          |
-| A message that only a bug can bring                                                        | `defect`                                                             | [rejections and defects](./rejections-and-defects.md)                                                          |
-| An expected failure of a command                                                           | A message, as the success is                                         | [commands](./commands.md)                                                                                      |
-| A part of a large program that its other parts read                                        | A module of the same program: functions of the whole state           | [splitting a program](#splitting-a-program)                                                                    |
-| A part whose controls the parent enables from its own state                                | Most often not a child: the parent's own state and messages          | [splitting a program](#splitting-a-program)                                                                    |
-| A value that the user types, and a parent reads                                            | A message of the program whose rules use it                          | [splitting a program](#splitting-a-program)                                                                    |
-| A tree, as the replies of a comment                                                        | A flat list, each item with the id of its parent                     | [splitting a program](#splitting-a-program)                                                                    |
-| What holds in a child, that its parent reads                                               | The child's output                                                   | [outputs](./events-and-external-messages.md#outputs)                                                           |
-| What a child asks of its parent                                                            | An event                                                             | [events and external messages](./events-and-external-messages.md)                                              |
-| A fact that several children must see as one                                               | An external message, which the parent sends down                     | [splitting a program](#splitting-a-program), [events and external messages](./events-and-external-messages.md) |
+| The thing                                                                                  | What it is                                                           | Where                                                                                                  |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Something happened: a click, an answer, a tick                                             | A message. `update` decides what it means                            | [update](./update.md)                                                                                  |
+| A value that an element of the view holds or reports: a text, a size, the point of a press | A message that the model holds without the value, and the view fills | [what an element gives](./what-an-element-gives.md)                                                    |
+| Work whose answer must arrive, even if the state has moved on                              | A command                                                            | [commands](./commands.md)                                                                              |
+| Listening, or work that stops when the state no longer wants it                            | A subscription, under a key                                          | [subscriptions](./subscriptions.md)                                                                    |
+| A source whose events must not be heard late                                               | The view, where an element hears it, or code bound to the `App`      | [subscriptions](./subscriptions.md#advice)                                                             |
+| What stays open while a value it uses changes, such as a connection                        | A service, from a layer provided to `run`                            | [subscriptions](./subscriptions.md)                                                                    |
+| What follows from the state                                                                | Computed in `makeModel`, not kept in the state                       | [state and messages](#state-and-messages)                                                              |
+| What the platform keeps by itself: a hover, the focus, a scroll                            | Not a state of the program                                           | [model and view](#model-and-view), [view](./view.md)                                                   |
+| A message that may arrive, and does not apply in the state                                 | `reject`                                                             | [rejections and defects](./rejections-and-defects.md)                                                  |
+| A message that only a bug can bring                                                        | `defect`                                                             | [rejections and defects](./rejections-and-defects.md)                                                  |
+| An expected failure of a command                                                           | A message, as the success is                                         | [commands](./commands.md)                                                                              |
+| A part of a large program that its other parts read                                        | A module of the same program: functions of the whole state           | [splitting a program](#splitting-a-program)                                                            |
+| A part whose controls the parent enables from its own state                                | Most often not a child: the parent's own state and messages          | [splitting a program](#splitting-a-program)                                                            |
+| A value that the user types, and a parent reads                                            | A message of the program whose rules use it                          | [splitting a program](#splitting-a-program)                                                            |
+| A tree, as the replies of a comment                                                        | A flat list, each item with the id of its parent                     | [splitting a program](#splitting-a-program)                                                            |
+| What holds in a child, that its parent reads                                               | The child's output                                                   | [outputs](./events-and-external-messages.md#outputs)                                                   |
+| What a child asks of its parent                                                            | An event                                                             | [events and external messages](./events-and-external-messages.md)                                      |
+| A fact that several children must see as one                                               | A value of the parent's state, which each reads as its `input`       | [splitting a program](#splitting-a-program), [what a child reads](./composition.md#what-a-child-reads) |
 
 ## Advice
 
@@ -198,19 +198,19 @@ children (see [composition](./composition.md)).
   ```
 - **Keep in the parent what spans the children**, such as a menu or the back button. What concerns one child stays in
   that child, even how the user learns that the child failed. It does not hold for a save that goes on after its page is
-  left: its answer would be rejected, and the page opened again would show the old value. The parent runs it, and tells
-  the child how it goes, as in [`school`](../../examples/school/school.ts).
+  left: its answer would be rejected, and the page opened again would show the old value. The parent runs it, and the
+  child reads how it goes, as in [`school`](../../examples/school/school.ts).
 - **Give a child what it needs, not its parent's state.** A child starts from its flags, which may be a fact that the
   parent keeps for that child alone, as `about` in [`pages`](../../examples/pages/app.ts). It gets the rest from its
-  own services and subscriptions. A fact that several children must see as one truth is the parent's, and the parent
-  tells it down as an external message. The other way, a parent is given no child's state: its `update` reads only what
-  the child declares as its `output`, and its `makeModel` the child's model too (see
+  own services and subscriptions. A fact that changes while the child is there, or that several children must see as one
+  truth, is the parent's, and the child reads it as its `input`. The other way, a parent is given no child's state:
+  its `update` reads only what the child declares as its `output`, and its `makeModel` the child's model too (see
   [composition](./composition.md#the-parents-own-pieces)).
 - **Make one child of children that read each other's state**, and split it into modules as above where it is large.
   Logic that grows in a parent between two siblings is a sign of it.
 - **Not every part is a child.** A part whose controls the parent would enable from its own state, or whose state the
   parent would copy down and back up, is simpler as the parent's own state and messages. It does not hold for a part
-  with commands or subscriptions of its own: that part may be a child, which the parent tells when to wait (see
+  with commands or subscriptions of its own: that part may be a child, which reads when to wait (see
   [a child that must wait for its parent](./events-and-external-messages.md#a-child-that-must-wait-for-its-parent)).
 - **A value that the user writes belongs to the program whose rules use it**: the program that says what the text
   means, changes it, or locks it.

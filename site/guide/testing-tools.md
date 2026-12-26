@@ -96,7 +96,8 @@ rehearse(
 `drive` runs the program and plays a scenario on its models, subscriptions included. `send` waits for a model that
 shows the message and sends it, and `waitFor` waits for a model, the current one or a later one. A wait fails after
 `patience`, 2 seconds by default. `tell` and `events` are those of a rehearsal: so a program written for a parent, or
-for a component of React, is driven alone.
+for a component of React, is driven alone, as [`standalone`](./testing.md#a-program-that-reads-a-value) makes it where
+it reads a value.
 
 - **Time is real.** A model may be past by the time its message arrives. So a rejected message is ignored, as in a run,
   and a scenario checks what it expects to see.

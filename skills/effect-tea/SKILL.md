@@ -110,6 +110,7 @@ does not hold.
 - Its type lists the types it is made of
 - The view is not part of it
 - A program that cannot start the same way every time declares `flags`
+- A program that reads a value of its parent names its `input`
 - The types need `strict`
 
 ### [Update](../../site/guide/update.md), "Rules"
@@ -186,12 +187,15 @@ does not hold.
   - A child that the state no longer lists is dropped
   - Another value of `key` is another child
   - `listening`
-  - `tell`
+- What a child reads
+  - A child reads one value of its parent's state, its `input`
+  - The declaration gives it
+  - The child reads the value as it is now
+  - A parent may read a value too
+  - Where there is no parent
 - How a parent and its children start
   - A parent's `init` is a step of its own state
   - A step that lists a child anew starts it
-  - A child is given what it starts from by its flags
-  - A parent with flags of its own
   - The order of the starts
 - The parent's own pieces
   - `makeModel: (state, children) => …`
@@ -240,6 +244,7 @@ does not hold.
 
 - Read a condition of a child, do not copy it
 - A child that must wait for its parent
+- A child that must act on a change
 
 ### [What an element gives](../../site/guide/what-an-element-gives.md), "Rules"
 
@@ -307,7 +312,6 @@ does not hold.
 - A program is started, then run
 - Whoever starts a program is its parent
 - The renderer gets an `App`
-- A renderer reads the model when it draws
 - A program starts elsewhere from another first step
 - A state does not say which commands are under way, and a parent's is not plain data
 - What is done does not pile up
@@ -372,6 +376,7 @@ does not hold.
 - How a program is tested
 - The model of any state
   - That the model is data
+- A program that reads a value
 - The number of an instance
 - The reader
   - The reader is the test's own

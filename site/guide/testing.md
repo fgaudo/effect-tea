@@ -29,8 +29,8 @@ Then `update` is tested with `applyAll`, a rejection with `toBe(reject)`, and th
 
 The tests of a program follow its shape, in four steps:
 
-1. **Generate its states** with a property-testing library (fast-check in the examples). Use one arbitrary. It
-   produces only valid states, and every case of each state machine is among them.
+1. **Generate its states** with a property-testing library (fast-check in the examples). One arbitrary produces only
+   valid states, and every case of each state machine is among them.
 2. **Check, for any of them:**
    - that the model holds what `update` accepts, and no control that does nothing (`dispatchViolations`);
    - that the model is data;
@@ -50,9 +50,8 @@ The tests of a program follow its shape, in four steps:
 
 ### The model of any state
 
-`program.makeModel(state)` makes a model as the run does. So a property test can read the model of any state.
-`program.subscriptions(state)` lists the keys of what the program listens to in that state, and `program.listen(key)`
-gives the subscription of a key. `program.output(state)` is what a parent would read of it.
+`program.makeModel(state)` makes the model of any state, as the run does. `program.subscriptions(state)` lists the keys
+of what the program listens to in that state, and `program.listen(key)` gives the subscription of a key.
 
 **That the model is data** is checked on two equal states built apart, which `fc.clone` draws, as
 [`form`](../../examples/form/form.test.ts) does. One state object used twice hides a function in a child's
@@ -66,13 +65,19 @@ await fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
 }))
 ```
 
+### A program that reads a value
+
+Its pieces take the value last in a test too: `stopwatch.makeModel(state, lock)`. A tool takes the program as
+[`standalone`](./running.md#rules) makes it, whose state is `{ input, state }`:
+
+- the first one is `standalone(stopwatch).init({ input: lock }).state`;
+- one of a parent is `stateOf(standalone(course), { input: saves, state: own })`. Where that parent is a child, its own
+  parent's `stateOf` takes the `state` in it, as in [`school`](../../examples/school/school.test.ts).
+
 ### The number of an instance
 
-A state of a parent holds its own state and the children that the library keeps (see
-[what the library derives](./composition.md#what-the-library-derives)). A test makes one with `stateOf`, of
-`@fgaudo/effect-tea/testing`, or folds messages from `init` with `applyAll`:
-`stateOf(app, { about: Opt.none() }, { Clock: clock })`. `stateOf` tells each child once it is in the state given
-for it, as a start does.
+A test makes a state of a parent, its children in it, with `stateOf`, of `@fgaudo/effect-tea/testing`, or folds messages
+from `init` with `applyAll`: `stateOf(app, { about: Opt.none() }, { Clock: clock })`.
 
 A child's commands, as its parent's `update` returns them, name the instance that asked:
 `{ _tag: 'About', instance: 2, command }`. The keys of a child's subscriptions are `{ _tag: <child>, instance, key }`,
@@ -96,7 +101,6 @@ fills it into each message that the model holds without it, as the view does (se
   [`stocktake`](../../examples/stocktake/stocktake.test.ts) do this.
 - Draw a value that the model does not show, with fast-check. A test that fills one value, as the one at which the
   message always acts, also passes an `update` that rejects the other values.
-- Give the same values to the test of the view (see [the view](#the-view)).
 - Exempt with `inert` the values at which the message means nothing.
 - Fill the held messages and the `candidates` with the same values: `Missing` compares whole messages.
 

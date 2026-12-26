@@ -6,13 +6,14 @@ title: Events and external messages
 
 ## In short
 
-This page shows how a parent and its children talk to each other. They talk only through three things: a child raises
-events for its parent, a parent tells a child external messages, and a parent reads what a child declares as its
-output. The page [composition](./composition.md) shows how a parent declares its children.
+This page shows how a parent and its children talk to each other. What happens is an event, from a child to its parent,
+or an external message, from a parent to a child. What holds is read: a parent reads what a child declares as its
+output, and a child reads a value of its parent, its [`input`](./composition.md#what-a-child-reads). The page
+[composition](./composition.md) shows how a parent declares its children.
 
 - A child raises an event to ask its parent for something. The parent handles the event in `onEvent`.
-- A parent tells a child an external message, in the `tell` of a step, or of the child's declaration. The child
-  answers it in its `external`, apart from `update`, in every state.
+- A parent tells a child an external message, in the `tell` of a step. The child answers it in its `external`, apart
+  from `update`, in every state.
 - A child may declare an `output`, a value of its state. Its parent reads it, and reads nothing else of the child.
 - To make two steps one, combine them with `andThen`.
 
@@ -36,8 +37,8 @@ onEvent: { Page: () => (state) => ({ state: leavePage(state) }) },
 
 ## Rules
 
-A parent and its children talk only through events, external messages and outputs, and the parent's `makeModel` is
-given its children's models.
+A parent and its children talk only through events, external messages, outputs and
+[inputs](./composition.md#what-a-child-reads), and the parent's `makeModel` is given its children's models.
 
 ### Events
 
@@ -133,24 +134,27 @@ is most often not a child, but the parent's own state and messages (see
 [splitting a program](./structuring-a-program.md#splitting-a-program)). A part that has commands or subscriptions of
 its own may still be a child.
 
-If the parts are children, the operation is a fact that all the children see as one. The parent declares it with
-`tell`, which gives an external message of the child from the parent's state. Each child is told it as it starts,
-and again only where the state gives another value, by `Equal`, than it last told the child (see
-[what you can rely on](./guarantees.md#what-you-can-rely-on)). [`list`](../../examples/list/list.ts) locks its
-stopwatches while the list is locked:
+If the parts are children, the operation is a fact of the parent's state, which each child reads as its
+[`input`](./composition.md#what-a-child-reads). [`list`](../../examples/list/list.ts) locks its stopwatches while the
+list is locked:
 
 ```ts
 Stopwatch: childById(Stopwatch.stopwatch, {
   ids: (state: Own) => state.ids,
-  tell: (state: Own) => ({ _tag: "LockChanged", lock: state.lock })
+  input: (state: Own) => state.lock
 })
 ```
 
-- The child keeps the fact in its state, from its `external`.
 - While the fact holds, the child's `update` rejects what the child's view sends, and takes what its commands and
   subscriptions send: a locked stopwatch ticks.
 - While the fact holds, the child's model shows no controls.
 
-A fact of each child alone, such as which row is chosen, is told by hand, since `tell` takes no id: in the `tell` of
-each step that changes it, and of each step that starts a child while it holds. A first step lists no `tell`, so a
-child of the first state is given the fact by its flags.
+### A child that must act on a change
+
+A change of the `input` runs nothing in the child. Most often nothing has to: what the child shows and accepts
+follows from the value and its state. Where the child must change its state, or ask for something:
+
+- The step of the parent that changes the value tells the child too, in its `tell`. The child's `external` is given the
+  new value.
+- Where many steps may change it, the child lists a key while the value asks for it, and the subscription of the key
+  sends a message. It comes later, so a view may draw the new value first.

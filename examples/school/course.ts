@@ -1,7 +1,7 @@
 // A course: the work handed in, loaded as the page opens, each a child by its student's id. The load is a subscription,
 // so it stops where the page is left. What a piece of work asks beyond itself, a student's page or a grade saved, the
-// course asks of the school: the event passes on, as it is. The school tells it the saves, those of an earlier visit
-// among them.
+// course asks of the school: the event passes on, as it is. It reads the saves of the school, those of an
+// earlier visit among them.
 import { childById, defect, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"

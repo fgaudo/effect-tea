@@ -11,15 +11,17 @@ becomes a child (see [splitting a program](./structuring-a-program.md#splitting-
 
 - A child is any program.
 - A parent declares its children with `child`, `childWhen` and `childById`, in the call of `withChildren`, before
-  `make`. For each child, the parent says, from its own state, when the child is there and what it starts from.
+  `make`. For each child, the parent says, from its own state, when the child is there, what it starts from and what it
+  reads.
 - The library keeps the children. It starts a child when the parent's state lists it, and drops the child when the
   state no longer lists it. The parent's functions are given the parent's own state alone.
 - The library does the routing: the parent's messages, commands and subscriptions include each child's.
-- A parent and its children talk only through [events, external messages and outputs](./events-and-external-messages.md).
+- A parent and its children talk only through [events, external messages, outputs](./events-and-external-messages.md)
+  and [inputs](#what-a-child-reads).
 
 ## An example
 
-Here is an app of two pages, a clock and an about page. It is [`pages`](../../examples/pages/app.ts):
+This app has two pages, a clock and an about page ([`pages`](../../examples/pages/app.ts)):
 
 ```ts
 type Own = Readonly<{ about: Opt.Option<About.Flags> }>
@@ -63,23 +65,30 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 - **`childWhen(program, { there })`** is there where `there` holds. Its model is an `Option`.
 - **A program that has flags starts from them.** `child(program, { flags, key })` is always there, and
   `childWhen(program, { there, key })` is there where `there` gives `Some` of its flags. Other flags, later, leave the
-  child as it is: what changes while it is there, its parent tells it.
-- **`key` says who the child is**, as the route of a page. A child with flags must have one, and one
-  without may.
+  child as it is: what changes while it is there, it [reads](#what-a-child-reads).
+- **`key` says who the child is**, as the route of a page. A child without flags may have one too.
 - **A child that the state no longer lists is dropped.** Its state is gone, its subscriptions stop, and a message for
   it is rejected. A child that a later state lists again starts again, from its `init`.
 - **Another value of `key` is another child**, which starts again. Keys are compared with `Equal`, by value: a function
   made anew there starts the child again at each step that makes the parent's own state anew, with no error (see
   [what is left to you](./guarantees.md#what-is-left-to-you)).
-- **`listening`** says in which states the child's subscriptions run. Without it, they run whenever the child is
-  there. In the example above, `listening` stops the clock's ticks while About is open, and the clock keeps its state.
-- **`tell`** gives, from the parent's state, an external message that the child is told:
-  `childById(stopwatch, { ids, tell: (state) => ({ _tag: 'LockChanged', lock: state.lock }) })`. The child is told
-  it as it starts, and again only where the state gives another value, by `Equal`, than it last told the child (see
-  [what you can rely on](./guarantees.md#what-you-can-rely-on), and
-  [a child that must wait for its parent](./events-and-external-messages.md#a-child-that-must-wait-for-its-parent)).
-  What the library does with a state that another program made is in
-  [what is left to you](./guarantees.md#what-is-left-to-you).
+- **`listening`** says in which states the child's subscriptions run. Without it, they run whenever the child is there.
+
+### What a child reads
+
+- **A child reads one value of its parent's state, its `input`**, such as the lock of its list. It names the type of the
+  value with its other types, as `input: Lock`, and its `update`, `external`, `output`, `makeModel` and `subscriptions`
+  take the value last: `update: (message, lock) => (state) => …`.
+- **The declaration gives it**: `childById(stopwatch, { ids: (state) => state.ids, input: (state) => state.lock })`. It
+  is one value for all the children declared together. What is of one child alone, the child finds in it by its own id,
+  which its flags give it, as each piece of work finds its save in [`school`](../../examples/school/submission.ts).
+- **The child reads the value as it is now** (see [guarantees](./guarantees.md#what-you-can-rely-on)). So it keeps no
+  copy, and no message says that the value changed (see
+  [a child that must act on a change](./events-and-external-messages.md#a-child-that-must-act-on-a-change)).
+- **A parent may read a value too.** Its own pieces take it last, after `children`, and each option of its declarations
+  after its state: `input: (_, lock) => lock` hands it down. Another value may start and drop its children. Its `init`
+  is a function, `() => ({ state })`, even with no flags.
+- **Where there is no parent**, as in a test, [`standalone`](./running.md#rules) gives the program its value.
 
 ### How a parent and its children start
 
@@ -87,10 +96,6 @@ A parent declares each child by name, in `withChildren`, with functions of the p
   this state lists, from the child's `init`, with the child's first commands. So the program that `make` gives starts
   from the parent's whole state, with the children's first commands among its own.
 - **A step that lists a child anew starts it** in the same way, once the step is taken.
-- **A child is given what it starts from by its flags.** A first step lists no `tell`. A child declared with `tell` is
-  told what it gives as it starts, in the first state too, once every child has its first commands.
-- **A parent with flags of its own** names them with its other types, `program<{ state: State; flags: Flags }>()`. Its
-  `init` is then a function of them: `init: (flags) => ({ state, commands })`.
 - **The order of the starts.** The children that one state lists anew start in the order of their names in
   `withChildren`, then in the order in which `ids`, or `flags`, lists their ids. Each start takes the next number,
   from 1. A test reads these numbers (see [the number of an instance](./testing.md#the-number-of-an-instance)).
@@ -107,14 +112,12 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 
 ### What the library derives
 
-- **The parent's state** is its own state and the children that the library keeps. `StateOf<typeof app>` names it. A
-  test makes one with `stateOf`, or by folding messages from `init` (see
-  [the number of an instance](./testing.md#the-number-of-an-instance)).
+- **The parent's state** is its own state and the children that the library keeps. `StateOf<typeof app>` names it, and
+  a test makes one (see [testing](./testing.md#the-number-of-an-instance)).
 - **Each start of a child is an instance**, with a number of its own. A child started again is another instance.
 - **The parent's messages** are its own, plus `{ _tag: <child>, message }` for each child, and
   `{ _tag: <child>, id, message }` for children by id. `MessageOf<typeof app>` names them. The program that `make`
-  gives has the `update` of any program, `(message) => (state) => …`, over all of them and the whole state. A test
-  calls it so.
+  gives has the `update` of any program, `(message) => (state) => …`, over all of them and the whole state.
 - **A child's commands, and the keys of its subscriptions, are wrapped as its messages are**, with `command` or `key`
   in place of `message`, and with the instance that asked: `{ _tag: <child>, instance, command }`. The answer of a
   command names that instance too. So an answer reaches the instance that asked for it, or is rejected, and a child
@@ -152,8 +155,7 @@ const view: View<Model, Message> = (model, dispatch) =>
 ### Children by id
 
 For children by id, such as the rows of a list, use `childById` in place of `child` (see
-[`list`](../../examples/list/list.ts)). Whether a row is a child at all is in
-[splitting a program](./structuring-a-program.md#splitting-a-program).
+[`list`](../../examples/list/list.ts)).
 
 - **`ids` lists the ids of the children that are there**: `childById(Stopwatch.stopwatch, { ids: (state) => state.ids })`.
   For a program with flags, `flags` lists each id with its flags:
@@ -187,8 +189,6 @@ lists (see [guarantees](./guarantees.md#what-you-can-rely-on)), so a `None` of o
 `defect`, as in the `onEvent` of `notes.ts`.
 
 ## A function over any program
-
-This section explains, and adds no rule.
 
 You may want a function that takes any program and makes a parent of it, such as a dialog around any content. Try the
 dialog first as a child beside the content: the parent of both is then a program like any other.

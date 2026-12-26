@@ -98,7 +98,7 @@ const startsOf = (program: AnyProgram) => ({ flags, input }: Readonly<{ input: u
  *
  * @example
  * ```ts
- * const { app, run, tell } = start(standalone(stopwatch), { flags: { input: Lock.Unlocked() } })
+ * const { app, run, tell } = start(standalone(stopwatch), { flags: { input: Lock.Unlocked() }, onEvent: remove })
  * tell({ _tag: 'InputChanged', input: Lock.Locked() })
  * ```
  *
