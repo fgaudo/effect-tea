@@ -11,20 +11,21 @@ So most of its tests are plain function calls: no runtime, no DOM, nothing to mo
 **[build it](https://fgaudo.github.io/effect-tea/documents/Tutorial.html)** in five short steps, or read the
 **[documentation](https://fgaudo.github.io/effect-tea/)**: the guide, the API in full and every example running.
 
-## Two ways to use it
+## What it is for
 
-The library draws nothing: a bridge connects it to a renderer. The package has two, `@fgaudo/effect-tea/react` for
-React, React Native among its renderers, and `@fgaudo/effect-tea/snabbdom` for snabbdom. It serves two readers:
+**The library is made for whole applications.** The interface is one program, and a bridge draws it: the library itself
+draws nothing. The package has two bridges, `@fgaudo/effect-tea/react` for React, React Native among its renderers, and
+`@fgaudo/effect-tea/snabbdom` for snabbdom. The
+[tutorial](https://fgaudo.github.io/effect-tea/documents/Tutorial.html) builds an application, a step at a time.
 
-- **You start a new application.** Its interface is one program, and a bridge draws it. The
-  [tutorial](https://fgaudo.github.io/effect-tea/documents/Tutorial.html) builds one, a step at a time.
-- **You have an application already, most often in React, and do not want to rewrite it.** Since the library has no
-  renderer, a program can be the state of one part of it. `<Host program={program} view={view} />`, of
-  `@fgaudo/effect-tea/react`, runs the program while it is mounted. The component around it gives the program what its
-  props say, with `input`, and hears its events, with `onEvent`. The application's components may keep state and
-  effects of their own beside the program ([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html#rules);
-  [coming from Elm or React](https://fgaudo.github.io/effect-tea/documents/Guide.Coming_from_Elm_or_React.html) maps
-  the rest).
+**A program can also be one part of a page in React**, in an application that you do not want to rewrite. That is a
+help, and not what the library is made for: a part alone seldom repays it (see [is it for you?](#is-it-for-you)).
+`<Host program={program} view={view} />`, of `@fgaudo/effect-tea/react`, runs the program while it is mounted. The
+component around it gives the program what its props say, with `input`, and hears its events, with `onEvent`. The
+application's components may keep state and effects of their own beside the program
+([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html#rules);
+[coming from Elm or React](https://fgaudo.github.io/effect-tea/documents/Guide.Coming_from_Elm_or_React.html) maps the
+rest).
 
 ## A taste
 
@@ -82,7 +83,7 @@ and lists its words in a [glossary](https://fgaudo.github.io/effect-tea/document
 
 It fits when:
 
-- your application is written with Effect, and you want its interface held to the same standard;
+- you write a whole application with Effect, and want its interface held to the same standard;
 - you like the Elm architecture, and miss it in TypeScript;
 - the rules of a screen are worth testing: what can be tapped when, and what happens to an answer that comes late.
 
@@ -92,8 +93,9 @@ It probably does not when:
   view model ([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html)). What the platform keeps by itself,
   such as a hover, the focus, a scroll or an animation, is fine, and so is, with React, what the application's
   components keep beside the program;
-- the part to write is one panel, whose facts are mostly those of the page around it. A component with hooks then says
-  the same in half the lines, as a trial found;
+- you want it for one part of a page in React alone. In five trials, such a part took from 27% to 76% more lines of
+  code than with components and hooks, and one trial of the five advised the library. It cost the most where the facts
+  of the part were mostly those of the page around it;
 - you need more of a renderer than the package's bridges give. The bridges to snabbdom and to React draw the view model,
   send messages from any event of a native element, and draw native controlled elements: a text field, a select, a
   checkbox. What they leave out is in [bridges](https://fgaudo.github.io/effect-tea/documents/Guide.Bridges.html), and

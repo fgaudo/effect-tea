@@ -28,6 +28,10 @@ children:
 
 Welcome. The guide teaches the library, one concept a page, at the version of the package it comes with.
 
+The library is made for whole applications, whose interface is one program. With React, a program can also be
+[one part of a page](./bridges.md#a-part-of-an-application-in-react). That is a help, and not what the library is made
+for: a part alone seldom repays it.
+
 This page is a map. It is a summary: the page each line links rules where the line says less.
 
 ## What a page promises

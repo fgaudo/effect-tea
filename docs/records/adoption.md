@@ -3,7 +3,9 @@
 **Status:** decided by the owner, 20 November 2026, and done in part the same day: the library is meant to be adopted
 by others, for two readers; the bridge to React is hosted by React ([`hosted-react.md`](hosted-react.md)); the bridges
 are entries of the package. What is left, in the order the review set, is in [`ROADMAP.md`](../../ROADMAP.md). Moved
-here from `ROADMAP.md` on 20 November 2026, as it stood at commit `b7ae083`.
+here from `ROADMAP.md` on 20 November 2026, as it stood at commit `b7ae083`. Since 26 December 2026 the library is
+presented for the first of the two readers, and is a help for the second
+([`documentation.md`](../rejected/documentation.md)).
 
 ## Decided: adopted by others, for two readers
 

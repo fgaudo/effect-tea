@@ -86,6 +86,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   it. Missed by the trial of 26 December 2026 of the branch `trials-2026-12-26` (`e7dbf50`): its agent guessed it, and
   it holds, under StrictMode and `<Activity>` too. No reader's program went wrong, so no sentence is owed it. _Reopen
   if_ one starts empty, and shows it.
+- **The library presented alike to whoever starts an application and to whoever has one in React**, as the README did
+  since 20 November 2026 ([`adoption.md`](../records/adoption.md)). Decided by the owner on 26 December 2026: it is
+  presented for whole applications, with `Host` as a help for a part of a page. Seven trials by agents that knew nothing
+  of it advised it for two whole applications of two, and for one part in React of five, where the same behaviour took
+  from 27% to 76% more lines (`9a4001c`, which has two, `8efdc1e`, `10a9266`, `31d5f65`, `90d2036`, `e7dbf50`). _Reopen
+  if_ trials or users come to advise it for most parts.
 - **A message that a view writes by itself, where `update` accepts it in every state**, as `dispatch("Increment")` for
   the "+" of `counter`, so that "Messages live in the view model" would bind only the controls that come and go. Asked
   by the review of the API of 26 December 2026, and tried the same day on `counter`, in both forms. As the program is,

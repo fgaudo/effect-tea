@@ -61,9 +61,7 @@ to 213 say what came of each finding. That of the second trial is `docs/reports/
 
 ### 215. 0.14.0 is released
 
-The points 3 to 5 of "Releasing", in the skill [`release`](.agents/skills/release/SKILL.md). It does not wait for the
-owner's answer to "What the library is presented for", below. Where the answer is a yes by then, the README and the
-guide's index say so first.
+The points 3 to 5 of "Releasing", in the skill [`release`](.agents/skills/release/SKILL.md).
 
 - **Level**: Opus 5.6, `medium`.
 - **Depends on**: nothing.
@@ -101,11 +99,6 @@ owner does it.
   the audits alone, and not answered yet. A step's own change is still reviewed. Of the seven trials none found a bug of
   the library, and what kills a program in the last audit (C1) came with an API a day old. What would show more is the
   owner's `fridgy` on 0.14.0, used for some weeks.
-- **What the library is presented for**: whole applications, with `Host` as a help for a part of a page in React.
-  Proposed the same day, and not answered yet. The trials said to adopt it for two whole applications of two, and for
-  one part in React of five (`9a4001c`, `8efdc1e`, `10a9266`, `31d5f65`, `90d2036`, `e7dbf50`), where the same behaviour
-  took from 27 to 76 more lines in a hundred. If the owner agrees, the README and "In short" of the guide's index say
-  so, in a step before the release.
 
 ## Any time
 
