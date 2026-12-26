@@ -325,8 +325,8 @@ entities on a server, whose state a database keeps. It is experimental, and not 
 
 - `bun run typecheck`, `bun run lint` and `bun run test` check the package and the examples, each test file with
   globals of its own. `bun run format` formats the code with dprint and applies Oxlint's fixes.
-- `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the commits that only format, as
-  GitHub does.
+- `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the commits that only format or
+  rename, as GitHub does.
 - `bun run build` compiles the package into `dist/`.
 - `bun run smoke` checks the packed package as Node and TypeScript consumers get it. It typechecks the examples with
   `strict` alone too, and runs the tests of this page under Vitest and Node, on its program and on a broken one.
