@@ -54,10 +54,10 @@ were run: a review of the premises, a reading of the promises, a trial and a che
 left is step 209 with the steps that it leaves for 0.14.0, the leads weighed, and the points from the third on.
 
 - **Step 209. The report of the audits before 0.14.0 is analysed**
-  ([`2026-12-26-before-0.14.0.md`](docs/reports/2026-12-26-before-0.14.0.md)). **It waits for the owner to name its
-  model and effort**, and no other step begins before it. Proposed: Opus 5.6, `xhigh`. A program written as the guide
-  teaches dies (C1), what an instance keeps is questioned (C2 to C4), and so is the `input` of `Host` for a program that
-  acts as it changes (U1, V1), which may change the API before it goes out. The step does what
+  ([`2026-12-26-before-0.14.0.md`](docs/reports/2026-12-26-before-0.14.0.md)). Opus 5.6, `xhigh`, as the owner named it
+  on 26 December 2026, and no other step begins before it. A program written as the guide teaches dies (C1), what an
+  instance keeps is questioned (C2 to C4), and so is the `input` of `Host` for a program that acts as it changes (U1,
+  V1), which may change the API before it goes out. The step does what
   [`docs/reports/README.md`](docs/reports/README.md) says: it decides each finding, lead, gap and difference, plans by
   cause, and deletes the report. The tests are on the local branches `review-0.14-engine`, `-composition`, `-testing`,
   `-recorder`, `-react` and `-examples`, and the trial on `trials-2026-12-26`. Done when nothing of the report is left
