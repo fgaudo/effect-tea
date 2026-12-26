@@ -14,8 +14,7 @@ again. A change reads the file of each thing that it touches, and no other:
 | a page of the guide or of the tutorial, the README, the changelog, an example | [`documentation.md`](rejected/documentation.md) |
 
 What is deferred, with what would reopen it, is in [`parked.md`](rejected/parked.md), which a change of the composition
-or of what the package exports reads too. Two of its entries are of others: the draws that a bridge skips, and a run of
-the mutations that a diff touches.
+or of what the package exports reads too. Some of its entries are of others, as the draws that a bridge skips.
 
 An entry is some hundred words, in one paragraph where it can: what the idea was, why it was rejected, on what evidence,
 and what would reopen it. The evidence is of two kinds: **run**, where code was written and run (spiked, probed,

@@ -47,7 +47,55 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with one breaking change so far: a child's flags are no
-longer its identity. No step is open.
+longer its identity. It goes out once steps 198 to 202 are done, so that users upgrade once. The steps come from a
+review of the whole API that the owner asked for on 26 December 2026.
+
+- **Step 198. Reads as subscriptions, writes as commands** (Opus 5.6, `medium`; waits for nothing). "Subscriptions" says
+  that work that should stop is one, and `examples/school` and `examples/stocktake` load by a command: a page left goes
+  on loading, for an answer that is rejected. A load becomes a subscription, whose key the state lists while it is
+  `Loading`. Run on 26 December 2026: a tree started again from its last state asks by itself for what a subscription
+  loads, and waits for ever for what a command did. "Running" and "Structuring a program" say so where they speak of
+  what a state waits for, and "Bridges" says among its rules, no more in its advice, that `Host` interrupts a save as it
+  unmounts. Nothing of the library changes.
+  - Done when a test of `school` fails where a page left goes on loading, one of each example starts it in `Loading` and
+    sees it loaded, and `typecheck`, `lint`, `test` and `comments` pass.
+- **Step 199. A value of its parent that a child reads, tried and decided** (Opus 5.6, `xhigh`, its design read by a
+  subagent on Fable 5.2, `high`; waits for nothing). A parent reads its child's `output`, where a child keeps a copy of
+  what a declared `tell` gives it. A child that reads was rejected on 25 November 2026 (`docs/rejected/api.md`,
+  [`condition-down.md`](docs/records/condition-down.md)). What the entry does not weigh: `Host` hands conditions down
+  too; 0.13.0 fixed two bugs of the order of a declared `tell`; and the school's piece of work now copies its save.
+  Against it: `update` would no longer rest on its message and its state alone, which `applyAll`, `stateOf` and the
+  recorder do. It is tried on a local branch, on `list`, on the two levels of `school` and under `Host`, and says
+  whether it takes the place of the declared `tell`, of the flags, or of neither. It comes before the steps that it may
+  change, 200 to 202, since breaking changes go out together.
+  - Done when a record holds what was run and the decision, and either the steps that apply it are written here, or the
+    entry has its new reasons. No code of `main` changes.
+- **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 199, which may take
+  the flags away). `flags` gives a value in `child` and a list of pairs in `childById`, and `there` gives a boolean, or
+  an `Option` of the flags. Each other form is tried with TypeScript 5.9, 6.0 and 7.0 against the precedents of
+  `docs/rejected/api.md`, of which one list for every `childById` and one function for a child alone.
+  - Done when one form is taken, with its entry in the changelog and the checks of `change-api`, or `api.md` says why
+    they differ.
+- **Step 201. The word for what a view reads** (Opus 5.6, `high`; after 200). It is the model, which in Elm is the
+  state, in a library that is said to be The Elm Architecture. No record weighs the word. The step decides first, by
+  value 3 of "Deciding", with the word kept among the choices. A rename is one commit, over some 120 files, whose edits
+  go to a subagent on Sonnet 5.6.
+  - Done when `makeModel`, `ModelOf`, the `model` of an `App` and of the tools, the glossary and the changelog have the
+    new word, with the checks of `change-api`, or `api.md` says why the word stays.
+- **Step 202. Messages in the model, a rule only where it pays** (Opus 5.6, `high`; after 201, for its word). "Model"
+  asks that every message that a view can send is in the model. It pays where a control comes and goes with the state,
+  and costs a field, a line of the view and one of the test's reader for a control that is always there. The step says
+  which messages a view may write by itself, and what `dispatchViolations` and `messagesSentBy` then miss.
+  - Done when "Model", "View", "Guarantees" and "Testing" say one thing, which an example shows, or
+    `docs/rejected/documentation.md` says why it stays a rule.
+- **Step 203. A program with children starts again after a crash** (Opus 5.6, `high`; after 198). The recipe serves a
+  program without children alone, since no state says which commands are still to answer. Run on 26 December 2026: a
+  tree given its last state and those commands, as `init: { state, commands }`, goes on, and a `replay` finds the
+  commands already (`pending`). Proposed: a run that dies gives both. The step decides where: in the defect, in the
+  handle or to an option. It says what becomes of the command that the run died in, keeps nothing of a command that has
+  answered ("What is done does not pile up"), and serves `Host` too. It breaks nothing, so 0.14.0 need not wait for it.
+  - Done when an example with children that dies during a save starts again and ends it, in a test that fails without
+    the commands, the recipe serves a parent, and the checks of `change-engine` pass.
 
 The last reading of the promises read 3dbcea8. That of the premises, done over all of the code as the owner asked for a
 hunt, read ffda7b2. The next one of each kind starts from the commit that the last one read, so that it reads what came
@@ -72,29 +120,9 @@ owner does it.
 - **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`.
   It does not find `childById` with `flags`: there, each row that must follow its flags, and each id that is a place in
   the list, is found by reading.
-
-### Proposals that wait for the owner's answer
-
-From a review of the whole API that the owner asked for on 26 December 2026. None is a step until the owner says so.
-
-- **Reads as subscriptions, writes as commands** (Opus 5.6, `medium`). "Subscriptions" says that work that should stop
-  is one, and `examples/school` and `examples/stocktake` load by a command: a page left goes on loading for an answer
-  that is rejected. Run: a tree started again from its last state asks by itself for what a subscription loads, and
-  waits for ever for what a command did. It changes the examples and the guide, and nothing of the library.
-- **A program with children started again after a crash** (Opus 5.6, `high`). The recipe serves a program without
-  children alone, since no state says which commands are still to answer. Run: a tree given its last state and those
-  commands, as `init: { state, commands }`, goes on. A `replay` finds them already (`pending`). Proposed: a run that
-  dies gives both.
-- **A value of its parent that a child reads**, in the place of a declared `tell` (Opus 5.6, `xhigh`, then a review by
-  Fable 5.2, `high`). Rejected on 25 November 2026 (`docs/rejected/api.md`). What its entry does not weigh: `Host` hands
-  conditions down too, the two bugs of the order of a declared `tell` that 0.13.0 fixed, and the save that the school's
-  piece of work now copies from its parent. Against it: `update` would no longer rest on its message and its state
-  alone, which the tests and the recorder do. To be tried last.
-- **Smaller ones**, each to be taken or refused by itself: the messages in the model as advice and not a rule, where a
-  control is always there; another word for the model, which is the state in Elm; that `Host` interrupts a save as it
-  unmounts, said first in "Bridges" and not in its advice; one form for the `flags` and the `there` of the three
-  declarations; the bridge to snabbdom, and the recorder, out of this package; and no more audits until people who do
-  not know the library use it.
+- **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
+  2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for
+  them before 0.14.0.
 
 ## Any time
 

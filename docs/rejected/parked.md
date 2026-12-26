@@ -45,3 +45,5 @@ reopened goes back there; one decided against becomes an entry of the file of wh
   program of its own. Added later, it breaks nothing. _Reopen if_ a user's application is too large to load whole before
   its first draw, and the piece to load later must be a child, for what its parent tells it or reads of it. (In full:
   `98c9168`.)
+- **The bridge to snabbdom, and the recorder, out of this package.** Proposed by an agent on 26 December 2026, for what
+  each costs to keep, and left by the owner the same day: not now. _Reopen if_ the owner says so.
