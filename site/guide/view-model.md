@@ -40,7 +40,7 @@ const makeViewModel = ({ draft }: State): { name: string; editor: Editor } => ({
 ## Rules
 
 **Messages live in the view model.** Every message that a view can send is in the view model that the view draws, as a
-value. A control sends the message that the program fixed for it.
+value.
 
 - A view sends only the messages that the view model holds. It adds nothing to them but the values that an element or
   its event gives: what the user types, or the offset of a scroll, comes in a message that the view model holds without
@@ -49,8 +49,12 @@ value. A control sends the message that the program fixed for it.
   record of messages. A function `(digit) => Message` would be a function in the view model. The clock of
   [`pages`](../../examples/pages/clock.ts) picks its format so: each case of its view model holds the message that picks
   the other format.
+- The message of a control that is always there is held too, as the "+" of
+  [`counter`](../../examples/counter/counter.ts). If `update` comes to reject it in some state, the view model no longer
+  holds it there, and the compiler finds each view that still sends it.
 - Nothing enforces it (see [what is left to you](./guarantees.md#what-is-left-to-you)), and the testing tools rest on
-  it: they read the messages of a program from its view model. A message that a view builds is one that no test sees.
+  it: they read the messages of a program from its view model. Only a test of the view finds a message that a view
+  builds.
 
 **Pick the case from the state, as `update` reads it.** A view model that shows "Save" in a state where `update` rejects
 `SaveClicked` draws a button that does nothing. The run does not check this: a test does, with the

@@ -48,15 +48,10 @@ None is open.
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with four breaking changes so far: a child's flags are
 no longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`,
-as a program under `Host` does, and the model is the view model. It goes out once step 202 is done, so that users
-upgrade once. The steps come from a review of the whole API that the owner asked for on 26 December 2026.
+as a program under `Host` does, and the model is the view model. No other breaking change is planned, so it may go out
+as soon as the owner has answered on the audits ("For the owner"). The step below comes from a review of the whole API
+that the owner asked for on 26 December 2026.
 
-- **Step 202. Messages in the view model, a rule only where it pays** (Opus 5.6, `high`; waits for nothing). "View
-  model" asks that every message that a view can send is in the view model. It pays where a control comes and goes with
-  the state, and costs a field, a line of the view and one of the test's reader for a control that is always there. The
-  step says which messages a view may write by itself, and what `dispatchViolations` and `messagesSentBy` then miss.
-  - Done when "View model", "View", "Guarantees" and "Testing" say one thing, which an example shows, or
-    `docs/rejected/documentation.md` says why it stays a rule.
 - **Step 203. A program with children starts again after a crash** (Opus 5.6, `high`; waits for nothing). The recipe serves a
   program without children alone, since no state says which commands are still to answer. Run on 26 December 2026: a
   tree given its last state and those commands, as `init: { state, commands }`, goes on, and a `replay` finds the

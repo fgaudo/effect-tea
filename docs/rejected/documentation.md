@@ -82,3 +82,14 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   whoever reads a page as a file opens a second one. Reasoned: the page of the package would no longer be that of the
   repository, for a step of the build to keep, and the example is in the package, whole and with its tests. _Reopen if_
   a reader's program goes wrong for a region that they did not open.
+- **A message that a view writes by itself, where `update` accepts it in every state**, as `dispatch("Increment")` for
+  the "+" of `counter`, so that "Messages live in the view model" would bind only the controls that come and go. Asked
+  by the review of the API of 26 December 2026, and tried the same day on `counter`, in both forms. As the program is,
+  nothing is missed: the reader lists the message in every state, `dispatchViolations` checks it, and a test of the view
+  compares it. Then `update` came to reject it from 10 up. `dispatchViolations` found it in both forms. With the view
+  model and the reader mended and the views forgotten, the compiler refused both views where the message is held, and
+  neither where the view writes it: there a dead "+" is found by a test of the view alone, which a program may not have.
+  The gain is a field each for some ten messages of all the examples, and the tutorial's `More`, always accepted in its
+  first step, is rejected in some phases in its second. And the rule as it is can be checked by reading a view, where
+  the other sends its reader to `update` (value 3: a thing is done one way). _Reopen if_ a user's report, or a reader's
+  program (`guide-reader`), shows the fields of such messages in the way of writing a program.
