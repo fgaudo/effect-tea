@@ -182,10 +182,19 @@ owner does it.
   or of `Host` becomes an `input`, and the compiler finds them all. `makeModel`, `ModelOf` and `model` become
   `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone finds `model` in each `program<{ … }>`, and
   `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs the case `'onDied'`.
-- **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
-  2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`). Those before 0.14.0 were
-  run, as the owner asked for the release with all that it entails, so the answer is of the releases after it. They
-  found a bug that kills a program of the guide's forms, which no test had met (C1, step 210).
+- **One more trial before 0.14.0 goes out.** Proposed on 26 December 2026, and not answered yet. An agent that never saw
+  the library writes the delivery slot of `trials/upgrade-0.14.0` (`trials-2026-12-26`) anew, from the guide as step 211
+  leaves it: it is the part that `input` under `Host` served worst (U1). It comes after step 213. If the program goes
+  wrong where the `input` changes, `input` under `Host` is weighed again while no release has it.
+- **After 0.14.0, no change of the API and no audit until use shows a problem.** Proposed on 26 December 2026, first for
+  the audits alone, and not answered yet. A step's own change is still reviewed. Of the six trials none found a bug of
+  the library, and what kills a program in the last audit (C1) came with an API a day old. What would show more is the
+  owner's `fridgy` on 0.14.0, used for some weeks.
+- **What the library is presented for**: whole applications, with `Host` as a help for a part of a page in React.
+  Proposed the same day, and not answered yet. The trials said to adopt it for two whole applications of two, and for
+  one part in React of four (`9a4001c`, `8efdc1e`, `10a9266`, `31d5f65`, `90d2036`), where the same behaviour took from
+  34 to 76 more lines in a hundred. If the owner agrees, the README and "In short" of the guide's index say so, in a
+  step before the release.
 
 ## Any time
 
