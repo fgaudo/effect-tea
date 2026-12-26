@@ -154,9 +154,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   say the answer, and its parent's step cannot tell it.
   - **A piece that hears the change**, `(input, was) => (state) => step`, for two programs under `Host`. Reasoned, 26
     December 2026: it is that `tell` again, with its order. The state can keep the value last acted on, and the view
-    send a message in a layout effect, in the commit that gives the value (run: `bridges/review-react-order.test.ts` of
-    `2e28e16`). It keeps a copy too, and may loop through React, there alone. _Reopen if_ a program written so goes
-    wrong.
+    send a message in a layout effect, in the commit that gives the value (`examples/recipes/quiz.tsx`). It keeps a copy
+    too, and may loop through React, there alone. _Reopen if_ a program written so goes wrong.
 - **`forEach`**, the n-ary `andThen`. Removed with the store, 22 November 2026: a parent lists what it tells in one
   `tell`, which `Arr.map` makes. `andThen` stays, the one place where two steps combine. _Reopen if_ a program must
   fold steps over items that each read the state before, and `andThen` in a reduce does not read well.

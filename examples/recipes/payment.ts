@@ -71,7 +71,8 @@ export const payment = program<{
   flags: { order: string; isSaved: boolean }
 }>().make({
   // #region program
-  // An order that the store holds may be paid already: ask, and do not pay again.
+  // An order that the store holds may be paid already: ask, and do not pay again. A program that died starts again here
+  // too: the step of `onDied` would call `pay` again, while the first call may be under way.
   init: ({ order, isSaved }) =>
     isSaved
       ? { state: State.Paying({ order }), commands: [Command.Ask({ order })] }

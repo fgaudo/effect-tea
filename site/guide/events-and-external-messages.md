@@ -154,7 +154,9 @@ Stopwatch: childById(Stopwatch.stopwatch, {
 A change of the `input` runs nothing in the child. Most often nothing has to: what the child shows and accepts
 follows from the value and its state. Where the child must change its state, or ask for something:
 
-- The step of the parent that changes the value tells the child too, in its `tell`. The child's `external` is given the
-  new value.
-- Where many steps may change it, the child lists a key while the value asks for it, and the subscription of the key
-  sends a message. It comes later, so a view may draw the new value first.
+- Where its parent is a program, the step that changes the value tells the child too, in its `tell`. The child's
+  `external` is given the new value.
+- Under `Host`, a component of its view sends a message as it draws the new value, before the browser paints (see
+  [recipes](./recipes.md#a-part-that-acts-as-its-input-changes)).
+- Where the view may draw the new value first, or many steps of a parent may change it, the child lists a key while the
+  value asks for it. The subscription of the key sends a message, which comes later.

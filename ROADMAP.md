@@ -51,7 +51,7 @@ longer its identity, `childWhen` takes them in `flags`, a child reads an `input`
 program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
 were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is steps 211 to 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the
+left is steps 212 and 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the
 third on.
 
 The report of the audits was analysed in step 209, on 26 December 2026. It is `docs/reports/2026-12-26-before-0.14.0.md`
@@ -61,43 +61,9 @@ nothing again. The failing tests are on the local branches `review-0.14-engine`,
 comment and no mutation of their own. What was refused is on `spike/audit-0.14-refused`, with what measured it. A review
 by Fable 5.2 changed the answers to C1, C2, T1 and U1.
 
-- **Step 211. A program that must act as its `input` changes, and one started again after a crash: U1, V1, V3, X1, X2,
-  L2 and E1 to E6.** Opus 5.6, `high`, by `add-example`. Two forms of the guide, and no API.
-  - **U1 and V1. The form that a program under `Host` has.** Its state keeps the value that it last acted on. While the
-    `input` is another, its view model holds a message, where `update` takes it, and a component of its view sends that
-    message in a layout effect: `update` then changes the state, runs commands and raises events, in the commit that
-    gives the value, before the browser paints. `bridges/review-react-order.test.ts` (`2e28e16`) shows when each way is
-    heard. An example of `examples/recipes`, with its tests, keeps to what the review found (`bridges/zz-form.test.ts`
-    of `spike/audit-0.14-refused`):
-    - the component that sends is outside each `<Suspense>` of the view, or a view that suspends sends nothing;
-    - the message carries the value, so that a second value in the same commit is another message;
-    - `update` rejects it once it has acted, since StrictMode sends it twice, and one test runs under StrictMode;
-    - `init` is given no `input`: the example says what the program does about the first value, and that it does it
-      again each time `<Activity>` shows it;
-    - a page that gives another value at each event never ends, and React stops it.
-
-    "A child that must act on a change" says which way serves whom: the parent's step where the parent is a program,
-    this one under `Host`, and a subscription where the view may show the new value first. "Bridges", the doc comment of
-    `Host` and the changelog's entry on `tell` link it. Why no piece that hears a change:
-    [`api.md`](docs/rejected/api.md), "A condition that a declaration, or `Host`, tells a program".
-  - **V3.** "Bridges" says that a page which has a moment to tell may also be given a handle by a component of the view,
-    which sends a message that the view model holds.
-  - **X1. "Running" gets the rule**, and "Recipes" links it where a program is started again and where a part holds a
-    seat: the step of `onDied` says what held in the run that died. What the state says of anything that ended with that
-    run, as a seat that its layer held, a filter told to a connection, or a pointer held down, is made anew in the step
-    before it is started. A user writes no child's state, so where a child says it, the program is told once it has
-    started, and tells the child; or the service outlives the runs; or the program starts from its own `init`. One test
-    is of a parent, since the three that fail have no children: those, of `examples/recipes` and `test/review.test.ts`,
-    come in with the example mended. L3 and L4 are cases of that rule in examples that never start again: nothing else
-    is done of them.
-  - **L2.** The recipe of the payment says to start again from `init`, which asks whether the order was paid.
-  - **X2.** `recorded.tsx` runs one save at a time, and holds only the two bugs that it says. **E1 to E5** are mended as
-    the report says, but **E3**, whose reason holds. Of **E6**, `recorded.tsx` says to hide what a user typed.
-
-  Done when the tests of X1 and X2 pass, the new example is drawn in the three browsers, and `comments` passes.
 - **Step 212. The sentences: F1 to F8, F11, C2 to C4, H1, H2, S1, U2 to U6, and the report's lists from "Too broad" to
-  "Sentences that no reader could sort".** Opus 5.6, `medium`, by `promise-reading` and `release`. After 211. In each
-  finding from F1 to F11 the code is right, and the sentence is mended.
+  "Sentences that no reader could sort".** Opus 5.6, `medium`, by `promise-reading` and `release`. In each finding from
+  F1 to F11 the code is right, and the sentence is mended.
   - **F1, with C3.** A child's view model is the very same object while the child keeps the very same state and reads an
     equal value. The doc comment of `ViewModels` alone adds the corner of C3: of two parents that started from one first
     state, and give the child other values, each may have it made anew.
@@ -158,9 +124,10 @@ owner does it.
   `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone finds `model` in each `program<{ … }>`, and
   `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs the case `'onDied'`.
 - **One more trial before 0.14.0 goes out.** Proposed on 26 December 2026, and not answered yet. An agent that never saw
-  the library writes the delivery slot of `trials/upgrade-0.14.0` (`trials-2026-12-26`) anew, from the guide as step 211
-  leaves it: it is the part that `input` under `Host` served worst (U1). It comes after step 213. If the program goes
-  wrong where the `input` changes, `input` under `Host` is weighed again while no release has it.
+  the library writes the delivery slot of `trials/upgrade-0.14.0` (`trials-2026-12-26`) anew, from the guide as it is
+  since step 211, whose example is a quiz, and so gives nothing of it away: it is the part that `input` under `Host`
+  served worst (U1). It comes after step 213. If the program goes wrong where the `input` changes, `input` under `Host`
+  is weighed again while no release has it.
 - **After 0.14.0, no change of the API and no audit until use shows a problem.** Proposed on 26 December 2026, first for
   the audits alone, and not answered yet. A step's own change is still reviewed. Of the six trials none found a bug of
   the library, and what kills a program in the last audit (C1) came with an API a day old. What would show more is the

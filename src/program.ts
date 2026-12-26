@@ -116,13 +116,13 @@ export type Field<T, K extends string> = T extends { readonly [P in K]: infer V 
  *
  * @example
  * ```ts
- * const counter = program<{ state: State; viewModel: State; message: Message }>().make({
+ * const counter = program<{ state: State; viewModel: ViewModel; message: Message }>().make({
  *   init: { state: { count: 0 } },
- *   update: (message) => (state) => ({ state: { count: state.count + (message === 'Increment' ? 1 : -1) } }),
- *   makeViewModel: (state) => state,
+ *   update: (_: Message) => (state) => ({ state: { count: state.count + 1 } }),
+ *   makeViewModel: (state) => ({ count: state.count, increment: 'Increment' }),
  * })
  *
- * const started = (counter: Program<{ state: State; viewModel: State; message: Message }>) => start(counter)
+ * const started = (counter: Program<{ state: State; viewModel: ViewModel; message: Message }>) => start(counter)
  * ```
  *
  * @see The guide, "Anatomy of a program".

@@ -112,9 +112,13 @@ gets no new feature. Know it as you choose a renderer.
 ### With React
 
 - **`input` gives what the program reads, in each render**, as a role or a price. The program starts under that of the
-  first render, which its first view model is made of. It then reads another only where a render gives another value, by
-  `Equal`: before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
-  `input`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
+  first render, which its first view model is made of. It reads another only where a render gives another value, by
+  `Equal`: before the browser paints that render, and before the user's next act. That changes no state: where the
+  program must act on it, its view sends a message (see
+  [recipes](./recipes.md#a-part-that-acts-as-its-input-changes)).
+- **A moment, as a press of back, is no `input`.** Whoever has one starts the program, tells it (see
+  [running](./running.md#rules)), and draws it with `Draw`. Or a component of the view gives the page a handle, by
+  `useImperativeHandle`, that sends a message of the view model.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
   It is that of the last render. What holds in the program goes up from its view model (see
   [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens once goes up as an event: `onEvent`

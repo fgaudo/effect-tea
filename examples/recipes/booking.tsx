@@ -1,9 +1,9 @@
 // The reservation as a part of an application in React, whose seat is given up as the part leaves the page.
-import type { MessageOf, ViewModelOf } from "@fgaudo/effect-tea"
+import type { CommandOf, MessageOf, StateOf, Step, ViewModelOf } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { reservation, Seats } from "./reservation.ts"
+import { reservation, Seat, Seats } from "./reservation.ts"
 
 /** The application's own client. `giveUp` reports a failure itself, and never rejects. */
 export type Client = Readonly<{ reserve: () => Promise<string>; giveUp: (id: string) => Promise<void> }>
@@ -40,6 +40,19 @@ export const seatsOf = (client: Client): Layer.Layer<Seats> =>
     })
   )
 // #endregion seats
+
+type First = Step<StateOf<typeof reservation>, CommandOf<typeof reservation>>
+
+// #region again
+/**
+ * The step to start again from after a crash, made of the one that `onDied` hears. The run has given up each seat that
+ * it held. So none is held, and none is given up again: by now it may be another customer's.
+ */
+export const again = ({ commands = [], state }: First): First => ({
+  state: state.seat._tag === "Reserved" ? { ...state, seat: Seat.None({ failed: false }) } : state,
+  commands: commands.filter(({ _tag }) => _tag !== "GiveUp")
+})
+// #endregion again
 
 export const view: View<ViewModelOf<typeof reservation>, MessageOf<typeof reservation>> = (viewModel, dispatch) => {
   switch (viewModel._tag) {

@@ -236,7 +236,8 @@ const report = (error: unknown): void => {
  * - `input` is the value that the program reads, as a role or a price, made in each render. It is required exactly where
  *   the program names one. The program starts under the first, so the first view model is made of it, on a server too.
  *   A later one that is another by `Equal` is read once React has drawn the render that gives it, before the browser
- *   paints, and before the user's next act.
+ *   paints, and before the user's next act. It changes no state: where the program must act on it, a component of the
+ *   view sends a message of the view model in a layout effect.
  * - The `options` hear a program that names an `input` as `standalone` makes it: its state is `{ input, state }`, and a
  *   later value is a message, `{ _tag: 'InputChanged', input }`. Its `flags` stay those of the program.
  * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does.
@@ -278,6 +279,7 @@ const report = (error: unknown): void => {
  *
  * @see The guide, "View".
  * @see The guide, "Bridges".
+ * @see The guide, "Recipes".
  */
 export const Host = <
   State,

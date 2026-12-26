@@ -13,7 +13,17 @@ import * as Opt from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import { logCrash } from "../examples/crash.ts"
-import { childById, program, reject, start, type Subscription } from "../src/index.ts"
+import {
+  child,
+  childById,
+  type CommandOf,
+  program,
+  reject,
+  start,
+  type StateOf,
+  type Step,
+  type Subscription
+} from "../src/index.ts"
 
 // "Running": the run forked through the `logCrash` of the examples, and `stop`.
 describe("a run that reports its own crash, stopped by plain code", () => {
@@ -115,6 +125,7 @@ describe("a feed whose filter is a command", () => {
     message: Message
     command: Readonly<{ filter: string }>
     key: "feed"
+    external: "Reconnected"
   }>().make({
     init: { state: { filter: "tea", items: [] } },
     update: (message) => (state) =>
@@ -123,6 +134,8 @@ describe("a feed whose filter is a command", () => {
         : message.filter === state.filter
         ? { state: { ...state, items: [...state.items, message.item] } }
         : reject,
+    // A connection is told no filter as it opens: a parent says when it has opened another.
+    external: () => (state) => ({ state, commands: [{ filter: state.filter }] }),
     subscriptions: () => ["feed"],
     listen: () =>
       Channel.unwrap(
@@ -172,6 +185,113 @@ describe("a feed whose filter is a command", () => {
     const { items } = app.viewModel()
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(items).toEqual([{ name: "some coffee" }])
+  })
+
+  // "Running", "Rules": the step of `onDied` says what held in the run that died. The connection is a layer around the
+  // run, so the next run opens another, and the command that told the last one its filter had an answer.
+  describe("started again after a crash", () => {
+    /** A connection that opens on tea, and sends an item of the filter in force, again and again. */
+    const connection = () => {
+      let inForce = "tea"
+      return Feed.of({
+        items: Channel.forever(
+          Channel.fromEffect(Effect.sync(() => ({ filter: inForce, item: { name: `some ${inForce}` } }))).pipe(
+            Channel.concatWith(() => Channel.fromEffectDrain(Effect.sleep("1 millis")))
+          )
+        ),
+        filter: (filter) => Effect.sync(() => void (inForce = filter))
+      })
+    }
+
+    /** Plays the first run until an item of coffee comes, and dies. Then gives how many come in the second. */
+    const itemsOf = async <Own>(
+      run: (first: Own | undefined) => Readonly<{
+        run: Effect.Effect<never, unknown, Feed>
+        items: () => ReadonlyArray<Item>
+        subscribe: (listener: () => void) => () => void
+        pick: () => void
+        die: () => void
+        left: () => Own | undefined
+      }>
+    ) => {
+      const first = run(undefined)
+      const dying = Effect.runFork(Effect.provideService(first.run, Feed, connection()))
+      const comes = (one: typeof first, past: number) =>
+        new Promise<boolean>((resolve) => {
+          one.subscribe(() => one.items().length > past && resolve(true))
+          // Reached by a test that fails alone.
+          setTimeout(() => resolve(false), 1000)
+        })
+      const received = comes(first, 0)
+      first.pick()
+      expect(await received).toBe(true)
+      first.die()
+      await Effect.runPromise(Fiber.await(dying))
+      const left = first.left()
+      if (left === undefined) throw new Error("onDied heard nothing")
+      const second = run(left)
+      const had = second.items()
+      expect(had).toContainEqual({ name: "some coffee" })
+      const goesOn = comes(second, had.length)
+      const fiber = Effect.runFork(Effect.provideService(second.run, Feed, connection()))
+      const isReceived = await goesOn
+      await Effect.runPromise(Fiber.interrupt(fiber))
+      return isReceived
+    }
+
+    test("the step tells the new connection the filter that the state holds", async () => {
+      type First = Step<StateOf<typeof listing>, CommandOf<typeof listing>>
+      expect(
+        await itemsOf<First>((step) => {
+          let left: First | undefined
+          const again = ({ commands = [], state }: First): First => ({
+            state,
+            commands: [...commands, { filter: state.filter }]
+          })
+          const { app, run } = start({ ...listing, init: step === undefined ? listing.init : again(step) }, {
+            onDied: (step) => {
+              left = step
+            }
+          })
+          return {
+            run,
+            items: () => app.viewModel().items,
+            subscribe: app.subscribe,
+            pick: () => app.dispatch(Message.FilterPicked({ filter: "coffee" })),
+            die: () => app.die(new Error("a bug of the view")),
+            left: () => left
+          }
+        })
+      ).toBe(true)
+    })
+
+    test("a parent is told once it has started, and tells the child whose state says it", async () => {
+      const page = program<{ state: "Page"; external: "Reconnected" }>().withChildren({ Feed: child(listing) }).make({
+        init: { state: "Page" },
+        external: () => (state) => ({ state, tell: [{ _tag: "Feed", message: "Reconnected" }] }),
+        makeViewModel: (_, children) => children.Feed()
+      })
+      type First = Step<StateOf<typeof page>, CommandOf<typeof page>>
+      expect(
+        await itemsOf<First>((step) => {
+          let left: First | undefined
+          const { app, run, tell } = start({ ...page, init: step ?? page.init }, {
+            onDied: (step) => {
+              left = step
+            }
+          })
+          if (step !== undefined) tell("Reconnected")
+          return {
+            run,
+            items: () => app.viewModel().items,
+            subscribe: app.subscribe,
+            pick: () => app.dispatch({ _tag: "Feed", message: Message.FilterPicked({ filter: "coffee" }) }),
+            die: () => app.die(new Error("a bug of the view")),
+            left: () => left
+          }
+        })
+      ).toBe(true)
+    })
   })
 })
 

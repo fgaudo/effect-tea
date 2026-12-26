@@ -8,14 +8,15 @@ import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
-import { act, Activity, type ReactNode, startTransition, StrictMode, Suspense, use, useState } from "react"
+import { act, Activity, Component, type ReactNode, startTransition, StrictMode, Suspense, use, useState } from "react"
 import { using } from "../page.test_dom.ts"
-import { Booking, type Client } from "./booking.tsx"
+import { again, Booking, type Client, seatsOf, view as bookingView } from "./booking.tsx"
 import { Checkout } from "./checkout.tsx"
 import { type Customer, Customers } from "./customer.tsx"
 import { Menu } from "./menu.tsx"
 import { copying } from "./notice.ts"
 import { type Customer as Recorded, type Message, Panel } from "./recorded.tsx"
+import { reservation } from "./reservation.ts"
 
 let createRoot: typeof import("react-dom/client").createRoot
 
@@ -185,6 +186,61 @@ describe("a part that holds a seat", () => {
     click()
     await until(() => page.textContent === "No seat was reserved. Reserve a seat")
     leave()
+  })
+
+  // As "Recipes" starts a program again under `Host`: another `key` to it and to its error boundary together.
+  test("started again after a crash, it shows no seat that its last run has given up", async () => {
+    const { answer, called, client, givenUp } = clientOf()
+    class CrashPage extends Component<Readonly<{ again: () => void; children: ReactNode }>> {
+      override state = { crashed: false }
+      static getDerivedStateFromError() {
+        return { crashed: true }
+      }
+      override render() {
+        return this.state.crashed ? <button onClick={this.props.again}>Start again</button> : this.props.children
+      }
+    }
+    let left: Parameters<typeof again>[0] | undefined
+    const Page = () => {
+      const [{ init, runs }, setStarted] = useState({ init: again(reservation.init), runs: 1 })
+      return (
+        <CrashPage key={runs} again={() => left && setStarted({ init: again(left), runs: runs + 1 })}>
+          <Host
+            program={{ ...reservation, init }}
+            options={{
+              onDied: (step) => {
+                left = step
+              },
+              // A bug of the page's own, met as the user gives the seat up.
+              onApplied: ({ message }) => {
+                if (message._tag === "GiveUpClicked") throw new Error("a bug of the devtools")
+              }
+            }}
+            view={bookingView}
+            fork={(run) => Effect.runFork(Effect.provide(run, seatsOf(client)))}
+          />
+        </CrashPage>
+      )
+    }
+    // `Host` gives it what the run died of.
+    const { reportError } = globalThis
+    Object.assign(globalThis, { reportError: () => {} })
+    const page = document.body.appendChild(document.createElement("div"))
+    const root = createRoot(page, { onCaughtError: () => {} })
+    const click = () => act(() => page.querySelector("button")?.click())
+    act(() => root.render(<Page />))
+    const reserving = called()
+    click()
+    await reserving
+    answer("1A")
+    await until(() => page.textContent === "Seat 1A Give up")
+    click()
+    await until(() => page.textContent === "Start again")
+    expect(givenUp).toEqual(["1A"])
+    click()
+    expect(page.textContent).toBe("Reserve a seat")
+    act(() => root.unmount())
+    Object.assign(globalThis, { reportError })
   })
 
   test("the page knows the seat it holds, and that it holds none once it has left", async () => {

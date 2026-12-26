@@ -1,6 +1,6 @@
 // The recipes of the guide's "Recipes", each checked on what the page says of it. Those drawn with React are in
 // `view.test.tsx`.
-import { forwardTo, InvariantDefect, reject, type Update } from "@fgaudo/effect-tea"
+import { forwardTo, InvariantDefect, reject, start, type Update } from "@fgaudo/effect-tea"
 import { replay } from "@fgaudo/effect-tea/recorder"
 import { applyAll, dispatchViolations, drive, rehearse } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
@@ -15,9 +15,11 @@ import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 import * as fc from "fast-check"
+import { again as seatless, type Client, seatsOf } from "./booking.tsx"
 import { copying } from "./notice.ts"
 import { type Cursor, type Filter, Orders, orders, Rest } from "./orders.ts"
 import { type Outcome, payment, State as Payment, Till } from "./payment.ts"
+import { panel, Store } from "./recorded.tsx"
 import { reservation, Seat, Seats } from "./reservation.ts"
 import { Disk, type Name, Note, note, notes, recorder, startNotes } from "./restart.ts"
 import { Catalogue, Results, search } from "./search.ts"
@@ -396,7 +398,8 @@ describe("a program started again after a crash", () => {
     expect(app.viewModel()).toMatchObject([open("home", "Milk"), open("work", "Report")])
     // The session of the second run begins at the state that it was started from, and that of the crash is still there.
     const second = Opt.getOrThrow(recorder.latest())
-    expect(second).toMatchObject({ _tag: "FromState", state: again.state })
+    if (second._tag !== "FromState") throw new Error("the second session begins at no state")
+    expect(Equal.equals(second.state, again.state)).toBe(true)
     expect(replay(notes, second)).toMatchObject({ alike: true, died: Opt.none() })
     expect(played()).toMatchObject(died)
   })
@@ -443,6 +446,16 @@ describe("a command that takes too long, and whose late answer matters", () => {
     expect(states.at(-1)?.seat).toEqual(Seat.None({ failed: false }))
   })
 
+  test("a seat is given up by a command, and once", () => {
+    const giveUp = { _tag: "GiveUpClicked", id: "1A" } as const
+    const { commands, state } = applyAll(reservation.update, [giveUp], {
+      attempts: 1,
+      seat: Seat.Reserved({ id: "1A" })
+    })
+    expect(commands).toEqual([{ _tag: "GiveUp", id: "1A" }])
+    expect(reservation.update(giveUp)(state)).toBe(reject)
+  })
+
   test("a wait lasts 15 seconds", async () => {
     const { millis, sent } = await Effect.runPromise(
       heard(reservation.listen({ attempt: 1 })).pipe(Effect.provide(TestClock.layer()))
@@ -477,6 +490,99 @@ describe("a command that takes too long, and whose late answer matters", () => {
   })
 })
 
+describe("a part that holds a seat, started again after a crash", () => {
+  /** Reserves the seat 1A, does `last`, and dies: the calls of the client so far, and the step to start again from. */
+  const crashed = async (
+    last: (app: ReturnType<typeof starting>["app"], givenUp: Promise<void>) => Promise<void> | void
+  ) => {
+    const calls: Array<string> = []
+    const givenUp = Promise.withResolvers<void>()
+    const client: Client = {
+      reserve: async () => (calls.push("reserve"), "1A"),
+      // Its answer never comes: the command is under way as the run dies.
+      giveUp: (id) => {
+        calls.push(`give up ${id}`)
+        givenUp.resolve()
+        return new Promise(() => {})
+      }
+    }
+    const { app, left, run } = starting(reservation.init)
+    const fiber = Effect.runFork(Effect.provide(run, seatsOf(client)))
+    const reserved = new Promise<void>((resolve) =>
+      app.subscribe(() => app.viewModel()._tag === "Reserved" && resolve())
+    )
+    app.dispatch({ _tag: "ReserveClicked" })
+    await reserved
+    await last(app, givenUp.promise)
+    app.die(new Error("a bug of the view"))
+    await Effect.runPromise(Fiber.await(fiber))
+    return { calls, step: seatless(Opt.getOrThrow(left())) }
+  }
+  const starting = (init: Parameters<typeof seatless>[0]) => {
+    let last = Opt.none<typeof init>()
+    const { app, run } = start({ ...reservation, init }, {
+      onDied: (step) => {
+        last = Opt.some(step)
+      }
+    })
+    return { app, run, left: () => last }
+  }
+
+  // Given up once: by then the seat may be another customer's.
+  test.each([
+    ["as it holds one", () => {}],
+    ["once a command has asked to give it up", (app, givenUp) => {
+      app.dispatch({ _tag: "GiveUpClicked", id: "1A" })
+      return givenUp
+    }]
+  ] as ReadonlyArray<[string, Parameters<typeof crashed>[0]]>)(
+    "%s, it holds none, and gives up nothing more",
+    async (_, last) => {
+      const { calls, step } = await crashed(last)
+      expect(calls).toEqual(["reserve", "give up 1A"])
+      expect(reservation.makeViewModel(step.state)).toMatchObject({ _tag: "None", failed: false })
+      expect(step.commands).toEqual([])
+    }
+  )
+
+  test("asks again for the one that it was waiting for", () => {
+    const { commands, state } = applyAll(reservation.update, [{ _tag: "ReserveClicked" }], reservation.init.state)
+    expect(seatless({ state, commands })).toEqual({ state, commands })
+  })
+})
+
+describe("the panel of a customer, which is recorded", () => {
+  test("saves one name at a time, so the store holds the last one shown as saved", async () => {
+    const stored: Array<string> = []
+    const store = Store.of({ save: (name) => Effect.sync(() => void stored.push(name)) })
+    await Effect.runPromise(
+      rehearse(
+        panel,
+        Effect.fnUntraced(function*(rehearsal) {
+          for (const value of ["Adam", "Adam Smith"]) {
+            yield* rehearsal.send((viewModel) =>
+              viewModel._tag === "Open" ? Opt.some({ ...viewModel.typed, value }) : Opt.none()
+            )
+            yield* rehearsal.send((viewModel) => viewModel._tag === "Open" ? Opt.some(viewModel.save) : Opt.none())
+            expect(yield* rehearsal.viewModel).toEqual({ _tag: "Saving", name: value })
+            expect(yield* rehearsal.pending).toHaveLength(1)
+            yield* rehearsal.runAll
+            expect(yield* rehearsal.viewModel).toMatchObject({ _tag: "Open", name: value })
+            expect(stored.at(-1)).toBe(value)
+          }
+        }),
+        { flags: { id: "1", name: "Ada" } }
+      ).pipe(Effect.provideService(Store, store))
+    )
+  })
+
+  test("takes no text and no other save while one is under way", () => {
+    const saving = { name: "Ada", isSaving: true }
+    expect(panel.update({ _tag: "SaveClicked" })(saving)).toBe(reject)
+    for (const value of ["Adam", ""]) expect(panel.update({ _tag: "NameTyped", value })(saving)).toBe(reject)
+  })
+})
+
 describe("each program, in any of its states", () => {
   const maybe = <A>(value: fc.Arbitrary<A>): fc.Arbitrary<Opt.Option<A>> =>
     fc.oneof(fc.constant(Opt.none()), value.map(Opt.some))
@@ -495,6 +601,7 @@ describe("each program, in any of its states", () => {
     repeatable: (message: Message) => boolean = () => false
   ) =>
     fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
+      expect(one).not.toBe(other)
       expect(Equal.equals(program.makeViewModel(one), program.makeViewModel(other))).toBe(true)
       expect(
         dispatchViolations(program.update, {
@@ -512,9 +619,15 @@ describe("each program, in any of its states", () => {
       fc.constantFrom("", " ").map((text) => ({ text, results: Results.None() })),
       results.map((results) => ({ text: "tea", results }))
     )
-    // As the view fills the message with what the user types, another text than the one shown.
-    const typed = { _tag: "TextTyped", value: "typed" } as const
-    await holds(search, states, (viewModel) => [{ ...viewModel.typed, value: "typed" }], [typed])
+    // As the view fills the message with what the user types: a text, or none, other than the one shown.
+    for (const value of ["typed", "", "  "]) {
+      await holds(
+        search,
+        states.filter(({ text }) => text !== value),
+        (viewModel) => [{ ...viewModel.typed, value }],
+        [{ _tag: "TextTyped", value }]
+      )
+    }
   })
 
   test("the notice", async () => {
@@ -568,23 +681,22 @@ describe("each program, in any of its states", () => {
   })
 
   test("the notes", async () => {
-    const typed = { _tag: "TextTyped", value: "typed" } as const
-    await holds(
-      note,
-      fc.oneof(text.map((text) => Note.Open({ text })), text.map((text) => Note.Saving({ text }))),
-      (viewModel) => viewModel._tag === "Open" ? [{ ...viewModel.typed, value: "typed" }, viewModel.save] : [],
-      [typed, { _tag: "SaveClicked" }]
-    )
+    const states = fc.oneof(text.map((text) => Note.Open({ text })), text.map((text) => Note.Saving({ text })))
+    for (const value of ["typed", "", "  "]) {
+      await holds(
+        note,
+        states.filter((state) => state.text !== value),
+        (viewModel) => viewModel._tag === "Open" ? [{ ...viewModel.typed, value }, viewModel.save] : [],
+        [{ _tag: "TextTyped", value }, { _tag: "SaveClicked" }]
+      )
+    }
   })
 
   test("the payment", async () => {
     const order = "7"
-    const states = fc.constantFrom(
-      Payment.Ready({ order, failed: false }),
-      Payment.Ready({ order, failed: true }),
-      Payment.Saving({ order }),
-      Payment.Paying({ order }),
-      Payment.Paid({ order })
+    const states = fc.oneof(
+      fc.boolean().map((failed) => Payment.Ready({ order, failed })),
+      fc.constantFrom("Saving", "Paying", "Paid").map((tag) => Payment[tag]({ order }))
     )
     await holds(payment, states, (viewModel) => viewModel._tag === "Ready" ? [viewModel.pay] : [], [{
       _tag: "PayClicked"
@@ -621,7 +733,8 @@ describe("each program, in any of its states", () => {
       () => payment.update({ _tag: "Saved" })(ready),
       () => payment.update({ _tag: "SaveFailed" })(ready),
       () => payment.update({ _tag: "Answered", outcome: "Paid" })(ready),
-      () => reservation.update({ _tag: "WaitEnded" })(reservation.init.state)
+      () => reservation.update({ _tag: "WaitEnded" })(reservation.init.state),
+      () => panel.update({ _tag: "Saved" })({ name: "Ada", isSaving: false })
     ]
     for (const bug of bugs) expect(bug).toThrow(InvariantDefect)
   })

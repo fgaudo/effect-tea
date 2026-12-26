@@ -306,6 +306,7 @@ does not hold.
 - A command that takes too long, and whose late answer still matters
 - What a part holds is given up as it leaves
 - A page that must know what a part holds
+- A part that acts as its `input` changes
 
 ### [Running](../../site/guide/running.md), "Rules"
 
@@ -314,6 +315,7 @@ does not hold.
 - The renderer gets an `App`
 - A program starts elsewhere from another first step
 - A state does not say which commands are under way, and a parent's is not plain data
+- The step of `onDied` says what held in the run that died
 - What is done does not pile up
 - Options
   - `flags`
@@ -361,6 +363,7 @@ does not hold.
   - snabbdom may make a field with no `key` anew, or take it for another
 - With React
   - `input` gives what the program reads, in each render
+  - A moment, as a press of back, is no `input`
   - `onEvent` hears each event of the program
   - A new `key` starts the program again, and other `flags` do not
   - The run lives as long as the effect that starts it

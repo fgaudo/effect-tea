@@ -109,7 +109,9 @@ that have no answer in it, those of its children too:
 {@includeCode ../../examples/recipes/restart.ts#start}
 
 The program asks again for what was under way, the command that it died in included, and asking twice must do no harm
-(see [running](./running.md#rules)). To see how a run died, [play its session again](./recording-a-run.md).
+(see [running](./running.md#rules)). What its state says of anything that ended with the run, as a seat that a layer
+held, is [made anew in the step](./running.md#rules) first. To see how a run died,
+[play its session again](./recording-a-run.md).
 
 Under `Host`, `onDied` is among the `options`: give `Host` the program `{ ...program, init: step }`, and the error
 boundary around it another `key`, or it keeps its page. A step is not for the disk.
@@ -126,7 +128,8 @@ what a customer has paid.
 
 A program that dies during a payment must know of it when it starts again. So the payment may start only once its order
 is saved. The save is a command, and its answer starts the payment. Where the save fails, nothing is paid, and the user
-is told. An order found saved may be paid already, so the program asks, and does not pay again:
+is told. An order found saved may be paid already, so the program asks, and does not pay again. After a crash too, start
+it again from its `init`: the step of `onDied` would pay again, while the first payment may still be under way.
 
 {@includeCode ../../examples/recipes/payment.ts#program}
 
@@ -157,6 +160,11 @@ and gives the seat up where the run has ended:
 
 {@includeCode ../../examples/recipes/booking.tsx#seats}
 
+So a part [started again after a crash](./running.md#rules) holds no seat, and has none to give up, though the step of
+`onDied` may say so:
+
+{@includeCode ../../examples/recipes/booking.tsx#again}
+
 The release runs whatever ends the run: a new `key`, an `<Activity>` that hides the part, a crash. A page that the user
 closes runs nothing, and a request whose answer is lost gives no id: for these, the server must let the seat go by
 itself. Where a seat is bought, take it out of `held` first.
@@ -171,3 +179,24 @@ in its view model, and a component of its view gives it to the page, as it chang
 The page keeps it in a state, `<Part client={client} onSeat={setSeat} />`, drawn in the same paint as the part. Give
 what suspends on the seat, as its price, a `<Suspense>` of its own. One around the part would hide it, and so take the
 seat back, again and again, until React throws. What the page must do once is still an event.
+
+### A part that acts as its `input` changes
+
+A page gives the question of a quiz to a part under `Host`. As another question comes, the page must get what the user
+has written, which a new `key` would lose. So the state keeps the question that the part last acted on. While the
+`input` is another, the view model holds a message:
+
+{@includeCode ../../examples/recipes/quiz.tsx#program}
+
+A component of the view sends it in a layout effect. So the page hears the event of the change before the browser
+paints the new question:
+
+{@includeCode ../../examples/recipes/quiz.tsx#view}
+
+- The message carries the value, so that a second question in the same draw is another message.
+- `update` rejects it once it has acted on it: StrictMode sends it twice.
+- Draw the component outside each `<Suspense>` of the view: inside one that suspends, it sends nothing until that is
+  shown.
+- `init` is given no `input`, so the first value is a change too, and comes again each time `<Activity>` shows the part.
+  Here it raises no event, since nothing is written yet.
+- A page that gives another value at each event never ends, and React stops it with an error.

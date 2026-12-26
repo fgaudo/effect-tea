@@ -1,5 +1,5 @@
 // The panel of one customer, whose crash is reported with the session of its run, whatever panel React has started since.
-import { defect, program, ProgramDefect, type ViewModelOf } from "@fgaudo/effect-tea"
+import { defect, type Execution, program, ProgramDefect, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import { record, type Session } from "@fgaudo/effect-tea/recorder"
 import * as Cause from "effect/Cause"
@@ -9,31 +9,53 @@ import * as Opt from "effect/Option"
 import { Component, type ReactNode, useInsertionEffect, useRef } from "react"
 
 export type Customer = Readonly<{ id: string; name: string }>
-export type Message = Readonly<{ _tag: "NameTyped"; value: string }> | Readonly<{ _tag: "SaveClicked" }>
+type State = Readonly<{ name: string; isSaving: boolean }>
+export type Message =
+  | Readonly<{ _tag: "NameTyped"; value: string }>
+  | Readonly<{ _tag: "SaveClicked" }>
+  | Readonly<{ _tag: "Saved" }>
 type Command = Readonly<{ _tag: "Save"; name: string }>
 
 export class Store extends Context.Service<Store, { readonly save: (name: string) => Effect.Effect<void> }>()(
   "examples/recipes/Store"
 ) {}
 
-// With two bugs: the first step dies of no name, and `update` of a name taken out.
-export const panel = program<{ state: string; message: Message; command: Command; flags: Customer }>().make({
-  init: ({ name }) => name === "" ? defect("a customer with no name") : { state: name },
-  update: (message) => (name) =>
-    message._tag === "SaveClicked"
-      ? { state: name, commands: [{ _tag: "Save", name }] }
-      : message.value === ""
-      ? defect("a name taken out")
-      : { state: message.value },
-  runCommand: ({ name }) =>
-    Effect.flatMap(Effect.service(Store), (store) => store.save(name)).pipe(Effect.as(Opt.none())),
-  makeViewModel: (name) => ({ name, typed: { _tag: "NameTyped" }, save: { _tag: "SaveClicked" } }) as const
+// With two bugs: the first step dies of no name, and `update` of a name taken out. Its save is a command, which React
+// interrupts as it takes the panel away: `customer.tsx` has a panel whose save goes on.
+export const panel = program<{ state: State; message: Message; command: Command; flags: Customer }>().make({
+  init: ({ name }) => name === "" ? defect("a customer with no name") : { state: { name, isSaving: false } },
+  update: (message) => ({ isSaving, name }) => {
+    switch (message._tag) {
+      case "NameTyped":
+        if (isSaving) return reject
+        return message.value === "" ? defect("a name taken out") : { state: { name: message.value, isSaving } }
+      case "SaveClicked":
+        return isSaving ? reject : { state: { name, isSaving: true }, commands: [{ _tag: "Save", name }] }
+      case "Saved":
+        return isSaving ? { state: { name, isSaving: false } } : defect("Saved while not saving")
+    }
+  },
+  runCommand: ({ name }): Execution<Message, Store> =>
+    Effect.flatMap(Effect.service(Store), (store) => store.save(name)).pipe(Effect.as(Opt.some({ _tag: "Saved" }))),
+  makeViewModel: ({ isSaving, name }) =>
+    isSaving
+      ? { _tag: "Saving", name } as const
+      : { _tag: "Open", name, typed: { _tag: "NameTyped" }, save: { _tag: "SaveClicked" } } as const
 })
 
-const view: View<ViewModelOf<typeof panel>, Message> = ({ name, save, typed }, dispatch) => (
+export const view: View<ViewModelOf<typeof panel>, Message> = (viewModel, dispatch) => (
   <>
-    <input value={name} onChange={(event) => dispatch({ ...typed, value: event.target.value })} />
-    <button onClick={() => dispatch(save)}>Save</button>
+    <input
+      value={viewModel.name}
+      readOnly={viewModel._tag === "Saving"}
+      onChange={(event) => viewModel._tag === "Open" && dispatch({ ...viewModel.typed, value: event.target.value })}
+    />
+    <button
+      disabled={viewModel._tag === "Saving"}
+      onClick={() => viewModel._tag === "Open" && dispatch(viewModel.save)}
+    >
+      Save
+    </button>
   </>
 )
 
@@ -55,6 +77,7 @@ class CrashPage extends Component<CrashPageProps> {
 type PanelProps = Readonly<{
   customer: Customer
   store: Store["Service"]
+  /** Hears a session, which holds what the user typed: hide that before the session leaves the device. */
   report: (session: Session<typeof panel>) => void
 }>
 

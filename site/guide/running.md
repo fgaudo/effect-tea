@@ -97,6 +97,12 @@ const init = (saved: Saved) => ({
 const { app, run } = start(draft, { flags: saved })
 ```
 
+**The step of `onDied` says what held in the run that died.** Its state may speak of what ended with that run: a seat
+that a layer of the run held, the filter that a command told a connection, a finger held down. Make that anew in the
+step, before you start the program from it: drop the seat, or tell the filter again with a command. The state of a child
+is the library's to write. So where a child says it, tell the program once it has started, and have it tell the child.
+Or keep the service outside the runs, or start from the program's own `init`.
+
 **What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and what
 `onApplied` or `onIgnored` heard of it, the state it replaced and that state's view model, a command or a subscription
 that ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no

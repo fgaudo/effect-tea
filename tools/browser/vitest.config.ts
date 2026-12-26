@@ -1,6 +1,7 @@
 // The bridges' tests in real browsers, Chromium, Firefox and WebKit, by Vitest's browser mode over Playwright:
 // `bun run test:browsers`. The tests are those `bun test` runs on happy-dom, unchanged: `bun:test` is Vitest
-// (`bun-test.ts`), and happy-dom's registrator is one that registers nothing (`happy-dom.ts`). An example's test of what
+// (`bun-test.ts`), and happy-dom's registrator is one that registers nothing (`happy-dom.ts`). The test of the quiz
+// of `examples/recipes` runs here too, since its page must hear before the browser paints. An example's test of what
 // only a real browser shows is a `main.test_browser.ts`, which `bun test` does not take. On the owner's Windows machine
 // Playwright's Firefox does not start ("side-by-side configuration is incorrect"): there Firefox is left to the CI.
 import { playwright } from "@vitest/browser-playwright"
@@ -31,6 +32,7 @@ export default defineConfig({
       "bridges/react-scheduler.test.ts",
       "bridges/browser.test.ts",
       "bridges/fast-refresh.test.ts",
+      "examples/recipes/quiz.test.tsx",
       "examples/timer/main.test_browser.ts"
     ],
     browser: {

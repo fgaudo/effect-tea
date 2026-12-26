@@ -34,7 +34,8 @@ rules and the advice that change how to write a program: nothing there changes w
 - **Breaking**: `Host`, of `./react`, takes `input` in the place of `tell`: the value that the program reads, made in
   each render, and required where the program names one. Its `options` hear the program as `standalone` makes it.
   Upgrade: `tell={{ _tag: 'RoleChanged', canEdit }}` becomes `input={{ canEdit }}`, and the program loses the external
-  message and the field that kept it. For a moment, `start` the program, tell it, and draw it with `Draw`.
+  message and the field that kept it. To act on another value, see "Recipes", "A part that acts as its `input` changes".
+  For a moment, `start` the program, tell it, and draw it with `Draw`.
 - **Breaking**: what a view reads is called the view model, no longer the model: `makeModel` is `makeViewModel`,
   `ModelOf` is `ViewModelOf`, and `model`, as a program names it and an `App`, a `Rehearsal` and a `Driver` give it, is
   `viewModel`.
@@ -52,9 +53,12 @@ rules and the advice that change how to write a program: nothing there changes w
 ### Guide
 
 - "Recipes": a program with children starts again after a crash too, from the step that `onDied` gives, with no code of
-  its own that lists what it waited for.
-- "Events and external messages": what holds in a parent, its children read, and the `tell` of a step is for what
-  happens. A child that must act as the value changes is told by the step that changes it, or listens under it.
+  its own that lists what it waited for. A payment starts again from its `init`.
+- "Running": before a program is started from the step of `onDied`, the step makes anew what the state says of anything
+  that ended with the run, as a seat that a layer of the run held.
+- "Bridges": a component of the view may give the page a handle, which sends a message for a moment under `Host`.
+- "Events and external messages": a child reads what holds in its parent. To act as it changes, it is told by the step
+  that changes it, listens under it, or, under `Host`, has its view send a message.
 - "Structuring a program": load with a subscription, which stops when the page is left, and starts by itself in a
   program started from a state that waits for it.
 
