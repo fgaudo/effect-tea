@@ -203,7 +203,7 @@ type DeclaredTypes = Readonly<{
 export const defect: (reason: string) => never;
 
 // @public
-export type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "render";
+export type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "onDied" | "render";
 
 // @public
 export type Dispatch<Message> = (message: Message) => void;
@@ -619,6 +619,7 @@ type RunCommandOf<OwnCommand, Message, Ran> = [OwnCommand] extends [never] ? unk
 // @public
 export interface RunOptions<State, Message, Command = unknown> {
     readonly onApplied?: (applied: Applied<State, Message, Command>) => void | undefined;
+    readonly onDied?: (step: Step<State, Command>) => void | undefined;
     readonly onIgnored?: (ignored: Ignored<State, Message>) => void | undefined;
 }
 

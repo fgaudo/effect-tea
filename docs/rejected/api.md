@@ -283,20 +283,19 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   test counted its consumer's state spelled out 80 times with `make` written in place, where it counts 14. _Reopen
   if_ a declaration comes to print such a function without spelling out its types.
 - **A group of the reference for each concept**, as the comments of `src/index.ts` sort the exports. Reasoned, in the
-  same step: a tag on each of 84 exports, kept by hand with nothing to check it, for a page that a reader reaches
-  after the guide, which sorts the concepts already. One group is kept, for what no program writes. _Reopen if_ a
-  reader cannot find an export in the reference by its kind, or a tool reads the groups from the index.
+  same step: a tag on each of 84 exports, kept by hand with nothing to check it, for a page that a reader reaches after
+  the guide, which sorts the concepts already. _Reopen if_ a reader cannot find an export in the reference by its kind,
+  or a tool reads the groups from the index.
 - **Another name for `Field`**, the type that reads one name of `program<{ … }>`, since a state has fields too.
-  Reasoned, in the same step: both are the field of an object type, so it is one concept; no program writes it, and
-  the reference lists it among the types of the signatures; and some 100 lines of `src/`, of the reports and of the
-  mutations hold it. _Reopen if_ a user comes to write it, or the guide names a concept of its own a field.
+  Reasoned, in the same step: both are the field of an object type, so it is one concept; no program writes it, and the
+  reference lists it among the types of the signatures. _Reopen if_ a user comes to write it, or the guide names a
+  concept of its own a field.
 - **Other names for `run` and `runAll` of a `Rehearsal`**, since the run of the glossary is what `start` gives.
-  Reasoned, in the same step, within value 3 of "Deciding": "one word for each concept" won over "one concept for
-  each word". A command is run, in the guide and in `runCommand`, so `execute` or `perform` would give that concept a
-  second word, and `rehearsal.runCommand` would give the name of the piece to a function of another shape. The two
-  meanings share no object: `rehearse` starts no run, a `Driver` has no `run`, and a `Started` has no command to run
-  by hand. Some 70 lines hold the name. The glossary's row **Rehearsal** says which `run` it is. _Reopen if_ a reader
-  takes `rehearsal.run` for the run of the program, or one tool comes to give both.
+  Reasoned, in the same step, within value 3 of "Deciding": "one word for each concept" won over "one concept for each
+  word". A command is run, in the guide and in `runCommand`, so `execute` or `perform` would give that concept a second
+  word, and `rehearsal.runCommand` would give the name of the piece to a function of another shape. The glossary's row
+  **Rehearsal** says which `run` it is. _Reopen if_ a reader takes `rehearsal.run` for the run of the program, or one
+  tool comes to give both.
 - **Another name for the `key` of an `Instance`** (`given`, `startedFrom`). Reasoned, in the same step, when it was the
   flags of a child with flags, and again on 26 December 2026, when it came to hold what `key` gives alone: the member
   has the name of the option that fills it. _Reopen if_ a test that reads `instance.key` takes it for a subscription's
@@ -337,8 +336,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `patience` to bound a scenario, or looks for it under `timeout`.
 - **Another name for the `subscribe` of an `App`** (`watch`, `onChange`), since a subscription, in the glossary, is a
   program's. Reasoned, in the same step: it is the word of the contract that it fills, and a bridge gives it as it is to
-  React's `useSyncExternalStore`. The two meanings share no object: an `App` has no key and no `listen`, and a program
-  no `subscribe`. _Reopen if_ a reader takes `app.subscribe` for a way to start a subscription of the program.
+  React's `useSyncExternalStore`. _Reopen if_ a reader takes `app.subscribe` for a way to start a subscription of the
+  program.
 - **`onExternal`, for `external`, beside `onEvent`; and a plural noun for the `tell` of a step**, beside `commands` and
   `events`. Reasoned, in the same step, where the owner's choice of `external`
   ([`external-handler.md`](../records/external-handler.md), "Decided") was weighed by the values: `external` has the
@@ -419,6 +418,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   - **A log that goes on, with times.** Asked by the trial of 26 December 2026, whose log holds each request to a
     service and its answer too, which are no messages. `onApplied` hears the messages, and a queue sends them
     ("Running", "Advice"). _Reopen if_ a log needs of a run what `onApplied` cannot hear.
+- **What a run that died leaves, given otherwise than by `onDied`**, which gives no session. Reasoned, 26 December 2026.
+  In the `ProgramDefect`, a report would take the state off the device. By the `App`, `Host` would need a second way. By
+  the recorder, a session past its `limit` lacks the older commands. And a run that was stopped is not heard: a page
+  that is left would show a crash. _Reopen if_ a program must go on after a stop, as a reload of its module.
 - **`every(period, effect)`**, a subscription that asks again and again. Asked by the same trial. Run
   (`trial/time.test.ts` of the local branch `step-196-prototypes`): `Channel.forever` over the request and a sleep does
   it: a recipe. _Reopen if_ users get it wrong.

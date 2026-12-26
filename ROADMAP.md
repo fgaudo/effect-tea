@@ -46,20 +46,12 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. 0.14.0 is under way, with four breaking changes so far: a child's flags are
+0.13.1 was published on 26 December 2026. 0.14.0 is under way, with five breaking changes so far: a child's flags are
 no longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`,
-as a program under `Host` does, and the model is the view model. No other breaking change is planned, so it may go out
-as soon as the owner has answered on the audits ("For the owner"). The step below comes from a review of the whole API
-that the owner asked for on 26 December 2026.
+as a program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
+breaking change is planned, so it may go out as soon as the owner has answered on the audits ("For the owner").
 
-- **Step 203. A program with children starts again after a crash** (Opus 5.6, `high`; waits for nothing). The recipe serves a
-  program without children alone, since no state says which commands are still to answer. Run on 26 December 2026: a
-  tree given its last state and those commands, as `init: { state, commands }`, goes on, and a `replay` finds the
-  commands already (`pending`). Proposed: a run that dies gives both. The step decides where: in the defect, in the
-  handle or to an option. It says what becomes of the command that the run died in, keeps nothing of a command that has
-  answered ("What is done does not pile up"), and serves `Host` too. It breaks nothing, so 0.14.0 need not wait for it.
-  - Done when an example with children that dies during a save starts again and ends it, in a test that fails without
-    the commands, the recipe serves a parent, and the checks of `change-engine` pass.
+No step is open.
 
 The last reading of the promises read 3dbcea8. That of the premises, done over all of the code as the owner asked for a
 hunt, read ffda7b2. The next one of each kind starts from the commit that the last one read, so that it reads what came
@@ -86,7 +78,7 @@ owner does it.
   that must follow its flags, and each id that is a place in the list, is found by reading. Each `tell` of a declaration
   or of `Host` becomes an `input`, and the compiler finds them all. `makeModel`, `ModelOf` and `model` become
   `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone finds `model` in each `program<{ … }>`, and
-  `makeModel` in a program spread anew.
+  `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs the case `'onDied'`.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
   2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for
   them before 0.14.0.
@@ -139,4 +131,6 @@ for Opus, `medium`, but where it says otherwise.
 - **An example of hot module reloading** that keeps the state, which the guide hints at (the view lives in a
   module of its own) without showing. It says what it does with a kept state once a declaration changed, which the
   library leaves unspecified ("Guarantees", "What is left to you"): `stateOf` makes a state of the new program from an
-  own state and its children's states, and is a testing tool today.
+  own state and its children's states, and is a testing tool today. A kept state waits for the commands under way too:
+  the engine knows them (`unanswered`), and `onDied` gives them of a run that died alone
+  ([`rejected/api.md`](docs/rejected/api.md), "What a run that died leaves, given otherwise than by `onDied`").

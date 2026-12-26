@@ -38,7 +38,7 @@ type CommandServicesOf<P> = P extends {
 } ? R : never;
 
 // @public
-type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "render";
+type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "onDied" | "render";
 
 // @public
 type EventOf<P> = [Raised<P>] extends [infer E] ? E : never;

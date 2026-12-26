@@ -240,6 +240,11 @@ const report = (error: unknown): void => {
  * - The `options` hear a program that names an `input` as `standalone` makes it: its state is `{ input, state }`, and a
  *   later value is a message, `{ _tag: 'InputChanged', input }`. Its `flags` stay those of the program.
  * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does.
+ * - `onDied`, of the `options`, hears a run that dies while `Host`'s effect lasts, before `Host` throws what it died of.
+ *   To start the program again, give `Host` the program `{ ...program, init: step }`, and another `key` to `Host` and its
+ *   error boundary together, which otherwise keeps its page. For a program that names an `input`, `init` is
+ *   `{ ...step, state: step.state.state }`. A program whose run never begins is not heard, as where its first view model
+ *   throws.
  * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and the program starts again from `init`,
  *   with the props of the last render. A start that throws then is reported, and thrown to the nearest error boundary.
  *   Where `<Activity>` hides `Host` and shows it again at once, before any microtask, the run goes on instead. The
@@ -426,7 +431,7 @@ const settle = ({ app, run }: Started<unknown, never, never, unknown>): void => 
 // What `Host` reads of its props, which `HostProps` checks.
 type Given = Readonly<{
   program: object
-  options?: Readonly<{ flags?: unknown }>
+  options?: Readonly<{ flags?: unknown; onDied?: (step: unknown) => void }>
   input?: unknown
   onEvent?: (event: unknown) => unknown
   fork?: Fork<never>
@@ -436,7 +441,10 @@ type Given = Readonly<{
 // such a program is started as `standalone` makes it, and starts under the value of that render. So the value is drawn
 // first, on a server too, and no option hears it, of a program that React may throw away. Apart from `hosted`, whose
 // functions live as long as the program, and would keep what it starts from.
-const begin = <ViewModel, Message>(given: Given, onEvent: (event: unknown) => void) => {
+const begin = <ViewModel, Message>(
+  given: Given,
+  hears: Readonly<{ onEvent: (event: unknown) => void; onDied: (step: unknown) => void }>
+) => {
   const { input, options, program } = given
   const flags = options?.flags
   const alone = "input" in given
@@ -445,7 +453,7 @@ const begin = <ViewModel, Message>(given: Given, onEvent: (event: unknown) => vo
   // `start`'s options are checked by `HostProps`, which the rest of `start`'s signature cannot see here.
   return (start as unknown as (program: unknown, options: unknown) => Started<ViewModel, Message, never, unknown>)(
     alone.program,
-    { ...options, flags: alone.flags, onEvent }
+    { ...options, ...hears, flags: alone.flags }
   )
 }
 
@@ -459,11 +467,18 @@ const begin = <ViewModel, Message>(given: Given, onEvent: (event: unknown) => vo
 // never mounted, never runs the program. The last view model read stays the same: a program that died applies no
 // message.
 const hosted = <ViewModel, Message>(given: Given, kept: RefObject<Given>): Hosted<ViewModel, Message> => {
-  const started = begin<ViewModel, Message>(given, (event) => kept.current.onEvent?.(event))
-  const { app } = started
   // Whether `Host` has ended the program, which is then given and sent nothing more: one whose `fork` is still opening
-  // what it needs goes on until that is open (`settle`), and `<Activity>` may show it meanwhile.
+  // what it needs goes on until that is open (`settle`), and `<Activity>` may show it meanwhile. Nor is its death told:
+  // the bridge's own defect may be the one it dies of (`settle`).
   let over = false
+  const onDied = given.options?.onDied
+  const started = begin<ViewModel, Message>(given, {
+    onEvent: (event) => kept.current.onEvent?.(event),
+    onDied: (step) => {
+      if (!over) onDied?.(step)
+    }
+  })
+  const { app } = started
   const leave = () => {
     over = true
   }

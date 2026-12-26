@@ -32,6 +32,7 @@ export type DefectSite =
   | "onApplied"
   | "onIgnored"
   | "onEvent"
+  | "onDied"
   | "render"
 
 const described: Readonly<Record<DefectSite, string>> = {
@@ -43,6 +44,7 @@ const described: Readonly<Record<DefectSite, string>> = {
   onApplied: "onApplied",
   onIgnored: "onIgnored",
   onEvent: "onEvent",
+  onDied: "onDied",
   render: "makeViewModel or the renderer"
 }
 

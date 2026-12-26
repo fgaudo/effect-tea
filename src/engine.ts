@@ -24,7 +24,7 @@ import { describeByTag } from "./log.ts"
 import type { Hears } from "./recording.ts"
 import { commandFiber, type Deaths, startFiber, stopping } from "./shell.ts"
 import type { Listen, Subscriptions } from "./subscription.ts"
-import type { Update } from "./update.ts"
+import type { Step, Update } from "./update.ts"
 
 /**
  * Where a message came from: a dispatch, a command, a subscription, or the program's parent, which is whoever started
@@ -97,7 +97,7 @@ export type Ignored<State, Message> = {
 }
 
 /**
- * The options of a run: what hears each message.
+ * The options of a run: what hears each message, and what hears that the run died.
  *
  * `start` takes them, and so does the `Host` of the bridge to React.
  *
@@ -161,6 +161,36 @@ export interface RunOptions<State, Message, Command = unknown> {
    * @see The guide, "Running".
    */
   readonly onIgnored?: (ignored: Ignored<State, Message>) => void | undefined
+  /**
+   * Hears, once a run has died, the step to start the program again from, as `{ ...program, init: step }`: its last
+   * state, and the commands that have no answer in that state, in the order in which the program decided them.
+   *
+   * - The commands are those that the run died in, those that it stopped, those that it had not started, and those whose
+   *   answer came too late, or died in `update`, `onApplied` or `subscriptions`. A command may have done its work, so
+   *   asking twice must do no harm. Not among them is one whose answer was applied, or rejected, nor one that had ended
+   *   with no message before the run began to end.
+   * - The commands of the children are among them, those of a child that is no longer there too.
+   * - It is a function, not an effect, and returns nothing. The types refuse one that returns a value.
+   * - The run calls it once, as the last thing it does: what its commands and its subscriptions acquired is released, and
+   *   no message is applied any more. It does not hear a run that was interrupted and met no defect, nor one whose `init`
+   *   threw, which has no state.
+   * - A defect in it joins the others in the run's cause.
+   *
+   * @example
+   * ```ts
+   * let last = Opt.none<Step<State, Command>>()
+   * const { app, run } = start(program, {
+   *   onDied: (step) => {
+   *     last = Opt.some(step)
+   *   }
+   * })
+   * const again = () => Opt.map(last, (init) => start({ ...program, init }))
+   * ```
+   *
+   * @see The guide, "Running".
+   * @see The guide, "Recipes".
+   */
+  readonly onDied?: (step: Step<State, Command>) => void | undefined
 }
 
 // The command of an answer is told to a recorder alone (`docs/rejected/api.md`, "The command in the `Origin`").
@@ -246,9 +276,9 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
    * Runs the engine, and ends it. Called in a region nothing interrupts, whose `restore` it is given: the effects are
    * started and a death is awaited, both where `restore` lets whoever runs the engine interrupt it. However that ends,
    * of a death or of an interruption, the end follows: the mark, the fiber of effects stopped, then every other fiber
-   * at once, their releases awaited. It gives what the effects ended with, an interruption or nothing, since what the
-   * fibers died of is in the register. Run once. Whoever must know when the first jobs are done asks `after` before it
-   * runs.
+   * at once, their releases awaited, and then `onDied`, where the register holds a defect. It gives what the effects
+   * ended with, an interruption or nothing, since what the fibers died of is in the register. Run once. Whoever must
+   * know when the first jobs are done asks `after` before it runs.
    */
   readonly run: (
     restore: <A, E, R1>(effect: Effect.Effect<A, E, R1>) => Effect.Effect<A, E, R1>
@@ -346,6 +376,7 @@ const assemble = <State, Message, Command, K, Event>(
     subscriptions,
     onApplied = () => undefined,
     onIgnored = () => undefined,
+    onDied = () => undefined,
     onEvent = () => undefined,
     hears
   } = config
@@ -360,6 +391,10 @@ const assemble = <State, Message, Command, K, Event>(
   // Set by the end, once no step is under way: from then on nothing sent is applied. The one check of it, and of a
   // death, is in `apply`.
   let stopped = false
+  // The commands that the steps up to the current state decided, and that have no answer in it, in the order decided:
+  // with `current`, what `onDied` hears. Written where a step's state becomes the current one, so that the two agree, and
+  // where a command ends with no message. A store keeps none, as it keeps no job.
+  const unanswered = new Set<Core.Source<K>>()
   // The messages sent while one is being applied, applied after it, in the order they were sent.
   const pending: Array<Readonly<{ message: Message; source: Core.Source<K> }>> = []
   let applying = false
@@ -431,6 +466,14 @@ const assemble = <State, Message, Command, K, Event>(
     waiting = []
     Queue.offerAllUnsafe(jobs, taken)
   }
+  // What a step that is taken leaves unanswered: no longer the command that its message answers, which is the message's
+  // very source, and each command that it decided.
+  const answered = (source: Core.Source<K>, decided: ReadonlyArray<Core.Decided<Command>> = []) => {
+    if (!performed) return
+    unanswered.delete(source)
+    for (const one of decided) unanswered.add(one)
+  }
+  answered(Core.fromDispatch, started.decided)
   // Decided from the step alone: a step that stops, starts and commands nothing leaves the fiber of effects nothing to
   // do, and costs no job.
   const queue = (job: Job<Command, K>) => {
@@ -467,6 +510,7 @@ const assemble = <State, Message, Command, K, Event>(
       case "Dropped":
         return arrived
       case "Ignored": {
+        answered(source)
         const ignored: Ignored<State, Message> = { message, origin: originOf(source), state: before }
         if (Opt.isNone(attempt("onIgnored", () => onIgnored(ignored)))) return Opt.none()
         return arrived
@@ -483,6 +527,7 @@ const assemble = <State, Message, Command, K, Event>(
         if (Opt.isNone(attempt("onApplied", () => onApplied(applied)))) return Opt.none()
         // The very same state is the current one already, and has the keys it had.
         if (!changed) {
+          answered(source, decided)
           queue({ gone: [], fresh: [], decided })
           raise(events)
           return arrived
@@ -495,6 +540,7 @@ const assemble = <State, Message, Command, K, Event>(
         const { gone, fresh, active: keys } = reconciled.value
         current = next
         active = keys
+        answered(source, decided)
         queue({ gone, fresh, decided })
         tell()
         raise(events)
@@ -590,7 +636,12 @@ const assemble = <State, Message, Command, K, Event>(
       // `runCommand` and `listen` are called by the job, inside the fiber it forks (`commandFiber`, `startFiber`), so
       // that a defect in them is the command's, or the subscription's, with its key.
       const start = (decided: Core.Decided<Command>) =>
-        commandFiber(deaths, Effect.suspend(() => runCommand(decided.command)), sending(decided)).pipe(
+        commandFiber(
+          deaths,
+          Effect.suspend(() => runCommand(decided.command)),
+          sending(decided),
+          Effect.sync(() => void unanswered.delete(decided))
+        ).pipe(
           Effect.provideContext(context),
           FiberSet.run(fibers)
         )
@@ -634,11 +685,21 @@ const assemble = <State, Message, Command, K, Event>(
       )
     })
     const dying = Effect.andThen(died, outside)
+    // Once every fiber has ended, so that a program started again finds released what this one held, and before whoever
+    // runs the engine reads the register, which then holds what `onDied` throws.
+    const tellDeath = () => {
+      if (!dead()) return
+      const commands = Array.from(unanswered as ReadonlySet<Core.Decided<Command>>, ({ command }) => command)
+      attempt("onDied", () => onDied({ state: current, commands }))
+    }
     // The effects of the states until a defect, in a scope whose end is the end of the engine. Then the mark of the end
     // once more, which waits for a step under way: the scope's own stop is added after steps that can be interrupted,
     // at a yield of the scheduler, and a scope interrupted before that closes without it.
     const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore) =>
-      Effect.exit(restore(effectsIn.pipe(Effect.andThen(dying), Effect.scoped))).pipe(Effect.tap(() => end))
+      Effect.exit(restore(effectsIn.pipe(Effect.andThen(dying), Effect.scoped))).pipe(
+        Effect.tap(() => end),
+        Effect.tap(() => Effect.sync(tellDeath))
+      )
     return {
       effects: effectsIn,
       died: dying,

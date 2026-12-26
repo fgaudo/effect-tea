@@ -8,6 +8,8 @@ rules and the advice that change how to write a program: nothing there changes w
 
 ### Added
 
+- `onDied`, an option of `start` and of `Host`, hears the step to start a program again from once its run has died: its
+  last state, and the commands that have no answer in it, those of its children too.
 - `standalone` makes a program that names an `input` into one that reads nothing, to `start` it, or to give it to a
   testing tool, with no parent: its flags hold the first value, and `InputChanged` tells it another. `record` keeps the
   sessions of the program so made, which `replay`, `shrink` and `sessionCodec` take, the last with a schema of `input`.
@@ -39,10 +41,13 @@ rules and the advice that change how to write a program: nothing there changes w
   Upgrade: rename each. The compiler does not find two: `model` in `program<{ … }>`, which it takes for a type not
   named, so the view model is inferred and no longer checked; and `makeModel` in a program spread anew, as
   `{ ...program, makeModel }`, which is left unused. Search for both.
+- **Breaking**: `DefectSite` gains `'onDied'`. Upgrade: a `switch` over it, with no default, needs the new case.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 
 ### Guide
 
+- "Recipes": a program with children starts again after a crash too, from the step that `onDied` gives, with no code of
+  its own that lists what it waited for.
 - "Events and external messages": what holds in a parent, its children read, and the `tell` of a step is for what
   happens. A child that must act as the value changes is told by the step that changes it, or listens under it.
 - "Structuring a program": load with a subscription, which stops when the page is left, and starts by itself in a

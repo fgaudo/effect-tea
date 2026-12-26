@@ -141,8 +141,6 @@ touches:
   every message.
   - A parent keeps its own state when a child's step leaves the child's as it is, so the very same state has the very
     same view model. The bridge to snabbdom draws no view model that is the very one it drew last.
-  - The bridge to React reads the view model in each notice, where `useSyncExternalStore` compares it, so a view model
-    is made for every new state on the sender's stack: the guide leaves that unspecified.
   - `rehearse` and `drive` read the view model of each new state in a listener, and the first whatever the first keys
     did, by one function (`readEach` in `run.ts`), so a defect of `makeViewModel` ends each as it ends the run, and a
     later view model's defect never cuts its step short.
@@ -225,6 +223,9 @@ touches:
     a premise that Effect may change (`premises.md`, "The rule"). The guide leaves unspecified too, and no test holds,
     whether a fiber that the program interrupts as the run stops it dies of a defect, and which defects of several
     releases of one command or one subscription are in the cause.
+  - `onDied` hears the current state and the commands with no answer in it (`unanswered` in `engine.ts`). The two agree:
+    a step takes out the command that it answers, and adds its own, where its state becomes the current one. It is told
+    once every fiber has ended, before the register is read, so what it throws is in the cause.
   - The register is read once, as the run ends. One function runs the engine and ends it (`run` in `engine.ts`, called
     by `startWith`): its effects end once a defect is recorded (`died`), or as whoever runs it interrupts it, and the
     end follows. The run then reads the register, and ends with the defects first, in that order, then what else it
@@ -387,9 +388,10 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   are never reused, and the instances of a child that starts again, would pile up for as long as the run lasts.
 - **A run that goes on keeps nothing of the steps it has done**, but what waits. What lets go of each:
   - A state is replaced by the next (`current` in `engine.ts`), and the view model read last goes at the next state,
-    read again or not (`last` in `run.ts`). A message leaves `pending`, and a job `waiting` and then the queue. A
-    command's or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it
-    nor of what its scope released (`premises.md`). A listener stopped leaves `listeners`.
+    read again or not (`last` in `run.ts`). A message leaves `pending`, a job `waiting` and then the queue, and a command
+    `unanswered` as it is answered, or ends with no message. A command's or a subscription's fiber leaves its
+    `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it nor of what its scope released (`premises.md`).
+    A listener stopped leaves `listeners`.
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
     closure that lives as long as the run reads that step, nor its keys, since it would keep them for good: only the
     bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program, whose `init`, as the one under
@@ -524,16 +526,14 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     whose exit would add the interruptions that it received: it fails with how it was interrupted, or with the defects
     of the register, as every call after a defect does. What a command is to the test is whether it is pending, and the
     ledger holds nothing else: a transition takes it (`ledger.ts`), tested on its own.
-  - So a command has in a tool what it has in the run: a fiber of its own, which ends with it, and which only its
-    `run` stops, as only the run stops a fiber of the program. It takes the stop of whoever runs the tool for what it
-    is, and an interruption that the program makes for a defect in `'command'`, as in the run; and what the program
-    makes of that fiber, once the command has ended too, reaches no other (`contract.test.ts`, "the fates of a
-    command, in the run and in each tool"). That is why a command has a fiber of its own: whoever runs a tool
-    interrupts it with no mark, and that interruption lands on the wait of the call, which stops the command with the
-    mark; in a fiber shared with the scenario, a command could not tell the two, and the scenario would receive what
-    the program made of the command. An interruption that comes as `runCommand` is called lets the command's effect
-    begin, as in the run (`contract.test.ts`, "a command whose runCommand is called as whoever runs the tool interrupts
-    it").
+  - So a command has in a tool what it has in the run: a fiber of its own, which ends with it, and which only its `run`
+    stops, as only the run stops a fiber of the program. It takes the stop of whoever runs the tool for what it is, and
+    an interruption that the program makes for a defect in `'command'`, as in the run; and what the program makes of
+    that fiber, once the command has ended too, reaches no other (`contract.test.ts`, "the fates of a command, in the
+    run and in each tool"). That is why a command has a fiber of its own: whoever runs a tool interrupts it with no
+    mark, and that interruption lands on the wait of the call, which stops the command with the mark; in a fiber shared
+    with the scenario, a command could not tell the two, and the scenario would receive what the program made of the
+    command.
   - The scenario runs in the fiber of whoever runs the tool, which forks nothing for it, and the rehearsal ends with the
     defects first, then what the scenario ended with, or how it was interrupted (`endedWith`), read in a region nothing
     interrupts but in the scenario.
@@ -542,5 +542,4 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   what does not happen, the test sleeps once a signal it awaits has come, under a `TestClock` where it can be, and says
   so where it sleeps, in a comment that begins "A window of absence": a search for the words lists them. So a loaded
   machine can only let a mutant survive, and the runner of the mutations runs a killer that passed under its mutation
-  again, alone, before it reports a survivor. The scheduler of the tests could await quiescence instead, and does not
-  ([`rejected/checks.md`](rejected/checks.md), "Windows of absence").
+  again, alone, before it reports a survivor.

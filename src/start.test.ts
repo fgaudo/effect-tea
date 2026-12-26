@@ -7,11 +7,13 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
+import type * as Scope from "effect/Scope"
 import { child, childWhen, program } from "./compose.ts"
 import { defect, InvariantDefect, ProgramDefect } from "./defect.ts"
+import type { RunOptions } from "./engine.ts"
 import type { Program } from "./program.ts"
 import { type App, start } from "./run.ts"
-import { reject } from "./update.ts"
+import { reject, type Step } from "./update.ts"
 
 // A loader: `init` starts the command `Load`, which answers `Loaded` once `answer` is done, and listens to `held`,
 // which logs what it acquires and releases. `More` starts another `Load`. `started` is called as each of them starts.
@@ -826,5 +828,221 @@ describe("the end of a run", () => {
     app.dispatch({ _tag: "Up" })
     expect(app.viewModel()).toBe(0)
     expect(wheres(await ended(fiber))).toEqual(["update: Error: update threw", "raw: Error: tag threw"])
+  })
+})
+
+describe("whoever starts a program hears, once its run has died, the step to start it again from", () => {
+  type Work = "answers" | "is silent" | "waits" | "dies"
+  type Asked = Readonly<{ asked: number; done: ReadonlyArray<Work> }>
+  type Asking =
+    | Readonly<{ _tag: "Asked"; works: ReadonlyArray<Work> }>
+    // Asked too, and the state stays the very same.
+    | Readonly<{ _tag: "Whispered"; works: ReadonlyArray<Work> }>
+    | Readonly<{ _tag: "Done"; work: Work }>
+
+  const asks = (...works: ReadonlyArray<Work>): Asking => ({ _tag: "Asked", works })
+
+  /**
+   * A program that asks for works, and lists those that answered: `log` has each work begun, and what was released. The
+   * work that dies does so once `dies` is done.
+   */
+  const worker = (log: Array<string> = [], dies = Deferred.makeUnsafe<void>()) => {
+    const program: Program<
+      { state: Asked; viewModel: Asked; message: Asking; command: Work; commandServices: Scope.Scope }
+    > = {
+      init: { state: { asked: 0, done: [] } },
+      update: (message) => (state) => {
+        switch (message._tag) {
+          case "Asked":
+            return { state: { ...state, asked: state.asked + message.works.length }, commands: message.works }
+          case "Whispered":
+            return { state, commands: message.works }
+          case "Done":
+            return { state: { ...state, done: [...state.done, message.work] } }
+        }
+      },
+      runCommand: (work) =>
+        Effect.gen(function*() {
+          log.push(work)
+          yield* Effect.addFinalizer(() => Effect.sync(() => void log.push(`${work}: released`)))
+          switch (work) {
+            case "answers":
+              return Opt.some<Asking>({ _tag: "Done", work })
+            case "is silent":
+              return Opt.none<Asking>()
+            case "waits":
+              return yield* Effect.never
+            case "dies":
+              yield* Deferred.await(dies)
+              return yield* Effect.die(new Error("the work"))
+          }
+        }),
+      subscriptions: () => [],
+      makeViewModel: (state) => state
+    }
+    return { program, dies: () => void Deferred.doneUnsafe(dies, Exit.void) }
+  }
+
+  type Heard = Step<Asked, Work>
+
+  /** Starts a worker's program, with `options` beside what lists each step that `onDied` hears. */
+  const listed = (
+    program: ReturnType<typeof worker>["program"],
+    options: RunOptions<Asked, Asking, Work> = {}
+  ) => {
+    const steps: Array<Heard> = []
+    const { app, run } = start(program, { ...options, onDied: (step) => void steps.push(step) })
+    return { app, steps, fiber: Effect.runFork(run) }
+  }
+
+  /** Waits until `app` shows that a work answered: those asked before it have begun, and one that is silent has ended. */
+  const answered = (app: App<Asked, Asking>) =>
+    new Promise<void>((resolve) => {
+      const look = () => app.viewModel().done.length > 0 && resolve()
+      app.subscribe(look)
+      look()
+    })
+
+  test("with its last state and the commands that have no answer in it, in order: none that answered, or that ended with no message", async () => {
+    const { dies, program } = worker()
+    const { app, fiber, steps } = listed({ ...program, init: { state: { asked: 1, done: [] }, commands: ["waits"] } })
+    app.dispatch(asks("is silent", "dies"))
+    app.dispatch({ _tag: "Whispered", works: ["waits"] })
+    app.dispatch(asks("answers"))
+    await answered(app)
+    expect(steps).toEqual([])
+    dies()
+    expect(wheres(await ended(fiber))).toEqual(["command: Error: the work"])
+    expect(steps).toEqual([{ state: { asked: 4, done: ["answers"] }, commands: ["waits", "dies", "waits"] }])
+    expect(steps[0]?.state).toBe(app.viewModel())
+  })
+
+  test("from which it goes on, and gives the commands of that step again if it dies again", async () => {
+    const first = worker()
+    first.dies()
+    const { app, fiber, steps } = listed(first.program)
+    app.dispatch(asks("waits", "dies"))
+    await ended(fiber)
+    const [step] = steps
+    if (step === undefined) throw new Error("no step was heard")
+    const log: Array<string> = []
+    const second = worker(log)
+    second.dies()
+    const again = listed({ ...second.program, init: step })
+    await ended(again.fiber)
+    expect(log.filter((line) => !line.endsWith("released"))).toEqual(["waits", "dies"])
+    expect(again.steps).toEqual([step])
+  })
+
+  test("once every command has ended, and has released what it held, before whoever runs the program is told of the end", async () => {
+    const log: Array<string> = []
+    const { dies, program } = worker(log)
+    const { app, run } = start(program, { onDied: ({ commands }) => void log.push(`heard: ${commands?.join(", ")}`) })
+    const fiber = Effect.runFork(Effect.onExit(run, () => Effect.sync(() => void log.push("the run has ended"))))
+    app.dispatch(asks("waits", "dies", "answers"))
+    await answered(app)
+    dies()
+    await ended(fiber)
+    expect(log.slice(-2)).toEqual(["heard: waits, dies", "the run has ended"])
+    expect(log.filter((line) => line.endsWith("released")).sort()).toEqual(
+      ["answers", "dies", "waits"].map((work) => `${work}: released`)
+    )
+  })
+
+  // The answer is no more: a step that dies of it leaves the state that waits for it.
+  test.each(
+    [
+      ["update dies of", {}, "update"],
+      [
+        "onApplied dies of",
+        { onApplied: ({ message }) => message._tag === "Done" ? defect("heard") : undefined },
+        "onApplied"
+      ],
+      ["subscriptions dies of the state of", {}, "subscriptions"]
+    ] satisfies ReadonlyArray<[string, RunOptions<Asked, Asking, Work>, string]>
+  )("with the command whose answer %s, and none of the step that it made", async (_, options, where) => {
+    const { program } = worker()
+    const { fiber, steps } = listed({
+      ...program,
+      init: { state: { asked: 1, done: [] }, commands: ["answers"] },
+      update: () => (state) =>
+        where === "update" ? defect("answered") : { state: { ...state, done: ["answers"] }, commands: ["waits"] },
+      subscriptions: ({ done }) => where === "subscriptions" && done.length > 0 ? defect("listed") : []
+    }, options)
+    expect(wheres(await ended(fiber))).toHaveLength(1)
+    expect(steps).toEqual([{ state: { asked: 1, done: [] }, commands: ["answers"] }])
+  })
+
+  test("without a command whose answer update rejected", async () => {
+    const { dies, program } = worker()
+    const ignored = Deferred.makeUnsafe<void>()
+    const { app, fiber, steps } = listed({
+      ...program,
+      update: (message) => message._tag === "Done" ? () => reject : program.update(message)
+    }, { onIgnored: () => void Deferred.doneUnsafe(ignored, Exit.void) })
+    app.dispatch(asks("answers", "dies"))
+    await Effect.runPromise(Deferred.await(ignored))
+    dies()
+    await ended(fiber)
+    expect(steps).toEqual([{ state: { asked: 2, done: [] }, commands: ["dies"] }])
+  })
+
+  test("where its first subscriptions died too, with the commands of its first step, which never started", async () => {
+    const log: Array<string> = []
+    const { fiber, steps } = listed({
+      ...worker(log).program,
+      init: { state: { asked: 1, done: [] }, commands: ["waits"] },
+      subscriptions: () => defect("first")
+    })
+    expect(wheres(await ended(fiber))).toHaveLength(1)
+    expect(steps).toEqual([{ state: { asked: 1, done: [] }, commands: ["waits"] }])
+    expect(log).toEqual([])
+  })
+
+  test("and nothing of a run interrupted that met no defect, where one that dies as it is stopped is heard", async () => {
+    const quiet = listed(worker().program)
+    quiet.app.dispatch(asks("waits", "answers"))
+    await answered(quiet.app)
+    expect(wheres(await interrupted(quiet.fiber))).toEqual([])
+    expect(quiet.steps).toEqual([])
+    const { program } = worker()
+    const dying = listed({
+      ...program,
+      runCommand: (work) =>
+        work === "waits"
+          ? Effect.onInterrupt(Effect.never, () => Effect.die(new Error("stopped")))
+          : program.runCommand(work)
+    })
+    dying.app.dispatch(asks("waits", "answers"))
+    await answered(dying.app)
+    expect(wheres(await interrupted(dying.fiber))).toEqual(["command: Error: stopped"])
+    expect(dying.steps).toEqual([{ state: { asked: 2, done: ["answers"] }, commands: ["waits"] }])
+  })
+
+  test("and nothing where init threw, which leaves no state", async () => {
+    const steps: Array<unknown> = []
+    const nameless = program<{ state: string; flags: string }>().make({
+      init: () => defect("no name"),
+      makeViewModel: (name) => name
+    })
+    const { run } = start(nameless, { flags: "", onDied: (step) => void steps.push(step) })
+    expect(wheres(await ended(Effect.runFork(run)))).toHaveLength(1)
+    expect(steps).toEqual([])
+  })
+
+  test("and what onDied throws is a defect of the run beside the others, in onDied", async () => {
+    const { dies, program } = worker()
+    const { app, run } = start(program, {
+      onDied: () => {
+        app.dispatch(asks("waits"))
+        throw new Error("hearing")
+      }
+    })
+    const fiber = Effect.runFork(run)
+    dies()
+    app.dispatch(asks("dies"))
+    expect(wheres(await ended(fiber))).toEqual(["command: Error: the work", "onDied: Error: hearing"])
+    // What it sends is applied by nobody.
+    expect(app.viewModel().asked).toBe(1)
   })
 })

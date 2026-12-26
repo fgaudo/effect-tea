@@ -320,6 +320,7 @@ does not hold.
   - `onEvent`
   - `onApplied`
   - `onIgnored`
+  - `onDied`
   - The run calls `onApplied` and `onIgnored` as it calls `update`
 - When a defect happens
   - The run never recovers from a defect, and does not log it

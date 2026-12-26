@@ -96,7 +96,8 @@ engine does not.
   run it interrupted before it began, as while `fork` built a layer (`settle`): given a defect of `Host`'s own, by
   `die`, it is run with no `fork`, and ends of its first defect, which needs no service. `die` throws where the run has
   ended. Until then such a program still answers, and `<Activity>` may show it again: so one that `Host` has ended is
-  given nothing, and sent nothing by its view (`leave`). The effect is a function apart (`running`), since React keeps
+  given nothing, and sent nothing by its view (`leave`), and `onDied` does not hear its death, which may be of that
+  defect of `Host`'s. The effect is a function apart (`running`), since React keeps
   its cleanup, and all that it closes over, while `Host` is mounted. StrictMode runs both in one task: as `Host` mounts,
   so the commands of `init` start once ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and as
   `<Suspense>` shows it again, so the run goes on. The guide leaves StrictMode unspecified, as a premise of React.

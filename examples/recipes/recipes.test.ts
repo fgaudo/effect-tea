@@ -1,6 +1,6 @@
 // The recipes of the guide's "Recipes", each checked on what the page says of it. Those drawn with React are in
 // `view.test.tsx`.
-import { InvariantDefect, reject, type Update } from "@fgaudo/effect-tea"
+import { forwardTo, InvariantDefect, reject, type Update } from "@fgaudo/effect-tea"
 import { replay } from "@fgaudo/effect-tea/recorder"
 import { applyAll, dispatchViolations, drive, rehearse } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
@@ -19,7 +19,7 @@ import { copying } from "./notice.ts"
 import { type Cursor, type Filter, Orders, orders, Rest } from "./orders.ts"
 import { type Outcome, payment, State as Payment, Till } from "./payment.ts"
 import { reservation, Seat, Seats } from "./reservation.ts"
-import { Disk, notes, recorder, startNotes, State } from "./restart.ts"
+import { Disk, type Name, Note, note, notes, recorder, startNotes } from "./restart.ts"
 import { Catalogue, Results, search } from "./search.ts"
 import { Save, star, Stars } from "./star.ts"
 
@@ -347,52 +347,58 @@ describe("a payment that starts once it is saved", () => {
 })
 
 describe("a program started again after a crash", () => {
-  test("goes on from the last state, and asks again for the save that was under way", async () => {
-    const written: Array<string> = []
-    const first = startNotes({ state: State.Open({ text: "" }) })
-    // The disk has a bug, which ends the first run while it saves.
+  const send = (app: ReturnType<typeof startNotes>["app"], name: Name) => forwardTo(app.dispatch, "Note", name)
+  const saving = (name: Name, text: string) => ({ name, note: { _tag: "Saving", text } })
+  const open = (name: Name, text: string) => ({ name, note: { _tag: "Open", text } })
+
+  test("goes on from its last state, and asks again for the save that a note was in, and for no other", async () => {
     const asked: Array<string> = []
+    const first = startNotes(notes.init)
+    const told = Promise.withResolvers<void>()
+    first.app.subscribe(() => {
+      if (first.app.viewModel().every(({ note }) => note._tag === "Open" && note.text !== "")) told.resolve()
+    })
+    // The disk has a bug, which ends the first run as it saves the note of the work.
     const write = (text: string) => {
       asked.push(text)
-      return Effect.die(new Error("a bug of the disk"))
+      return text === "Report" ? Effect.die(new Error("a bug of the disk")) : Effect.void
     }
     const crashed = Effect.runPromiseExit(Effect.provideService(first.run, Disk, Disk.of({ write })))
-    first.app.dispatch({ _tag: "TextTyped", value: "Milk" })
-    first.app.dispatch({ _tag: "SaveClicked" })
+    send(first.app, "home")({ _tag: "TextTyped", value: "Milk" })
+    send(first.app, "home")({ _tag: "SaveClicked" })
+    send(first.app, "work")({ _tag: "TextTyped", value: "Report" })
+    // The first is saved, and waits for nothing.
+    await told.promise
+    expect(first.again()).toEqual(Opt.none())
+    send(first.app, "work")({ _tag: "SaveClicked" })
     const exit = await crashed
     const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty
     expect(Cause.hasDies(cause)).toBe(true)
-    expect(asked).toEqual(["Milk"])
+    expect(asked).toEqual(["Milk", "Report"])
+    const again = Opt.getOrThrow(first.again())
+    const save = { _tag: "Note", id: "work", command: { _tag: "Save", text: "Report" } }
+    expect(again.commands).toMatchObject([save])
     // A replay runs no command, so it dies of nothing: the command that the run died in is among those with no answer.
     const played = () => replay(notes, Opt.getOrThrow(recorder.session(cause)))
-    const died = { alike: true, died: Opt.none(), pending: [{ _tag: "Save", text: "Milk" }] }
+    const died = { alike: true, died: Opt.none(), pending: [save] }
     expect(played()).toMatchObject(died)
-    const { app, run } = startNotes(first.again())
-    expect(app.viewModel()).toEqual({ _tag: "Saving", text: "Milk" })
+
+    const written: Array<string> = []
+    const { app, run } = startNotes(again)
+    expect(app.viewModel()).toMatchObject([open("home", "Milk"), saving("work", "Report")])
     const saved = new Promise<void>((resolve) => app.subscribe(resolve))
     const fiber = Effect.runFork(
       Effect.provideService(run, Disk, Disk.of({ write: (text) => Effect.sync(() => void written.push(text)) }))
     )
     await saved
     await Effect.runPromise(Fiber.interrupt(fiber))
-    expect(written).toEqual(["Milk"])
-    expect(app.viewModel()).toMatchObject({ _tag: "Open", text: "Milk" })
+    expect(written).toEqual(["Report"])
+    expect(app.viewModel()).toMatchObject([open("home", "Milk"), open("work", "Report")])
     // The session of the second run begins at the state that it was started from, and that of the crash is still there.
     const second = Opt.getOrThrow(recorder.latest())
-    expect(second).toMatchObject({ _tag: "FromState", state: State.Saving({ text: "Milk" }) })
-    expect(replay(notes, second)).toMatchObject({ alike: true, state: Opt.some(State.Open({ text: "Milk" })) })
+    expect(second).toMatchObject({ _tag: "FromState", state: again.state })
+    expect(replay(notes, second)).toMatchObject({ alike: true, died: Opt.none() })
     expect(played()).toMatchObject(died)
-  })
-
-  test("asks for nothing where nothing was under way", () => {
-    const { again, app } = startNotes({ state: State.Open({ text: "" }) })
-    app.dispatch({ _tag: "TextTyped", value: "Milk" })
-    expect(again()).toEqual({ state: State.Open({ text: "Milk" }), commands: [] })
-    // The step it was started from counts too, where no message came.
-    expect(startNotes({ state: State.Saving({ text: "Tea" }) }).again()).toEqual({
-      state: State.Saving({ text: "Tea" }),
-      commands: [{ _tag: "Save", text: "Tea" }]
-    })
   })
 })
 
@@ -564,8 +570,8 @@ describe("each program, in any of its states", () => {
   test("the notes", async () => {
     const typed = { _tag: "TextTyped", value: "typed" } as const
     await holds(
-      notes,
-      fc.oneof(text.map((text) => State.Open({ text })), text.map((text) => State.Saving({ text }))),
+      note,
+      fc.oneof(text.map((text) => Note.Open({ text })), text.map((text) => Note.Saving({ text }))),
       (viewModel) => viewModel._tag === "Open" ? [{ ...viewModel.typed, value: "typed" }, viewModel.save] : [],
       [typed, { _tag: "SaveClicked" }]
     )
@@ -611,7 +617,7 @@ describe("each program, in any of its states", () => {
       () => star.update({ _tag: "SaveFailed" })(star.init.state),
       () => orders.update({ _tag: "Loaded", page })({ ...orders.init.state, rest: Rest.End() }),
       () => orders.update({ _tag: "LoadFailed" })({ ...orders.init.state, rest: Rest.End() }),
-      () => notes.update({ _tag: "Saved" })(notes.init.state),
+      () => note.update({ _tag: "Saved" })(note.init.state),
       () => payment.update({ _tag: "Saved" })(ready),
       () => payment.update({ _tag: "SaveFailed" })(ready),
       () => payment.update({ _tag: "Answered", outcome: "Paid" })(ready),

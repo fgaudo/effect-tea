@@ -5,6 +5,8 @@
 // the bridge on React (`docs/premises.md`).
 import {
   type App,
+  child,
+  type CommandOf,
   type Dispatch,
   type ExternalOf,
   forwardTo,
@@ -16,6 +18,7 @@ import {
   start,
   type Started,
   type StateOf,
+  type Step,
   type Subscription,
   type ViewModelOf
 } from "@fgaudo/effect-tea"
@@ -2799,6 +2802,110 @@ describe("Host, whose component is the parent of the program", () => {
       }
     )
   }
+
+  // A card that saves, whose child counts the saves asked: `lost` is whether the disk loses each save.
+  const counted = program<{ state: number; message: "Asked"; command: "Save" }>().make({
+    init: { state: 0 },
+    update: () => (asked) => ({ state: asked + 1, commands: ["Save"] }),
+    runCommand: () => Effect.succeedNone,
+    makeViewModel: (asked) => ({ asked, ask: "Asked" }) as const
+  })
+  const cardOf = (saved: Array<string>, lost: () => boolean) =>
+    program<{ state: Readonly<{ saves: number }>; input: Role }>().withChildren({
+      Saves: child({
+        ...counted,
+        runCommand: () =>
+          Effect.suspend(() => {
+            if (lost()) return Effect.die(new Error("a lost disk"))
+            saved.push("saved")
+            return Effect.succeedNone
+          })
+      })
+    }).make({
+      init: () => ({ state: { saves: 0 } }),
+      makeViewModel: (_, children, { canEdit }) => ({ ...children.Saves(), canEdit })
+    })
+
+  test("onDied, of the options, gives the step that another Host starts the program again from, the commands of a child and the input included", async () => {
+    const saved: Array<string> = []
+    let lost = true
+    const card = cardOf(saved, () => lost)
+    type Card = StateOf<Standalone<typeof card>>
+    type Left = Step<Card, CommandOf<typeof card>>
+    const Page = ({ canEdit }: Readonly<{ canEdit: boolean }>): ReactNode => {
+      const [shown, setShown] = useState({ runs: 1, program: card })
+      const [left, setLeft] = useState<Left | undefined>(undefined)
+      const again = (step: Left) => {
+        setLeft(undefined)
+        setShown(({ runs }) => ({ runs: runs + 1, program: { ...card, init: { ...step, state: step.state.state } } }))
+      }
+      return createElement(
+        Fragment,
+        null,
+        left === undefined ? null : drawButton("Start again", () => again(left)),
+        createElement(
+          Fragment,
+          { key: shown.runs },
+          createElement(
+            Boundary,
+            null,
+            host({
+              program: shown.program,
+              options: { onDied: setLeft },
+              input: role(canEdit),
+              fork: heldFork,
+              view: ({ ask, asked, canEdit }, dispatch) =>
+                drawButton(`${asked}, ${canEdit ? "open" : "locked"}`, () => forwardTo(dispatch, "Saves")(ask))
+            })
+          )
+        )
+      )
+    }
+    const reported = await reportedIn(async () => {
+      const root = createRoot(page(), { onCaughtError: () => {} })
+      roots.push(root)
+      await acting(() => root.render(createElement(Page, { canEdit: true })))
+      await started()
+      await acting(() => button("0, open").click())
+      await started()
+      lost = false
+      // The value of now is read, not that of the state that the run died in.
+      await acting(() => root.render(createElement(Page, { canEdit: false })))
+      expect(saved).toEqual([])
+      await acting(() => button("Start again").click())
+      await started()
+      expect(button("1, locked")).toBeDefined()
+    })
+    expect([saved, reported]).toEqual([["saved"], ["command: Error: a lost disk"]])
+  })
+
+  test("onDied hears nothing of a program that Host ended before its run began, which died of nothing", async () => {
+    const left: Array<unknown> = []
+    const opening = Deferred.makeUnsafe<void>()
+    const forked: Array<Fiber.Fiber<void, unknown>> = []
+    const reported = await reportedIn(async () => {
+      const root = await hostInto(host({
+        program: cardOf([], () => true),
+        options: { onDied: (step) => void left.push(step) },
+        input: role(true),
+        // What it needs is still opening as the page is left.
+        fork: (effect) => {
+          const fiber = heldFork(Effect.andThen(Deferred.await(opening), effect))
+          forked.push(fiber)
+          return fiber
+        },
+        view: () => "Card"
+      }))
+      await started()
+      await acting(() => root.render(null))
+      await started()
+      await Effect.runPromise(Fiber.await(forked[0]!))
+      // A window of absence: `Host` runs such a program once the fiber has ended, and nothing tells when it has.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      settle()
+    })
+    expect([forked.length, left, reported]).toEqual([1, [], []])
+  })
 
   // Never called: what the compiler refuses.
   test("the types ask for onEvent, and for an input, exactly where the program has events and names one", () => {

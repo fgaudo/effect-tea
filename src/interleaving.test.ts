@@ -23,7 +23,7 @@ import type { Applied, Ignored } from "./engine.ts"
 import type { Program } from "./program.ts"
 import { start } from "./run.ts"
 import type { Subscription } from "./subscription.ts"
-import { reject } from "./update.ts"
+import { reject, type Step } from "./update.ts"
 
 // The search of the interleavings, in which a dispatch applies its message before it returns. Run apart:
 // `bun run interleavings`.
@@ -343,6 +343,8 @@ type Event =
   // Whoever runs the program told that the run has ended, on the stack where it ends: it reads the view model, and
   // sends.
   | Readonly<{ _tag: "RunEnded" }>
+  // The step to start again from, as whoever runs the program hears it once the run has died.
+  | Readonly<{ _tag: "Left"; step: Step<ListState, unknown> }>
   // The renderer told of a new state, or stopped; a view model read, by the renderer as it starts or is told, by the
   // element as the user types into it, or by whoever runs the program as it hears an event or as the run ends, and what
   // a read threw, `last` once nothing is under way; a poke the renderer sends from inside a step, and what the element sends.
@@ -955,6 +957,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   const { app, run, tell } = start(counted, {
     onApplied: (applied) => hearing({ _tag: "Applied", applied }),
     onIgnored: (ignored) => hearing({ _tag: "Ignored", ignored }),
+    onDied: (step) => void events.push({ _tag: "Left", step }),
     onEvent: (event) => {
       events.push({ _tag: "Heard", event })
       raised += 1
@@ -1297,6 +1300,30 @@ const answerOf = (event: Event) => {
   return message?._tag === "Rows" && message.message._tag === "Done"
     ? Opt.some(`command ${message.message.born}.${message.message.attempt}` as const)
     : Opt.none()
+}
+
+/**
+ * A command of the list's, or its answer, by the instances that it names and, for a row's, which has many, by its
+ * attempt: no two commands of a run have one name.
+ */
+const workOf = (wrapped: unknown): string => {
+  const { attempt, command, instance, message } = wrapped as Readonly<
+    { attempt?: number; command?: unknown; instance?: number; message?: unknown }
+  >
+  if (instance === undefined) return String(attempt)
+  const inside = command ?? message
+  return `${String(instance)}.${typeof inside === "object" ? workOf(inside) : "cover"}`
+}
+
+/** The commands that the steps taken decided and that no answer reached, in order: a step that `onApplied` died in is not. */
+const unansweredIn = (taken: ReadonlyArray<Applied<ListState, Heard, unknown>>, events: ReadonlyArray<Event>) => {
+  const answers = new Set([
+    ...taken.flatMap(({ message, origin }) => origin._tag === "Command" ? [workOf(message)] : []),
+    ...events.flatMap((event) =>
+      event._tag === "Ignored" && event.ignored.origin._tag === "Command" ? [workOf(event.ignored.message)] : []
+    )
+  ])
+  return taken.flatMap(({ commands }) => commands.map(workOf)).filter((work) => !answers.has(work))
 }
 
 /** Whether two releases that wait ended in the other order than they began: the one that began later ended first. */
@@ -2001,6 +2028,31 @@ describe("Nothing ends in silence", () => {
       expect(ended).not.toBe(-1)
       expect(events.slice(ended).filter(({ _tag }) => _tag === "Updated")).toEqual([])
     }, { numRuns: 500 })
+  }, Infinity)
+
+  test("a run that died gives, once and as it ends, its last state and the commands with no answer in it", async () => {
+    const reached = new Set<string>()
+    await property(({ events, exit, first }) => {
+      const left = events.flatMap((event) => event._tag === "Left" ? [event.step] : [])
+      expect(left).toHaveLength(defects(exit).length === 0 ? 0 : 1)
+      const [step] = left
+      if (step === undefined) return
+      const all = applied(events)
+      const taken = events.some((event) => event._tag === "Died" && event.where === "onApplied")
+        ? all.slice(0, -1)
+        : all
+      expect(step.state).toBe(taken.at(-1)?.after ?? first)
+      const commands = step.commands ?? []
+      expect(commands.map(workOf)).toEqual(unansweredIn(taken, events))
+      if (commands.length > 1) reached.add("several")
+      const there = new Set(rowsOf(step.state).map(({ born }) => String(born)))
+      if (commands.some((command) => workOf(command).endsWith("cover"))) reached.add("a cover's")
+      const rows = commands as ReadonlyArray<Readonly<{ command: Readonly<{ born?: number }> }>>
+      if (rows.some(({ command: { born } }) => born !== undefined && !there.has(String(born)))) {
+        reached.add("of a row that is gone")
+      }
+    }, { numRuns: 1500 })
+    expect(["several", "a cover's", "of a row that is gone"].filter((which) => !reached.has(which))).toEqual([])
   }, Infinity)
 
   test("a subscription that ends while its key stays is heard ending", async () => {

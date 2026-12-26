@@ -157,6 +157,7 @@ type RunCommand<Command, Message, R = never> = (command: Command) => Execution<M
 // @public
 interface RunOptions<State, Message, Command = unknown> {
     readonly onApplied?: (applied: Applied<State, Message, Command>) => void | undefined;
+    readonly onDied?: (step: Step<State, Command>) => void | undefined;
     readonly onIgnored?: (ignored: Ignored<State, Message>) => void | undefined;
 }
 

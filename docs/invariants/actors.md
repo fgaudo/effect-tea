@@ -81,7 +81,9 @@ entries that it adds or alters, and a review of the premises reads them all.
     the run"). `drive`, which runs the run, interrupts it as its scenario returns from a wait that the return of the
     call woke (`drive.test.ts`, "drive's send, made by a wait that a step wakes").
   - During the end, a second interruption of the run, as a `stop` of "Running" called twice makes, ends with the first
-    once the run has ended (`contract.test.ts`, "whoever runs the program, during the end of the run").
+    once the run has ended (`contract.test.ts`, "whoever runs the program, during the end of the run"). `onDied` hears a
+    death there, once every fiber has ended: the search checks what it is given, and `start.test.ts` ("whoever starts a
+    program hears, once its run has died, the step to start it again from") has it send and throw.
 - **The scenario of a testing tool** is the calls of a `Driver` or of a `Rehearsal`, and whoever runs the tool, who
   may interrupt it. A scenario plays a rehearsal, so its calls come one after another, each whole as it returns: a
   call from another fiber, and a call interrupted, are unspecified ("Rehearsal"), and a rehearsal has an entry only

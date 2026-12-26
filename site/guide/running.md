@@ -79,10 +79,11 @@ the same way.
 
 **A state does not say which commands are under way, and a parent's is not plain data.** A program started from one
 listens to the subscriptions that it lists, so what they load starts again by itself. What a command was to answer does
-not: the program asks again, in its first step's commands, or waits for ever. The work may be done already, so asking
-twice must do no harm. The whole state of a parent is the library's value: do not start from what JSON gives back of it.
-What goes to disk is a value of the program's own, which its view model holds, given back as flags. A parent makes it
-from its children's outputs, and gives each child its part as flags.
+not: the program asks again, in its first step's commands, or waits for ever. After a crash, `onDied` gives those
+commands beside the state. The work may be done already, so asking twice must do no harm. The whole state of a parent is
+the library's value: do not start from what JSON gives back of it. What goes to disk is a value of the program's own,
+which its view model holds, given back as flags. A parent makes it from its children's outputs, and gives each child its
+part as flags.
 
 ```ts
 type Saved = Readonly<{ name: string; isSaving: boolean }>
@@ -115,6 +116,9 @@ commands, and two of its states.
   after it, and its commands. It is for devtools. To play a run again, [record it](./recording-a-run.md).
 - **`onIgnored`** hears every message that `update` rejects, with where it came from and the state it did not apply in.
   It only watches: the message stays ignored. It is for devtools, or to count the taps that did nothing.
+- **`onDied`** hears, once a run has died, the step to
+  [start the program again](./recipes.md#a-program-started-again-after-a-crash) from: its last state, and the commands
+  that have no answer in it. A run that is interrupted, and meets no defect, is not heard.
 
 **The run calls `onApplied` and `onIgnored` as it calls `update`.** They are functions, not effects, and return
 nothing. The run calls them in the step of each message, before the next one, before the listeners of the `App` are

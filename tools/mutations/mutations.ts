@@ -2987,12 +2987,164 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the engine's run ends without the mark of the end, though its scope closed without its stop",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: ".pipe(Effect.tap(() => end))\n",
-    to: "\n",
+    from: "        Effect.tap(() => end),\n",
+    to: "",
     killedBy: [
       [
         "src/testing/contract.test.ts",
         "run: never begun, or stopped, with no fiber left and nothing held, wherever the interruption reaches it"
+      ]
+    ]
+  },
+  {
+    name: "a command that was answered is still without an answer",
+    file: "src/engine.ts",
+    from: "    unanswered.delete(source)\n",
+    to: "",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "with its last state and the commands that have no answer in it, in order: none that answered, or that ended with no message"
+      ],
+      ["src/start.test.ts", "without a command whose answer update rejected"]
+    ]
+  },
+  {
+    name: "a command that ended with no message is still without an answer",
+    file: "src/engine.ts",
+    from: "Effect.sync(() => void unanswered.delete(decided))",
+    to: "Effect.void",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "with its last state and the commands that have no answer in it, in order: none that answered, or that ended with no message"
+      ]
+    ]
+  },
+  {
+    name: "a command whose answer was rejected is still without an answer",
+    file: "src/engine.ts",
+    from: "        answered(source)\n",
+    to: "",
+    killedBy: [
+      ["src/start.test.ts", "without a command whose answer update rejected"]
+    ]
+  },
+  {
+    name: "the commands of a step that leaves the very same state are not among those without an answer",
+    file: "src/engine.ts",
+    from: "          answered(source, decided)\n          queue(",
+    to: "          queue(",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "with its last state and the commands that have no answer in it, in order: none that answered, or that ended with no message"
+      ]
+    ]
+  },
+  {
+    name: "the commands of a step that makes a new state are not among those without an answer",
+    file: "src/engine.ts",
+    from: "        active = keys\n        answered(source, decided)\n",
+    to: "        active = keys\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "with its last state and the commands that have no answer in it, in order: none that answered, or that ended with no message"
+      ]
+    ]
+  },
+  {
+    name: "the commands of the first step are not among those without an answer",
+    file: "src/engine.ts",
+    from: "  answered(Core.fromDispatch, started.decided)\n",
+    to: "",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "with its last state and the commands that have no answer in it, in order: none that answered, or that ended with no message"
+      ],
+      ["src/start.test.ts", "from which it goes on, and gives the commands of that step again if it dies again"]
+    ]
+  },
+  {
+    name: "a command is answered before onApplied hears its answer",
+    file: "src/engine.ts",
+    from: "        if (Opt.isNone(attempt(\"onApplied\"",
+    to: "        answered(source, decided)\n        if (Opt.isNone(attempt(\"onApplied\"",
+    killedBy: [
+      ["src/start.test.ts", "with the command whose answer onApplied dies of, and none of the step that it made"]
+    ]
+  },
+  {
+    name: "a command is answered before the keys of the state that its answer makes are known",
+    file: "src/engine.ts",
+    from: "        const reconciled = attempt(\"subscriptions\"",
+    to: "        answered(source, decided)\n        const reconciled = attempt(\"subscriptions\"",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "with the command whose answer subscriptions dies of the state of, and none of the step that it made"
+      ]
+    ]
+  },
+  {
+    name: "a store keeps each command that nothing answers",
+    file: "src/engine.ts",
+    from: "    if (!performed) return\n",
+    to: "",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "a store keeps nothing of the steps it has applied: a hundred thousand grow its objects by less than 1 MB"
+      ]
+    ]
+  },
+  {
+    name: "onDied hears the end of a run that met no defect",
+    file: "src/engine.ts",
+    from: "      if (!dead()) return\n",
+    to: "",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "and nothing of a run interrupted that met no defect, where one that dies as it is stopped is heard"
+      ]
+    ]
+  },
+  {
+    name: "onDied hears a death before the end of the run",
+    file: "src/engine.ts",
+    from:
+      "Effect.andThen(dying), Effect.scoped))).pipe(\n        Effect.tap(() => end),\n        Effect.tap(() => Effect.sync(tellDeath))\n",
+    to:
+      "Effect.andThen(dying), Effect.tap(() => Effect.sync(tellDeath)), Effect.scoped))).pipe(\n        Effect.tap(() => end)\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "once every command has ended, and has released what it held, before whoever runs the program is told of the end"
+      ]
+    ]
+  },
+  {
+    name: "a defect in onDied is said to be in render",
+    guarantees: ["Nothing ends in silence"],
+    file: "src/engine.ts",
+    from: "attempt(\"onDied\", ",
+    to: "attempt(\"render\", ",
+    killedBy: [
+      ["src/start.test.ts", "and what onDied throws is a defect of the run beside the others, in onDied"]
+    ]
+  },
+  {
+    name: "Host tells onDied of a program that it ended itself, and that died of nothing",
+    file: "bridges/react.ts",
+    from: "      if (!over) onDied?.(step)\n",
+    to: "      onDied?.(step)\n",
+    killedBy: [
+      [
+        "bridges/react.test.ts",
+        "onDied hears nothing of a program that Host ended before its run began, which died of nothing"
       ]
     ]
   },
@@ -3174,8 +3326,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a runCommand that throws before its effect in the run is no defect of its command",
     file: "src/engine.ts",
-    from: "commandFiber(deaths, Effect.suspend(() => runCommand(decided.command)), sending(decided))",
-    to: "commandFiber(deaths, runCommand(decided.command), sending(decided))",
+    from: "          Effect.suspend(() => runCommand(decided.command)),\n",
+    to: "          runCommand(decided.command),\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",
@@ -4743,8 +4895,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "the engine does not say to a recorder which command an answer is of",
     file: "src/engine.ts",
-    from: "sending(decided))",
-    to: "sending({ ...decided }))",
+    from: "          sending(decided),\n",
+    to: "          sending({ ...decided }),\n",
     killedBy: [
       [
         "src/testing/contract.test.ts",

@@ -649,6 +649,10 @@ assert(opened === sealed, "a program typed with other external messages is the s
 export const unheard = start(app, { onApplied: () => Effect.log("heard") }).run
 // @ts-expect-error
 export const unignored = start(app, { onIgnored: () => Effect.log("ignored") }).run
+// @ts-expect-error
+export const undied = start(app, { onDied: () => Effect.log("died") }).run
+// The step that a run gives as it dies is one that the program starts from.
+export const again = start(app, { onDied: (step) => void start({ ...app, init: step }) }).run
 
 // Every value of the package, as a module that wraps the library would export it: its declarations name every type
 // of their signatures.

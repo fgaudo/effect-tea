@@ -103,16 +103,16 @@ pressed before that is lost. In Firefox and in WebKit it is listened to at once.
 
 ### A program started again after a crash
 
-A run that died is over, and the program can start again from the last state that `onApplied` heard:
+A run that died is over, and `onDied` hears the step to start the program again from: its last state, and the commands
+that have no answer in it, those of its children too:
 
 {@includeCode ../../examples/recipes/restart.ts#start}
 
-The first step asks again for what its state waits for from a command, and asking twice must do no harm (see
-[running](./running.md#rules)). To see how a run died, [play its session again](./recording-a-run.md).
+The program asks again for what was under way, the command that it died in included, and asking twice must do no harm
+(see [running](./running.md#rules)). To see how a run died, [play its session again](./recording-a-run.md).
 
-This is for a program with no children. A parent cannot read what a child waits for, and a child started again in the
-middle of a save would wait for ever. Start a parent again from the outputs of its children, given back as flags, as
-"Running" shows.
+Under `Host`, `onDied` is among the `options`: give `Host` the program `{ ...program, init: step }`, and the error
+boundary around it another `key`, or it keeps its page. A step is not for the disk.
 
 Start again when the user asks for it, with a button of the crash screen, and not by yourself: the last state may be the
 very one that the program dies on, as where `makeViewModel` throws, and it would die for ever. Beside it, offer to start

@@ -187,16 +187,18 @@ export const startFiber = <Message, R, RSend>(
  * the scope has closed, so that `update` never learns of a command whose resources are still open; then its root
  * (`rootedIn`), and the record of what it dies of, all of it with the span of whoever runs it seen as an external one
  * (`underExternalSpan`). The fiber is one that only the run, or the tool, stops, with its mark (`stopping`). The tool
- * decides only when the effect is made, and what `send` does besides.
+ * decides only when the effect is made, and what `send` does besides. `silent` is done in the place of `send` where the
+ * effect ends with no message, once its scope has closed too.
  */
 export const commandFiber = <Message, R, RSend>(
   deaths: Deaths,
   effect: Effect.Effect<Opt.Option<Message>, never, R>,
-  send: (message: Message) => Effect.Effect<void, never, RSend>
+  send: (message: Message) => Effect.Effect<void, never, RSend>,
+  silent: Effect.Effect<void> = Effect.void
 ): Effect.Effect<void, never, Exclude<R, Scope.Scope> | RSend> =>
   effect.pipe(
     scopedIn(deaths, "command"),
-    Effect.flatMap(Opt.match({ onNone: () => Effect.void, onSome: send })),
+    Effect.flatMap(Opt.match({ onNone: () => silent, onSome: send })),
     rootedIn("command"),
     deaths.recorded,
     underExternalSpan

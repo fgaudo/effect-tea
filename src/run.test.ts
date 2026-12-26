@@ -1016,6 +1016,7 @@ describe("defects", () => {
     onApplied: "A defect in onApplied",
     onIgnored: "A defect in onIgnored",
     onEvent: "A defect in onEvent",
+    onDied: "A defect in onDied",
     render: "A defect in makeViewModel or the renderer"
   }
 
