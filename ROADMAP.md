@@ -46,7 +46,8 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. No step is open.
+0.13.1 was published on 26 December 2026. 0.14.0 is under way, with one breaking change so far: a child's flags are no
+longer its identity. No step is open.
 
 The last reading of the promises read 3dbcea8. That of the premises, done over all of the code as the owner asked for a
 hunt, read ffda7b2. The next one of each kind starts from the commit that the last one read, so that it reads what came
@@ -68,6 +69,32 @@ owner does it.
   `^4.1.6` to `^4.2.2`, for every user. Proposed: leave it, and take it with the next upgrade made for another reason.
 - **`fridgy` on 0.13.0.** Two of its tests fail: they call `Draw` as a function under a `useSyncExternalStore` of their
   own, and so rest on the hooks that it uses. The tests of `effect-tea-persistent` pass as they are.
+- **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`.
+  It does not find `childById` with `flags`: there, each row that must follow its flags, and each id that is a place in
+  the list, is found by reading.
+
+### Proposals that wait for the owner's answer
+
+From a review of the whole API that the owner asked for on 26 December 2026. None is a step until the owner says so.
+
+- **Reads as subscriptions, writes as commands** (Opus 5.6, `medium`). "Subscriptions" says that work that should stop
+  is one, and `examples/school` and `examples/stocktake` load by a command: a page left goes on loading for an answer
+  that is rejected. Run: a tree started again from its last state asks by itself for what a subscription loads, and
+  waits for ever for what a command did. It changes the examples and the guide, and nothing of the library.
+- **A program with children started again after a crash** (Opus 5.6, `high`). The recipe serves a program without
+  children alone, since no state says which commands are still to answer. Run: a tree given its last state and those
+  commands, as `init: { state, commands }`, goes on. A `replay` finds them already (`pending`). Proposed: a run that
+  dies gives both.
+- **A value of its parent that a child reads**, in the place of a declared `tell` (Opus 5.6, `xhigh`, then a review by
+  Fable 5.2, `high`). Rejected on 25 November 2026 (`docs/rejected/api.md`). What its entry does not weigh: `Host` hands
+  conditions down too, the two bugs of the order of a declared `tell` that 0.13.0 fixed, and the save that the school's
+  piece of work now copies from its parent. Against it: `update` would no longer rest on its message and its state
+  alone, which the tests and the recorder do. To be tried last.
+- **Smaller ones**, each to be taken or refused by itself: the messages in the model as advice and not a rule, where a
+  control is always there; another word for the model, which is the state in Elm; that `Host` interrupts a save as it
+  unmounts, said first in "Bridges" and not in its advice; one form for the `flags` and the `there` of the three
+  declarations; the bridge to snabbdom, and the recorder, out of this package; and no more audits until people who do
+  not know the library use it.
 
 ## Any time
 
