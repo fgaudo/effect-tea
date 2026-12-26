@@ -11,7 +11,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { act, Activity, Component, type ReactNode, startTransition, StrictMode, Suspense, use, useState } from "react"
 import { using } from "../page.test_dom.ts"
 import { again, Booking, type Client, seatsOf, view as bookingView } from "./booking.tsx"
-import { Checkout } from "./checkout.tsx"
+import { Checkout, payingWith } from "./checkout.tsx"
 import { type Customer, Customers } from "./customer.tsx"
 import { Menu } from "./menu.tsx"
 import { copying } from "./notice.ts"
@@ -245,7 +245,8 @@ describe("a part that holds a seat", () => {
 
   test("the page knows the seat it holds, and that it holds none once it has left", async () => {
     const { answer, called, client } = clientOf()
-    const { click, draw, leave, page } = drawn(<Checkout client={client} needsSeat />)
+    const paying = payingWith(client, async () => {})
+    const { click, draw, leave, page } = drawn(<Checkout client={paying} needsSeat />)
     const said = () => page.querySelector("output")?.textContent
     const reserve = async (id: string) => {
       const reserving = called()
@@ -262,10 +263,99 @@ describe("a part that holds a seat", () => {
     await over
     await reserve("2B")
     const left = called()
-    draw(<Checkout client={client} needsSeat={false} />)
+    draw(<Checkout client={paying} needsSeat={false} />)
     expect(said()).toBe("Choose a seat to pay")
     await left
     leave()
+  })
+
+  describe.each(
+    [
+      ["keeps a seat that is paid for", true, []],
+      ["gives up a seat whose payment fails", false, ["1A"]]
+    ] as const
+  )("%s", (_, isPaid, givenUpAtLast) => {
+    /** A client whose one payment ends as the test tells it to, and `release`, once the part asks to give a seat up. */
+    const payingClientOf = () => {
+      const { client, ...rest } = clientOf()
+      const payment = Promise.withResolvers<void>()
+      const asked = Promise.withResolvers<{ readonly ended: Promise<void> }>()
+      const payments: Array<string> = []
+      const paying = payingWith(client, (id) => {
+        payments.push(id)
+        return payment.promise
+      })
+      const giveUp = (id: string) => {
+        const ended = paying.giveUp(id)
+        asked.resolve({ ended })
+        return ended
+      }
+      return {
+        ...rest,
+        client: { ...paying, giveUp },
+        payments,
+        release: asked.promise,
+        endPayment: () => isPaid ? payment.resolve() : payment.reject(new Error("Refused"))
+      }
+    }
+
+    test("where the user pays, and it leaves in that draw", async () => {
+      const { answer, called, client, endPayment, givenUp, release } = payingClientOf()
+      const { click, leave, page } = drawn(<Checkout client={client} needsSeat />)
+      const reserving = called()
+      click()
+      await reserving
+      answer("1A")
+      await until(() => page.querySelector("output")?.textContent === "Pay for 1A")
+      act(() => page.querySelector<HTMLButtonElement>("output button")?.click())
+      expect(page.textContent).toBe("Paying…")
+      const { ended } = await release
+      expect(givenUp).toEqual([])
+      await act(async () => {
+        endPayment()
+        await ended
+      })
+      expect(givenUp).toEqual([...givenUpAtLast])
+      expect(page.textContent).toBe(isPaid ? "Paid" : "Reserve a seatThe payment failed. Choose a seat to pay")
+      leave()
+    })
+
+    test("where it leaves once the payment has ended", async () => {
+      const { answer, called, client, endPayment, givenUp, release } = payingClientOf()
+      const { click, leave, page } = drawn(<Booking client={client} />)
+      const reserving = called()
+      click()
+      await reserving
+      answer("1A")
+      await until(() => page.textContent === "Seat 1A Give up")
+      const paying = client.pay("1A")
+      endPayment()
+      expect(await paying).toBe(isPaid)
+      expect(givenUp).toEqual([])
+      leave()
+      await (await release).ended
+      expect(givenUp).toEqual([...givenUpAtLast])
+    })
+
+    test("where the page pays twice at once, for one payment", async () => {
+      const { client, endPayment, givenUp, payments } = payingClientOf()
+      const both = [client.pay("1A"), client.pay("1A")]
+      const givingUp = client.giveUp("1A")
+      endPayment()
+      expect(await Promise.all(both)).toEqual([isPaid, isPaid])
+      await givingUp
+      expect(payments).toEqual(["1A"])
+      expect(givenUp).toEqual([...givenUpAtLast])
+    })
+  })
+
+  test("a seat whose payment failed can be paid for again, and one that is paid for is not", async () => {
+    const payments: Array<string> = []
+    const paying = payingWith(clientOf().client, async (id) => {
+      if (payments.push(id) === 1) throw new Error("Refused")
+    })
+    expect([await paying.pay("1A"), await paying.pay("1A"), await paying.pay("1A")]).toEqual([false, true, true])
+    expect(payments).toEqual(["1A", "1A"])
   })
 })
 

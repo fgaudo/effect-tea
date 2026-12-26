@@ -74,10 +74,10 @@ is each bridge's to promise (see [view](./view.md#rules)).
 - **Commands run to their end, or to the end of the run.** No change of state stops one, and `update` decides whether
   its answer still applies (see [commands](./commands.md#rules)).
 - **Nothing is bounded, and nothing times out.**
-  - The run applies every message as it is sent, starts every command, and queues the effects of every state, however
-    many wait. So the effects may lag behind the state without a bound, and when they start is unspecified: a step's
-    commands may start after messages that came after it, and a subscription may start, and be stopped, for a key that
-    is already gone.
+  - Until it ends, the run applies every message as it is sent, starts every command, and queues the effects of every
+    state, however many wait. So the effects may lag behind the state without a bound, and when they start is
+    unspecified: a step's commands may start after later messages, and a subscription may start, and be stopped, for a
+    key that is already gone.
   - A message that a listener of the `App` sends is applied right after the step that told it (see
     [what you can rely on](#what-you-can-rely-on)). So a listener that answers each new state with a message that makes
     another never lets the call return, and no defect says so. Only code that calls `app.subscribe` itself, as a bridge

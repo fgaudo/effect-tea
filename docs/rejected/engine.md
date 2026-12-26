@@ -206,6 +206,16 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `hear` and by `messagesSentBy`: a property holds the two alike. What a call fails with after a defect, in `failed` of
   `rehearse` and in the `viewModel` of `drive`: five lines. The type `Needed`: a copy made for the declarations of a
   consumer. The rest is signatures. _Reopen if_ a bug is found in one copy that another has not.
+- **A last word of a run**, an effect made of its last state as it ends, so that a part gives up what its state holds
+  with no service that notes it; **or the commands of the last step started all the same**. Missed by a trial
+  (`e7dbf50`), whose program told its service by a command that the page pays. Spiked on 26 December 2026, in step 214,
+  over `start`, where an effect around `run` says as much already (`examples/recipes/last-word.test.tsx` of the local
+  branch `spike/last-word`). A seat whose request is under way as the run ends is in no state: the last word loses it,
+  so the service stays, and gains only that a seat whose time has ended, which the state has dropped, is not given up.
+  Where the page pays and takes the part away in one draw, no state hears of the payment, nor does a `ref` that a render
+  sets, as the trial's. The client that pays knows it, and keeps the seat ("Recipes"). A command started as the run ends
+  would begin a save to cut it (reasoned). _Reopen if_ a program must do, as its run ends, what its state alone knows,
+  and neither a component of its view nor whoever starts it can.
 - **A subscription's source told whether its key is current**, as an `isActive()` given to `listen`. Reasoned, 8
   December 2026, from a user's report: Android asks at each press of the back button whether the app takes it, and a
   source that answered by whether its subscription ran answered of an older state. The reading closes one side alone,

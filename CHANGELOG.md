@@ -59,6 +59,8 @@ rules and the advice that change how to write a program: nothing there changes w
 
 - "Recipes": a program with children starts again after a crash too, from the step that `onDied` gives, with no code of
   its own that lists what it waited for. A payment starts again from its `init`.
+- "Recipes": a seat that the page buys, though the part that held it leaves, is kept by the client that pays, and by no
+  command of the part, which may never start.
 - "Running": before a program is started from the step of `onDied`, the step makes anew what the state says of anything
   that ended with the run, as a seat that a layer of the run held.
 - "Bridges": a component of the view may give the page a handle, which sends a message for a moment under `Host`.

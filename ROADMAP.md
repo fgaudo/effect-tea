@@ -50,26 +50,25 @@ None is open.
 longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`, as a
 program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
-were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is the points from the third on, since no lead is open. They wait for step 214, and for the steps that it leaves
-before the release.
+were run: a review of the premises, a reading of the promises, two trials and a check of an upgrade. Each report is
+analysed, and no lead is open. Of `release`, what is left is step 215.
 
 The report of the audits is `docs/reports/2026-12-26-before-0.14.0.md` as of `7d43ff1`, and the commits of the steps 209
-to 213 say what came of each finding. `spike/audit-0.14-refused` stays, since
-[`docs/rejected/composition.md`](docs/rejected/composition.md) cites it.
+to 213 say what came of each finding. That of the second trial is `docs/reports/2026-12-26-delivery-slot.md` as of
+`fbe6444`, and the commit of step 214 says it. Two branches stay, since a file of `docs/rejected/` cites them:
+`spike/audit-0.14-refused` ([`composition.md`](docs/rejected/composition.md)) and `spike/last-word`
+([`engine.md`](docs/rejected/engine.md)).
 
-### 214. The report of the second trial before 0.14.0 is analysed
+### 215. 0.14.0 is released
 
-[`docs/reports/2026-12-26-delivery-slot.md`](docs/reports/2026-12-26-delivery-slot.md), by
-[`docs/reports/README.md`](docs/reports/README.md), "What the step that analyses a report does". An agent wrote the
-delivery slot anew from the guide, and the program does not go wrong where the `input` changes: so the trial gives no
-reason to weigh `input` under `Host` again. It leaves D1 and D2, on what a part holds and must know as its run ends, and
-D3 and D4, on gaps of the documents. No bug of the library.
+The points 3 to 5 of "Releasing", in the skill [`release`](.agents/skills/release/SKILL.md). It does not wait for the
+owner's answer to "What the library is presented for", below. Where the answer is a yes by then, the README and the
+guide's index say so first.
 
-- **Level**: it waits for the owner to name it. Proposed: Opus 5.6, `high`, since D1 asks whether a run should have a
-  last word, which is a question of the API.
+- **Level**: Opus 5.6, `medium`.
 - **Depends on**: nothing.
-- **Done when**: each finding is decided, the report is deleted, and this step is gone.
+- **Done when**: the checks of point 3 pass, with every mutation killed and no warning of the site; the changelog has
+  the date of 0.14.0; and the commit `release 0.14.0` has the tag `v0.14.0`. The owner pushes both, and publishes.
 
 The premises and the promises were last read at a79ed44: the next audit of each kind starts from it, so that it reads
 what came of it too. The check of an upgrade was of the package at a79ed44, and the last trial of that at 74b955e.

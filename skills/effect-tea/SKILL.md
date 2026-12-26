@@ -15,12 +15,13 @@ before you rely on it.
 ## Where things are
 
 - **The guide**, [`site/guide/`](../../site/guide/index.md): one concept a page. Start with its index. A page has "In
-  short", "An example", "Rules", and "Advice" on some pages. "Recipes" has code to start from. The library promises four
-  things: what stands under "Rules", what stands under "What you can rely on" in "Guarantees", what the doc comment of an
-  export says, and what the types accept and refuse. The rest explains, and binds nothing. What is not promised is
-  unspecified, and may change in any release. The guide, "Guide", "What a page promises".
-- **The tutorial**, [`site/tutorial/`](../../site/tutorial/index.md): one application, built in five steps. A line
-  `{@includeCode <file>#<name>}` stands for the code between `// #region <name>` and `// #endregion` in that file.
+  short", "An example", "Rules", and "Advice" on some pages. "Recipes" has code to start from. A line
+  `{@includeCode <file>#<name>}`, here and in the tutorial, stands for the code between `// #region <name>` and
+  `// #endregion` in that file: open it. The library promises four things: what stands under "Rules", what stands under
+  "What you can rely on" in "Guarantees", what the doc comment of an export says, and what the types accept and refuse.
+  The rest explains, and binds nothing. What is not promised is unspecified, and may change in any release. The guide,
+  "Guide", "What a page promises".
+- **The tutorial**, [`site/tutorial/`](../../site/tutorial/index.md): one application, built in five steps.
 - **The examples**, [`examples/`](../../examples): complete programs, each with its tests. The README lists what each
   one shows. They import their own files with the `.ts` extension. Without `allowImportingTsExtensions` in your
   `tsconfig.json`, write `.js` under `moduleResolution` `nodenext`, or no extension under `bundler`.

@@ -82,6 +82,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   whoever reads a page as a file opens a second one. Reasoned: the page of the package would no longer be that of the
   repository, for a step of the build to keep, and the example is in the package, whole and with its tests. _Reopen if_
   a reader's program goes wrong for a region that they did not open.
+- **A sentence on one value given to `Host` as `flags` and as `input` both**, for a program whose first state is made of
+  it. Missed by the trial of 26 December 2026 of the branch `trials-2026-12-26` (`e7dbf50`): its agent guessed it, and
+  it holds, under StrictMode and `<Activity>` too. No reader's program went wrong, so no sentence is owed it. _Reopen
+  if_ one starts empty, and shows it.
 - **A message that a view writes by itself, where `update` accepts it in every state**, as `dispatch("Increment")` for
   the "+" of `counter`, so that "Messages live in the view model" would bind only the controls that come and go. Asked
   by the review of the API of 26 December 2026, and tried the same day on `counter`, in both forms. As the program is,

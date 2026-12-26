@@ -168,7 +168,14 @@ So a part [started again after a crash](./running.md#rules) holds no seat, and h
 
 The release runs whatever ends the run: a new `key`, an `<Activity>` that hides the part, a crash. A page that the user
 closes runs nothing, and a request whose answer is lost gives no id: for these, the server must let the seat go by
-itself. Where a seat is bought, take it out of `held` first.
+itself.
+
+The release reads neither the state nor the page, only `held`. Where a seat is held for a time, the service takes it
+out as that ends. A seat that the page buys must be kept, even where the part leaves as the user pays. No command can
+tell the service of a payment: as the run ends, [it may never start](./running.md#how-the-run-ends). So the client that
+pays, which the part is given too, notes each payment, and gives up a seat being paid for only once that has failed:
+
+{@includeCode ../../examples/recipes/checkout.tsx#client}
 
 ### A page that must know what a part holds
 
