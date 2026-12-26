@@ -46,27 +46,15 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. 0.14.0 is under way, with five breaking changes so far: a child's flags are no
-longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`, as a
-program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
-breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
-were run: a review of the premises, a reading of the promises, two trials and a check of an upgrade. Each report is
-analysed, and no lead is open. Of `release`, what is left is step 215.
+No step is open. 0.14.0 is committed and tagged, `v0.14.0`, on the owner's machine: the owner pushes both and publishes
+("For the owner"). A change that needs a changelog entry before it is published reopens its section, as point 5 of
+"Releasing" says, in the skill [`release`](.agents/skills/release/SKILL.md).
 
 The report of the audits is `docs/reports/2026-12-26-before-0.14.0.md` as of `7d43ff1`, and the commits of the steps 209
 to 213 say what came of each finding. That of the second trial is `docs/reports/2026-12-26-delivery-slot.md` as of
 `fbe6444`, and the commit of step 214 says it. Two branches stay, since a file of `docs/rejected/` cites them:
 `spike/audit-0.14-refused` ([`composition.md`](docs/rejected/composition.md)) and `spike/last-word`
 ([`engine.md`](docs/rejected/engine.md)).
-
-### 215. 0.14.0 is released
-
-The points 3 to 5 of "Releasing", in the skill [`release`](.agents/skills/release/SKILL.md).
-
-- **Level**: Opus 5.6, `medium`.
-- **Depends on**: nothing.
-- **Done when**: the checks of point 3 pass, with every mutation killed and no warning of the site; the changelog has
-  the date of 0.14.0; and the commit `release 0.14.0` has the tag `v0.14.0`. The owner pushes both, and publishes.
 
 The premises and the promises were last read at a79ed44: the next audit of each kind starts from it, so that it reads
 what came of it too. The check of an upgrade was of the package at a79ed44, and the last trial of that at 74b955e.
@@ -82,6 +70,8 @@ of it.
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
+- **0.14.0 is to be pushed and published**: `main` and the tag `v0.14.0`, which deploys the site, then the package
+  to npm.
 - **A bug of Effect that 4.2.2 mends**: `Effect.all` and `Effect.forEach` with `concurrency` start the branches that
   come after one that failed, in a rare order (`trial/hunt4-effect-all.test.ts` of `870d896`). It touches no promise of
   the library, only a scenario of `drive` that has already failed. To close it here would raise the peer range from
