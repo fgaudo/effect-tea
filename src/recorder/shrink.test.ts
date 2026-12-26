@@ -508,23 +508,6 @@ describe("what a part is asked", () => {
     expect(shrunk(ordered, await sent(ordered, ["A", "A", "B", "Boom"]), "boom")).toEqual(["A", "B", "Boom"])
   })
 
-  test("to keep what the program was told as it started, where its subscriptions die without it", () => {
-    const chat = program<{ state: string; message: "Heard"; external: string; key: string }>().make({
-      init: { state: "" },
-      update: () => () => defect("heard is broken"),
-      external: (room) => () => ({ state: room }),
-      subscriptions: (room) => room === "" ? defect("no room") : [room],
-      listen: () => Channel.never,
-      makeModel: (state) => state
-    })
-    const told = (message: string) => ({ message, origin: { _tag: "Parent" }, outcome: "Applied" }) as const
-    const heard = { message: "Heard", origin: { _tag: "Subscription", at: 0, tags: "b" }, outcome: "Died" } as const
-    expect(shrunk(chat, { _tag: "FromStart", steps: [told("a"), told("b"), heard] }, "heard is broken")).toEqual([
-      "b",
-      "Heard"
-    ])
-  })
-
   test("to die of the same name and message, or of an equal value that is no error", () => {
     const thrown = (what: (name: string) => unknown) =>
       program<{ state: number; message: "Up" | "Broke" }>().make({

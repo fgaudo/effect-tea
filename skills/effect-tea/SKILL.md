@@ -359,7 +359,7 @@ does not hold.
   - snabbdom never removes a prop
   - snabbdom may make a field with no `key` anew, or take it for another
 - With React
-  - `tell` gives what holds, in each render
+  - `input` gives what the program reads, in each render
   - `onEvent` hears each event of the program
   - A new `key` starts the program again, and other `flags` do not
   - The run lives as long as the effect that starts it

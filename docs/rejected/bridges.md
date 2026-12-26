@@ -47,8 +47,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   (branch `lead-host-view-errors-tried`) loses the error where `<Suspense>` hides `Host`, then unmounted. One that
   throws it again, for `Host` to give `die`, loses none, but writes in a render, and breaks a promise, for no
   user's need. _Reopen if_ a user's program goes on unseen, or needs that session.
-- **`Host` wrapping its program in a parent of the library's own**, with the flags and the `tell` of `child`. Spiked in
-  step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
+- **`Host` wrapping its program in a parent of the library's own**, with the flags of `child`, and the `tell`
+  that it had. Spiked in step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
   [`react-as-a-parent.md`](../records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a
   command, and a command that has not started as the run ends is not started: a click that chooses in a menu, and closes
   it, raised an event that nobody heard. The wrapper shows in a defect's `on` and `key`, and the options hear it unless
@@ -87,8 +87,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **Other ways for `Host` to let go of a program as its effect ends.** Each tried in step 190, 25 December 2026, and
   failed by a test of `bridges/react-scheduler.test.ts`. A render that reads whether the effect lasts left a dead
   program on the page, where `<Activity>` hides and shows it in one task. A cleanup that lets go of a dead run lost a
-  death under StrictMode. A check of `tell` alone let through what the view sends. A `fork` that throws leaves its
-  program unmarked, and is a user's error. _Reopen if_ a history finds a hole in what `Host` keeps.
+  death under StrictMode. A check of what `Host` gives alone let through what the view sends. A `fork` that throws
+  leaves its program unmarked, and is a user's error. _Reopen if_ a history finds a hole in what `Host` keeps.
 - **A `Host` that sets no state while React renders**, so that React does not warn, in development, that it "cannot
   update a component while rendering a different component". A lead, 23 December 2026: the first command of a program
   that `<Activity>` starts anew answers before React has drawn it, its model throws, and the first read of it, in the

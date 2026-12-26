@@ -3,7 +3,7 @@
 // and the quick start check is checked without them. Node loads `window.ts` first, as a test of a snabbdom view does:
 // snabbdom reads `window` as it loads.
 import { type App, type Dispatch, program, start, type Update } from "@fgaudo/effect-tea"
-import { Draw, Host, type View as ReactView } from "@fgaudo/effect-tea/react"
+import { Draw, Host, type HostProps, type View as ReactView } from "@fgaudo/effect-tea/react"
 import { drawInto, type View } from "@fgaudo/effect-tea/snabbdom"
 import { messagesSentBy } from "@fgaudo/effect-tea/snabbdom/testing"
 import * as Effect from "effect/Effect"
@@ -60,6 +60,34 @@ const reactView: ReactView<Model, Message> = (model) => createElement("output", 
 
 // Typed, and not drawn: the bridge's own tests draw it, on a server too.
 export const hosted = () => createElement(Host<State, Model, Message>, { program: counter, view: reactView })
+
+type Role = "guest" | "admin"
+
+const sign = program<{ state: string; model: string; message: "Clicked"; input: Role; flags: string }>().make({
+  init: (name) => ({ state: name }),
+  update: () => (state) => ({ state }),
+  makeModel: (name, role) => `${name}, ${role}`
+})
+
+const signView: ReactView<string, "Clicked"> = (model) => createElement("output", null, model)
+
+// A program that reads a value, which `Host` gives it, and whose options hear it.
+export const signed = (input: Role) =>
+  createElement(Host<string, string, "Clicked", never, never, never, string, never, never, never, Role>, {
+    program: sign,
+    options: {
+      flags: "Ada",
+      onApplied: ({ after, message }) => console.log(after.input, message === "Clicked" ? message : message.input)
+    },
+    input,
+    view: signView
+  })
+
+// @ts-expect-error -- `Host` is given the value that the program reads
+export const unsigned: HostProps<string, string, "Clicked", never, never, never, never, never, never, never, Role> = {
+  program: { ...sign, init: () => ({ state: "Ada" }) },
+  view: signView
+}
 
 export const drawn = (app: App<Model, Message>) => createElement(Draw<Model, Message>, { app, view: reactView })
 

@@ -4163,7 +4163,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "bridges/react-scheduler.test.ts",
-        "hidden by Activity and shown again at once with another tell, a program is told it once, and its event is heard once"
+        "hidden by Activity and shown again at once with another input, a program is told it once, and goes on"
       ]
     ]
   },
@@ -4270,14 +4270,14 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host tells a program that it has ended",
+    name: "the React bridge's Host gives another value to a program that it has ended",
     file: "bridges/react.ts",
-    from: "    if (over) return\n",
-    to: "",
+    from: "if (over || Equal.equals(input, read)) return",
+    to: "if (Equal.equals(input, read)) return",
     killedBy: [
       [
         "bridges/react-scheduler.test.ts",
-        "shown again by Activity with another tell, a program whose fork was still opening is told it once, and its event is heard once"
+        "shown again by Activity with another input, a program whose fork was still opening starts anew under it, and none is told it"
       ]
     ]
   },
@@ -4335,7 +4335,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     from: "(lasting.lasts || lasting.next !== undefined)",
     to: "(lasting.lasts)",
     killedBy: [
-      ["bridges/react.test.ts", "an onEvent that throws on the first step, as it closes Host, is reported once"],
       ["bridges/react.test.ts", "mounted and unmounted in one task, it runs its program, and interrupts it at once"]
     ]
   },
@@ -4423,18 +4422,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host leaves the first events of a program started anew to a render",
-    file: "bridges/react.ts",
-    from: "      program.hearEarly()\n",
-    to: "",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "shown again by Activity, the events of the first step are heard before the run begins"
-      ]
-    ]
-  },
-  {
     name: "the React bridge's Host keeps the props of its first render in its cleanup",
     file: "bridges/react.ts",
     from: "  useEffect(() => running(lasting.current, kept, setShown, setDied), [])\n",
@@ -4445,7 +4432,10 @@ export const mutations: ReadonlyArray<Mutation> = [
       + "    }\n"
       + "  }, [])\n",
     killedBy: [
-      ["bridges/react-kept.test.ts", "each message told, the one of the first step too, once others are told"]
+      [
+        "bridges/react-kept.test.ts",
+        "each value given, the one that the program started under too, once others are given"
+      ]
     ]
   },
   {
@@ -4513,71 +4503,23 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host tells its program once the browser has painted",
+    name: "the React bridge's Host gives its program another value once the browser has painted",
     file: "bridges/react.ts",
     from: "  useLayoutEffect(shown.give)\n",
     to: "  useEffect(shown.give)\n",
     killedBy: [
-      ["bridges/react.test.ts", "a tell is drawn before the browser paints the render that gives it"]
+      ["bridges/react.test.ts", "an input is drawn before the browser paints the render that gives it"]
     ]
   },
   {
-    name: "the React bridge's Host does not tell its program as it starts",
+    name: "the React bridge's Host starts a program that reads under no value",
     file: "bridges/react.ts",
-    from: "  const told = tell === undefined ? program : {\n",
-    to: "  const told = tell !== null ? program : {\n",
+    from: "flags: flags === undefined ? { input } : { input, flags }",
+    to: "flags: { flags }",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "the first tell is drawn first, on a server too, told once, and no option hears it"
-      ]
-    ]
-  },
-  {
-    name: "the React bridge's Host raises the events of the first step as React renders",
-    file: "bridges/react.ts",
-    from: "  const early = [...raised]\n",
-    to: "  const early: Array<unknown> = []\n  for (const event of raised) hear(event)\n",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "the event that answers the first tell is heard once, as React keeps the render, and never as it renders"
-      ]
-    ]
-  },
-  {
-    name: "the React bridge's Host raises the events of the first step in each render",
-    file: "bridges/react.ts",
-    from: "    while (early.length > 0) {\n      try {\n        hear(early.shift())\n",
-    to: "    for (const event of early) {\n      try {\n        hear(event)\n",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "the event that answers the first tell is heard once, as React keeps the render, and never as it renders"
-      ]
-    ]
-  },
-  {
-    name: "the React bridge's Host throws to React what onEvent throws on the first step",
-    file: "bridges/react.ts",
-    from: "        app.die(thrown)\n",
-    to: "        throw thrown\n",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "an onEvent that throws ends the run, reported once and thrown to the error boundary: in onEvent, or in render for the first step"
-      ]
-    ]
-  },
-  {
-    name: "the React bridge's Host lets an event of the view come before those of the first step",
-    file: "bridges/react.ts",
-    from: "    hearEarly()\n    hear(event)\n",
-    to: "    hear(event)\n",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "an event that the view raises as it is mounted is heard after those of the first step"
+        "the first input is drawn first, on a server too, and no option hears it"
       ]
     ]
   },
@@ -4594,26 +4536,26 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge's Host tells its program each value made anew",
+    name: "the React bridge's Host gives its program each value made anew",
     file: "bridges/react.ts",
-    from: "Equal.equals(tell, told)",
-    to: "tell === told",
+    from: "Equal.equals(input, read)",
+    to: "input === read",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "another tell locks the program, which keeps its element, the focus and what is typed; an equal one tells nothing"
+        "another input locks the program, which keeps its element, the focus and what is typed; no option hears an equal one"
       ]
     ]
   },
   {
-    name: "the React bridge's Host compares what it tells with the first value alone",
+    name: "the React bridge's Host compares the value that it gives with the first alone",
     file: "bridges/react.ts",
-    from: "    told = tell\n",
+    from: "    read = input\n",
     to: "",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "another tell locks the program, which keeps its element, the focus and what is typed; an equal one tells nothing"
+        "another input locks the program, which keeps its element, the focus and what is typed; no option hears an equal one"
       ]
     ]
   },
@@ -4629,7 +4571,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "bridges/react.test.ts",
-        "shown again by Activity with a value told that its start dies of, it reaches the error boundary, and is reported once"
+        "shown again by Activity with an input that its start dies of, it reaches the error boundary, and is reported once"
       ]
     ]
   },
@@ -4829,30 +4771,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a recorder is given the init that Host made in the place of the program's own",
-    file: "src/run.ts",
-    from: "const startedFrom = told === undefined ? own : told.init",
-    to: "const startedFrom = own",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "a recorder is told of the init that Host was given, and of what its first step answers"
-      ]
-    ]
-  },
-  {
-    name: "Host does not say to a recorder what it told the program as it started",
-    file: "bridges/react.ts",
-    from: "    \"~@fgaudo/effect-tea/Program/told\": { init: program.init, message: tell }\n",
-    to: "",
-    killedBy: [
-      [
-        "bridges/react.test.ts",
-        "a recorder is told of the init that Host was given, and of what its first step answers"
-      ]
-    ]
-  },
-  {
     name: "a session cut at its limit begins at the state of its start",
     file: "src/recorder/record.ts",
     from: "log.beginning = atState(log.half)",
@@ -4887,8 +4805,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a recorder is told that any init is the one that the program was made with",
     file: "src/run.ts",
-    from: "isOwn: startedFrom === made,",
-    to: "isOwn: true,",
+    from: "isOwn: own === made }",
+    to: "isOwn: true }",
     killedBy: [[
       "src/run.test.ts",
       "the init of a program started from another first step, which is not the program's own"
@@ -4897,14 +4815,14 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a session of a program started from another init says that it begins at the start",
     file: "src/recorder/record.ts",
-    from: "  if (!start.isOwn) return Opt.isSome(initial) ? atState(initial.value.state) : undefined\n",
+    from: "  if (!isOwn) return Opt.isSome(first) ? atState(first.value.state) : undefined\n",
     to: "",
     killedBy: [[
       "src/recorder/record.test.ts",
       "one from another init begins at its state, and awaits the answers to its commands"
     ], [
       "bridges/recorder.test.ts",
-      "of one started from another init: its session begins at the state of that init, before what it was told"
+      "in its state, for one started from another init, whose commands are answered"
     ]]
   },
   {
@@ -4922,49 +4840,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [[
       "src/recorder/codec.test.ts",
       "holds flags, what the program was told, and a child that has no message"
-    ]]
-  },
-  {
-    name: "a session has no first step for what Host told the program as it started",
-    file: "src/recorder/record.ts",
-    from: "if (Opt.isSome(start.told) && Opt.isSome(initial)) {",
-    to: "if (Opt.isSome(start.told) && Opt.isSome(initial) && limit < 0) {",
-    killedBy: [[
-      "bridges/recorder.test.ts",
-      "an init that dies was told nothing, and an external that dies of it is a step that died"
-    ], [
-      "bridges/recorder.test.ts",
-      "of one started from another init: its session begins at the state of that init, before what it was told"
-    ]]
-  },
-  {
-    name: "what Host told a program is said to have been applied, though external died of it",
-    file: "src/recorder/record.ts",
-    from: "arrived: Opt.map(start.first, (first) => ({",
-    to: "arrived: Opt.map(Opt.orElseSome(start.first, () => initial.value), (first) => ({",
-    killedBy: [[
-      "bridges/recorder.test.ts",
-      "an init that dies was told nothing, and an external that dies of it is a step that died"
-    ]]
-  },
-  {
-    name: "an init that died is said to have been told something",
-    file: "src/recorder/record.ts",
-    from: "  } catch {\n    return Opt.none()\n  }",
-    to: "  } catch {\n    return Opt.some({ state: undefined })\n  }",
-    killedBy: [[
-      "bridges/recorder.test.ts",
-      "an init that dies was told nothing, and an external that dies of it is a step that died"
-    ]]
-  },
-  {
-    name: "the commands decided as Host told the program are those of its init too",
-    file: "src/recorder/record.ts",
-    from: "first.decided.slice(decided.length)",
-    to: "first.decided",
-    killedBy: [[
-      "bridges/recorder.test.ts",
-      "of one started from another init: its session begins at the state of that init, before what it was told"
     ]]
   },
   {
@@ -5198,33 +5073,6 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [["src/recorder/record.test.ts", "a limit that is no whole number from 1 is refused"]]
   },
   {
-    name: "the commands of a start that Host told something are copies, which no answer is found by",
-    file: "src/recorder/record.ts",
-    from: "Opt.isSome(first) ? first.value.decided.slice(0, decided.length) : decided",
-    to: "decided",
-    killedBy: [["bridges/recorder.test.ts", "the commands decided before what it was told, each found by its answer"]]
-  },
-  {
-    name: "a replay reads the keys of the state before what Host told",
-    file: "src/recorder/replay.ts",
-    from: "if (!told) keys",
-    to: "keys",
-    killedBy: [[
-      "bridges/recorder.test.ts",
-      "one whose subscriptions rest on what it was told, which no run asks of the state before"
-    ]]
-  },
-  {
-    name: "a replay reads no keys after what Host told, where the state is the same",
-    file: "src/recorder/replay.ts",
-    from: " && !(told && index === 0)",
-    to: "",
-    killedBy: [[
-      "bridges/recorder.test.ts",
-      "one whose subscriptions rest on what it was told, which no run asks of the state before"
-    ]]
-  },
-  {
     name: "a replay takes the first command, or key, of the same tags",
     file: "src/recorder/origin.ts",
     from: "at < list.length && fits(at) ? at : list",
@@ -5423,28 +5271,18 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a recorder keeps the program that it was given, with its first step",
     file: "src/run.ts",
-    from: "    pieces,\n",
-    to: "    pieces: program,\n",
+    from: "{ flags, pieces, init: own,",
+    to: "{ flags, pieces: program, init: own,",
     killedBy: [["src/recorder/memory.test.ts", "of a program that is started elsewhere, then recorded"]]
   },
   {
     name: "a recorder keeps the init that the program was made with, with its first step",
     file: "src/run.ts",
-    from: "    pieces,\n",
-    to: "    pieces: { ...pieces, [madeKey]: made },\n",
+    from: "{ flags, pieces, init: own,",
+    to: "{ flags, pieces: { ...pieces, [madeKey]: made }, init: own,",
     killedBy: [[
       "src/recorder/memory.test.ts",
       "a recorded run that has passed its limit lets go of the first step of a program whose init is a step, with no children"
-    ]]
-  },
-  {
-    name: "a recorder keeps the init that Host was given, with its first step",
-    file: "src/run.ts",
-    from: "    pieces,\n",
-    to: "    pieces: { ...pieces, [toldKey]: told },\n",
-    killedBy: [[
-      "bridges/react.test.ts",
-      "a recorder is told of the init that Host was given, and of what its first step answers"
     ]]
   },
   {

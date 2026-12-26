@@ -17,7 +17,6 @@
  * @see The guide, "Bridges".
  */
 import {
-  andThen,
   type App,
   type Dispatch,
   type EventsOption,
@@ -25,9 +24,9 @@ import {
   type Program,
   ProgramDefect,
   type RunOptions,
+  standalone,
   start,
-  type Started,
-  type Step
+  type Started
 } from "@fgaudo/effect-tea"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -97,7 +96,7 @@ export const Draw = <Model, Message>({
 // there: until then nothing tells React of a message, and a controlled element takes back the key that sent it. An update
 // in a layout effect has React run every effect left before the browser paints (react.dev, "useLayoutEffect", "Caveats").
 // `Host` rests on it too: as `<Activity>` shows it again at once, its effect runs in the task of its layout effects, so
-// that a run that they told something goes on.
+// that a run that they gave another value goes on.
 // A component of its own, so that the update does not call the view again, and around the view, not beside it: in a
 // fragment of the bridge's, React would make anew what a view draws first alone and then in a fragment of its own.
 const Subscribed = ({ app, children }: { readonly app: object; readonly children: ReactNode }): ReactNode => {
@@ -117,8 +116,8 @@ export type Fork<R> = (effect: Effect.Effect<void, never, R>) => Fiber.Fiber<voi
 
 /**
  * What `Host` takes: `start`'s program and options, how to fork the run, and its view; and, for the component that
- * draws `Host`, which is the parent of the program, `tell` where the program has external messages, and `onEvent` where
- * it has events.
+ * draws `Host`, which is the parent of the program, `input` where the program names one, and `onEvent` where it has
+ * events.
  *
  * @see The guide, "Running".
  * @see The guide, "Bridges".
@@ -133,7 +132,8 @@ export type HostProps<
   Flags,
   Key = never,
   External = never,
-  Event = never
+  Event = never,
+  Input = never
 > =
   & {
     /** The program to start and run. */
@@ -148,28 +148,34 @@ export type HostProps<
       key: Key
       external: External
       event: Event
+      input: Input
     }>
     /** Draws its model. */
     readonly view: View<Model, Message>
   }
-  & ([Flags] extends [never]
-    ? { readonly options?: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>> }
-    : {
-      readonly options:
-        & RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>>
-        & FlagsOption<NoInfer<Flags>>
-    })
-  & ([External] extends [never] ? object : {
+  & ([Flags] extends [never] ? { readonly options?: Heard<State, Message, Command, Input> }
+    : { readonly options: Heard<State, Message, Command, Input> & FlagsOption<NoInfer<Flags>> })
+  & ([Input] extends [never] ? object : {
     /**
-     * What the program is told, an external message made of the props and of the state of the component: as the program
-     * starts, in its first step, and again where a render that React keeps gives another value, by `Equal`.
+     * What the program reads, a value made of the props and of the state of the component: that of the first render as
+     * the program starts, and then that of each render that React keeps, where it is another by `Equal`.
      */
-    readonly tell?: NoInfer<External>
+    readonly input: NoInfer<Input>
   })
   & EventsOption<NoInfer<Event>>
   // Asked for whenever the run needs services, which only the application can give.
   & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? { readonly fork?: Fork<never> }
     : { readonly fork: Fork<Exclude<CommandServices | SubscriptionServices, Scope.Scope>> })
+
+// The options of a run, which hear a program that reads a value as `standalone` makes it. They hear none of its
+// external messages, which nobody tells it.
+type Heard<State, Message, Command, Input> = [Input] extends [never]
+  ? RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>>
+  : RunOptions<
+    Readonly<{ input: NoInfer<Input>; state: NoInfer<State> }>,
+    NoInfer<Message> | Readonly<{ _tag: "InputChanged"; input: NoInfer<Input> }>,
+    NoInfer<Command>
+  >
 
 // What a run died of, which `Host`'s state holds for its renders to throw.
 type Death = Readonly<{ error: unknown }>
@@ -227,13 +233,13 @@ const report = (error: unknown): void => {
  *   ones start nothing: give `Host` a new `key` to start the program anew, as from other flags. Its run starts after
  *   `Host`'s effect, and the fiber `fork` returns is interrupted after the effect ends, each in a microtask: keep it to
  *   wait for the run to end.
- * - `tell` is a value that holds, as a role or a price, made in each render. The first is part of the program's first
- *   step, so it is drawn first, on a server too, and `onApplied` does not hear it. A later one that is another by
- *   `Equal` is told once React has drawn the render that gives it, before the browser paints, and before the user's
- *   next act. None is told where `tell` is left out.
- * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does. An event
- *   of the program's first step is heard once React keeps the render that starts it, or at once where `<Activity>`
- *   starts it again, and what `onEvent` throws then is a defect in `'render'`.
+ * - `input` is the value that the program reads, as a role or a price, made in each render. It is required exactly where
+ *   the program names one. The program starts under the first, so the first model is made of it, on a server too. A
+ *   later one that is another by `Equal` is read once React has drawn the render that gives it, before the browser
+ *   paints, and before the user's next act.
+ * - The `options` hear a program that names an `input` as `standalone` makes it: its state is `{ input, state }`, and a
+ *   later value is a message, `{ _tag: 'InputChanged', input }`. Its `flags` stay those of the program.
+ * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does.
  * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and the program starts again from `init`,
  *   with the props of the last render. A start that throws then is reported, and thrown to the nearest error boundary.
  *   Where `<Activity>` hides `Host` and shows it again at once, before any microtask, the run goes on instead. The
@@ -247,7 +253,8 @@ const report = (error: unknown): void => {
  *   the run is interrupted.
  * - It draws with `Draw`, as `Draw` draws a program the application starts.
  * - On a server, it draws the first model, and nothing of `init` starts. `hydrateRoot` keeps the elements the server
- *   drew, where `init`, the flags and `tell` give the same first model, and the run is forked once React has hydrated them.
+ *   drew, where `init`, the flags and `input` give the same first model, and the run is forked once React has hydrated
+ *   them.
  * - A run that fails, or dies, gives what it ended with (`Cause.squash`: a `ProgramDefect` for a defect) to
  *   `reportError` as it ends, once. Where the platform has no `reportError`, as React Native, it is reported as React
  *   reports an error itself. `Host` throws it too as it renders, for the nearest error boundary to draw its page in
@@ -277,9 +284,22 @@ export const Host = <
   Flags = never,
   Key = never,
   External = never,
-  Event = never
+  Event = never,
+  Input = never
 >(
-  props: HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event>
+  props: HostProps<
+    State,
+    Model,
+    Message,
+    Command,
+    CommandServices,
+    SubscriptionServices,
+    Flags,
+    Key,
+    External,
+    Event,
+    Input
+  >
 ): ReactNode => {
   const given = props as unknown as Given
   // The props of the last render that React kept: what a start reads, and whose `onEvent` hears.
@@ -344,8 +364,6 @@ const running = <Model, Message>(
         return dies(error)
       }
       setShown(program)
-      // Started for a `Host` that React has kept: no event of its first step waits for a render.
-      program.hearEarly()
     }
     const { leave, started } = program
     const forked = program.fork(started.run)
@@ -405,42 +423,30 @@ const settle = ({ app, run }: Started<unknown, never, never, unknown>): void => 
     })))
 }
 
-// What `Host` reads of its props, which `HostProps` checks: the pieces of the program by which it is its parent, and
-// what a start and a render give.
+// What `Host` reads of its props, which `HostProps` checks.
 type Given = Readonly<{
-  program: Readonly<{
-    init: Step<unknown, unknown> | ((flags: unknown) => Step<unknown, unknown>)
-    external: (message: unknown) => (state: unknown) => Step<unknown, unknown, unknown>
-  }>
+  program: object
   options?: Readonly<{ flags?: unknown }>
-  tell?: unknown
+  input?: unknown
   onEvent?: (event: unknown) => unknown
   fork?: Fork<never>
 }>
 
-// The program that `Host` starts, from the props of one render, and the events of its first step. The `tell` of that
-// render is part of the first step, as what a declaration tells a child as the child starts: so it is drawn first, on a
-// server too, and no option hears it, of a program that React may throw away. Apart from `hosted`, whose functions live
-// as long as the program, and would keep the first step. A program told something says so to a recorder, under the key
-// that `src/recording.ts` reads (`toldKey`): its first step is no longer the one of its own `init`.
-const begin = <Model, Message>({ options, program, tell }: Given, onEvent: (event: unknown) => void) => {
-  let raised: ReadonlyArray<unknown> = []
-  const told = tell === undefined ? program : {
-    ...program,
-    init: (flags: unknown) => {
-      const first = typeof program.init === "function" ? program.init(flags) : program.init
-      const { events, ...step } = andThen(first, program.external(tell))
-      raised = events
-      return step
-    },
-    "~@fgaudo/effect-tea/Program/told": { init: program.init, message: tell }
-  }
+// Starts the program from the props of one render. `HostProps` asks for an `input` exactly where the program names one:
+// such a program is started as `standalone` makes it, and starts under the value of that render. So the value is drawn
+// first, on a server too, and no option hears it, of a program that React may throw away. Apart from `hosted`, whose
+// functions live as long as the program, and would keep what it starts from.
+const begin = <Model, Message>(given: Given, onEvent: (event: unknown) => void) => {
+  const { input, options, program } = given
+  const flags = options?.flags
+  const alone = "input" in given
+    ? { program: standalone(program as never), flags: flags === undefined ? { input } : { input, flags } }
+    : { program, flags }
   // `start`'s options are checked by `HostProps`, which the rest of `start`'s signature cannot see here.
-  const started = (start as unknown as (program: unknown, options: unknown) => Started<Model, Message, never, unknown>)(
-    told,
-    { ...options, onEvent }
+  return (start as unknown as (program: unknown, options: unknown) => Started<Model, Message, never, unknown>)(
+    alone.program,
+    { ...options, flags: alone.flags, onEvent }
   )
-  return { started, raised }
 }
 
 // The program `Host` runs, how it is forked, what each render that React keeps gives it, and the handle `Draw` reads of
@@ -452,41 +458,22 @@ const begin = <Model, Message>({ options, program, tell }: Given, onEvent: (even
 // throw. A first model that throws has none before it: it throws, for the boundary, and `Host`, which never mounted,
 // never runs the program. The last model read stays the same: a program that died applies no message.
 const hosted = <Model, Message>(given: Given, kept: RefObject<Given>): Hosted<Model, Message> => {
-  const hear = (event: unknown) => kept.current.onEvent?.(event)
-  const { raised, started } = begin<Model, Message>(given, (event) => {
-    hearEarly()
-    hear(event)
-  })
+  const started = begin<Model, Message>(given, (event) => kept.current.onEvent?.(event))
   const { app } = started
-  // The events of the first step, heard once React has kept a render, since it may throw away the one that starts the
-  // program, or as `running` starts it anew: before any other event, which a component of the view may raise before
-  // `Host`'s own effect. What the callback throws there is of no step of its own, and so is given to `die`.
-  const early = [...raised]
-  const hearEarly = () => {
-    while (early.length > 0) {
-      try {
-        hear(early.shift())
-      } catch (thrown) {
-        app.die(thrown)
-      }
-    }
-  }
-  // Whether `Host` has ended the program, which is then told and sent nothing more: one whose `fork` is still opening
+  // Whether `Host` has ended the program, which is then given and sent nothing more: one whose `fork` is still opening
   // what it needs goes on until that is open (`settle`), and `<Activity>` may show it meanwhile.
   let over = false
   const leave = () => {
     over = true
   }
-  let told = given.tell
-  // Then the value of `tell`, where it is another than the last told, compared as what the `tell` of a child's
-  // declaration gives.
+  let read = given.input
+  // Then the value that the program reads, where it is another than the last one given: an equal one would leave the
+  // state as it is, and yet the options, and a recorder, would hear it.
   const give = () => {
-    if (over) return
-    hearEarly()
-    const { tell } = kept.current
-    if (tell === undefined || Equal.equals(tell, told)) return
-    told = tell
-    started.tell(tell)
+    const { input } = kept.current
+    if (over || Equal.equals(input, read)) return
+    read = input
+    started.tell({ _tag: "InputChanged", input })
   }
   let last = app.model()
   const model = () => {
@@ -503,14 +490,13 @@ const hosted = <Model, Message>(given: Given, kept: RefObject<Given>): Hosted<Mo
   const drawn: App<Model, Message> = { ...app, model, dispatch }
   // Of the props that the program starts from, as its options are: another render may come before its run.
   const fork = given.fork ?? ((run) => Effect.runFork(run))
-  return { started, drawn, give, hearEarly, leave, fork }
+  return { started, drawn, give, leave, fork }
 }
 
 type Hosted<Model, Message> = Readonly<{
   started: Started<Model, Message, never, unknown>
   drawn: App<Model, Message>
   give: () => void
-  hearEarly: () => void
   leave: () => void
   fork: Fork<never>
 }>

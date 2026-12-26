@@ -5,7 +5,7 @@ import { expect, test } from "bun:test"
 import * as Opt from "effect/Option"
 import { inPage, over } from "../page.test_dom.ts"
 import { view as bookingView } from "./booking.tsx"
-import { panel, view as customerView } from "./customer.tsx"
+import { type Message, panel, view as customerView } from "./customer.tsx"
 import { menu, view as menuView } from "./menu.tsx"
 import { reservation, Seat } from "./reservation.ts"
 
@@ -35,19 +35,18 @@ test("the seat's button reserves one, or gives up the one held", () => {
 })
 
 test("the customer's field and button send what the panel accepts, and no blank name is saved", () => {
-  const tell = (canEdit: boolean, isSaving: boolean) => ({ _tag: "PanelChanged", canEdit, isSaving }) as const
   for (const name of ["Ada", " "]) {
-    const { state: locked } = panel.init({ id: "1", name })
+    const { state } = panel.init({ id: "1", name })
     for (const [canEdit, isSaving] of [[true, false], [true, true], [false, false]] as const) {
-      const { state } = panel.external(tell(canEdit, isSaving))(locked)
-      const model = panel.makeModel(state)
+      const access = { canEdit, isSaving }
+      const model = panel.makeModel(state, access)
       const held = model._tag === "Open"
         ? [{ ...model.typed, value: over(name) }, ...Opt.toArray(model.save)]
         : []
       expect(sentBy(customerView, model)).toEqual(held)
-      // `tell` locks the panel once the application has heard of the save, before the user's next act.
+      // `input` locks the panel once the application has heard of the save, before the user's next act.
       const saves = { _tag: "SaveClicked" } as const
-      expect(dispatchViolations(panel.update, {
+      expect(dispatchViolations((message: Message) => panel.update(message, access), {
         state,
         held,
         candidates: [{ _tag: "NameTyped", value: over(name) }, saves],

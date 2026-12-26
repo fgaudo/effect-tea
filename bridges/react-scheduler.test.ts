@@ -1,7 +1,7 @@
 // `Host` under React's own scheduler, with no `act`, which runs the microtasks before each render: React may end the
 // effect of a `Host` that `<Activity>` hides and render it again with no microtask between the two. And when React runs
 // an effect and its cleanup, which `Host` rests on (`docs/premises.md`), with React alone.
-import { program } from "@fgaudo/effect-tea"
+import { program, reject } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import * as Context from "effect/Context"
@@ -235,31 +235,40 @@ test.each([
 
 class Drafts extends Context.Service<Drafts, { readonly save: Effect.Effect<void> }>()("Drafts") {}
 
-type RoleChanged = Readonly<{ _tag: "RoleChanged"; canEdit: boolean }>
-type DraftLeft = Readonly<{ _tag: "DraftLeft"; text: string }>
+type Role = "guest" | "editor"
 
-// A draft that gives its text back where it may no longer be edited.
-const draft = program<{
-  state: string
-  message: "SaveClicked" | "Saved"
-  command: "Save"
-  external: RoleChanged
-  event: DraftLeft
-}>().make({
+// A draft that only an editor may save.
+const draft = program<{ state: string; message: "SaveClicked" | "Saved"; command: "Save"; input: Role }>().make({
   init: { state: "Dear Ada" },
-  update: (message) => (state) => message === "SaveClicked" ? { state, commands: ["Save"] } : { state },
-  external: ({ canEdit }) => (state) => canEdit ? { state } : { state, events: [{ _tag: "DraftLeft", text: state }] },
+  update: (message, role) => (state) =>
+    message === "Saved" ? { state } : role === "editor" ? { state, commands: ["Save"] } : reject,
   runCommand: () =>
     Effect.gen(function*() {
       const drafts = yield* Drafts
       yield* drafts.save
       return Opt.some("Saved" as const)
     }),
-  makeModel: (state) => state
+  makeModel: (state, role) => `${state}, for ${role}`
 })
 
+// The draft in `<Activity>`, which lists what its options hear.
+const drafted = (mode: Mode, role: Role, fork: Fork<Drafts>, heard: Array<unknown>) =>
+  createElement(Activity, {
+    mode,
+    children: createElement(
+      bridge.Host<string, string, "SaveClicked" | "Saved", "Save", Drafts, never, never, never, never, never, Role>,
+      {
+        program: draft,
+        options: { onApplied: ({ message }) => void heard.push(message) },
+        input: role,
+        fork,
+        view: (model) => model
+      }
+    )
+  })
+
 // `<Activity>` hides the draft, whose `fork` opens what the program needs, and shows it again with another role. Gives
-// the events that the application heard.
+// what the options heard, and what the page shows.
 const heardWith = async (opens: "before it is hidden" | "after it is shown again") => {
   const open = Deferred.makeUnsafe<void>()
   if (opens === "before it is hidden") Deferred.doneUnsafe(open, Exit.void)
@@ -269,109 +278,68 @@ const heardWith = async (opens: "before it is hidden" | "after it is shown again
     Effect.acquireRelease(Effect.as(Deferred.await(open), { save: Effect.void }), () => Effect.void)
   )
   const fork: Fork<Drafts> = (run) => Effect.runFork(Effect.provide(run, drafts))
-  const heard: Array<DraftLeft> = []
-  let show = (_: Mode, __: boolean) => {}
+  const heard: Array<unknown> = []
+  let show = (_: Mode, __: Role) => {}
   const Page = (): ReactNode => {
-    const [{ canEdit, mode }, set] = useState<Readonly<{ mode: Mode; canEdit: boolean }>>({
-      mode: "visible",
-      canEdit: true
-    })
-    show = (mode, canEdit) => set({ mode, canEdit })
-    return createElement(Activity, {
-      mode,
-      children: createElement(
-        bridge.Host<
-          string,
-          string,
-          "SaveClicked" | "Saved",
-          "Save",
-          Drafts,
-          never,
-          never,
-          never,
-          RoleChanged,
-          DraftLeft
-        >,
-        {
-          program: draft,
-          tell: { _tag: "RoleChanged", canEdit },
-          onEvent: (event) => void heard.push(event),
-          fork,
-          view: (model) => model
-        }
-      )
-    })
+    const [{ mode, role }, set] = useState<Readonly<{ mode: Mode; role: Role }>>({ mode: "visible", role: "editor" })
+    show = (mode, role) => set({ mode, role })
+    return drafted(mode, role, fork, heard)
   }
-  const reported = await drawing(createElement(Page), async () => {
+  const shown: Array<string | null> = []
+  const reported = await drawing(createElement(Page), async (into) => {
     await rendered()
-    show("hidden", true)
+    show("hidden", "editor")
     await rendered()
-    show("visible", false)
+    show("visible", "guest")
     await rendered()
     Deferred.doneUnsafe(open, Exit.void)
     await rendered()
+    shown.push(into.textContent)
   })
   expect(reported).toEqual([])
-  return heard
+  return { heard, shown }
 }
 
-const once: ReadonlyArray<DraftLeft> = [{ _tag: "DraftLeft", text: "Dear Ada" }]
-
-test("shown again by Activity with another tell, a program whose run had begun is told it once, and its event is heard once", async () => {
-  expect(await heardWith("before it is hidden")).toEqual([...once])
+// The program that `Host` starts anew starts under the value, and the one that it has ended is given it no more.
+test("shown again by Activity with another input, a program whose run had begun starts anew under it, and none is told it", async () => {
+  expect(await heardWith("before it is hidden")).toEqual({ heard: [], shown: ["Dear Ada, for guest"] })
 })
 
-// The program that `Host` has ended is told the value too, and answers it: nothing stops it until its `fork` has opened.
-test("shown again by Activity with another tell, a program whose fork was still opening is told it once, and its event is heard once", async () => {
-  expect(await heardWith("after it is shown again")).toEqual([...once])
+// Nothing stops the program that `Host` has ended until its `fork` has opened: given the value, it would answer it.
+test("shown again by Activity with another input, a program whose fork was still opening starts anew under it, and none is told it", async () => {
+  expect(await heardWith("after it is shown again")).toEqual({ heard: [], shown: ["Dear Ada, for guest"] })
 })
 
 // The second render comes as the first is drawn, before React has cleaned up the effect of what that one hides: the run
-// that `Host` tells the value goes on, and no other starts and is told it too.
-test("hidden by Activity and shown again at once with another tell, a program is told it once, and its event is heard once", async () => {
-  const fork: Fork<Drafts> = (run) => Effect.runFork(Effect.provideService(run, Drafts, { save: Effect.void }))
-  const heard: Array<DraftLeft> = []
+// that `Host` gives the value goes on, and no other starts under it.
+test("hidden by Activity and shown again at once with another input, a program is told it once, and goes on", async () => {
+  const forks: Array<string> = []
+  const fork: Fork<Drafts> = (run) => {
+    forks.push("forked")
+    return Effect.runFork(Effect.provideService(run, Drafts, { save: Effect.void }))
+  }
+  const heard: Array<unknown> = []
   let hide = () => {}
   const Page = (): ReactNode => {
-    const [{ canEdit, mode }, set] = useState<Readonly<{ mode: Mode; canEdit: boolean }>>({
-      mode: "visible",
-      canEdit: true
-    })
-    hide = () => set({ mode: "hidden", canEdit })
+    const [{ mode, role }, set] = useState<Readonly<{ mode: Mode; role: Role }>>({ mode: "visible", role: "editor" })
+    hide = () => set({ mode: "hidden", role })
     useLayoutEffect(() => {
-      if (mode === "hidden") queueMicrotask(() => set({ mode: "visible", canEdit: false }))
+      if (mode === "hidden") queueMicrotask(() => set({ mode: "visible", role: "guest" }))
     }, [mode])
-    return createElement(Activity, {
-      mode,
-      children: createElement(
-        bridge.Host<
-          string,
-          string,
-          "SaveClicked" | "Saved",
-          "Save",
-          Drafts,
-          never,
-          never,
-          never,
-          RoleChanged,
-          DraftLeft
-        >,
-        {
-          program: draft,
-          tell: { _tag: "RoleChanged", canEdit },
-          onEvent: (event) => void heard.push(event),
-          fork,
-          view: (model) => model
-        }
-      )
-    })
+    return drafted(mode, role, fork, heard)
   }
-  await drawing(createElement(Page), async () => {
+  const shown: Array<string | null> = []
+  await drawing(createElement(Page), async (into) => {
     await rendered()
     hide()
     await rendered()
+    shown.push(into.textContent)
   })
-  expect(heard).toEqual([...once])
+  expect([forks, heard, shown]).toEqual([
+    ["forked"],
+    [{ _tag: "InputChanged", input: "guest" }],
+    ["Dear Ada, for guest"]
+  ])
 })
 
 // A part of the view sends as it is shown, in a layout effect, which React runs again as `<Activity>` shows it: the

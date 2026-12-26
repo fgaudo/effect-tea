@@ -210,10 +210,8 @@ export const play = (program: AnyProgram, session: AnySession, finds: Finds): Pl
   try {
     if (fromState) state = keyed(program, state)
     // The keys of each new state are read, as the run reads them: a mended program makes another history, and one of its
-    // states may be a defect. What a program is told first may be a part of its first step, as `Host` makes it: the run
-    // then read the keys of the state after it alone.
-    const told = session.steps[0]?.origin._tag === "Parent"
-    if (!told) keys = program.subscriptions(state)
+    // states may be a defect.
+    keys = program.subscriptions(state)
     for (const [index, step] of session.steps.entries()) {
       const given = sentAt(index, step)
       sent.push(given)
@@ -236,7 +234,7 @@ export const play = (program: AnyProgram, session: AnySession, finds: Finds): Pl
       }
       decide(result.commands)
       outcomes.push("Applied")
-      if (Object.is(result.state, state) && !(told && index === 0)) continue
+      if (Object.is(result.state, state)) continue
       state = result.state
       keys = program.subscriptions(state)
     }

@@ -62,8 +62,8 @@ const halt = () => tell({ _tag: "Halted" })
 
 `tell` applies its message as `dispatch` does. A program that [reads a value](./composition.md#what-a-child-reads) of
 its parent, as this stopwatch does, is started as `standalone` makes it: its flags hold the first value, beside its own
-`flags` where it has some, and `InputChanged` tells it another. With React, `Host` hears and tells by its props (see
-[with React](./bridges.md#with-react)).
+`flags` where it has some, and `InputChanged` tells it another. With React, the props of `Host` give the value, and
+hear the events (see [with React](./bridges.md#with-react)).
 
 **The renderer gets an `App`**, `{ model, subscribe, dispatch, die }`: the model of the current state, made when it is
 read; a notice of each new state, in the call that made it; the dispatch; and `die`, which takes what a renderer threw
@@ -109,10 +109,9 @@ two of its states.
 - **`onEvent`** hears each event of the program. It is required exactly when the program has events. It returns nothing,
   or a promise, as an `async` function does: the run does not wait for it, and one that fails is no defect. A message
   that it sends or tells is applied once the step is done.
-- **`onApplied`** hears every message that `update` accepts, and every one that the program is told after its first
-  step: where it came from (`origin`: a dispatch, a command, a subscription with its key, or the program's parent), the
-  state before and after it, and its commands. It is for devtools. To play a run again,
-  [record it](./recording-a-run.md).
+- **`onApplied`** hears every message that `update` accepts, and every one that the program is told: where it came
+  from (`origin`: a dispatch, a command, a subscription with its key, or the program's parent), the state before and
+  after it, and its commands. It is for devtools. To play a run again, [record it](./recording-a-run.md).
 - **`onIgnored`** hears every message that `update` rejects, with where it came from and the state it did not apply in.
   It only watches: the message stays ignored. It is for devtools, or to count the taps that did nothing.
 

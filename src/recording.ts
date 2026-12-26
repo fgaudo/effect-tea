@@ -42,16 +42,11 @@ export type Recorder = (
     flags: unknown
     /** The program that is started, which `standalone` may have made of the one that was recorded. */
     pieces: Pieces
-    /** The `init` that the program was started with, without what it was told as it started. */
+    /** The `init` that the program was started with. */
     init: AnyInit
     /** Whether that `init` is the one that the program was made with (`madeKey`), and not one given elsewhere. */
     isOwn: boolean
-    /**
-     * What its first step answers too (`toldKey`). Where there is no first step, it was told only if `init`, which is
-     * pure and may be called again, does not throw: an `init` that died was told nothing.
-     */
-    told: Opt.Option<unknown>
-    /** Its first step, what it was told included, and nothing where the step died. */
+    /** Its first step, and nothing where the step died. */
     first: Opt.Option<Started<unknown, unknown>>
   }>
 ) => Recording
@@ -66,19 +61,10 @@ export const recorderKey = "~@fgaudo/effect-tea/Program/recorder"
 export const madeKey = "~@fgaudo/effect-tea/Program/init"
 
 /**
- * Where a program says that its `init` was made of another and of an external message, as `Host` of the bridge to React
- * makes it (`Told`). The bridge, which imports the package alone, writes the key again.
- */
-export const toldKey = "~@fgaudo/effect-tea/Program/told"
-
-/**
  * Where a program that `standalone` made holds what the recorder reads of the one that it was given, which is its
  * children: their states are in the state of that one, kept beside its value.
  */
 export const insideKey = "~@fgaudo/effect-tea/Program/inside"
 
-/** The `init` that the program was given, and the external message that its first step answers too. */
-type Told = Readonly<{ init: AnyInit; message: unknown }>
-
 /** What a program may hold for its recorder, which no type of a program says. */
-export type Recorded = Readonly<{ [recorderKey]?: Recorder; [madeKey]?: AnyInit; [toldKey]?: Told }>
+export type Recorded = Readonly<{ [recorderKey]?: Recorder; [madeKey]?: AnyInit }>

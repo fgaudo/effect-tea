@@ -28,13 +28,12 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-type PriceChanged = Readonly<{ _tag: "PriceChanged"; price: number }>
-type Shown = Readonly<{ price: number }>
+type Offer = Readonly<{ price: number }>
+type Shown = Readonly<{ text: string }>
 
-const offer = program<{ state: number; model: Shown; external: PriceChanged }>().make({
-  init: { state: 0 },
-  external: ({ price }) => () => ({ state: price }),
-  makeModel: (price) => ({ price })
+const offer = program<{ state: string; model: Shown; input: Offer }>().make({
+  init: { state: "Tea" },
+  makeModel: (name, { price }) => ({ text: `${name} ${price}` })
 })
 
 const fork: Fork<never> = (run) => Effect.runFork(run)
@@ -46,25 +45,25 @@ describe("what Host lets go of", () => {
   // A collection may still find some of them in a register or on the stack.
   const few = 5
 
-  // Renders `many` offers for each mode in turn, each told a message of that render, and gives how many of the messages
-  // told, and of the models drawn, are left of each render.
+  // Renders `many` offers for each mode in turn, each given a value of that render, and gives how many of the values
+  // given, and of the models drawn, are left of each render.
   const left = async (modes: ReadonlyArray<"visible" | "hidden">) => {
-    const told: Array<Array<WeakRef<object>>> = modes.map(() => [])
+    const given: Array<Array<WeakRef<object>>> = modes.map(() => [])
     const drawn: Array<Array<WeakRef<object>>> = modes.map(() => [])
     const nodes = (mode: "visible" | "hidden", render: number): ReactNode =>
       Array.from({ length: many }, (_, key) => {
-        const tell: PriceChanged = { _tag: "PriceChanged", price: render * many + key }
-        told[render]?.push(new WeakRef(tell))
+        const input: Offer = { price: render * many + key }
+        given[render]?.push(new WeakRef(input))
         const view = (model: Shown) => {
           drawn[render]?.push(new WeakRef(model))
-          return model.price
+          return model.text
         }
         return createElement(Activity, {
           key,
           mode,
           children: createElement(
-            bridge.Host<number, Shown, never, never, never, never, never, never, PriceChanged>,
-            { program: offer, tell, fork, view }
+            bridge.Host<string, Shown, never, never, never, never, never, never, never, never, Offer>,
+            { program: offer, input, fork, view }
           )
         })
       })
@@ -76,27 +75,26 @@ describe("what Host lets go of", () => {
       collectGarbage()
     }
     const alive = (refs: ReadonlyArray<WeakRef<object>>) => new Set(refs.flatMap((ref) => ref.deref() ?? [])).size
-    return { told: told.map(alive), drawn: drawn.map(alive) }
+    return { given: given.map(alive), drawn: drawn.map(alive) }
   }
 
   // React keeps the props of the last render, and of the one before it.
-  kept("each message told, the one of the first step too, once others are told", async () => {
-    const { told } = await left(["visible", "visible", "visible", "visible", "visible"])
-    for (const kept of told.slice(0, 3)) expect(kept).toBeLessThan(few)
+  kept("each value given, the one that the program started under too, once others are given", async () => {
+    const { given } = await left(["visible", "visible", "visible", "visible", "visible"])
+    for (const kept of given.slice(0, 3)) expect(kept).toBeLessThan(few)
   })
 
   kept("what an ended program died of, once the next one goes on", async () => {
     const errors: Array<WeakRef<Error>> = []
     let fails = true
-    const fragile = program<{ state: number; external: PriceChanged }>().make({
-      init: { state: 0 },
-      external: () => (state) => {
-        if (!fails) return { state }
+    const fragile = program<{ state: string; model: string; input: Offer }>().make({
+      init: { state: "Tea" },
+      makeModel: (state, { price }) => {
+        if (!fails || price === 0) return state
         const error = new Error("No price")
         errors.push(new WeakRef(error))
         throw error
-      },
-      makeModel: (state) => state
+      }
     })
     const nodes = (mode: "visible" | "hidden", price: number): ReactNode =>
       Array.from({ length: many }, (_, key) =>
@@ -104,13 +102,13 @@ describe("what Host lets go of", () => {
           key,
           mode,
           children: createElement(
-            bridge.Host<number, number, never, never, never, never, never, never, PriceChanged>,
-            { program: fragile, ...(price > 0 && { tell: { _tag: "PriceChanged", price } }), fork, view: () => null }
+            bridge.Host<string, string, never, never, never, never, never, never, never, never, Offer>,
+            { program: fragile, input: { price }, fork, view: () => null }
           )
         }))
     const reportError = globalThis.reportError
     globalThis.reportError = () => {}
-    // Told, and hidden, in the task that mounts each: its run dies as it begins, and no boundary gets what it died of.
+    // Given a price, and hidden, in the task that mounts each: its run dies as it begins, and no boundary gets what it died of.
     await act(async () => {
       flushSync(() => root.render(nodes("visible", 0)))
       flushSync(() => root.render(nodes("visible", 1)))

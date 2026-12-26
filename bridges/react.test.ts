@@ -6,14 +6,17 @@
 import {
   type App,
   type Dispatch,
+  type ExternalOf,
   forwardTo,
   type MessageOf,
   type ModelOf,
   program,
   ProgramDefect,
   reject,
+  type Standalone,
   start,
   type Started,
+  type StateOf,
   type Subscription
 } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
@@ -59,7 +62,6 @@ import { Storage } from "../examples/form/storage.ts"
 import { view as formView } from "../examples/form/view-react.tsx"
 import { view as snabbdomFormView } from "../examples/form/view-snabbdom.ts"
 import type { Message as VolumeMessage, Model as VolumeModel } from "../examples/volume/volume.ts"
-import { type Recorder, recorderKey } from "../src/recording.ts"
 import {
   type Bridge,
   bridgeTests,
@@ -405,10 +407,23 @@ const host = <
   Flags = never,
   Key = never,
   External = never,
-  Event = never
+  Event = never,
+  Input = never
 >(
   props:
-    & HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event>
+    & HostProps<
+      State,
+      Model,
+      Message,
+      Command,
+      CommandServices,
+      SubscriptionServices,
+      Flags,
+      Key,
+      External,
+      Event,
+      Input
+    >
     & Attributes
 ) =>
   createElement(
@@ -422,7 +437,8 @@ const host = <
       Flags,
       Key,
       External,
-      Event
+      Event,
+      Input
     >,
     props
   )
@@ -1997,46 +2013,45 @@ describe("Host", () => {
 
 // The page a server drew, and React hydrating it with the same tree: what React could not hydrate it records, and
 // draws anew.
-// The component that draws `Host` is the parent of the program: `tell` is what it tells it, made of its props and its
-// state, and `onEvent` hears it (`docs/records/react-as-a-parent.md`).
+// The component that draws `Host` is the parent of the program: `input` is what the program reads of it, made of its
+// props and its state, and `onEvent` hears it (`docs/records/react-as-a-parent.md`).
 describe("Host, whose component is the parent of the program", () => {
-  // A panel for one customer: the name typed is its own, and whether it may edit is the application's. It counts what it
-  // is told, and tells the application of a save that has ended.
-  type Panel = Readonly<{ id: string; name: string; canEdit: boolean; told: number }>
+  // A panel for one customer: the name typed is its own, and whether it may edit is the application's. It tells
+  // the application of a save that has ended.
+  type Panel = Readonly<{ id: string; name: string }>
   type PanelMessage =
     | Readonly<{ _tag: "NameTyped"; value: string }>
     | Readonly<{ _tag: "SaveClicked" }>
     | Readonly<{ _tag: "Saved"; id: string }>
-  type Role = Readonly<{ _tag: "RoleChanged"; canEdit: boolean }>
+  type Role = Readonly<{ canEdit: boolean }>
   type SavedEvent = Readonly<{ _tag: "Saved"; id: string }>
   const panelOf = (log: Array<string> = [], answer: Effect.Effect<void> = Effect.void) =>
     program<{
       state: Panel
       message: PanelMessage
       command: Readonly<{ id: string }>
-      external: Role
+      input: Role
       event: SavedEvent
       flags: Readonly<{ id: string }>
     }>().make({
-      init: ({ id }) => ({ state: { id, name: `name of ${id}`, canEdit: false, told: 0 } }),
-      update: (message) => (state) => {
+      init: ({ id }) => ({ state: { id, name: `name of ${id}` } }),
+      update: (message, { canEdit }) => (state) => {
         switch (message._tag) {
           case "NameTyped":
-            return state.canEdit ? { state: { ...state, name: message.value } } : reject
+            return canEdit ? { state: { ...state, name: message.value } } : reject
           case "SaveClicked":
-            return state.canEdit ? { state, commands: [{ id: state.id }] } : reject
+            return canEdit ? { state, commands: [{ id: state.id }] } : reject
           case "Saved":
             return { state, events: [{ _tag: "Saved", id: message.id }] }
         }
       },
-      external: ({ canEdit }) => (state) => ({ state: { ...state, canEdit, told: state.told + 1 } }),
       runCommand: ({ id }) =>
         Effect.sync(() => log.push(`started ${id}`)).pipe(
           Effect.andThen(answer),
           Effect.as(Opt.some({ _tag: "Saved", id } as const)),
           Effect.onInterrupt(() => Effect.sync(() => log.push(`interrupted ${id}`)))
         ),
-      makeModel: (state) => ({ ...state, typed: { _tag: "NameTyped" } as const })
+      makeModel: (state, { canEdit }) => ({ ...state, canEdit, typed: { _tag: "NameTyped" } as const })
     })
   const panel = panelOf()
   const panelView: View<ModelOf<typeof panel>, MessageOf<typeof panel>> = (model, dispatch) =>
@@ -2048,9 +2063,9 @@ describe("Host, whose component is the parent of the program", () => {
         readOnly: !model.canEdit
       }),
       drawButton("Save", () => dispatch({ _tag: "SaveClicked" })),
-      createElement("output", null, `${model.canEdit ? "open" : "locked"}, told ${model.told}`)
+      createElement("output", null, model.canEdit ? "open" : "locked")
     )
-  const role = (canEdit: boolean): Role => ({ _tag: "RoleChanged", canEdit })
+  const role = (canEdit: boolean): Role => ({ canEdit })
   const panelFor = (
     { canEdit, id, onEvent = () => {}, options = {}, program = panel }: {
       readonly canEdit: boolean
@@ -2064,7 +2079,7 @@ describe("Host, whose component is the parent of the program", () => {
       key: id,
       program,
       options: { ...options, flags: { id } },
-      tell: role(canEdit),
+      input: role(canEdit),
       onEvent,
       fork: heldFork,
       view: panelView
@@ -2087,14 +2102,13 @@ describe("Host, whose component is the parent of the program", () => {
     )
   }
 
-  // It gives back what it is told as an event, in its first step too, and raises one more from a command of that step.
+  // It raises an event from a command of its first step, and one from each click.
   const echo = program<
-    { state: number; message: "Loaded" | "Clicked"; command: "Load"; external: number; event: string }
+    { state: number; message: "Loaded" | "Clicked"; command: "Load"; event: string }
   >().make({
     init: { state: 0, commands: ["Load"] },
     update: (message) => (state) =>
       message === "Loaded" ? { state, events: ["loaded"] } : { state: state + 10, events: [`clicked at ${state}`] },
-    external: (value) => () => ({ state: value, events: [`told ${value}`] }),
     runCommand: () => Effect.succeedSome("Loaded" as const),
     makeModel: (state) => state
   })
@@ -2105,14 +2119,14 @@ describe("Host, whose component is the parent of the program", () => {
     const wrap = (node: ReactNode) => strict ? createElement(StrictMode, null, node) : node
     const named = (name: string) => strict ? `${name}, under StrictMode` : name
 
-    test(named("the first tell is drawn first, on a server too, told once, and no option hears it"), async () => {
+    test(named("the first input is drawn first, on a server too, and no option hears it"), async () => {
       const heard: Array<string> = []
       const node = wrap(panelFor({
         id: "a",
         canEdit: true,
         options: { onApplied: () => void heard.push("applied") }
       }))
-      expect(renderToString(node)).toContain("open, told 1")
+      expect(renderToString(node)).toContain("open")
       const first: Array<string | null> = []
       const Look = () => {
         useLayoutEffect(() => {
@@ -2122,113 +2136,73 @@ describe("Host, whose component is the parent of the program", () => {
       }
       await hostInto(createElement("div", null, node, createElement(Look)))
       await started()
-      expect([first[0], output(), heard]).toEqual(["open, told 1", "open, told 1", []])
+      expect([first[0], output(), heard]).toEqual(["open", "open", []])
     })
 
     test(
       named(
-        "another tell locks the program, which keeps its element, the focus and what is typed; an equal one tells nothing"
+        "another input locks the program, which keeps its element, the focus and what is typed; no option hears an equal one"
       ),
       async () => {
-        const root = await hostInto(wrap(panelFor({ id: "a", canEdit: true })))
+        const heard: Array<unknown> = []
+        const node = (canEdit: boolean) =>
+          wrap(host({
+            program: panel,
+            options: { flags: { id: "a" }, onApplied: ({ message }) => void heard.push(message) },
+            input: role(canEdit),
+            onEvent: () => {},
+            fork: heldFork,
+            view: panelView
+          }))
+        const root = await hostInto(node(true))
         await started()
         const field = input()
         field.focus()
         type(field, "Ada")
-        await acting(() => root.render(wrap(panelFor({ id: "a", canEdit: false }))))
+        heard.length = 0
+        await acting(() => root.render(node(true)))
+        expect(heard).toEqual([])
+        await acting(() => root.render(node(false)))
         expect([output(), input() === field, field.value, document.activeElement === field, field.readOnly]).toEqual([
-          "locked, told 2",
+          "locked",
           true,
           "Ada",
           true,
           true
         ])
-        await acting(() => root.render(wrap(panelFor({ id: "a", canEdit: false }))))
-        expect(output()).toBe("locked, told 2")
+        await acting(() => root.render(node(false)))
+        expect([output(), heard]).toEqual(["locked", [{ _tag: "InputChanged", input: role(false) }]])
       }
     )
 
-    test(named("a render with no tell tells nothing, and the value told before is still the last"), async () => {
-      const heard: Array<string> = []
-      const node = (tell: number | undefined) =>
-        wrap(host({
-          program: echo,
-          ...(tell === undefined ? {} : { tell }),
-          onEvent: (event) => void heard.push(event),
-          fork: heldFork,
-          view: echoView
-        }))
-      const root = await hostInto(node(1))
-      for (const tell of [undefined, 1, 2]) await acting(() => root.render(node(tell)))
-      expect(heard).toEqual(["told 1", "told 2"])
-    })
-
-    test(named("a recorder is told of the init that Host was given, and of what its first step answers"), async () => {
-      const starts: Array<Parameters<Recorder>[0]> = []
-      const later: Array<string> = []
-      const recorder: Recorder = (begun) => {
-        starts.push(begun)
-        return {
-          hears: ({ message, source }) => void later.push(`${(message as Role)._tag} from ${source._tag}`),
-          dies: () => undefined
-        }
+    test(
+      named("an option hears a later input as standalone tells it, from Parent, with the state beside it"),
+      async () => {
+        const heard: Array<unknown> = []
+        const node = (canEdit: boolean) =>
+          wrap(host({
+            program: panel,
+            options: {
+              flags: { id: "a" },
+              onApplied: ({ after, before, message, origin }) =>
+                void heard.push([origin._tag, message, before.input, after])
+            },
+            input: role(canEdit),
+            onEvent: () => {},
+            fork: heldFork,
+            view: panelView
+          }))
+        const root = await hostInto(node(true))
+        await started()
+        await acting(() => root.render(node(false)))
+        const state = { id: "a", name: "name of a" }
+        const message = { _tag: "InputChanged", input: role(false) }
+        expect(heard).toEqual([["Parent", message, role(true), { input: role(false), state }]])
       }
-      const recorded = { ...panel, [recorderKey]: recorder }
-      const root = await hostInto(wrap(panelFor({ id: "a", canEdit: true, program: recorded })))
-      await started()
-      await acting(() => root.render(wrap(panelFor({ id: "a", canEdit: false, program: recorded }))))
-      const state = { id: "a", name: "name of a", canEdit: true, told: 1 }
-      expect(starts.length).toBeGreaterThan(0)
-      for (const { pieces, ...one } of starts) {
-        // The first step that `Host` made is in none of them.
-        expect(Object.keys(pieces).filter((key) => key === "init" || key.endsWith("/told"))).toEqual([])
-        expect(one).toEqual({
-          flags: { id: "a" },
-          init: panel.init,
-          isOwn: true,
-          told: Opt.some(role(true)),
-          first: Opt.some({ state, decided: [] })
-        })
-      }
-      expect(later).toEqual(["RoleChanged from Parent"])
-    })
-
-    test(named("a recorder is told of nothing told, where Host is given no tell"), async () => {
-      const starts: Array<Parameters<Recorder>[0]> = []
-      const recorder: Recorder = (begun) => {
-        starts.push(begun)
-        return { hears: () => undefined, dies: () => undefined }
-      }
-      const recorded = { ...echo, [recorderKey]: recorder }
-      await hostInto(wrap(host({
-        program: recorded,
-        onEvent: () => {},
-        fork: heldFork,
-        view: echoView
-      })))
-      expect(starts.length).toBeGreaterThan(0)
-      for (const { init, isOwn, told } of starts) expect([init, isOwn, told]).toEqual([echo.init, true, Opt.none()])
-    })
-
-    test(named("what an option hears of a later tell comes from Parent"), async () => {
-      const origins: Array<string> = []
-      const node = (canEdit: boolean) =>
-        wrap(host({
-          program: panel,
-          options: { flags: { id: "a" }, onApplied: ({ origin }) => void origins.push(origin._tag) },
-          tell: role(canEdit),
-          onEvent: () => {},
-          fork: heldFork,
-          view: panelView
-        }))
-      const root = await hostInto(node(true))
-      await started()
-      await acting(() => root.render(node(false)))
-      expect(origins).toEqual(["Parent"])
-    })
+    )
 
     test(
-      named("another key starts it again, told and drawn anew; the save under way is interrupted, and heard by nobody"),
+      named("another key starts it again, drawn anew; the save under way is interrupted, and heard by nobody"),
       async () => {
         const log: Array<string> = []
         const heard: Array<string> = []
@@ -2243,48 +2217,13 @@ describe("Host, whose component is the parent of the program", () => {
         settle()
         await acting(() => root.render(node("b")))
         await started()
-        expect([input().value, output(), input() === field]).toEqual(["name of b", "open, told 1", false])
+        expect([input().value, output(), input() === field]).toEqual(["name of b", "open", false])
         expect([log, heard]).toEqual([["started a", "interrupted a"], []])
       }
     )
 
     test(
-      named("the event that answers the first tell is heard once, as React keeps the render, and never as it renders"),
-      async () => {
-        const heard: Array<string> = []
-        let rendering = false
-        const Kept = () => {
-          useLayoutEffect(() => {
-            rendering = false
-          })
-          return null
-        }
-        const Page = ({ told }: Readonly<{ told: number }>) => {
-          rendering = true
-          return createElement(
-            "div",
-            null,
-            createElement(Kept),
-            host({
-              program: echo,
-              tell: told,
-              onEvent: (event) => void heard.push(rendering ? `${event}, in a render` : event),
-              fork: heldFork,
-              view: echoView
-            })
-          )
-        }
-        const root = await hostInto(wrap(createElement(Page, { told: 1 })))
-        expect(heard).toEqual(["told 1"])
-        await started()
-        expect(heard).toEqual(["told 1", "loaded"])
-        await acting(() => root.render(wrap(createElement(Page, { told: 2 }))))
-        expect(heard).toEqual(["told 1", "loaded", "told 2"])
-      }
-    )
-
-    test(
-      named("shown again by Activity, it starts from the flags and the tell of the last render, told once"),
+      named("shown again by Activity, it starts from the flags and the input of the last render"),
       async () => {
         const node = (mode: "visible" | "hidden", id: string, canEdit: boolean) =>
           wrap(createElement(Activity, {
@@ -2292,7 +2231,7 @@ describe("Host, whose component is the parent of the program", () => {
             children: host({
               program: panel,
               options: { flags: { id } },
-              tell: role(canEdit),
+              input: role(canEdit),
               onEvent: () => {},
               fork: heldFork,
               view: panelView
@@ -2306,66 +2245,34 @@ describe("Host, whose component is the parent of the program", () => {
         await acting(() => root.render(node("hidden", "b", false)))
         await acting(() => root.render(node("visible", "b", false)))
         await started()
-        expect([input().value, output()]).toEqual(["name of b", "locked, told 1"])
+        expect([input().value, output()]).toEqual(["name of b", "locked"])
         await acting(() => root.render(node("visible", "b", true)))
-        expect(output()).toBe("open, told 2")
+        expect(output()).toBe("open")
       }
     )
 
-    test(
-      named("shown again by Activity, the events of its first step are heard once, before those of its commands"),
-      async () => {
-        const heard: Array<string> = []
-        const node = (mode: "visible" | "hidden", told: number) =>
-          wrap(createElement(Activity, {
-            mode,
-            children: host({
-              program: echo,
-              tell: told,
-              onEvent: (event) => void heard.push(event),
-              // The commands of the first step answer as the run is forked, before React renders the program anew.
-              fork: (effect) => {
-                const fiber = heldFork(effect)
-                settle()
-                return fiber
-              },
-              view: echoView
-            })
-          }))
-        const root = await hostInto(node("visible", 1))
-        await started()
-        await acting(() => root.render(node("hidden", 1)))
-        settle()
-        heard.length = 0
-        await acting(() => root.render(node("visible", 2)))
-        await started()
-        expect(heard).toEqual(["told 2", "loaded"])
-      }
-    )
-
-    test.each([["flags", 2, 1], ["a value told", 1, 2]] as const)(
+    test.each([["flags", 2, 1], ["an input", 1, 2]] as const)(
       named(
         "shown again by Activity with %s that its start dies of, it reaches the error boundary, and is reported once"
       ),
-      async (_, flags, told) => {
-        const picky = program<{ state: number; external: number; flags: number }>().make({
+      async (given, flags, read) => {
+        const picky = program<{ state: number; input: number; flags: number }>().make({
           init: (state) => {
             if (state > 1) throw new Error("No such customer")
             return { state }
           },
-          external: (value) => () => {
+          makeModel: (state, value) => {
             if (value > 1) throw new Error("No such customer")
-            return { state: value }
-          },
-          makeModel: (state) => state
+            return state
+          }
         })
-        const node = (mode: "visible" | "hidden", flags: number, tell: number) =>
+        const node = (mode: "visible" | "hidden", flags: number, input: number) =>
           wrap(createElement(
             Boundary,
             null,
             createElement(Activity, {
               mode,
-              children: host({ program: picky, options: { flags }, tell, fork: heldFork, view: (model) => model })
+              children: host({ program: picky, options: { flags }, input, fork: heldFork, view: (model) => model })
             })
           ))
         const reported = await reportedIn(async () => {
@@ -2373,10 +2280,13 @@ describe("Host, whose component is the parent of the program", () => {
           await started()
           await acting(() => root.render(node("hidden", 1, 1)))
           settle()
-          await acting(() => root.render(node("visible", flags, told)))
+          await acting(() => root.render(node("visible", flags, read)))
           await started()
         })
-        expect([element("#app").textContent, reported]).toEqual(["Crashed", ["init: Error: No such customer"]])
+        expect([element("#app").textContent, reported]).toEqual([
+          "Crashed",
+          [`${given === "flags" ? "init" : "render"}: Error: No such customer`]
+        ])
       }
     )
 
@@ -2429,7 +2339,7 @@ describe("Host, whose component is the parent of the program", () => {
           button("Save").click()
           settle()
         })
-        expect(output()).toBe("locked, told 2")
+        expect(output()).toBe("locked")
         await acting(() => root.render(wrap(createElement(Page, { id: then === "no Host" ? undefined : "b" }))))
         await started()
         const drawn = element("#app").textContent
@@ -2439,8 +2349,8 @@ describe("Host, whose component is the parent of the program", () => {
         })
         expect([ends, drawn, element("#app").textContent]).toEqual([
           ["a"],
-          then === "no Host" ? "Closed" : "Saveopen, told 1",
-          then === "no Host" ? "Closed" : "Saveopen, told 1"
+          then === "no Host" ? "Closed" : "Saveopen",
+          then === "no Host" ? "Closed" : "Saveopen"
         ])
       }
     )
@@ -2471,7 +2381,7 @@ describe("Host, whose component is the parent of the program", () => {
       }
     )
 
-    test(named("the application holds the value: an event sets its state, which is told back once"), async () => {
+    test(named("the application holds the value: an event sets its state, which the program then reads"), async () => {
       const Page = (): ReactNode => {
         const [last, setLast] = useState<SavedEvent>()
         return createElement(
@@ -2480,7 +2390,7 @@ describe("Host, whose component is the parent of the program", () => {
           host({
             program: panel,
             options: { flags: { id: "a" } },
-            tell: role(last === undefined),
+            input: role(last === undefined),
             onEvent: setLast,
             fork: heldFork,
             view: panelView
@@ -2493,11 +2403,11 @@ describe("Host, whose component is the parent of the program", () => {
         button("Save").click()
         settle()
       })
-      expect(output()).toBe("locked, told 2")
+      expect(output()).toBe("locked")
     })
 
     test.each(["in a transition", "hidden by Suspense"] as const)(
-      named("a tell %s that waits is told as React shows that render"),
+      named("an input %s that waits is read as React shows that render"),
       async (how) => {
         const loaded = Promise.withResolvers<void>()
         let lock = () => {}
@@ -2518,12 +2428,12 @@ describe("Host, whose component is the parent of the program", () => {
         await hostInto(wrap(createElement(Page)))
         await started()
         await acting(() => lock())
-        expect(output()).toBe("open, told 1")
+        expect(output()).toBe("open")
         await acting(async () => {
           loaded.resolve()
           await loaded.promise
         })
-        expect(output()).toBe("locked, told 2")
+        expect(output()).toBe("locked")
       }
     )
 
@@ -2559,7 +2469,7 @@ describe("Host, whose component is the parent of the program", () => {
           await loaded.promise
         })
         await started()
-        expect([input().value, output(), log]).toEqual(["Ada", "open, told 1", ["started a"]])
+        expect([input().value, output(), log]).toEqual(["Ada", "open", ["started a"]])
         await acting(() => {
           Deferred.doneUnsafe(answer, Effect.void)
           settle()
@@ -2570,7 +2480,7 @@ describe("Host, whose component is the parent of the program", () => {
 
     // React runs a layout effect before the browser paints, and a passive one in a task of its own: a microtask queued by a
     // layout effect after `Host`'s sees what the page shows as it is painted.
-    test(named("a tell is drawn before the browser paints the render that gives it"), async () => {
+    test(named("an input is drawn before the browser paints the render that gives it"), async () => {
       const painted: Array<string | null> = []
       const committed = witness<void>()
       const Look = ({ canEdit }: Readonly<{ canEdit: boolean }>) => {
@@ -2585,7 +2495,7 @@ describe("Host, whose component is the parent of the program", () => {
       await started()
       root.render(wrap(node(false)))
       await committed.promise
-      expect(painted).toEqual(["locked, told 2"])
+      expect(painted).toEqual(["locked"])
     })
 
     test(
@@ -2629,34 +2539,24 @@ describe("Host, whose component is the parent of the program", () => {
         "shown again by Activity, it starts from the render that React kept last, though one came after its effect"
       ),
       async () => {
+        const heard: Array<string> = []
+        const options = { onApplied: () => void heard.push("applied") }
         const Page = ({ mode }: Readonly<{ mode: "visible" | "hidden" }>): ReactNode => {
           const [canEdit, setCanEdit] = useState(false)
           useLayoutEffect(() => setCanEdit(mode === "visible"), [mode])
-          return createElement(Activity, { mode, children: panelFor({ id: "a", canEdit }) })
+          return createElement(Activity, { mode, children: panelFor({ id: "a", canEdit, options }) })
         }
         const root = await hostInto(wrap(createElement(Page, { mode: "visible" })))
         await started()
         await acting(() => root.render(wrap(createElement(Page, { mode: "hidden" }))))
         settle()
+        heard.length = 0
         await acting(() => root.render(wrap(createElement(Page, { mode: "visible" }))))
         await started()
-        expect(output()).toBe("open, told 1")
+        // Started under the value of that render, and not given it later.
+        expect([output(), heard]).toEqual(["open", []])
       }
     )
-
-    test(named("an event that the view raises as it is mounted is heard after those of the first step"), async () => {
-      const heard: Array<string> = []
-      await hostInto(wrap(host({
-        program: echo,
-        tell: 1,
-        onEvent: (event) => void heard.push(event),
-        fork: heldFork,
-        view: (model, dispatch) =>
-          createElement("input", { autoFocus: true, onFocus: () => dispatch("Clicked"), readOnly: true, value: model })
-      })))
-      await started()
-      expect(heard).toEqual(["told 1", "clicked at 1", "loaded"])
-    })
 
     test(named("an event that the view raises in a layout effect is heard by the onEvent of that render"), async () => {
       const heard: Array<string> = []
@@ -2681,109 +2581,42 @@ describe("Host, whose component is the parent of the program", () => {
       expect(heard).toEqual(["clicked at 0, of render 2"])
     })
 
-    test(
-      named(
-        "an application that renders as it hears the first step of a program started again leaves it the newer tell"
-      ),
-      async () => {
-        const heard: Array<string> = []
-        let sets = false
-        const Page = ({ mode }: Readonly<{ mode: "visible" | "hidden" }>): ReactNode => {
-          const [told, setTold] = useState(1)
-          return createElement(Activity, {
-            mode,
-            children: host({
-              program: echo,
-              tell: told,
-              onEvent: (event) => {
-                heard.push(event)
-                if (sets && event === "told 1") flushSync(() => setTold(2))
-              },
-              fork: heldFork,
-              view: echoView
-            })
-          })
-        }
-        const root = await hostInto(wrap(createElement(Page, { mode: "visible" })))
-        await started()
-        await acting(() => root.render(wrap(createElement(Page, { mode: "hidden" }))))
-        settle()
-        sets = true
-        heard.length = 0
-        await acting(() => root.render(wrap(createElement(Page, { mode: "visible" }))))
-        await started()
-        expect([heard, button("2").textContent]).toEqual([["told 1", "told 2", "loaded"], "2"])
-      }
-    )
-
-    test(
-      named(
-        "an onEvent that throws ends the run, reported once and thrown to the error boundary: in onEvent, or in render for the first step"
-      ),
-      async () => {
-        const throwing = (on: string, tell: number) =>
-          createElement(
-            Boundary,
-            null,
-            host({
-              program: echo,
-              tell,
-              onEvent: (event) => {
-                if (event === on) throw new Error(`on ${on}`)
-              },
-              fork: heldFork,
-              view: echoView
-            })
-          )
-        const later = await reportedIn(async () => {
-          await hostInto(wrap(throwing("clicked at 1", 1)))
-          await started()
-          await acting(() => {
-            button("1").click()
-            settle()
-          })
-          expect(element("#app").textContent).toBe("Crashed")
-        })
-        expect(later).toEqual(["onEvent: Error: on clicked at 1"])
-        const first = await reportedIn(async () => {
-          await hostInto(wrap(throwing("told 1", 1)))
-          await started()
-          expect(element("#app").textContent).toBe("Crashed")
-        })
-        expect(first).toEqual(["render: Error: on told 1"])
-      }
-    )
-
-    test(named("an onEvent that throws on the first step, as it closes Host, is reported once"), async () => {
-      const Page = (): ReactNode => {
-        const [open, setOpen] = useState(true)
-        return open
-          ? host({
+    test(named("an onEvent that throws ends the run, reported once and thrown to the error boundary"), async () => {
+      const reported = await reportedIn(async () => {
+        await hostInto(wrap(createElement(
+          Boundary,
+          null,
+          host({
             program: echo,
-            tell: 1,
-            onEvent: () => {
-              setOpen(false)
-              throw new Error("No such customer")
+            onEvent: (event) => {
+              if (event === "clicked at 0") throw new Error("No such customer")
             },
             fork: heldFork,
             view: echoView
           })
-          : "Closed"
-      }
-      const reported = await reportedIn(async () => {
-        await hostInto(wrap(createElement(Page)))
+        )))
         await started()
+        await acting(() => {
+          button("0").click()
+          settle()
+        })
+        expect(element("#app").textContent).toBe("Crashed")
       })
-      expect([element("#app").textContent, reported]).toEqual(["Closed", ["render: Error: No such customer"]])
+      expect(reported).toEqual(["onEvent: Error: No such customer"])
     })
 
-    // The run of each begins only once a layer is built, which never is.
+    // The run of each begins only once a layer is built, which never is. The view sends a message as it is shown, in a
+    // layout effect, to the program that `<Activity>` starts anew too, whose dispatch is another.
     test.each(["in the task that mounted it", "two microtasks later", "as Activity starts it again"] as const)(
       named("a defect met before a run that never begins is reported once, unmounted %s"),
       async (when) => {
         const runtime = ManagedRuntime.make(Layer.effectDiscard(Effect.never))
         let close = () => {}
         let throws = when !== "as Activity starts it again"
+        const Sends = ({ send }: Readonly<{ send: Dispatch<"Clicked"> }>) => {
+          useLayoutEffect(() => send("Clicked"), [send])
+          return null
+        }
         const Page = ({ mode }: Readonly<{ mode: "visible" | "hidden" }>): ReactNode => {
           const [open, setOpen] = useState(true)
           close = () => flushSync(() => setOpen(false))
@@ -2792,14 +2625,13 @@ describe("Host, whose component is the parent of the program", () => {
               mode,
               children: host({
                 program: echo,
-                tell: 1,
                 onEvent: () => {
                   if (!throws) return
-                  if (when === "as Activity starts it again") close()
+                  if (when === "as Activity starts it again") setOpen(false)
                   throw new Error("No such customer")
                 },
                 fork: runtime.runFork,
-                view: echoView
+                view: (_, dispatch) => createElement(Sends, { send: dispatch })
               })
             })
             : "Closed"
@@ -2821,7 +2653,7 @@ describe("Host, whose component is the parent of the program", () => {
           } else close()
           await started()
         })
-        expect([element("#app").textContent, reported]).toEqual(["Closed", ["render: Error: No such customer"]])
+        expect([element("#app").textContent, reported]).toEqual(["Closed", ["onEvent: Error: No such customer"]])
         await runtime.dispose()
       }
     )
@@ -2835,7 +2667,7 @@ describe("Host, whose component is the parent of the program", () => {
           const root = await hostInto(wrap(host({
             program: panelOf(log),
             options: { flags: { id: "1" } },
-            tell: role(true),
+            input: role(true),
             onEvent: () => {},
             fork: runtime.runFork,
             view: panelView
@@ -2851,75 +2683,62 @@ describe("Host, whose component is the parent of the program", () => {
     )
 
     test(
-      named("an onEvent that throws on the first step of a program that Activity starts again is reported once"),
+      named(
+        "an application that gives another input as it hears the first event of a program started again has it read, once"
+      ),
       async () => {
-        let throws = false
-        const node = (mode: "visible" | "hidden") =>
-          wrap(createElement(
-            Boundary,
-            null,
-            createElement(Activity, {
-              mode,
-              children: host({
-                program: echo,
-                tell: 1,
-                onEvent: () => {
-                  if (throws) throw new Error("No such customer")
-                },
-                fork: heldFork,
-                view: echoView
-              })
+        const heard: Array<string> = []
+        const applied: Array<unknown> = []
+        const badge = program<{ state: string; message: "Loaded"; command: "Load"; event: string; input: Role }>().make(
+          {
+            init: { state: "badge", commands: ["Load"] },
+            update: () => (state) => ({ state, events: ["loaded"] }),
+            runCommand: () => Effect.succeedSome("Loaded" as const),
+            makeModel: (state, { canEdit }) => `${state}, ${canEdit ? "open" : "locked"}`
+          }
+        )
+        const Page = ({ mode }: Readonly<{ mode: "visible" | "hidden" }>): ReactNode => {
+          const [canEdit, setCanEdit] = useState(true)
+          return createElement(Activity, {
+            mode,
+            children: host({
+              program: badge,
+              input: role(canEdit),
+              options: { onApplied: ({ message }) => void applied.push(message) },
+              onEvent: (event) => {
+                heard.push(event)
+                if (sets) flushSync(() => setCanEdit(false))
+              },
+              // The command of the first step answers as the run is forked, before React renders the program anew.
+              fork: (effect) => {
+                const fiber = heldFork(effect)
+                settle()
+                return fiber
+              },
+              view: (model) => createElement("output", null, model)
             })
-          ))
-        const reported = await reportedIn(async () => {
-          const root = await hostInto(node("visible"))
-          await started()
-          await acting(() => root.render(node("hidden")))
-          settle()
-          throws = true
-          await acting(() => root.render(node("visible")))
-          await started()
-        })
-        expect([element("#app").textContent, reported]).toEqual(["Crashed", ["render: Error: No such customer"]])
+          })
+        }
+        let sets = false
+        const root = await hostInto(wrap(createElement(Page, { mode: "visible" })))
+        await started()
+        await acting(() => root.render(wrap(createElement(Page, { mode: "hidden" }))))
+        settle()
+        sets = true
+        heard.length = 0
+        applied.length = 0
+        await acting(() => root.render(wrap(createElement(Page, { mode: "visible" }))))
+        await started()
+        expect([heard, applied, output()]).toEqual([
+          ["loaded"],
+          ["Loaded", { _tag: "InputChanged", input: role(false) }],
+          "badge, locked"
+        ])
       }
     )
 
-    // React may render the program started anew only once `<Activity>` has hidden it.
-    test(named("shown again by Activity, the events of the first step are heard before the run begins"), async () => {
-      const log: Array<string> = []
-      const node = (mode: "visible" | "hidden") =>
-        wrap(createElement(Activity, {
-          mode,
-          children: host({
-            program: echo,
-            tell: 1,
-            onEvent: (event) => void log.push(event),
-            fork: (effect) => {
-              log.push("forked")
-              return heldFork(effect.pipe(Effect.onExit(() => Effect.sync(() => log.push("ended")))))
-            },
-            view: echoView
-          })
-        }))
-      const root = await hostInto(node("visible"))
-      await started()
-      await acting(() => root.render(node("hidden")))
-      settle()
-      log.length = 0
-      flushSync(() => root.render(node("visible")))
-      await Promise.resolve()
-      await Promise.resolve()
-      flushSync(() => root.render(node("hidden")))
-      await Promise.resolve()
-      await Promise.resolve()
-      settle()
-      expect(log).toEqual(["told 1", "forked", "ended"])
-      await acting(() => root.render(node("visible")))
-      expect(log.slice(3)).toEqual(["told 1", "forked"])
-    })
-
     test(
-      named("an application that unmounts Host as it hears the first step of a program started again ends its run"),
+      named("an application that unmounts Host as it hears the first event of a program started again ends its run"),
       async () => {
         const runs: Array<string> = []
         let closes = false
@@ -2930,13 +2749,15 @@ describe("Host, whose component is the parent of the program", () => {
               mode,
               children: host({
                 program: echo,
-                tell: 1,
                 onEvent: (event) => {
-                  if (closes && event === "told 1") flushSync(() => setOpen(false))
+                  if (closes && event === "loaded") flushSync(() => setOpen(false))
                 },
+                // The command of the first step answers as the run is forked, before React renders the program anew.
                 fork: (effect) => {
                   runs.push("forked")
-                  return heldFork(effect.pipe(Effect.onExit(() => Effect.sync(() => runs.push("ended")))))
+                  const fiber = heldFork(effect.pipe(Effect.onExit(() => Effect.sync(() => runs.push("ended")))))
+                  settle()
+                  return fiber
                 },
                 view: echoView
               })
@@ -2957,7 +2778,7 @@ describe("Host, whose component is the parent of the program", () => {
   }
 
   // Never called: what the compiler refuses.
-  test("the types ask for onEvent, and take a tell, exactly where the program has events and external messages", () => {
+  test("the types ask for onEvent, and for an input, exactly where the program has events and names one", () => {
     const flags = { id: "a" }
     const options = { flags }
     const view = panelView
@@ -2965,28 +2786,47 @@ describe("Host, whose component is the parent of the program", () => {
     const later = async (event: SavedEvent) => {
       await Promise.resolve(event)
     }
+    const input = role(true)
     const written = [
-      () => host({ program: panel, options, onEvent, view }),
-      () => host({ program: panel, options, onEvent: later, tell: role(true), view }),
-      () => host({ program: panel, options, onEvent: ({ id }) => Promise.resolve(id), view })
+      () => host({ program: panel, options, onEvent, input, view }),
+      () => host({ program: panel, options, onEvent: later, input, view }),
+      () => host({ program: panel, options, onEvent: ({ id }) => Promise.resolve(id), input, view }),
+      // The options hear it as `standalone` makes it.
+      () =>
+        host({
+          program: panel,
+          options: {
+            flags,
+            onApplied: ({ after, message }) => {
+              const alone: StateOf<Standalone<typeof panel>> = after
+              const said: MessageOf<typeof panel> | ExternalOf<Standalone<typeof panel>> = message
+              void [alone, said]
+            }
+          },
+          onEvent,
+          input,
+          view
+        })
     ]
     const mistakes = [
       // @ts-expect-error its events would go unheard
-      () => host({ program: panel, options, view }),
+      () => host({ program: panel, options, input, view }),
       // @ts-expect-error an effect, which nothing would run
-      () => host({ program: panel, options, onEvent: (event) => Effect.log(event), view }),
-      // @ts-expect-error an external message that it does not have
-      () => host({ program: panel, options, onEvent, tell: { _tag: "RoleChange", canEdit: true }, view }),
-      // @ts-expect-error a message of its own, which is dispatched
-      () => host({ program: panel, options, onEvent, tell: { _tag: "SaveClicked" }, view }),
+      () => host({ program: panel, options, onEvent: (event) => Effect.log(event), input, view }),
+      // @ts-expect-error it would read nothing
+      () => host({ program: panel, options, onEvent, view }),
+      // @ts-expect-error another value than the one that it reads
+      () => host({ program: panel, options, onEvent, input: { canEdt: true }, view }),
       // @ts-expect-error it has flags all the same
-      () => host({ program: panel, onEvent, view }),
-      // @ts-expect-error a program with no external messages is told nothing
-      () => host({ program: counter, tell: role(true), view: counterView }),
+      () => host({ program: panel, onEvent, input, view }),
+      // @ts-expect-error its flags are its own, and the value is beside them
+      () => host({ program: panel, options: { flags: { input, flags } }, onEvent, input, view }),
+      // @ts-expect-error a program that names no input reads nothing
+      () => host({ program: counter, input, view: counterView }),
       // @ts-expect-error a program with no events has nothing to hear
       () => host({ program: counter, onEvent, view: counterView })
     ]
-    expect([written.length, mistakes.length]).toEqual([3, 7])
+    expect([written.length, mistakes.length]).toEqual([4, 8])
   })
 })
 
@@ -3159,22 +2999,21 @@ describe("hydrated by hydrateRoot", () => {
     expect([element("input"), state()]).toEqual([input, ["draft!"]])
   })
 
-  test("Host told a value keeps the elements the server drew, told the same", async () => {
-    const role = program<{ state: string; external: string }>().make({
-      init: { state: "guest" },
-      external: (role) => () => ({ state: role }),
-      makeModel: (role) => role
+  test("Host given an input keeps the elements the server drew, given the same", async () => {
+    const role = program<{ state: string; input: string }>().make({
+      init: { state: "Ada" },
+      makeModel: (name, role) => `${name}, ${role}`
     })
     const { input, recovered } = await hydrate(() =>
       host({
         program: role,
-        tell: "admin",
+        input: "admin",
         fork: heldFork,
-        view: (role) => createElement("input", { value: role, readOnly: true })
+        view: (model) => createElement("input", { value: model, readOnly: true })
       })
     )
     expect(element("input")).toBe(input)
-    expect([recovered.map(String), input.value]).toEqual([[], "admin"])
+    expect([recovered.map(String), input.value]).toEqual([[], "Ada, admin"])
   })
 
   test("Draw keeps the elements the server drew of the state current as React hydrates it", async () => {

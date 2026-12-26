@@ -25,6 +25,10 @@ rules and the advice that change how to write a program: nothing there changes w
   Upgrade: `childById(row, { ids, tell: (s) => ({ _tag: 'LockChanged', lock: s.lock }) })` becomes
   `childById(row, { ids, input: (s) => s.lock })`, and the child loses the external message and the field that kept it.
   A parent that names an `input` gives its `init` as a function. The compiler finds each.
+- **Breaking**: `Host`, of `./react`, takes `input` in the place of `tell`: the value that the program reads, made in
+  each render, and required where the program names one. Its `options` hear the program as `standalone` makes it.
+  Upgrade: `tell={{ _tag: 'RoleChanged', canEdit }}` becomes `input={{ canEdit }}`, and the program loses the external
+  message and the field that kept it. For a moment, `start` the program, tell it, and draw it with `Draw`.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 
 ### Guide

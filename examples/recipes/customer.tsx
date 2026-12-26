@@ -7,41 +7,36 @@ import * as Opt from "effect/Option"
 import { useState } from "react"
 
 export type Customer = Readonly<{ id: string; name: string }>
-type State = Data.TaggedEnum<{ Open: Customer; Locked: Customer }>
-const State = Data.taggedEnum<State>()
 
 export type Message = Data.TaggedEnum<{ NameTyped: { value: string }; SaveClicked: object }>
 const Message = Data.taggedEnum<Message>()
 
 // #region program
-type PanelChanged = Readonly<{ _tag: "PanelChanged"; canEdit: boolean; isSaving: boolean }>
 type SaveRequested = Readonly<{ _tag: "SaveRequested"; id: string; name: string }>
+type Access = Readonly<{ canEdit: boolean; isSaving: boolean }>
 
+const isOpen = ({ canEdit, isSaving }: Access): boolean => canEdit && !isSaving
 const canSave = (name: string): boolean => name.trim() !== ""
 
 export const panel = program<
-  { state: State; message: Message; external: PanelChanged; event: SaveRequested; flags: Customer }
+  { state: Customer; message: Message; input: Access; event: SaveRequested; flags: Customer }
 >().make({
-  init: ({ id, name }) => ({ state: State.Locked({ id, name }) }),
-  external: ({ canEdit, isSaving }) => ({ id, name }) => ({
-    state: canEdit && !isSaving ? State.Open({ id, name }) : State.Locked({ id, name })
-  }),
-  update: (message) => (state) => {
-    if (state._tag === "Locked") return reject
-    const { id, name } = state
-    if (message._tag === "NameTyped") return { state: State.Open({ id, name: message.value }) }
-    // The application locks the panel, by `tell`, before the user's next act.
-    return canSave(name) ? { state, events: [{ _tag: "SaveRequested", id, name }] } : reject
+  init: ({ id, name }) => ({ state: { id, name } }),
+  update: (message, access) => (state) => {
+    if (!isOpen(access)) return reject
+    if (message._tag === "NameTyped") return { state: { ...state, name: message.value } }
+    // The application locks the panel, by `input`, before the user's next act.
+    return canSave(state.name) ? { state, events: [{ _tag: "SaveRequested", ...state }] } : reject
   },
-  makeModel: ({ _tag, name }) =>
-    _tag === "Locked"
-      ? { _tag, name } as const
-      : {
-        _tag,
+  makeModel: ({ name }, access) =>
+    isOpen(access)
+      ? {
+        _tag: "Open",
         name,
         typed: { _tag: "NameTyped" },
         save: canSave(name) ? Opt.some(Message.SaveClicked()) : Opt.none()
       } as const
+      : { _tag: "Locked", name } as const
 })
 // #endregion program
 
@@ -87,7 +82,7 @@ export const Customers = ({ canEdit, opened, read, store }: CustomersProps) => {
         key={open.customer.id}
         program={panel}
         options={{ flags: open.customer }}
-        tell={{ _tag: "PanelChanged", canEdit, isSaving: open.isSaving }}
+        input={{ canEdit, isSaving: open.isSaving }}
         onEvent={save}
         view={view}
       />

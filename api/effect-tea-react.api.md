@@ -58,11 +58,20 @@ type FlagsOption<Flags> = [Flags] extends [never] ? object : {
 // @public
 export type Fork<R> = (effect: Effect.Effect<void, never, R>) => Fiber.Fiber<void, unknown>;
 
-// @public
-export const Host: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Event = never>(props: HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event>) => ReactNode;
+// @public (undocumented)
+type Heard<State, Message, Command, Input> = [Input] extends [never] ? RunOptions<NoInfer<State>, NoInfer<Message>, NoInfer<Command>> : RunOptions<Readonly<{
+    input: NoInfer<Input>;
+    state: NoInfer<State>;
+}>, NoInfer<Message> | Readonly<{
+    _tag: "InputChanged";
+    input: NoInfer<Input>;
+}>, NoInfer<Command>>;
 
 // @public
-export type HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key = never, External = never, Event = never> = {
+export const Host: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Event = never, Input = never>(props: HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event, Input>) => ReactNode;
+
+// @public
+export type HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key = never, External = never, Event = never, Input = never> = {
     readonly program: Program<{
         state: State;
         model: Model;
@@ -74,14 +83,15 @@ export type HostProps<State, Model, Message, Command, CommandServices, Subscript
         key: Key;
         external: External;
         event: Event;
+        input: Input;
     }>;
     readonly view: View<Model, Message>;
 } & ([Flags] extends [never] ? {
-    readonly options?: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>>;
+    readonly options?: Heard<State, Message, Command, Input>;
 } : {
-    readonly options: RunOptions<NoInfer<State>, NoInfer<Message | External>, NoInfer<Command>> & FlagsOption<NoInfer<Flags>>;
-}) & ([External] extends [never] ? object : {
-    readonly tell?: NoInfer<External>;
+    readonly options: Heard<State, Message, Command, Input> & FlagsOption<NoInfer<Flags>>;
+}) & ([Input] extends [never] ? object : {
+    readonly input: NoInfer<Input>;
 }) & EventsOption<NoInfer<Event>> & ([Exclude<CommandServices | SubscriptionServices, Scope.Scope>] extends [never] ? {
     readonly fork?: Fork<never>;
 } : {

@@ -3528,7 +3528,6 @@ describe("what a recorder is told as a program starts", () => {
       pieces,
       init: counting.init,
       isOwn: true,
-      told: Opt.none(),
       first: Opt.some({ state, decided: [{ _tag: "Command" as const, command: "Ping" }] })
     })
     expect(starts).toEqual([of(3), of(4)])
@@ -3538,7 +3537,7 @@ describe("what a recorder is told as a program starts", () => {
     const { counting, died, pieces, starts } = recording()
     const { app } = start(counting, { flags: -1 })
     expect(starts).toEqual([
-      { flags: -1, pieces, init: counting.init, isOwn: true, told: Opt.none(), first: Opt.none() }
+      { flags: -1, pieces, init: counting.init, isOwn: true, first: Opt.none() }
     ])
     // And what it threw, which whoever reads the model is given.
     expect(died).toHaveLength(1)

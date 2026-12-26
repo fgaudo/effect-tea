@@ -58,8 +58,8 @@ A checkbox has its `checked` there, and is heard by `change`. With React:
 
 An application has a panel for one customer. What the user types, and whether the panel may be edited or saved, is the
 panel's: a program. Whether the user may edit at all, and the save, are the application's. So the component that draws
-`Host` is the parent of the program (see [events and external messages](./events-and-external-messages.md)): it tells
-the program what holds, with `tell`, and hears its events, with `onEvent`.
+`Host` is the parent of the program (see [composition](./composition.md#what-a-child-reads)): it gives the program
+what holds, as the `input` that the program reads, and hears its events, with `onEvent`.
 
 {@includeCode ../../examples/recipes/customer.tsx#program}
 
@@ -111,18 +111,17 @@ gets no new feature. Know it as you choose a renderer.
 
 ### With React
 
-- **`tell` gives what holds, in each render**, as a role or a price: an external message of the program. The program is
-  told it as it starts, before its first model is drawn, and again only where a render gives another value, by `Equal`:
-  then before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
-  `tell`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
+- **`input` gives what the program reads, in each render**, as a role or a price. The program starts under that of the
+  first render, which its first model is made of. It then reads another only where a render gives another value, by
+  `Equal`: before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
+  `input`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
-  It is that of the last render, so an event of the first step is heard once React has drawn the render that mounts
-  `Host`. What holds in the program goes up from its model (see
+  It is that of the last render. What holds in the program goes up from its model (see
   [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens once goes up as an event: `onEvent`
-  gives the page a new value for what the page holds, which `tell` then brings back, or moves the focus to an element
+  gives the page a new value for what the page holds, which `input` then brings back, or moves the focus to an element
   that is on the page already, since the step that raised the event is not drawn yet.
 - **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
-  about, as the id of a customer. What must change while the program goes on is told.
+  about, as the id of a customer. What must change while the program goes on is its `input`.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`
   interrupts the run, with its commands, a save under way among them, when it unmounts `Host`, as for a new `key`, and
   when `<Activity>` hides it. An effect in a later task starts the program again from `init`, with the props of the last
@@ -133,7 +132,7 @@ gets no new feature. Know it as you choose a renderer.
   cause, wrap the run in the `fork` you give `Host`.
 - **`Host` and `Draw` draw the first model on a server**, where no effect runs, and nothing of `init` starts.
   `hydrateRoot` keeps the elements the server drew, where the client draws the same model. `Host` makes its first model
-  as the server did, from `init`, the flags and the `tell` of its first render, and forks its run once React has
+  as the server did, from `init`, the flags and the `input` of its first render, and forks its run once React has
   hydrated it. With `Draw`, the program you started must still have the state the server drew.
 - **A new state is drawn at once, in a transition too.** React renders a store's change in no transition, even inside
   `startTransition`.
@@ -176,7 +175,7 @@ Any other feature of a renderer is left to a bridge of your own.
 ## Advice
 
 **A save that must end is the application's**, since `Host` [interrupts a command](#with-react). The program raises an
-event that asks for the save, or for a report that nobody waits for, and is told how a save goes, as in
+event that asks for the save, or for a report that nobody waits for, and reads how a save goes, as in
 [the example](#a-part-of-an-application-in-react). The application keeps the save going, in a component that outlives
 `Host`, and hears its end whatever is on the page. A command serves where a save that is cut does no harm, or where
 nothing unmounts `Host`, as where it is the whole page.

@@ -137,15 +137,15 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   step 61: the two would do one job, but a parent says from its own state when a child listens, as it says when the
   child is there, and each child that can be hidden would keep a state and an external message for it. _Reopen if_ a
   child must know that it does not listen, as one that waits for an end that its subscription sends.
-- **A condition that a declaration tells a child**, by a `tell` that gives an external message from the parent's state,
-  which the child's `external` copies. Shipped in 0.9.0, and taken out on 26 December 2026
-  ([`child-input.md`](../records/child-input.md)), once a child that reads the value was tried in the composition, the
-  tools, the recorder and `Host`: a `tell` left out compiled, each child kept a copy of its parent's state, and the
-  order in which the children were told was one more thing to keep. The one form that it had and reading has not is a
-  child that answers a change in the same step. Refused there too: an option `input` in each tool, the pieces as a
-  function of the value, both forms at once, and a value in the place of the flags. _Reopen if_ a program shows a child
-  that must answer a change in the step that makes it, where what it stored cannot say the answer, and its parent's step
-  cannot tell it.
+- **A condition that a declaration, or `Host`, tells a program**, by a `tell` that gives an external message from the
+  state of the parent, or from the props, which the program's `external` copies. Shipped in 0.9.0 and 0.13.0, and taken
+  out on 26 December 2026 ([`child-input.md`](../records/child-input.md)), once a child that reads the value was tried
+  in the composition, the tools, the recorder and `Host`: a `tell` left out compiled, each child kept a copy of its
+  parent's state, and the order in which the children were told was one more thing to keep. The one form that it
+  had and reading has not is a child that answers a change in the same step. Refused there too: an option `input` in
+  each tool, the pieces as a function of the value, both forms at once, and a value in the place of the flags. _Reopen
+  if_ a program shows a child that must answer a change in the step that makes it, where what it stored cannot say the
+  answer, and its parent's step cannot tell it.
 - **`forEach`**, the n-ary `andThen`. Removed with the store, 22 November 2026: a parent lists what it tells in one
   `tell`, which `Arr.map` makes. `andThen` stays, the one place where two steps combine. _Reopen if_ a program must
   fold steps over items that each read the state before, and `andThen` in a reduce does not read well.

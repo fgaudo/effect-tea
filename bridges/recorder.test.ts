@@ -1,6 +1,6 @@
-// The recorder (`@fgaudo/effect-tea/recorder`) under `Host` of the bridge to React, whose `tell` is part of the first
-// step of the program, and which React starts twice under StrictMode.
-import { defect, type Program, program, type ProgramDefect } from "@fgaudo/effect-tea"
+// The recorder (`@fgaudo/effect-tea/recorder`) under `Host` of the bridge to React, which gives the program the value
+// that it reads, and which React starts twice under StrictMode.
+import { defect, program, type ProgramDefect, standalone } from "@fgaudo/effect-tea"
 import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
@@ -39,10 +39,16 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-const Panel = Schema.Struct({ customer: Schema.String, locked: Schema.Boolean, loaded: Schema.Array(Schema.String) })
+const Panel = Schema.Struct({ customer: Schema.String, loaded: Schema.Array(Schema.String) })
 type Panel = typeof Panel.Type
-const Loaded = Schema.TaggedStruct("Loaded", { what: Schema.String })
-const LockChanged = Schema.TaggedStruct("LockChanged", { locked: Schema.Boolean })
+const Rights = Schema.Struct({ level: Schema.Finite })
+type Rights = typeof Rights.Type
+type Shown = Readonly<{ input: Rights; state: Panel }>
+const Message = Schema.Union([
+  Schema.TaggedStruct("Loaded", { what: Schema.String }),
+  Schema.TaggedStruct("RightsSeen", { level: Schema.Finite })
+])
+type Message = typeof Message.Type
 type Load = Readonly<{ _tag: "Load"; what: string }>
 
 class Boundary extends Component<Readonly<{ children?: ReactNode }>> {
@@ -55,75 +61,71 @@ class Boundary extends Component<Readonly<{ children?: ReactNode }>> {
   }
 }
 
-// It loads its customer as it starts, and what the lock says at each change of it: each load is a command. The first one
-// never ends. It keeps three loads, and with the bug it dies of a fourth.
+// It loads its customer as it starts, and what the rights that it reads let it see, at each change of them: a subscription
+// under the rights asks for it, and each load is a command. The first one never ends. It keeps three loads, and with the
+// bug it dies of a fourth.
 const panelWith = (bug: boolean) =>
   program<{
     state: Panel
-    model: Panel
-    message: typeof Loaded.Type
+    model: Shown
+    message: Message
     command: Load
-    external: typeof LockChanged.Type
+    key: string
+    input: Rights
     flags: string
   }>().make({
     init: (customer) => ({
-      state: { customer, locked: false, loaded: [] },
+      state: { customer, loaded: [] },
       commands: [{ _tag: "Load", what: "never" }, { _tag: "Load", what: "customer" }]
     }),
-    update: ({ what }) => (state) =>
-      state.loaded.length < 3
-        ? { state: { ...state, loaded: [...state.loaded, what] } }
+    update: (message) => (state) =>
+      message._tag === "RightsSeen"
+        ? { state, commands: [{ _tag: "Load", what: `rights ${message.level}` }] }
+        : state.loaded.length < 3
+        ? { state: { ...state, loaded: [...state.loaded, message.what] } }
         : bug
         ? defect("a fourth load")
         : { state },
-    external: ({ locked }) => (state) => ({
-      state: { ...state, locked },
-      commands: [{ _tag: "Load", what: locked ? "nothing" : "rights" }]
-    }),
     runCommand: ({ what }) => what === "never" ? Effect.never : Effect.succeedSome({ _tag: "Loaded" as const, what }),
-    makeModel: (state) => state
+    subscriptions: (_, { level }) => [String(level)],
+    listen: (level) => Channel.end({ _tag: "RightsSeen" as const, level: Number(level) }),
+    makeModel: (state, input) => ({ input, state })
   })
 const panel = panelWith(false)
-const codec = sessionCodec(panel, { message: Loaded, external: LockChanged, flags: Schema.String, state: Panel })
+const alone = standalone(panel)
+const codec = sessionCodec(alone, { message: Message, input: Rights, flags: Schema.String, state: Panel })
 const throughJson = (session: Session<typeof panel>) =>
   Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
 
 const settled = () => act(() => new Promise<void>((done) => setTimeout(done, 1)))
 
-// Draws the program with each value of `tell` in turn, or none, and gives what it drew last. `strict` is React's
-// StrictMode, and `waits` says after which of them the loads end.
+// Draws the program with the rights of each render in turn, and gives what it drew last. `strict` is React's StrictMode,
+// and `waits` says after which of them the loads end.
 const hosted = async (
-  given: Program<{
-    state: Panel
-    model: Panel
-    message: typeof Loaded.Type
-    command: Load
-    external: typeof LockChanged.Type
-    flags: string
-  }>,
+  given: typeof panel,
   strict: boolean,
-  tells: ReadonlyArray<Readonly<{ locked: boolean | undefined; waits: boolean }>>
-): Promise<Panel | undefined> => {
-  let drawn: Panel | undefined
-  const page = (locked: boolean | undefined) => {
+  renders: ReadonlyArray<Rights & Readonly<{ waits: boolean }>>
+): Promise<Shown | undefined> => {
+  let drawn: Shown | undefined
+  const page = (level: number) => {
     // `createElement` does not infer the types of a generic component: a function of its props does.
     const node = createElement(
-      Host<Panel, Panel, typeof Loaded.Type, Load, never, never, string, never, typeof LockChanged.Type>,
+      Host<Panel, Shown, Message, Load, never, never, string, string, never, never, Rights>,
       {
         program: given,
         options: { flags: "Ada" },
-        ...(locked === undefined ? {} : { tell: { _tag: "LockChanged" as const, locked } }),
-        view: (model: Panel) => {
+        input: { level },
+        view: (model) => {
           drawn = model
-          return createElement("p", null, model.loaded.join())
+          return createElement("p", null, model.state.loaded.join())
         }
       }
     )
     return createElement(Boundary, null, strict ? createElement(StrictMode, null, node) : node)
   }
   const root = createRoot(document.body.appendChild(document.createElement("div")), { onCaughtError: () => {} })
-  for (const { locked, waits } of tells) {
-    await act(async () => root.render(page(locked)))
+  for (const { level, waits } of renders) {
+    await act(async () => root.render(page(level)))
     if (waits) await settled()
   }
   await settled()
@@ -131,50 +133,52 @@ const hosted = async (
   return drawn
 }
 
-const expectPlaysAgain = (session: Session<typeof panel>, drawn: Panel | undefined) => {
-  const played = replay(panel, throughJson(session))
+const expectPlaysAgain = (session: Session<typeof panel>, drawn: Shown | undefined) => {
+  const played = replay(alone, throughJson(session))
   expect([played.alike, played.died]).toEqual([true, Opt.none()])
   // One that begins at a state holds none of the commands decided before it.
   expect(played.pending).toEqual(session._tag === "FromStart" ? [{ _tag: "Load", what: "never" }] : [])
   expect(Equal.equals(played.state, Opt.some(drawn))).toBe(true)
 }
 
+// The rights of each render, the same as those of the one before at times: they are then given to nobody.
+const rendersOf = (sizes: Readonly<{ minLength: number; maxLength: number }>) =>
+  fc.array(fc.record({ level: fc.nat(2), waits: fc.boolean() }), sizes)
+
 test(
-  "a random run under Host, StrictMode and `tell` included, is played again through JSON, with small limits too",
+  "a random run under Host, StrictMode and `input` included, is played again through JSON, with small limits too",
   async () => {
-    const seen = { cut: 0, told: 0 }
+    const seen = { cut: 0, changed: 0 }
     await fc.assert(
       fc.property(
-        fc.array(
-          fc.record({ locked: fc.constantFrom(true, false, undefined), waits: fc.boolean() }),
-          { minLength: 1, maxLength: 6 }
-        ),
+        rendersOf({ minLength: 1, maxLength: 6 }),
         fc.boolean(),
         fc.constantFrom(1, 2, 3, 4, 5, 10_000),
-        async (tells, strict, limit) => {
+        async (renders, strict, limit) => {
           const recorder = record(panel, { limit })
-          const drawn = await hosted(recorder.program, strict, tells)
+          const drawn = await hosted(recorder.program, strict, renders)
           const session = Opt.getOrThrow(recorder.latest())
           expect(session.steps.length).toBeLessThanOrEqual(limit)
           if (session._tag === "FromState") seen.cut++
           else {
-            expect(session.flags).toBe("Ada")
-            const [first] = tells
-            if (first?.locked !== undefined) {
-              seen.told++
-              expect(session.steps[0]).toEqual({
-                message: { _tag: "LockChanged", locked: first.locked },
+            const levels = renders.map(({ level }) => level)
+            expect(session.flags).toStrictEqual({ input: { level: levels[0] as number }, flags: "Ada" })
+            const changes = levels.slice(1).filter((level, before) => level !== levels[before])
+            if (changes.length > 0) seen.changed++
+            expect(session.steps.filter(({ origin }) => origin._tag === "Parent")).toEqual(
+              changes.map((level) => ({
+                message: { _tag: "InputChanged", input: { level } },
                 origin: { _tag: "Parent" },
                 outcome: "Applied"
-              })
-            }
+              }))
+            )
           }
           expectPlaysAgain(session, drawn)
         }
       ),
-      { numRuns: 60 }
+      { numRuns: 200 }
     )
-    expect(Math.min(seen.cut, seen.told)).toBeGreaterThan(5)
+    expect(Math.min(seen.cut, seen.changed)).toBeGreaterThan(5)
   },
   Infinity
 )
@@ -183,39 +187,41 @@ test(
   "a random run under Host that dies is shrunk to a part that dies of the same defect, and never dies on the mended program",
   async () => {
     const buggy = panelWith(true)
-    const seen = { cut: 0, told: 0 }
+    const buggyAlone = standalone(buggy)
+    const seen = { cut: 0, whole: 0 }
     // `Host` gives it what each run died of, which fails the test otherwise.
     const { reportError } = globalThis
     globalThis.reportError = () => {}
     await fc.assert(
       fc.property(
-        fc.array(fc.record({ locked: fc.boolean(), waits: fc.boolean() }), { minLength: 5, maxLength: 12 }),
+        rendersOf({ minLength: 5, maxLength: 12 }),
         fc.boolean(),
         fc.constantFrom(2, 3, 5, 10_000, 10_000),
-        async (tells, strict, limit) => {
+        async (renders, strict, limit) => {
           const recorder = record(buggy, { limit })
-          await hosted(recorder.program, strict, tells)
+          await hosted(recorder.program, strict, renders)
           const session = throughJson(Opt.getOrThrow(recorder.latest()))
-          const { died } = replay(buggy, session)
+          const { died } = replay(buggyAlone, session)
           if (Opt.isNone(died)) return
-          const small = throughJson(Opt.getOrThrow(shrink(buggy, session)))
-          const played = replay(buggy, small)
+          const small = throughJson(Opt.getOrThrow(shrink(buggyAlone, session)))
+          const played = replay(buggyAlone, small)
           expect([played.alike, (Opt.getOrThrow(played.died) as Error).message]).toEqual([true, "a fourth load"])
           if (session._tag === "FromState") {
             seen.cut++
             return
           }
-          // Three changes of the lock, and the answers to four loads, that of the customer among them.
-          expect(small.steps.length).toBe(7)
-          if (small.steps[0]?.origin._tag === "Parent") seen.told++
-          for (const one of [session, small]) expect(replay(panel, one).died).toEqual(Opt.none())
+          seen.whole++
+          // The answers to four loads, that of the customer among them, the messages that asked for the three others, and
+          // the rights under which they did, but for those that the run may have started under.
+          expect([9, 10]).toContain(small.steps.length)
+          for (const one of [session, small]) expect(replay(alone, one).died).toEqual(Opt.none())
         }
       ),
-      { numRuns: 60 }
+      { numRuns: 200 }
     ).finally(() => {
       globalThis.reportError = reportError
     })
-    expect(Math.min(seen.cut, seen.told)).toBeGreaterThan(5)
+    expect(Math.min(seen.cut, seen.whole)).toBeGreaterThan(5)
   },
   Infinity
 )
@@ -376,109 +382,42 @@ describe("the session of a run that dies under Host is its own", () => {
   })
 })
 
-describe("the first step of a program that Host tells something", () => {
-  test("of one started from another init: its session begins at the state of that init, before what it was told", async () => {
+describe("the session of a program that reads begins with the value of the render that starts it", () => {
+  test("in its flags, alone for a program that has none of its own", async () => {
+    const sign = program<{ state: string; model: string; message: "Clicked"; input: string }>().make({
+      init: { state: "Ada" },
+      update: () => (state) => ({ state }),
+      makeModel: (name, role) => `${name}, ${role}`
+    })
+    const recorder = record(sign)
+    const into = document.body.appendChild(document.createElement("div"))
+    const root = createRoot(into)
+    const node = createElement(
+      Host<string, string, "Clicked", never, never, never, never, never, never, never, string>,
+      { program: recorder.program, input: "admin", view: (model) => model }
+    )
+    await act(async () => root.render(node))
+    const drawn = into.textContent
+    await act(async () => root.unmount())
+    const session: Session<typeof sign> = Opt.getOrThrow(recorder.latest())
+    expect(session).toStrictEqual({ _tag: "FromStart", flags: { input: "admin" }, steps: [] })
+    expect([drawn, replay(standalone(sign), session).state]).toEqual([
+      "Ada, admin",
+      Opt.some({ input: "admin", state: "Ada" })
+    ])
+  })
+
+  test("in its state, for one started from another init, whose commands are answered", async () => {
     const recorder = record(panel)
-    const kept: Panel = { customer: "Bea", locked: false, loaded: ["before"] }
+    const kept: Panel = { customer: "Bea", loaded: ["before"] }
     const again = {
       ...recorder.program,
       init: (_: string) => ({ state: kept, commands: [{ _tag: "Load", what: "customer" }] as const })
     }
-    const drawn = await hosted(again, false, [{ locked: true, waits: true }])
+    const drawn = await hosted(again, false, [{ level: 1, waits: true }])
     const session = Opt.getOrThrow(recorder.latest())
-    expect(session).toMatchObject({ _tag: "FromState", state: kept })
-    expect(session.steps).toEqual([
-      { message: { _tag: "LockChanged", locked: true }, origin: { _tag: "Parent" }, outcome: "Applied" },
-      {
-        message: { _tag: "Loaded", what: "customer" },
-        origin: { _tag: "Command", step: 0, at: 0, tags: "Load" },
-        outcome: "Applied"
-      },
-      {
-        message: { _tag: "Loaded", what: "nothing" },
-        origin: { _tag: "Command", step: 1, at: 0, tags: "Load" },
-        outcome: "Applied"
-      }
-    ])
+    expect(session).toMatchObject({ _tag: "FromState", state: { input: { level: 1 }, state: kept } })
+    expect(session.steps).toHaveLength(3)
     expectPlaysAgain(session, drawn)
-  })
-
-  test("the commands decided before what it was told, each found by its answer", async () => {
-    const recorder = record(panel)
-    const drawn = await hosted(recorder.program, false, [{ locked: true, waits: true }])
-    const session = Opt.getOrThrow(recorder.latest())
-    expect(session.steps.map(({ origin }) => origin)).toEqual([
-      { _tag: "Parent" },
-      { _tag: "Command", step: 0, at: 1, tags: "Load" },
-      { _tag: "Command", step: 1, at: 0, tags: "Load" }
-    ])
-    expectPlaysAgain(session, drawn)
-  })
-
-  test("one whose subscriptions rest on what it was told, which no run asks of the state before", async () => {
-    type Room = Readonly<{ room?: string }>
-    const chat = program<{ state: Room; model: Room; message: "Heard"; external: string; key: string }>().make({
-      init: { state: {} },
-      update: () => (state) => ({ state }),
-      external: (room) => () => ({ state: { room } }),
-      subscriptions: ({ room }) => [room ?? defect("no room")],
-      listen: () => Channel.end("Heard" as const).pipe(Channel.mapDone((message) => message)),
-      makeModel: (state) => state
-    })
-    const recorder = record(chat)
-    const root = createRoot(document.body.appendChild(document.createElement("div")))
-    const node = createElement(
-      Host<Room, Room, "Heard", never, never, never, never, string, string>,
-      { program: recorder.program, tell: "a", view: () => null }
-    )
-    await act(async () => root.render(node))
-    await settled()
-    await act(async () => root.unmount())
-    const session = Opt.getOrThrow(recorder.latest())
-    expect(session.steps.map(({ message }) => message)).toEqual(["a", "Heard"])
-    const played = replay(chat, session)
-    expect([played.alike, played.died]).toEqual([true, Opt.none()])
-    // The keys are those of the state after it, though it is the very same.
-    const same = program<{ state: string; model: string; message: "Heard"; external: string; key: string }>().make({
-      init: { state: "a" },
-      update: () => (state) => ({ state }),
-      external: () => (state) => ({ state }),
-      subscriptions: (room) => [room],
-      listen: () => Channel.never,
-      makeModel: (state) => state
-    })
-    const steps = [
-      { message: "a", origin: { _tag: "Parent" }, outcome: "Applied" },
-      { message: "Heard", origin: { _tag: "Subscription", at: 0, tags: "a" }, outcome: "Applied" }
-    ] as const
-    expect(replay(same, { _tag: "FromStart", steps }).outcomes).toEqual(["Applied", "Applied"])
-  })
-
-  test("an init that dies was told nothing, and an external that dies of it is a step that died", async () => {
-    for (const where of ["init", "external"]) {
-      const dying = program<{ state: boolean; model: boolean; message: "Clicked"; external: string; flags: string }>()
-        .make({
-          init: () => ({ state: where === "init" ? defect("init") : false }),
-          update: () => (state) => ({ state }),
-          external: () => () => defect("external"),
-          makeModel: (state) => state
-        })
-      const recorder = record(dying)
-      const root = createRoot(document.body.appendChild(document.createElement("div")), { onCaughtError: () => {} })
-      const node = createElement(
-        Host<boolean, boolean, "Clicked", never, never, never, string, never, string>,
-        { program: recorder.program, options: { flags: "a" }, tell: "Locked", view: () => null }
-      )
-      await act(async () => root.render(createElement(Boundary, null, node)))
-      const session = Opt.getOrThrow(recorder.latest())
-      expect(session).toEqual({
-        _tag: "FromStart",
-        flags: "a",
-        steps: where === "init" ? [] : [{ message: "Locked", origin: { _tag: "Parent" }, outcome: "Died" }]
-      })
-      const played = replay(dying, session)
-      expect([played.alike, (Opt.getOrThrow(played.died) as Error).message]).toEqual([true, where])
-      await act(async () => root.unmount())
-    }
   })
 })

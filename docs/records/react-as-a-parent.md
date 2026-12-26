@@ -1,10 +1,12 @@
 # React as the parent of the program it hosts
 
-**Status:** decided on 24 December 2026, as step 176 of [`ROADMAP.md`](../../ROADMAP.md), by a session of Opus 5.6, by
-the values of "Deciding" in [`AGENTS.md`](../../AGENTS.md), and corrected after a review by Fable 5.2 (at the end).
-Nothing of the library was changed: step 177 builds it. The prototype is on the local branch `spike/react-as-a-parent`,
-never to be merged: its first commit has the form refused, and its last the form taken. Each claim is **run** there, by
-the file of `trials/` it names, or **reasoned**.
+**Status:** the `tell` of `Host` was reversed on 26 December 2026 ([`child-input.md`](child-input.md)): the program
+reads an `input`, and the first step raises no event. The rest stands. Decided on 24 December 2026, as step 176 of
+[`ROADMAP.md`](../../ROADMAP.md), by a session of Opus 5.6, by the values of "Deciding" in
+[`AGENTS.md`](../../AGENTS.md), and corrected after a review by Fable 5.2 (at the end). Nothing of the library was
+changed: step 177 builds it. The prototype is on the local branch `spike/react-as-a-parent`, never to be merged: its
+first commit has the form refused, and its last the form taken. Each claim is **run** there, by the file of `trials/` it
+names, or **reasoned**.
 
 ## Decided
 

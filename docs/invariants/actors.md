@@ -66,7 +66,7 @@ entries that it adds or alters, and a review of the premises reads them all.
   - Inside a call of a tool it has no entry: a tool has no `run`, and whoever runs a tool is of its scenario.
   - In a callback of a step, the options and `onEvent` hear and throw in the search, and `onEvent` tells the program a
     message there. `Host` may be unmounted there too, by the state that an event sets (`bridges/react.test.ts`, "an
-    application that unmounts Host as it hears the first step of a program started again ends its run"), and the search
+    application that unmounts Host as it hears the first event of a program started again ends its run"), and the search
     stops the run there. Whoever runs the program stops it there through a fiber that awaits a `Deferred` that a notice,
     or `onApplied`, completes, as the test of the example `bounce` does (`start.test.ts`, "the end of a run"), and the
     search draws such a stop, with a message that the listener sends after it in the step: Effect resumes the fiber that

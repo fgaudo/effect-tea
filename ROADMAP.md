@@ -47,26 +47,14 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with two breaking changes so far: a child's flags are no
-longer its identity, and it reads an `input` in the place of a declared `tell`. It goes out once steps 207 and
-200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the owner asked for
-on 26 December 2026.
+longer its identity, and it reads an `input` in the place of a declared `tell`, as a program under `Host` does. It goes
+out once steps 200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the
+owner asked for on 26 December 2026.
 
-- **Step 207. `Host` gives an `input`, in the place of `tell`** (Opus 5.6, `high`; waits for nothing). The 7th point of
-  [`child-input.md`](docs/records/child-input.md), written on the local branch `spike/child-input-no-tell`, in
-  `bridges/react.ts`. What the branch has in `src/` is on `main` already, in another form: of it, only what goes with
-  `tell` is left to take. A recorded program stays recorded once `standalone` has made it, so `Host` does nothing for
-  it, and `Session<typeof panel>` is the type of its sessions. With `tell` go `hearEarly` and the events of a first
-  step, `toldKey`, and what `record` and `replay` do for it. 13 tests of `bridges/react.test.ts` go with them, but
-  `react-scheduler.test.ts`, `recorder.test.ts` and `test:browsers` still tell, and each history of theirs is to be
-  ported: the trial did not run them. The recipe `customer.tsx` reads. The pages "Bridges" and "Recipes", what
-  "Running", the glossary ("External message") and the end of "Coming from Elm or React" say of the `tell` of `Host`,
-  the README's "Two ways to use it", and `invariants/bridges.md`.
-  - Done when a recorded panel under `Host` gives a session with the values that it was given, and the checks of
-    `change-engine` pass, with `test:browsers` and `test:react-native`.
-- **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 207). `flags` gives a
-  value in `child` and a list of pairs in `childById`, and `there` gives a boolean, or an `Option` of the flags. Each
-  other form is tried with TypeScript 5.9, 6.0 and 7.0 against the precedents of `docs/rejected/api.md`, of which one
-  list for every `childById` and one function for a child alone.
+- **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; waits for nothing).
+  `flags` gives a value in `child` and a list of pairs in `childById`, and `there` gives a boolean, or an `Option` of
+  the flags. Each other form is tried with TypeScript 5.9, 6.0 and 7.0 against the precedents of `docs/rejected/api.md`,
+  of which one list for every `childById` and one function for a child alone.
   - Done when one form is taken, with its entry in the changelog and the checks of `change-api`, or `api.md` says why
     they differ.
 - **Step 201. The word for what a view reads** (Opus 5.6, `high`; after 200). It is the model, which in Elm is the
@@ -112,8 +100,8 @@ owner does it.
   own, and so rest on the hooks that it uses. The tests of `effect-tea-persistent` pass as they are.
 - **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`.
   It does not find `childById` with `flags`: there, each row that must follow its flags, and each id that is a place in
-  the list, is found by reading. Once step 207 is done, each `tell` of a declaration or of `Host` becomes an
-  `input`, and the compiler finds them all.
+  the list, is found by reading. Each `tell` of a declaration or of `Host` becomes an `input`, and the compiler
+  finds them all.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
   2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for
   them before 0.14.0.
@@ -140,8 +128,8 @@ for Opus, `medium`, but where it says otherwise.
   `src/recorder/hunt-machines.test.ts` of `1037876`, not typed, plays random trees of three levels under a recorder,
   with limits and through JSON, against an oracle written apart. It fails under each of the eight faults tried, and on
   the bug of `shrink`. Beside it, `src/recorder/hunt-starts.test.ts` starts one recorder several times at once, and
-  `bridges/hunt-recorder.test.ts` of `f99e27e` mounts it under `Host`. Each takes the place of a property of `main`,
-  typed, or goes to `docs/rejected/checks.md`.
+  `bridges/hunt-recorder.test.ts` of `f99e27e` mounts it under `Host`, by the `tell` that is now an `input`. Each
+  takes the place of a property of `main`, typed, or goes to `docs/rejected/checks.md`.
 - **What the search does not draw** (Opus 5.6, `high`). `src/interleaving.test.ts` draws no first step with
   commands, no two commands in one step, no command that answers as it starts, no option that sends, and in 1091
   scenarios that went quiet no step that stops one subscription and starts another. And its property on lost answers

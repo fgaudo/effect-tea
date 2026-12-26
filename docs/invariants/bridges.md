@@ -79,26 +79,23 @@ engine does not.
     snabbdom moves there, and the guide leaves it out.
   - No check holds an event that the program's own code dispatches before a draw (`element.click()`, `focus()`), whose
     handler runs on the view of before the notice: `bridges/browser.test.ts` shows it in real browsers.
-- **`Host` tells its program what React shows, and hears it as React shows it** (`bridges/react.ts`). React may render
+- **`Host` gives its program what React shows, and hears it as React shows it** (`bridges/react.ts`). React may render
   `Host` and throw the render away, so nothing of a render reaches the application or a program on the page before React
   keeps it. React runs the effects of a render that it keeps alone. An insertion effect, which comes before any layout
   effect, keeps the props (`kept`), which a start and `onEvent` read. A layout effect, which comes before the browser
-  paints, and again as React shows what `<Suspense>` hid, gives the events of the first step (`early`), and tells the
-  value of `tell` that is another by `Equal` (`give`): react.dev, "useInsertionEffect", "useLayoutEffect", "<Suspense>".
-  - The first `tell` is part of the first step (`begin`), as what a declaration tells a child as it starts: a program
-    that React throws away has told no option. `begin` is apart, so that no closure of the run keeps that step.
-    `toldKey` tells a recorder what that step holds.
-  - The events of the first step are heard before any other. A component of the view may send in a layout effect, or as
-    an element takes the focus, before `Host`'s own effect: so each event has those that wait heard first.
-  - A program that `<Activity>` starts anew is started outside a render: what it throws is told as a death, and its
-    first events are heard before its run.
+  paints, and again as React shows what `<Suspense>` hid, gives the `input` that is another by `Equal` (`give`):
+  react.dev, "useInsertionEffect", "useLayoutEffect", "<Suspense>".
+  - A program that names an `input` is started as `standalone` makes it, under the value of the render that starts it
+    (`begin`): so a first step raises no event, a program that React throws away has told no option, and a recorder
+    hears of the value with no word from `Host`. A later value is a message of its parent, `InputChanged`.
+  - A program that `<Activity>` starts anew is started outside a render: what it throws is told as a death.
 - **`Host` keeps one run under StrictMode** (`bridges/react.ts`): a microtask after its effect, and after its cleanup,
   it starts the run or interrupts it, by which came last (`follow`). A program whose effect ended before is run all the
   same, and interrupted by the microtask of its cleanup: only a run tells its defects. So `Host` ends a program whose
   run it interrupted before it began, as while `fork` built a layer (`settle`): given a defect of `Host`'s own, by
   `die`, it is run with no `fork`, and ends of its first defect, which needs no service. `die` throws where the run has
   ended. Until then such a program still answers, and `<Activity>` may show it again: so one that `Host` has ended is
-  told nothing, and sent nothing by its view (`leave`). The effect is a function apart (`running`), since React keeps
+  given nothing, and sent nothing by its view (`leave`). The effect is a function apart (`running`), since React keeps
   its cleanup, and all that it closes over, while `Host` is mounted. StrictMode runs both in one task: as `Host` mounts,
   so the commands of `init` start once ([`store-and-effects.md`](../records/store-and-effects.md), "Decided", 4), and as
   `<Suspense>` shows it again, so the run goes on. The guide leaves StrictMode unspecified, as a premise of React.
