@@ -398,7 +398,7 @@ describe("a program whose start throws", () => {
     [
       "own init, from its flags",
       () =>
-        Unflagged.withChildren({ Leaf: childWhen(seeded, { there: () => Opt.some(true), key: () => undefined }) }).make(
+        Unflagged.withChildren({ Leaf: childWhen(seeded, { flags: () => Opt.some(true), key: () => undefined }) }).make(
           {
             init: { state: { on: true } },
             makeModel: () => null

@@ -167,7 +167,7 @@ const declared = <Flags extends LeafFlags>() => ({
     input: (own: Own<Flags>, read: Value): Value => ({ value: valueOf(own, read) })
   },
   Solo: {
-    there: (own: Own<Flags>, read: Value) => soloOf(own, read),
+    flags: (own: Own<Flags>, read: Value) => soloOf(own, read),
     // A part of the flags alone, so that other flags often leave the child as it is, and of what the parent reads.
     key: (own: Own<Flags>, read: Value) => own.solo === undefined ? 0 : (own.solo.gen + (read.value === 2 ? 1 : 0)) % 2,
     // Two values alone, so that a step often changes what the rows read, and not what this child does.
@@ -316,7 +316,7 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
     read: Value
   ): ReadonlyArray<Pick<Kept, "name" | "id" | "key"> & Readonly<{ flags: Flags }>> => [
     ...Row.flags(own, read).map(([id, flags]) => ({ name: "Row", id, key: undefined, flags }) as const),
-    ...Opt.toArray(Solo.there(own, read)).map((flags) =>
+    ...Opt.toArray(Solo.flags(own, read)).map((flags) =>
       ({ name: "Solo", id: undefined, key: Solo.key(own, read), flags }) as const
     )
   ]

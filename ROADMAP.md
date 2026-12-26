@@ -46,19 +46,13 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. 0.14.0 is under way, with two breaking changes so far: a child's flags are no
-longer its identity, and it reads an `input` in the place of a declared `tell`, as a program under `Host` does. It goes
-out once steps 200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the
-owner asked for on 26 December 2026.
+0.13.1 was published on 26 December 2026. 0.14.0 is under way, with three breaking changes so far: a child's flags are
+no longer its identity, `childWhen` takes them in `flags`, and a child reads an `input` in the place of a declared
+`tell`, as a program under `Host` does. It goes out once steps 201 and 202 are done, so that users upgrade once. The
+steps come from a review of the whole API that the owner asked for on 26 December 2026.
 
-- **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; waits for nothing).
-  `flags` gives a value in `child` and a list of pairs in `childById`, and `there` gives a boolean, or an `Option` of
-  the flags. Each other form is tried with TypeScript 5.9, 6.0 and 7.0 against the precedents of `docs/rejected/api.md`,
-  of which one list for every `childById` and one function for a child alone.
-  - Done when one form is taken, with its entry in the changelog and the checks of `change-api`, or `api.md` says why
-    they differ.
-- **Step 201. The word for what a view reads** (Opus 5.6, `high`; after 200). It is the model, which in Elm is the
-  state, in a library that is said to be The Elm Architecture. No record weighs the word. The step decides first, by
+- **Step 201. The word for what a view reads** (Opus 5.6, `high`; waits for nothing). It is the model, which in Elm is
+  the state, in a library that is said to be The Elm Architecture. No record weighs the word. The step decides first, by
   value 3 of "Deciding", with the word kept among the choices. A rename is one commit, over some 120 files, whose edits
   go to a subagent on Sonnet 5.6.
   - Done when `makeModel`, `ModelOf`, the `model` of an `App` and of the tools, the glossary and the changelog have the
@@ -98,10 +92,10 @@ owner does it.
   `^4.1.6` to `^4.2.2`, for every user. Proposed: leave it, and take it with the next upgrade made for another reason.
 - **`fridgy` on 0.13.0.** Two of its tests fail: they call `Draw` as a function under a `useSyncExternalStore` of their
   own, and so rest on the hooks that it uses. The tests of `effect-tea-persistent` pass as they are.
-- **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`.
-  It does not find `childById` with `flags`: there, each row that must follow its flags, and each id that is a place in
-  the list, is found by reading. Each `tell` of a declaration or of `Host` becomes an `input`, and the compiler
-  finds them all.
+- **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`,
+  and each `there` that gave flags, which becomes `flags`. It does not find `childById` with `flags`: there, each row
+  that must follow its flags, and each id that is a place in the list, is found by reading. Each `tell` of a declaration
+  or of `Host` becomes an `input`, and the compiler finds them all.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
   2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for
   them before 0.14.0.

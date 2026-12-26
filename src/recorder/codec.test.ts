@@ -112,7 +112,7 @@ describe("a session as JSON", () => {
     type Own = Readonly<{ about: Opt.Option<Opened> }>
     const pages = program<{ state: Own; flags: Opened; external: Readonly<{ _tag: "Left" }> }>().withChildren({
       Banner: child(banner),
-      About: childWhen(about, { there: (state: Own) => state.about, key: (state) => state.about })
+      About: childWhen(about, { flags: (state: Own) => state.about, key: (state) => state.about })
     }).make({
       init: (flags) => ({ state: { about: Opt.some(flags) } }),
       external: () => () => ({ state: { about: Opt.none() } }),
@@ -175,7 +175,7 @@ const ShelfMessage = Schema.TaggedUnion({
 type ShelfMessage = typeof ShelfMessage.Type
 const shelf = program<{ state: Shelf; message: ShelfMessage; input: string }>().withChildren({
   Page: childWhen(part, {
-    there: (state: Shelf) => state.page,
+    flags: (state: Shelf) => state.page,
     key: (state) => state.page,
     input: ({ locked }: Shelf) => locked
   }),

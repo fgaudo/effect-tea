@@ -90,8 +90,8 @@ const kidShapes: ReadonlyArray<KidShape> = [
 // that names what it tells.
 type UpdateForm = "absent" | "annotated" | "contextual" | "outside"
 // The options of a child, beside what lists it: always there, started again on another key, there in some states, or
-// listening in some. A child with flags is always there where `flags` gives them, and there in some states where
-// `there` gives them.
+// listening in some. A child with flags is always there where `flags` gives them, and there in some states where it
+// gives an `Option` of them, to `childWhen`.
 type ChildOptions = "plain" | "key" | "there" | "listening"
 // How a parent's step tells its child an external message, in `update`, `external` and `onEvent`: not at all, in a
 // step written inline, in a ternary beside `reject` (or, where a step is required, beside another step), in a
@@ -310,7 +310,7 @@ const childOptionsOf = (c: Case, a: (type: string) => string) => {
     ...(c.childOptions === "there"
       ? [
         c.kidFlags
-          ? `there: (${s}) => state.open${holds} ? Opt.some(state.n) : Opt.none()`
+          ? `flags: (${s}) => state.open${holds} ? Opt.some(state.n) : Opt.none()`
           : `there: (${s}) => state.open${holds}`
       ]
       : []),
@@ -528,7 +528,7 @@ const parentLines = (declare: Declare, program: string, types: Types, assert: bo
           : "ids: (): ReadonlyArray<number> => [1]"
       ]
       : declare === "childWhen"
-      ? flagged ? ["there: () => Opt.some(3)", "key: () => 3"] : ["there: () => true"]
+      ? flagged ? ["flags: () => Opt.some(3)", "key: () => 3"] : ["there: () => true"]
       : flagged
       ? ["flags: () => 3", "key: () => 3"]
       : []),

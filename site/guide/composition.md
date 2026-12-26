@@ -30,7 +30,7 @@ export const app = program<{ state: Own }>().withChildren({
   // Always there. Hidden under About, the Clock keeps its state but stops ticking.
   Clock: child(Clock.clock, { listening: (state) => Opt.isNone(state.about) }),
   // There while the state gives its flags, and started from them.
-  About: childWhen(About.about, { there: (state) => state.about, key: (state) => state.about })
+  About: childWhen(About.about, { flags: (state) => state.about, key: (state) => state.about })
 }).make({
   init: { state: { about: Opt.none() } },
   onEvent: {
@@ -63,9 +63,10 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 
 - **`child(program)` is always there.**
 - **`childWhen(program, { there })`** is there where `there` holds. Its model is an `Option`.
-- **A program that has flags starts from them.** `child(program, { flags, key })` is always there, and
-  `childWhen(program, { there, key })` is there where `there` gives `Some` of its flags. Other flags, later, leave the
-  child as it is: what changes while it is there, it [reads](#what-a-child-reads).
+- **A program that has flags starts from them**, and its declaration gives them in `flags`.
+  `child(program, { flags, key })` is always there, and `childWhen(program, { flags, key })` is there where `flags` gives
+  `Some` of them. Other flags, later, leave the child as it is: what changes while it is there, it
+  [reads](#what-a-child-reads).
 - **`key` says who the child is**, as the route of a page. A child without flags may have one too.
 - **A child that the state no longer lists is dropped.** Its state is gone, its subscriptions stop, and a message for
   it is rejected. A child that a later state lists again starts again, from its `init`.

@@ -111,7 +111,7 @@ export const children = {
   }),
   Keyed: child(quiet, { key: (state: State) => state.fulls }),
   Shown: childWhen(quiet, { there: (state: State) => state.fulls > 0, listening: (state) => state.fulls < 10 }),
-  Greeter: childWhen(greeter, { there: (state: State) => state.opened, key: (state) => state.opened }),
+  Greeter: childWhen(greeter, { flags: (state: State) => state.opened, key: (state) => state.opened }),
   Started: child(greeter, { flags: (state: State) => state.fulls, key: (state) => state.fulls })
 }
 
@@ -137,7 +137,12 @@ child(greeter, { flags: (state: State) => state.opened, key: () => 0 })
 // @ts-expect-error
 child(greeter, { flags: (state: State) => state.fulls })
 // @ts-expect-error
-childWhen(greeter, { there: (state: State) => state.opened })
+childWhen(greeter, { flags: (state: State) => state.opened })
+// Its flags say where it is there, and `there` says it of a child without flags alone.
+// @ts-expect-error
+childWhen(greeter, { there: (state: State) => state.opened, key: () => 0 })
+// @ts-expect-error
+childWhen(quiet, { flags: (state: State) => state.opened })
 // A child that may not be there is declared with `childWhen`, not with `child`.
 // @ts-expect-error
 child(quiet, { there: (state: State) => state.fulls > 0 })

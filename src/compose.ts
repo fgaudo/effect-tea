@@ -1376,8 +1376,8 @@ type Reading<State, P, Input> = [InputOf<P>] extends [never] ? unknown : Readonl
 
 // A child with flags is declared with them. In the options, and not on the program: inferred from `P & …`, `P` would
 // be the program less the members TypeScript matches, which loses the name `Program<…>` in a consumer's declarations.
-// Their flags are given by an option of its own in each form, and not by the type of what one option returns: flags
-// may be an `Option` themselves.
+// `flags` gives them in every form, as the parent reads the child: a value, an `Option`, or by id. The function called
+// says which, and not what `flags` returns: flags may be an `Option` themselves.
 type AlwaysOptions<State, P, Input> = [FlagsOf<P>] extends [never] ? [InputOf<P>] extends [never] ? [
       options?:
         & Readonly<{
@@ -1404,7 +1404,7 @@ type AlwaysOptions<State, P, Input> = [FlagsOf<P>] extends [never] ? [InputOf<P>
       & Reading<State, P, Input>
   ]
 
-/** The states where a child that may not be there is there, and what it starts from. */
+/** The states where a child that may not be there is there: those where `there` holds, or where `flags` gives `Some`. */
 type WhenOptions<State, P, Input> =
   & ([FlagsOf<P>] extends [never] ? Readonly<{
       /** Whether the child is there in a state. */
@@ -1420,7 +1420,7 @@ type WhenOptions<State, P, Input> =
        * The child's flags in each state where it is there, and `None` in the others: it starts from those of the state
        * that it starts in.
        */
-      there: (state: State, input: Input) => Opt.Option<FlagsOf<P>>
+      flags: (state: State, input: Input) => Opt.Option<FlagsOf<P>>
       /**
        * Who the child is, from the parent's state, in a state where the child is there: another value, by `Equal`,
        * starts it again, from its flags then.
@@ -1551,13 +1551,13 @@ export const child: DeclareChild = ((
  *
  * - `childWhen(program, { there })` is there in the states where `there` holds, and `key` may be given beside it,
  *   as `child` takes it.
- * - A child with flags is there where `there` gives `Some` of its flags, and `key` says who it is, as `child` takes it:
- *   the page of the course that a route names has the route for its key.
+ * - A child with flags is there where `flags` gives `Some` of them: `childWhen(program, { flags, key })`. Its `key`
+ *   says who it is, as `child` takes it: the page of the course that a route names has the route for its key.
  * - `listening` says in which states its subscriptions run. Without it, they run whenever the child is there.
  * - `input` is that of `child`.
  *
- * It takes `there`, and does not compile without it, nor with `flags`. Its options take the parent's state as those
- * of `child` do, and the program is checked as `child` checks it.
+ * It takes `there`, or `flags` for a program with flags, and does not compile without one, or with the other. Its
+ * options take the parent's state as those of `child` do, and the program is checked as `child` checks it.
  *
  * @param program - The child.
  * @param options - When the child is there, what it starts from, when it listens and what it reads: functions of the
@@ -1567,7 +1567,7 @@ export const child: DeclareChild = ((
  * @example
  * ```ts
  * About: childWhen(about, { there: (state) => state.aboutIsOpen }),
- * Course: childWhen(course, { there: (state) => state.course, key: (state) => state.course }),
+ * Course: childWhen(course, { flags: (state) => state.course, key: (state) => state.course }),
  * ```
  *
  * @see The guide, "Composition".
@@ -1575,22 +1575,20 @@ export const child: DeclareChild = ((
 export const childWhen: DeclareChildWhen = ((
   program: AnyProgram,
   options: Readonly<{
-    there: (state: unknown, input: unknown) => boolean | Opt.Option<unknown>
+    there?: (state: unknown, input: unknown) => boolean
+    flags?: (state: unknown, input: unknown) => Opt.Option<unknown>
     key?: (state: unknown, input: unknown) => unknown
     listening?: (state: unknown, input: unknown) => boolean
     input?: (state: unknown, input: unknown) => unknown
   }>
 ) => {
-  const { input: reads, key, listening, there } = options
+  const { flags, input: reads, key, listening, there } = options
   return declare(Child, {
     _tag: "Child",
     program,
     there: "sometimes",
-    from: (state: unknown, input: unknown) => {
-      // A program with flags gives them in `there`, an `Option`; one without gives a boolean.
-      const given = there(state, input)
-      return Opt.isOption(given) ? given : given ? present : Opt.none()
-    },
+    // The types ask for `there` where the program has no flags.
+    from: flags ?? ((state: unknown, input: unknown) => there!(state, input) ? present : Opt.none()),
     ...(key === undefined ? {} : { key }),
     ...(listening === undefined ? {} : { listening }),
     ...(reads === undefined ? {} : { input: reads })

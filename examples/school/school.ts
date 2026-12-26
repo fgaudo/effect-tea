@@ -131,12 +131,12 @@ export const school = program<
   { state: Own; message: OwnMessage; command: Command; flags: Flags }
 >().withChildren({
   Course: childWhen(Course.course, {
-    there: (state) => state.route._tag === "Course" ? Opt.some({ course: state.route.course }) : Opt.none(),
+    flags: (state) => state.route._tag === "Course" ? Opt.some({ course: state.route.course }) : Opt.none(),
     key: (state) => state.route,
     input: savesFor
   }),
   Student: childWhen(Student.student, {
-    there: (state) => state.route._tag === "Student" ? Opt.some({ student: state.route.student }) : Opt.none(),
+    flags: (state) => state.route._tag === "Student" ? Opt.some({ student: state.route.student }) : Opt.none(),
     key: (state) => state.route,
     input: savesFor
   })

@@ -85,12 +85,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   "Decided, under the store"). _Reopen if_ TypeScript keeps the literal types of a return inferred against a contextual
   type that holds a type parameter being inferred.
 - **A child alone, always there or not, declared by one function, and children by id by overloads.** Spiked in steps 111
-  and 114, 27 November 2026, with TypeScript 5.9, 6.0 and 7.0. One `child`, whose form is read from what `there`
-  returns, types options of either form as a child that may not be there, and runs it as one always there. Its overloads
-  print the error of the last one, at the option of the other form. So each form has a function, `child` and
-  `childWhen`, and the run reads the form from the function called. _Reopen if_ the run can tell the form of a child
-  from the types of its declaration, or TypeScript reports a failed overloaded call against the overload meant. (In
-  full: `98c9168`.)
+  and 114, 27 November 2026, and the overloads again in step 200, 26 December 2026, with TypeScript 5.9, 6.0 and 7.0.
+  One `child`, whose form is read from what `there` returns, types options of either form as a child that may not be
+  there, and runs it as one always there. Its overloads print the error of the last one, at the option of the other
+  form, and with 5.9 and 6.0 those of the others too. So each form has a function, `child` and `childWhen`, and the run
+  reads the form from the function called. _Reopen if_ the run can tell the form of a child from the types of its
+  declaration, or TypeScript reports a failed overloaded call against the overload meant. (In full: `98c9168`.)
 - **A piece or an option that a program does not take, typed by the rule that refuses it**, as `update?:` typed `{ "a
   program has an update only where its types name messages": never }`, for 14 members and the `flags` of
   `FlagsOption<never>`. Chosen in step 114, and removed in step 131, 2 December 2026, after the owner's report as a
@@ -108,13 +108,23 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   listening: 354 µs a state, where the id cost 401 µs). Ids listed told apart by `Equal`, in a set, cost some six times
   as much. _Reopen if_ TypeScript infers a type parameter from a later function of an object before it types an earlier
   one that takes it. (In full: `98c9168`.)
-- **`childById` with one list for every program**: `ids`, and `flags: (state, id) => FlagsOf<P>`, so that `flags` has
-  the form it has in `child`. Probed on 27 November 2026, with TypeScript 5.9, 6.0 and 7.0: the types hold. Measured the
-  same day, on the loop of `reconcile`, at 10,000 children: with the rows in an array, as the guide keeps them, a
-  `flags` that finds its row by id costs 59 ms, where today's list costs 1.8 ms; with the rows in a `HashMap` it costs
-  1.2 ms, but at every step, where a list that the state keeps is skipped by its identity. The form would make the slow
-  program the one that reads best. _Reopen if_ programs with flags by id are found to keep their rows by id, in a
-  `HashMap` or a record, and to build the list of pairs for the library alone. (In full: `98c9168`.)
+- **One form for what `child`, `childWhen` and `childById` take, other than `flags` in the shape in which the parent
+  reads the child**: a value, an `Option`, a list by id. Each was probed in step 200, 26 December 2026, with TypeScript
+  5.9, 6.0 and 7.0, which agree:
+  - **Who is there apart from the flags**: `there` a boolean, or `ids`, with `flags: (state) => F`, or `(state, id) =>
+    F`, beside it. A state that holds the flags in an `Option`, or in a row, must unwrap them with a defect that no
+    state reaches. And a `flags` that takes the id, curried or not, does not compile where it is written before `ids`,
+    unless its id is annotated. The cost that refused it for `childById` on 27 November 2026, a search of the rows at
+    each step, is gone (reasoned): it would be called only for a child that starts. (In full: `98c9168`.)
+  - **What is there as any value, from which `flags`, `key` and the id are read**: it does not compile where one of
+    these is written before what gives the value.
+  - **Who the child is and its flags, as a pair, in each form**. It holds, but a child without flags has a `key` still,
+    so one thing would be said in two ways, and a pair says less than two names.
+  - **`there` giving an `Option` of the flags**, the form until that day: the flags of a child had two names, and
+    `there` two meanings, whether a child is there and what it starts from.
+
+  _Reopen if_ TypeScript infers a type parameter from a later function of an object before it types an earlier one that
+  takes it, or a user takes one shape of `flags` for another, and the compiler's error does not say which is meant.
 - **External messages answered by `update`**, so that a program has one function of its messages. Reasoned, 20 November
   2026 ([`external-handler.md`](../records/external-handler.md)), and weighed again in step 61, by the values: a `tell`
   that `update` may reject ends in silence, or `reject` comes to mean a defect there (values 1 and 2), where `external`

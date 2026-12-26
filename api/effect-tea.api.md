@@ -751,7 +751,7 @@ type WhenOptions<State, P, Input> = ([FlagsOf<P>] extends [never] ? Readonly<{
     there: (state: State, input: Input) => boolean;
     key?: (state: State, input: Input) => unknown;
 }> : Readonly<{
-    there: (state: State, input: Input) => Opt.Option<FlagsOf<P>>;
+    flags: (state: State, input: Input) => Opt.Option<FlagsOf<P>>;
     key: (state: State, input: Input) => unknown;
 }>) & Listening<State, Input> & Reading<State, P, Input>;
 

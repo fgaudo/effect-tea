@@ -1280,7 +1280,7 @@ describe("the children that the library keeps", () => {
     type Seeds = Readonly<{ seed: number; turn: number }>
     const Seeds = program<{ state: Seeds; message: "Turned" | "Reseeded" }>()
     const seeds = Seeds.withChildren({
-      Seeded: childWhen(seeded, { there: (state) => Opt.some({ seed: state.seed }), key: ({ turn }) => ({ turn }) })
+      Seeded: childWhen(seeded, { flags: (state) => Opt.some({ seed: state.seed }), key: ({ turn }) => ({ turn }) })
     }).make({
       init: { state: { seed: 1, turn: 0 } },
       update: (message) => (state) =>
@@ -1937,7 +1937,7 @@ describe("what a child reads of its parent", () => {
   let listings = 0
   const board = program<{ state: Readonly<{ rows: ReadonlyArray<string> }>; input: Role }>().withChildren({
     Admin: childWhen(row, {
-      there: (_, role) => role.name === "admin" ? Opt.some("admin") : Opt.none(),
+      flags: (_, role) => role.name === "admin" ? Opt.some("admin") : Opt.none(),
       key: () => null,
       input: (_, role) => role
     }),
@@ -2808,7 +2808,7 @@ describe("flags", () => {
   type Seed = Readonly<{ _tag: "Seed"; count: number }>
   const Seeds = program<{ state: Seeds; message: Seed }>()
   const seeds = Seeds.withChildren({
-    Seeded: childWhen(seeded, { there: (state) => state.seed, key: (state) => state.seed }),
+    Seeded: childWhen(seeded, { flags: (state) => state.seed, key: (state) => state.seed }),
     Rows: childById(seeded, { flags: (state) => state.rows })
   }).make({
     init: { state: { seed: Opt.none(), rows: [] } },
@@ -2949,12 +2949,12 @@ describe("flags", () => {
   test("a child with flags is declared with them", () => {
     // @ts-expect-error: it would start without them.
     expect(child(seeded)).toBeDefined()
-    // @ts-expect-error: nor where it may not be there, with a `there` that gives no flags.
+    // @ts-expect-error: nor where it may not be there, with a `there` in their place.
     expect(childWhen(seeded, { there: () => true, key: () => 1 })).toBeDefined()
-    // @ts-expect-error: nor always there, with flags that are an `Option` of them: `there` gives that.
+    // @ts-expect-error: nor always there, with flags that are an `Option` of them: `childWhen` takes that.
     expect(child(seeded, { flags: () => Opt.some(1), key: () => 1 })).toBeDefined()
-    // @ts-expect-error: nor where it may not be there, with flags beside `there`.
-    expect(childWhen(seeded, { flags: () => 1, there: () => Opt.some(1), key: () => 1 })).toBeDefined()
+    // @ts-expect-error: nor where it may not be there, with flags that are no `Option` of them.
+    expect(childWhen(seeded, { flags: () => 1, key: () => 1 })).toBeDefined()
     // @ts-expect-error: nor with options that give none.
     expect(child(seeded, { listening: () => true, key: () => 1 })).toBeDefined()
     // @ts-expect-error: by id neither.
@@ -3023,14 +3023,14 @@ describe("flags", () => {
 
   test("a child alone with flags says who it is by its key, one by id by its id", () => {
     // @ts-expect-error: other flags would leave it as it is, and nothing would say so.
-    expect(childWhen(seeded, { there: () => Opt.some(1) })).toBeDefined()
+    expect(childWhen(seeded, { flags: () => Opt.some(1) })).toBeDefined()
     // @ts-expect-error: nor where it is always there.
     expect(child(seeded, { flags: () => 1 })).toBeDefined()
     const flags = (): ReadonlyArray<readonly [number, number]> => [[1, 1]]
     // @ts-expect-error: its id says it.
     expect(childById(seeded, { flags, key: (state: Ticks) => state.ticks })).toBeDefined()
     expect([
-      childWhen(seeded, { there: () => Opt.some(1), key: (state: Ticks) => state.ticks }),
+      childWhen(seeded, { flags: () => Opt.some(1), key: (state: Ticks) => state.ticks }),
       child(seeded, { flags: () => 1, key: (state: Ticks) => state.ticks }),
       childById(seeded, { flags })
     ]).toHaveLength(3)
@@ -3042,9 +3042,15 @@ describe("flags", () => {
     // @ts-expect-error: a child always there takes no `there`…
     expect(child(ticker, { there: (state: Ticks) => state.ticks > 0 })).toBeDefined()
     // @ts-expect-error: …with flags too.
-    expect(child(seeded, { flags: () => 1, key: () => 1, there: () => Opt.some(1) })).toBeDefined()
-    // @ts-expect-error: and a child that may not be there takes a `there` that is not missing…
-    expect(childWhen(seeded, { there: seedOf(true), key: () => 1 })).toBeDefined()
+    expect(child(seeded, { flags: () => 1, key: () => 1, there: () => true })).toBeDefined()
+    // @ts-expect-error: and a child that may not be there takes `flags` that are not missing…
+    expect(childWhen(seeded, { flags: seedOf(true), key: () => 1 })).toBeDefined()
+    // @ts-expect-error: …and no `there` in their place…
+    expect(childWhen(seeded, { there: () => Opt.some(1), key: () => 1 })).toBeDefined()
+    // @ts-expect-error: …nor beside them…
+    expect(childWhen(seeded, { flags: () => Opt.some(1), key: () => 1, there: () => true })).toBeDefined()
+    // @ts-expect-error: …and without flags, a `there` and no `flags`…
+    expect(childWhen(ticker, { flags: () => Opt.some(1) })).toBeDefined()
     // @ts-expect-error: …in options that are not missing…
     expect(childWhen(ticker, optionsOf(true))).toBeDefined()
     // @ts-expect-error: …and that give it.
@@ -3135,7 +3141,7 @@ describe("flags", () => {
         }
       }),
       SeededWhen: childWhen(seeded, {
-        there: (state) => {
+        flags: (state) => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
           return state.seed
         },

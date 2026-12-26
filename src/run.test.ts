@@ -1580,7 +1580,7 @@ describe("defects", () => {
             start(
               Desk.withChildren({
                 Leaf: childWhen(flagged((flags) => flags.on ? boom() : { state: flags }), {
-                  there: (state) => Opt.some({ on: state.step === 1 }),
+                  flags: (state) => Opt.some({ on: state.step === 1 }),
                   key: (state) => state.step
                 })
               }).make({ init: initial, update: next, makeModel: () => null })
