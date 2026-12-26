@@ -20,14 +20,11 @@ reopened goes back there; one decided against becomes an entry of the file of wh
   parent would handle those of the children that it starts. Added later, it turns a defect into a step, and breaks
   nothing. _Reopen if_ a program is found whose child must answer what it is told as it starts with an event that its
   parent passes on.
-- **A `key` beside the `flags` of a child**, so that it can start again from equal flags
-  ([`kept-children.md`](../records/kept-children.md), "Decided, under the store"). Deferred in step 59, 24 November
-  2026, reasoned ([`api-review.md`](../records/api-review.md)): a child's flags are what it starts from, and other flags
-  start it again, as another value of `key` does, so a `key` beside them adds a field to `Child` and to `Instance`, a
-  test and a mutation, for a use that no program has shown. Added later, it breaks nothing. Until then such a child
-  starts again by other flags, or goes back to its first state on an external message. _Reopen if_ a program must start
-  a child with flags again from equal flags in one step, and an external message cannot say it: the answers of its
-  commands under way must be rejected, as a start rejects them.
+- **A child by id that starts again at its id**, as by a key listed beside its flags, `[id, flags, key]`. Deferred on 26
+  December 2026, tried on `examples/school`: an id says who a child by id is, so its parent tells it what changes. That
+  costs the school a message told and the save kept in its state, where a third item of the pair is one line. Added
+  later, it breaks nothing. _Reopen if_ a program must start a row again in one step, so that the answers of its
+  commands under way are rejected, and another id cannot say it.
 - **A declared `tell` that gives several messages**, as a list, or one `tell` for each. Asked by an application on 26
   November 2026 ([`application-report-0.9.md`](../records/application-report-0.9.md), point 2), which told a time and a
   lock as one message made for it. Deferred the same day, reasoned and not run: a declared `tell` is a condition, one

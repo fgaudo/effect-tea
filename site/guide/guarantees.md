@@ -104,15 +104,15 @@ each bridge's to promise (see [view](./view.md#rules)).
   the state, a view that draws and does not decide, a value that the user writes held by the program whose rules use
   it. What it does enforce is that a parent is given no child's state (see
   [composition](./composition.md#the-parents-own-pieces)).
-- **Flags, and what `key` gives, made of values that `Equal` compares by value.** Other flags, or another value of
-  `key`, start a child again. A function made anew in `flags` or `key` is other flags each time, since `Equal` compares
-  a function by reference. Nothing says so: the child starts again, and loses its state (see
-  [composition](./composition.md#when-a-child-is-there)).
-  - An `Equal` and a `Hash` that your program writes, for a key, what `key` gives, an id, flags or what a declared
-    `tell` gives, keep Effect's rules: values that `Equal` finds equal have the same `Hash`, both give the same answer
+- **What `key` gives, made of values that `Equal` compares by value.** A function made anew there is another value each
+  time, since `Equal` compares a function by reference. Nothing says so: the child starts again, and loses its state
+  (see [composition](./composition.md#when-a-child-is-there)).
+  - An `Equal` and a `Hash` that your program writes, for a key, what `key` gives, an id or what a declared `tell`
+    gives, keep Effect's rules: values that `Equal` finds equal have the same `Hash`, both give the same answer
     each time, and neither throws. Nothing checks them. Where one breaks them, what the library does with that value
     is undefined: which subscriptions and children it keeps, which dispatch it gives a child, what it tells a child,
     and whether the run dies.
+- **Telling a child what changes in its flags.** It starts from them, and takes no others: no error says so.
 - **A parent starts elsewhere from a state that it made.** A parent's state given as `init: { state }` is one that this
   program made, by every function of its declarations, or one that `stateOf` made for it. What the library does with
   another, as one made before a declaration changed, or read back from JSON, is unspecified. A program without children

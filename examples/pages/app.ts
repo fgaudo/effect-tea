@@ -12,7 +12,7 @@ export const app = program<{ state: Own }>().withChildren({
   // Always there. Hidden under About, the Clock keeps its state but stops ticking.
   Clock: child(Clock.clock, { listening: (state) => Opt.isNone(state.about) }),
   // There while the state gives its flags, and started from them.
-  About: childWhen(About.about, { there: (state) => state.about })
+  About: childWhen(About.about, { there: (state) => state.about, key: (state) => state.about })
 }).make({
   init: { state: { about: Opt.none() } },
   onEvent: {

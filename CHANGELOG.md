@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a breakin
 version, and everything else, features included, the patch version. Under "Guide" are only the
 rules and the advice that change how to write a program: nothing there changes what the package does.
 
+## 0.14.0 (unreleased)
+
+### Changed
+
+- **Breaking**: other flags no longer start a child again: it starts from its flags, and takes no others. A child alone
+  with flags, of `child` or `childWhen`, says who it is with `key`, which is required: another key starts it again.
+  Upgrade: `child(p, { flags })` becomes `child(p, { flags, key: flags })`, and `childWhen(p, { there })` becomes
+  `childWhen(p, { there, key: there })`. The compiler finds these. It does not find `childById(p, { flags })`, where a
+  row keeps its state under other flags: tell the row what changes, by an external message, or list it under another id.
+  Where an id is a place in the list, a row dropped gives its state to the next: give each row an id of its own.
+- With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
+
 ## 0.13.1 (2026-12-26)
 
 ### Added

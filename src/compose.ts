@@ -34,7 +34,7 @@ import type { Listen, Subscription, Subscriptions } from "./subscription.ts"
 import { reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
 
 /**
- * A child that the library keeps: the number of its start, what it was started from, and its state.
+ * A child that the library keeps: the number of its start, its key, and its state.
  *
  * @see The guide, "Composition".
  */
@@ -42,8 +42,8 @@ export type Instance<State> = {
   /** The number of this start, among the starts of the parent's children: no other instance of the parent has it. */
   readonly instance: number
   /**
-   * What the parent's state gave as the child started: the child's flags, or what the `key` of its declaration gave.
-   * Another one starts another child.
+   * What the `key` of its declaration gave as the child started: another one starts another child. It is `undefined`
+   * for a declaration without `key`, as for each child by id.
    */
   readonly key: unknown
   /** The child's state. */
@@ -82,7 +82,7 @@ type Declared = { readonly [declaration]: UntypedChild }
  *
  * - A child that is always there is there in every state of its parent.
  * - A child declared with `childWhen` is there in the states its declaration says, and its model is an `Option`.
- * - Another value of `key`, or other flags, start the child again, as another instance.
+ * - Another value of `key` starts the child again, as another instance. Other flags alone do not.
  *
  * Only `child` and `childWhen` make one. The types refuse a child always there typed as one that may not be, or the
  * reverse.
@@ -106,8 +106,10 @@ type ChildDeclaration<State, P, There> = {
   readonly _tag: "Child"
   readonly program: P
   readonly there: There
-  // The child's flags, or what the `key` of its declaration gives, and `None` where it is not there.
-  readonly key: (state: State) => Opt.Option<unknown>
+  // What the child starts from, its flags where it has them, and `None` where it is not there.
+  readonly from: (state: State) => Opt.Option<unknown>
+  // Who the child is, where its declaration says it.
+  readonly key?: (state: State) => unknown
   readonly listening?: (state: State) => boolean
   readonly tell?: (state: State) => ExternalOf<P>
 }
@@ -465,24 +467,18 @@ const mapOwn = <A, B>(record: Readonly<Record<string, A>>, f: (value: A, name: s
   Object.fromEntries(Object.entries(record).map(([name, value]) => [name, f(value, name)]))
 
 // Whether two listings of children by id list the same children, read without `Equal`: the very same object, or two
-// arrays that hold the very same ids in one order, each with the very same flags. A list made anew at each call, as
-// `state.rows.map(…)`, is then read, and no map of the children is built. Ids or flags made anew are left to the
-// reconciliation, which compares them with those it keeps: on V8, `Equal` of two structs made anew costs more than the
-// map (`docs/rejected/composition.md`, "The last listing of children by id kept in the state"). Arrays alone are read:
-// another iterable may be one that is read once, and the reconciliation reads it.
+// arrays that hold the very same ids in one order, whatever their flags, which start a child and keep none. A list made
+// anew at each call, as `state.rows.map(…)`, is then read, and no map of the children is built. Ids made anew are left
+// to the reconciliation, which compares them with those it keeps: on V8, `Equal` of two structs made anew costs more
+// than the map (`docs/rejected/composition.md`, "The last listing of children by id kept in the state"). Arrays alone
+// are read: another iterable may be one that is read once, and the reconciliation reads it.
 const sameListing = (now: Iterable<unknown>, was: Iterable<unknown>, flagged: boolean): boolean => {
   if (Object.is(now, was)) return true
   if (!Array.isArray(now) || !Array.isArray(was) || now.length !== was.length) return false
   for (let i = 0; i < now.length; i++) {
-    const one: unknown = now[i]
-    const other: unknown = was[i]
-    if (!flagged) {
-      if (!Object.is(one, other)) return false
-      continue
-    }
-    const listed = one as readonly [unknown, unknown]
-    const before = other as readonly [unknown, unknown]
-    if (!Object.is(listed[0], before[0]) || !Object.is(listed[1], before[1])) return false
+    const one: unknown = flagged ? (now[i] as readonly [unknown, unknown])[0] : now[i]
+    const other: unknown = flagged ? (was[i] as readonly [unknown, unknown])[0] : was[i]
+    if (!Object.is(one, other)) return false
   }
   return true
 }
@@ -530,7 +526,8 @@ type UntypedChild = Readonly<{
   _tag: "Child" | "ChildById"
   program: AnyProgram
   there?: "always" | "sometimes"
-  key?: (own: unknown) => Opt.Option<unknown>
+  from?: (own: unknown) => Opt.Option<unknown>
+  key?: (own: unknown) => unknown
   listed?: (own: unknown) => Iterable<unknown>
   flagged?: boolean
   // A boolean for a child alone, the ids that listen for children by id.
@@ -581,7 +578,7 @@ export type ChildSaid = Readonly<{
 /** What a parent gives `stateOf`: the whole state made from an own state and the states given for its children. */
 export type Placer = (own: unknown, states: Readonly<Record<string, unknown>>) => unknown
 
-// The key of a child that is there with no flags and no key.
+// What a child that has no flags starts from, where it is there.
 const present = Opt.some(undefined)
 
 // What a program without subscriptions of its own listens to, and a step tells where it lists nothing.
@@ -726,14 +723,14 @@ const makeParent = (
     }
   }
   // A child starts with the next number, which its commands carry, and so their answers.
-  const startAt = (gathered: Gathered, place: Place, key: unknown): Entry => {
-    const { state, commands = [] } = startOf(childOf(place.name).program.init, key)
+  const startAt = (gathered: Gathered, place: Place, from: unknown, key: unknown): Entry => {
+    const { state, commands = [] } = startOf(childOf(place.name).program.init, from)
     const instance = ++gathered.starts
     for (const command of commands) gathered.commands.push(wrapCommand(place, instance)(command))
     return { instance, key, state }
   }
   // The children that the parent's own state lists are there, each under the key it gives, and no other: one that it
-  // no longer lists is dropped, one that it lists anew is started, and one whose key is another is another child.
+  // no longer lists is dropped, one that it lists anew is started, and one alone whose key is another is another child.
   // Children by id whose `listed` gives the same listing for the own state of before are as they were (`sameListing`):
   // `listed` is pure, so it lists there the children that the last reconciliation left. It gives the names that started
   // a child.
@@ -742,14 +739,17 @@ const makeParent = (
     for (const name of names) {
       const child = childOf(name)
       if (child._tag === "Child") {
-        const wanted = (child.key as (own: unknown) => Opt.Option<unknown>)(gathered.own)
+        const wanted = (child.from as (own: unknown) => Opt.Option<unknown>)(gathered.own)
         const current = gathered.children[name] as Opt.Option<Entry>
         if (Opt.isNone(wanted)) {
           if (Opt.isSome(current)) gathered.children = { ...gathered.children, [name]: Opt.none() }
-        } else if (Opt.isNone(current) || !Equal.equals(current.value.key, wanted.value)) {
+          continue
+        }
+        const key = child.key?.(gathered.own)
+        if (Opt.isNone(current) || !Equal.equals(current.value.key, key)) {
           gathered.children = {
             ...gathered.children,
-            [name]: Opt.some(startAt(gathered, { name, id: undefined }, wanted.value))
+            [name]: Opt.some(startAt(gathered, { name, id: undefined }, wanted.value, key))
           }
           started = (started ?? new Set()).add(name)
         }
@@ -763,14 +763,14 @@ const makeParent = (
       // Not `HashMap.mutate`: this loop throws, and no callback given to Effect may (`docs/premises.md`, "Open").
       const kept = HashMap.beginMutation(HashMap.empty<unknown, Entry>())
       for (const item of now) {
-        const [id, key] = child.flagged === true ? item as readonly [unknown, unknown] : [item, undefined]
+        const [id, from] = child.flagged === true ? item as readonly [unknown, unknown] : [item, undefined]
         if (HashMap.has(kept, id)) throw defectAt({ name, id }, `The children "${name}" list the same id twice`)
         const found = HashMap.get(current, id)
-        if (Opt.isSome(found) && Equal.equals(found.value.key, key)) {
+        if (Opt.isSome(found)) {
           HashMap.set(kept, id, found.value)
         } else {
           same = false
-          HashMap.set(kept, id, startAt(gathered, { name, id }, key))
+          HashMap.set(kept, id, startAt(gathered, { name, id }, from, undefined))
           started = (started ?? new Set()).add(name)
         }
       }
@@ -1145,11 +1145,11 @@ const makeParent = (
         if (child._tag === "ChildById") {
           return Array.from(
             (child.listed as (own: unknown) => Iterable<unknown>)(own),
-            (item) => child.flagged === true ? item as readonly [unknown, unknown] : [item, undefined] as const
+            (item) => [child.flagged === true ? (item as readonly [unknown, unknown])[0] : item, undefined] as const
           )
         }
-        const key = (child.key as (own: unknown) => Opt.Option<unknown>)(own)
-        return Opt.isSome(key) ? [[undefined, key.value]] : []
+        const from = (child.from as (own: unknown) => Opt.Option<unknown>)(own)
+        return Opt.isSome(from) ? [[undefined, child.key?.(own)]] : []
       }
     }))
   }
@@ -1352,8 +1352,10 @@ type AlwaysOptions<State, P> = [FlagsOf<P>] extends [never] ? [
   : [
     options:
       & Readonly<{
-        /** The child's flags in a state: other flags, by `Equal`, start it again. */
+        /** The child's flags in each state where it is there: it starts from those of the state that it starts in. */
         flags: (state: State) => FlagsOf<P>
+        /** Who the child is, from the parent's state: another value, by `Equal`, starts it again. */
+        key: (state: State) => unknown
       }>
       & Listening<State>
       & Telling<State, P>
@@ -1371,8 +1373,16 @@ type WhenOptions<State, P> =
       key?: (state: State) => unknown
     }>
     : Readonly<{
-      /** The child's flags in the states where it is there, `None` in the others: other flags start it again. */
+      /**
+       * The child's flags in each state where it is there, and `None` in the others: it starts from those of the state
+       * that it starts in.
+       */
       there: (state: State) => Opt.Option<FlagsOf<P>>
+      /**
+       * Who the child is, from the parent's state, in a state where the child is there: another value, by `Equal`,
+       * starts it again, from its flags then.
+       */
+      key: (state: State) => unknown
     }>)
   & Listening<State>
   & Telling<State, P>
@@ -1387,7 +1397,7 @@ type ByIdOptions<State, Id, P> = [FlagsOf<P>] extends [never] ? Readonly<{
     listening?: (state: State) => Iterable<NoInfer<Id>>
   }>
   : Readonly<{
-    /** The ids of the children that are there, each with its flags: other flags start the child again. */
+    /** The ids of the children that are there, each with its flags: it starts from those of the state it starts in. */
     flags: (state: State) => Iterable<readonly [Id, FlagsOf<P>]>
     /** The ids of the children that listen, among those that are there. Without it, every child does. */
     listening?: (state: State) => Iterable<NoInfer<Id>>
@@ -1439,8 +1449,9 @@ export type DeclareChildById = <State, P extends AnyProgram, Id>(
  *
  * - `child(program)` is there in every state of its parent, and so is `child(program, { key })`, which starts again
  *   where `key` gives another value, compared with `Equal`.
- * - A child with flags starts from them, and other flags, by `Equal`, start it again: `child(program, { flags })`,
- *   where `flags` gives its flags. It has no `key` beside them, so it does not start again from equal flags.
+ * - A child with flags starts from them: `child(program, { flags, key })`, where `flags` gives its flags in each state,
+ *   and `key` says who it is. Other flags alone leave it as it is, and another key starts it again, from the flags of
+ *   that state. It does not compile without its `key`. One that never starts again gives a constant.
  * - `listening` says in which states its subscriptions run. Without it, they run in every state.
  * - `tell` gives, from a state of the parent where the child is there, an external message that the child is told: as
  *   it starts, in the first state too, and after a step of the parent's own only where it gives another value, by
@@ -1481,11 +1492,8 @@ export const child: DeclareChild = ((
     _tag: "Child",
     program,
     there: "always",
-    key: flags !== undefined
-      ? (state: unknown) => Opt.some(flags(state))
-      : key === undefined
-      ? () => present
-      : (state: unknown) => Opt.some(key(state)),
+    from: flags === undefined ? () => present : (state: unknown) => Opt.some(flags(state)),
+    ...(key === undefined ? {} : { key }),
     ...(listening === undefined ? {} : { listening }),
     ...(tell === undefined ? {} : { tell })
   })
@@ -1497,8 +1505,8 @@ export const child: DeclareChild = ((
  *
  * - `childWhen(program, { there })` is there in the states where `there` holds, and `key` may be given beside it,
  *   as `child` takes it.
- * - A child with flags is there where `there` gives `Some` of its flags, and other flags start it again. It has no
- *   `key` beside them.
+ * - A child with flags is there where `there` gives `Some` of its flags, and `key` says who it is, as `child` takes it:
+ *   the page of the course that a route names has the route for its key.
  * - `listening` says in which states its subscriptions run. Without it, they run whenever the child is there.
  * - `tell` is that of `child`.
  *
@@ -1512,7 +1520,8 @@ export const child: DeclareChild = ((
  *
  * @example
  * ```ts
- * About: childWhen(about, { there: (state) => state.about }),
+ * About: childWhen(about, { there: (state) => state.aboutIsOpen }),
+ * Course: childWhen(course, { there: (state) => state.course, key: (state) => state.course }),
  * ```
  *
  * @see The guide, "Composition".
@@ -1531,17 +1540,12 @@ export const childWhen: DeclareChildWhen = ((
     _tag: "Child",
     program,
     there: "sometimes",
-    key: (state: unknown) => {
+    from: (state: unknown) => {
       // A program with flags gives them in `there`, an `Option`; one without gives a boolean.
       const given = there(state)
-      return Opt.isOption(given)
-        ? given
-        : !given
-        ? Opt.none()
-        : key === undefined
-        ? present
-        : Opt.some(key(state))
+      return Opt.isOption(given) ? given : given ? present : Opt.none()
     },
+    ...(key === undefined ? {} : { key }),
     ...(listening === undefined ? {} : { listening }),
     ...(tell === undefined ? {} : { tell })
   })
@@ -1552,7 +1556,8 @@ export const childWhen: DeclareChildWhen = ((
  * `withChildren`.
  *
  * - `ids` lists the ids of the children that are there. For a program with flags, `flags` lists each id with its
- *   flags, and other flags start the child again.
+ *   flags. The id says who the child is, so it is no place in the list: other flags leave the child as it is, and it
+ *   takes no `key`. What must change while it is there, its parent tells it.
  * - `listening` lists the ids of the children whose subscriptions run, among those that are there. Without it, they
  *   all run. An id that it lists and that is not there, or that it lists twice, is no defect.
  * - `children.Row(id)` is a row's model, and `forwardTo(dispatch, 'Row', id)` is the row's dispatch.

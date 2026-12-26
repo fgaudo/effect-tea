@@ -54,11 +54,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   it, raised an event that nobody heard. The wrapper shows in a defect's `on` and `key`, and the options hear it unless
   the bridge takes it off. `start` tells a program and hears its events instead. _Reopen if_ `Host` needs of `child`
   what `start` cannot give.
-- **Flags of `Host` that are live**, so that other flags start the program again, as a child's do, and a save under way
-  ends. Spiked in the same step: what the user had typed was lost as the application rendered again with a customer
-  fetched again, or a time read in the render, since a render makes its values anew where a parent's state keeps them. A
-  new `key` of `Host` starts the program again, as React teaches. _Reopen if_ users leave out the `key`, and find the
-  cause late.
+- **Flags of `Host` that are live**, so that other flags start the program again, as a child's then did, and a save
+  under way ends. Spiked in the same step: what the user had typed was lost as the application rendered again with a
+  customer fetched again, or a time read in the render, since a render makes its values anew where a parent's state
+  keeps them. A new `key` of `Host` starts the program again, as React teaches. _Reopen if_ users leave out the `key`,
+  and find the cause late.
 - **`Host` letting the commands under way end as its effect does**, so that no save is cut by an unmount or a new `key`.
   Reasoned in the same step: a command that never ends would outlive its page, with nobody to stop it, and whoever
   waits for the fiber that `fork` returned would wait for it. `Effect.uninterruptible` says which command must end, and

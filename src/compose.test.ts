@@ -813,7 +813,7 @@ const loader: Program<{
 
 // Rows by id, each started from its label. What the parent does when a row asks to be left is in its own state.
 type Listed = Readonly<{ id: number; label: string }>
-type Rows = Readonly<{ rows: ReadonlyArray<Listed>; onLeft: "heard" | "dropAll" | "relabelAll"; quiet: boolean }>
+type Rows = Readonly<{ rows: ReadonlyArray<Listed>; onLeft: "heard" | "dropAll"; quiet: boolean }>
 type RowsMessage =
   | Readonly<{ _tag: "Added"; id: number; label: string }>
   | Readonly<{ _tag: "Removed"; id: number }>
@@ -877,8 +877,6 @@ const rowList = Rows.withChildren({
           return { state, commands: [{ _tag: "Heard", id }] }
         case "dropAll":
           return { state: { ...state, rows: [] } }
-        case "relabelAll":
-          return { state: { ...state, rows: state.rows.map((listed) => ({ ...listed, label: `${listed.label}'` })) } }
       }
     }
   },
@@ -955,12 +953,6 @@ describe("the instance of a child", () => {
     const { state } = singleAfter("Opened", "Renewed")
     expect(instanceOf(state)).toEqual(Opt.some(2))
     expect(single.update({ _tag: "One", instance: 1, message: loaded })(state)).toBe(reject)
-  })
-
-  test("an answer for a child by id started again in one step by other flags is rejected", () => {
-    const { state } = after(added(1, "a"), { _tag: "Relabeled", id: 1, label: "b" })
-    expect(instanceAt(state, 1)).toEqual(Opt.some(2))
-    expect(rowList.update({ _tag: "Row", id: 1, instance: 1, message: loaded })(state)).toBe(reject)
   })
 
   test("an answer for a child by id removed and listed again at its id is rejected", () => {
@@ -1238,7 +1230,7 @@ describe("the children that the library keeps", () => {
     const before = after(added(1, "a")).state
     const { state, commands } = applyAll(rowList.update, [added(2, "b")], before)
     expect(HashMap.get(state.children.Row, 2)).toEqual(
-      Opt.some({ instance: 2, key: "b", state: { label: "b", count: 0 } })
+      Opt.some({ instance: 2, key: undefined, state: { label: "b", count: 0 } })
     )
     expect(commands).toEqual([{ _tag: "Row", id: 2, instance: 2, command: { _tag: "Load", label: "b" } }])
   })
@@ -1262,45 +1254,20 @@ describe("the children that the library keeps", () => {
     expect(single.subscriptions(accepted(single.update({ _tag: "Closed" })(opened)).state)).toEqual([])
   })
 
-  test("other flags start a child by id again, from them, in one step, under other keys", () => {
+  test("other flags leave a child by id as it is, with its state, its commands and its instance", () => {
     const before = after(added(1, "a"), { _tag: "Row", id: 1, message: { _tag: "Bumped" } }).state
     const { state, commands } = applyAll(rowList.update, [{ _tag: "Relabeled", id: 1, label: "b" }], before)
-    expect(instanceAt(state, 1)).toEqual(Opt.some(2))
-    expect(countAt(state, 1)).toEqual(Opt.some(0))
-    expect(commands).toEqual([{ _tag: "Row", id: 1, instance: 2, command: { _tag: "Load", label: "b" } }])
-    expect(rowList.subscriptions(before)).toEqual([{ _tag: "Row", id: 1, instance: 1, key: "bumps" }])
-    expect(rowList.subscriptions(state)).toEqual([{ _tag: "Row", id: 1, instance: 2, key: "bumps" }])
-  })
-
-  test("equal flags keep the child, and leave the very same children", () => {
-    const before = after(added(1, "a"), { _tag: "Row", id: 1, message: { _tag: "Bumped" } }).state
-    const { state } = applyAll(rowList.update, [{ _tag: "Relabeled", id: 1, label: "a" }], before)
     expect(state.own).not.toBe(before.own)
     expect(state.children).toBe(before.children)
+    expect(commands).toEqual([])
+    // Listed again in a later step, it starts from the flags of that step.
+    const { state: again } = applyAll(rowList.update, [{ _tag: "Removed", id: 1 }, added(1, "c")], state)
+    expect(HashMap.get(again.children.Row, 1)).toEqual(
+      Opt.some({ instance: 2, key: undefined, state: { label: "c", count: 0 } })
+    )
   })
 
-  test("flags equal by Equal, a struct made anew at each call, keep a child by id", () => {
-    type Seeded = Readonly<{ seed: number }>
-    const seeded = program<{ state: Seeded; flags: Readonly<{ seed: number }> }>().make({
-      init: (flags) => ({ state: { seed: flags.seed } }),
-      makeModel: (state) => state.seed
-    })
-    type Seeds = Readonly<{ ids: ReadonlyArray<number>; turn: number }>
-    const Seeds = program<{ state: Seeds; message: Readonly<{ _tag: "Turned" }> }>()
-    const seeds = Seeds.withChildren({
-      Seeded: childById(seeded, { flags: (state) => state.ids.map((id) => [id, { seed: id }] as const) })
-    }).make({
-      init: { state: { ids: [1, 2], turn: 0 } },
-      update: () => (state) => ({ state: { ...state, turn: state.turn + 1 } }),
-      makeModel: () => null
-    })
-    const { state } = applyAll(seeds.update, [{ _tag: "Turned" }], seeds.init.state)
-    expect(state.own.turn).toBe(1)
-    expect(state.starts).toBe(2)
-    expect(state.children).toBe(seeds.init.state.children)
-  })
-
-  test("other flags start a child alone again, from them, and flags equal by Equal, a struct made anew, keep it", () => {
+  test("other flags leave a child alone as it is, and another key starts it again, from the flags of that step", () => {
     type Seeded = Readonly<{ seed: number; bumps: number }>
     const seeded = program<{ state: Seeded; message: "Bumped"; flags: Readonly<{ seed: number }> }>().make({
       init: (flags) => ({ state: { seed: flags.seed, bumps: 0 } }),
@@ -1310,7 +1277,7 @@ describe("the children that the library keeps", () => {
     type Seeds = Readonly<{ seed: number; turn: number }>
     const Seeds = program<{ state: Seeds; message: "Turned" | "Reseeded" }>()
     const seeds = Seeds.withChildren({
-      Seeded: childWhen(seeded, { there: (state) => Opt.some({ seed: state.seed }) })
+      Seeded: childWhen(seeded, { there: (state) => Opt.some({ seed: state.seed }), key: ({ turn }) => ({ turn }) })
     }).make({
       init: { state: { seed: 1, turn: 0 } },
       update: (message) => (state) =>
@@ -1320,11 +1287,11 @@ describe("the children that the library keeps", () => {
       makeModel: () => null
     })
     const bumped = applyAll(seeds.update, [{ _tag: "Seeded", message: "Bumped" }], seeds.init.state).state
-    const turned = applyAll(seeds.update, ["Turned"], bumped).state
-    expect(turned.own.turn).toBe(1)
-    expect(turned.children).toBe(bumped.children)
     const reseeded = applyAll(seeds.update, ["Reseeded"], bumped).state
-    expect(reseeded.children.Seeded).toEqual(Opt.some({ instance: 2, key: { seed: 2 }, state: { seed: 2, bumps: 0 } }))
+    expect(reseeded.own.seed).toBe(2)
+    expect(reseeded.children).toBe(bumped.children)
+    const turned = applyAll(seeds.update, ["Turned"], reseeded).state
+    expect(turned.children.Seeded).toEqual(Opt.some({ instance: 2, key: { turn: 1 }, state: { seed: 2, bumps: 0 } }))
   })
 
   test("another key starts a child alone again, and a key equal by Equal, a struct made anew, keeps it", () => {
@@ -1356,11 +1323,11 @@ describe("the children that the library keeps", () => {
     })
   })
 
-  test("a step that removes an id and lists it again keeps the child, as its flags are the same", () => {
+  test("a step that removes an id and lists it again keeps the child, whatever its flags", () => {
     const before = after(added(1, "a"), added(2, "b")).state
     const { state } = applyAll(rowList.update, [{
       _tag: "Replaced",
-      rows: [{ id: 2, label: "b" }, { id: 1, label: "a" }]
+      rows: [{ id: 2, label: "other" }, { id: 1, label: "a" }]
     }], before)
     expect([instanceAt(state, 1), instanceAt(state, 2)]).toEqual([Opt.some(1), Opt.some(2)])
   })
@@ -1433,12 +1400,12 @@ describe("the children that the library keeps", () => {
       .toEqual([Opt.none(), Opt.some(2)])
   })
 
-  test("children by id whose flags give an array made anew, of the same ids and flags, are left as they are", () => {
+  test("children by id whose flags give an array made anew, of the same ids, are left as they are, whatever the flags", () => {
     const listed = after(added(1, "a")).state
     const bare: RowsState = { ...listed, children: { Row: HashMap.empty() } }
-    const quieted = accepted(rowList.update({ _tag: "Quieted" })(bare)).state
-    expect(quieted.own.quiet).toBe(true)
-    expect(quieted.children).toBe(bare.children)
+    const relabeled = accepted(rowList.update({ _tag: "Relabeled", id: 1, label: "b" })(bare)).state
+    expect(relabeled.own.rows).toEqual([{ id: 1, label: "b" }])
+    expect(relabeled.children).toBe(bare.children)
   })
 
   test("children by id whose ids are the very same set are left as they are", () => {
@@ -1511,14 +1478,29 @@ describe("what a parent tells its children", () => {
   })
 
   test("a child that an earlier answer of the same step started again is told nothing", () => {
-    // The first row's event relabels every row: both start again, and the second, another instance, is not told.
-    const before = after(added(1, "a"), added(2, "b")).state
-    const { state, commands } = applyAll(rowList.update, [{ _tag: "DismissedAll", onLeft: "relabelAll" }], before)
-    expect([instanceAt(state, 1), instanceAt(state, 2)]).toEqual([Opt.some(3), Opt.some(4)])
+    // The first child's event gives another key: both start again, and the second, another instance, is not told.
+    type Turn = Readonly<{ turn: number }>
+    const Pair = program<{ state: Turn; message: "DismissedBoth" }>()
+    const declared = { flags: ({ turn }: Turn) => `${turn}`, key: ({ turn }: Turn) => turn }
+    const pair = Pair.withChildren({ First: child(labelled, declared), Second: child(labelled, declared) }).make({
+      init: { state: { turn: 0 } },
+      update: () => (state) => ({
+        state,
+        tell: [{ _tag: "First", message: { _tag: "Dismissed" } }, { _tag: "Second", message: { _tag: "Dismissed" } }]
+      }),
+      onEvent: {
+        First: () => ({ turn }) => ({ state: { turn: turn + 1 } }),
+        Second: () => (state) => ({ state })
+      },
+      makeModel: () => null
+    })
+    const { state, commands } = applyAll(pair.update, ["DismissedBoth"], pair.init.state)
+    expect([state.children.First, state.children.Second].map(Opt.map(({ instance }) => instance)))
+      .toEqual([Opt.some(3), Opt.some(4)])
     expect(commands).toEqual([
-      { _tag: "Row", id: 1, instance: 1, command: { _tag: "Load", label: "a" } },
-      { _tag: "Row", id: 1, instance: 3, command: { _tag: "Load", label: "a'" } },
-      { _tag: "Row", id: 2, instance: 4, command: { _tag: "Load", label: "b'" } }
+      { _tag: "First", instance: 1, command: { _tag: "Load", label: "0" } },
+      { _tag: "First", instance: 3, command: { _tag: "Load", label: "1" } },
+      { _tag: "Second", instance: 4, command: { _tag: "Load", label: "1" } }
     ])
   })
 
@@ -1972,7 +1954,10 @@ describe("what a declaration tells its children", () => {
     // The same, where a step of its own parent starts it: the defect is of that step.
     const Outer = program<{ state: Readonly<{ open: boolean }>; message: "Opened"; event: "Up" }>()
     const outer = Outer.withChildren({
-      Inner: childWhen(raising(start), { there: (state) => state.open ? Opt.some("b") : Opt.none() })
+      Inner: childWhen(raising(start), {
+        there: (state) => state.open ? Opt.some("b") : Opt.none(),
+        key: (state) => state.open
+      })
     }).make({
       init: { state: { open: false } },
       update: () => () => ({ state: { open: true } }),
@@ -2112,12 +2097,12 @@ describe("what a declaration tells the children of a state that stateOf makes, o
     | Readonly<{ _tag: "Set"; value: number }>
     | Readonly<{ _tag: "Add"; id: number }>
     | Readonly<{ _tag: "Drop"; id: number }>
-    | Readonly<{ _tag: "Restart"; id: number }>
+    | Readonly<{ _tag: "Reflag"; id: number }>
     | Readonly<{ _tag: "Solo" }>
     | Readonly<{ _tag: "SoloOff" }>
   type Own = Readonly<{
     value: number
-    // Each id with its generation, its flags: another starts it again.
+    // Each id with its flags: others leave it as it is.
     kids: ReadonlyArray<readonly [number, number]>
     solo: Opt.Option<number>
     script: ReadonlyArray<Reaction>
@@ -2135,7 +2120,7 @@ describe("what a declaration tells the children of a state that stateOf makes, o
           : { ...state, kids: [...state.kids, [reaction.id, 0] as const] }
       case "Drop":
         return { ...state, kids: Arr.filter(state.kids, ([id]) => id !== reaction.id) }
-      case "Restart":
+      case "Reflag":
         return {
           ...state,
           kids: Arr.map(state.kids, ([id, flags]) => [id, id === reaction.id ? flags + 1 : flags] as const)
@@ -2161,6 +2146,7 @@ describe("what a declaration tells the children of a state that stateOf makes, o
     }),
     Solo: childWhen(hearing, {
       there: (state) => state.solo,
+      key: (state) => state.solo,
       tell: (state) => ({ _tag: "Cond", value: soloValue(state) })
     })
   }).make({
@@ -2177,7 +2163,7 @@ describe("what a declaration tells the children of a state that stateOf makes, o
     fc.integer({ min: 0, max: 2 }).map((value) => ({ _tag: "Set", value }) as const),
     id.map((id) => ({ _tag: "Add", id }) as const),
     id.map((id) => ({ _tag: "Drop", id }) as const),
-    id.map((id) => ({ _tag: "Restart", id }) as const),
+    id.map((id) => ({ _tag: "Reflag", id }) as const),
     fc.constant({ _tag: "Solo" } as const),
     fc.constant({ _tag: "SoloOff" } as const)
   )
@@ -2706,7 +2692,7 @@ describe("stateOf", () => {
   })
 
   // Started again, it would lose the state given, at the first step of the parent that lists another child.
-  test("a child put in the state given is the one started from its flags, or its key, which a step that gives them again keeps", () => {
+  test("a child put in the state given is the one of its id, or of its key, which a step that gives it again keeps", () => {
     const own: Rows = { rows: [{ id: 6, label: "f" }], onLeft: "heard", quiet: false }
     const rows = stateOf(rowList, own, { Row: [[6, { label: "f", count: 3 }]] })
     const withAnother = accepted(rowList.update(added(7))(rows)).state
@@ -3282,7 +3268,7 @@ describe("flags", () => {
   type Seed = Readonly<{ _tag: "Seed"; count: number }>
   const Seeds = program<{ state: Seeds; message: Seed }>()
   const seeds = Seeds.withChildren({
-    Seeded: childWhen(seeded, { there: (state) => state.seed }),
+    Seeded: childWhen(seeded, { there: (state) => state.seed, key: (state) => state.seed }),
     Rows: childById(seeded, { flags: (state) => state.rows })
   }).make({
     init: { state: { seed: Opt.none(), rows: [] } },
@@ -3295,7 +3281,7 @@ describe("flags", () => {
     const result = accepted(seeds.update({ _tag: "Seed", count: 3 })(seeds.init.state))
     expect(stateAt(result.state.children.Seeded)).toEqual({ count: 3, text: "", saving: true })
     expect(HashMap.get(result.state.children.Rows, 7)).toEqual(
-      Opt.some({ instance: 2, key: 4, state: { count: 4, text: "", saving: true } })
+      Opt.some({ instance: 2, key: undefined, state: { count: 4, text: "", saving: true } })
     )
     expect(result.commands).toEqual([
       { _tag: "Seeded", instance: 1, command: CounterCommand.Save({ count: 3 }) },
@@ -3305,7 +3291,9 @@ describe("flags", () => {
 
   // A parent with flags: it starts its counter from twice its own.
   const Relay = program<{ state: Readonly<{ count: number }>; flags: number }>()
-  const relay = Relay.withChildren({ Inner: child(seeded, { flags: (state) => state.count * 2 }) })
+  const relay = Relay.withChildren({
+    Inner: child(seeded, { flags: (state) => state.count * 2, key: (state) => state.count })
+  })
     .make({
       init: (count) => ({ state: { count } }),
       onEvent: { Inner: () => (state) => ({ state }) },
@@ -3320,7 +3308,7 @@ describe("flags", () => {
     expect(commands).toEqual([{ _tag: "Inner", instance: 1, command: CounterCommand.Save({ count: 4 }) }])
   })
 
-  test("a child with flags that is always there is read with no Option, and other flags start it again", () => {
+  test("a child with flags that is always there is read with no Option, and another key starts it again from them", () => {
     type Count = Readonly<{ count: number }>
     const counted = program<{ state: Count; flags: number; output: number }>().make({
       init: (count) => ({ state: { count } }),
@@ -3328,7 +3316,9 @@ describe("flags", () => {
       makeModel: (state) => state.count
     })
     const Doubled = program<{ state: Count; message: Readonly<{ _tag: "Set"; count: number }> }>()
-    const doubled = Doubled.withChildren({ Inner: child(counted, { flags: (state) => state.count * 2 }) })
+    const doubled = Doubled.withChildren({
+      Inner: child(counted, { flags: (state) => state.count * 2, key: (state) => state.count })
+    })
       .make({
         init: { state: { count: 1 } },
         update: ({ count }) => () => ({ state: { count } }),
@@ -3341,16 +3331,16 @@ describe("flags", () => {
     expectTypeOf(doubled.makeModel).returns.toEqualTypeOf<{ model: number; output: number; instance: number }>()
     expect(doubled.makeModel(doubled.init.state)).toEqual({ model: 2, output: 2, instance: 1 })
     const same = accepted(doubled.update({ _tag: "Set", count: 1 })(doubled.init.state)).state
-    expect(Opt.getOrThrow(same.children.Inner)).toEqual({ instance: 1, key: 2, state: { count: 2 } })
+    expect(Opt.getOrThrow(same.children.Inner)).toEqual({ instance: 1, key: 1, state: { count: 2 } })
     const other = accepted(doubled.update({ _tag: "Set", count: 3 })(same)).state
-    expect(Opt.getOrThrow(other.children.Inner)).toEqual({ instance: 2, key: 6, state: { count: 6 } })
+    expect(Opt.getOrThrow(other.children.Inner)).toEqual({ instance: 2, key: 3, state: { count: 6 } })
     expect(doubled.makeModel(other)).toEqual({ model: 6, output: 6, instance: 2 })
   })
 
   test("a parent with flags is started from them by its own parent, alone and by id", () => {
     const Top = program<{ state: object }>()
     const top = Top.withChildren({
-      Relay: child(relay, { flags: () => 1 }),
+      Relay: child(relay, { flags: () => 1, key: () => undefined }),
       Rows: childById(relay, { flags: (): ReadonlyArray<readonly [number, number]> => [[9, 5]] })
     }).make({ init: { state: {} }, makeModel: () => null })
     expect(stateAt(top.init.state.children.Relay).own).toEqual({ count: 1 })
@@ -3373,7 +3363,7 @@ describe("flags", () => {
   })
 
   test("a parent with flags returns the function of them, and one without its first step", () => {
-    Relay.withChildren({ Inner: child(seeded, { flags: (state) => state.count }) }).make({
+    Relay.withChildren({ Inner: child(seeded, { flags: (state) => state.count, key: () => undefined }) }).make({
       // @ts-expect-error: its first step depends on its flags.
       init: { state: { count: 0 } },
       onEvent: { Inner: () => (state) => ({ state }) },
@@ -3420,13 +3410,13 @@ describe("flags", () => {
     // @ts-expect-error: it would start without them.
     expect(child(seeded)).toBeDefined()
     // @ts-expect-error: nor where it may not be there, with a `there` that gives no flags.
-    expect(childWhen(seeded, { there: () => true })).toBeDefined()
+    expect(childWhen(seeded, { there: () => true, key: () => 1 })).toBeDefined()
     // @ts-expect-error: nor always there, with flags that are an `Option` of them: `there` gives that.
-    expect(child(seeded, { flags: () => Opt.some(1) })).toBeDefined()
+    expect(child(seeded, { flags: () => Opt.some(1), key: () => 1 })).toBeDefined()
     // @ts-expect-error: nor where it may not be there, with flags beside `there`.
-    expect(childWhen(seeded, { flags: () => 1, there: () => Opt.some(1) })).toBeDefined()
+    expect(childWhen(seeded, { flags: () => 1, there: () => Opt.some(1), key: () => 1 })).toBeDefined()
     // @ts-expect-error: nor with options that give none.
-    expect(child(seeded, { listening: () => true })).toBeDefined()
+    expect(child(seeded, { listening: () => true, key: () => 1 })).toBeDefined()
     // @ts-expect-error: by id neither.
     expect(childById(seeded, { ids: (): ReadonlyArray<number> => [1] })).toBeDefined()
     // @ts-expect-error: nor with options that list neither ids nor flags.
@@ -3491,16 +3481,23 @@ describe("flags", () => {
       .toBeDefined()
   })
 
-  test("a child with flags takes no key beside them, and the tell of children by id takes no id", () => {
-    // @ts-expect-error: other flags start it again: equal flags under another key would not.
-    expect(childWhen(seeded, { there: () => Opt.some(1), key: (state: Ticks) => state.ticks })).toBeDefined()
+  test("a child alone with flags says who it is by its key, one by id by its id, and the tell of these takes no id", () => {
+    // @ts-expect-error: other flags would leave it as it is, and nothing would say so.
+    expect(childWhen(seeded, { there: () => Opt.some(1) })).toBeDefined()
     // @ts-expect-error: nor where it is always there.
-    expect(child(seeded, { flags: () => 1, key: (state: Ticks) => state.ticks })).toBeDefined()
+    expect(child(seeded, { flags: () => 1 })).toBeDefined()
+    const flags = (): ReadonlyArray<readonly [number, number]> => [[1, 1]]
+    // @ts-expect-error: its id says it.
+    expect(childById(seeded, { flags, key: (state: Ticks) => state.ticks })).toBeDefined()
     const ids = (): ReadonlyArray<number> => [1]
     // @ts-expect-error: one value for all the children of the declaration.
     expect(childById(counter, { ids, tell: (_: Ticks, id: number) => (id > 0 ? cleared : cleared) })).toBeDefined()
-    expect([childWhen(seeded, { there: () => Opt.some(1) }), childById(counter, { ids, tell: () => cleared })])
-      .toHaveLength(2)
+    expect([
+      childWhen(seeded, { there: () => Opt.some(1), key: (state: Ticks) => state.ticks }),
+      child(seeded, { flags: () => 1, key: (state: Ticks) => state.ticks }),
+      childById(seeded, { flags }),
+      childById(counter, { ids, tell: () => cleared })
+    ]).toHaveLength(4)
   })
 
   test("a child is declared in one form, always there or not", () => {
@@ -3509,9 +3506,9 @@ describe("flags", () => {
     // @ts-expect-error: a child always there takes no `there`…
     expect(child(ticker, { there: (state: Ticks) => state.ticks > 0 })).toBeDefined()
     // @ts-expect-error: …with flags too.
-    expect(child(seeded, { flags: () => 1, there: () => Opt.some(1) })).toBeDefined()
+    expect(child(seeded, { flags: () => 1, key: () => 1, there: () => Opt.some(1) })).toBeDefined()
     // @ts-expect-error: and a child that may not be there takes a `there` that is not missing…
-    expect(childWhen(seeded, { there: seedOf(true) })).toBeDefined()
+    expect(childWhen(seeded, { there: seedOf(true), key: () => 1 })).toBeDefined()
     // @ts-expect-error: …in options that are not missing…
     expect(childWhen(ticker, optionsOf(true))).toBeDefined()
     // @ts-expect-error: …and that give it.
@@ -3586,6 +3583,10 @@ describe("flags", () => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
           return state.generation
         },
+        key: (state) => {
+          expectTypeOf(state).toEqualTypeOf<Shown>()
+          return state.generation
+        },
         listening: (state) => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
           return state.open
@@ -3599,6 +3600,10 @@ describe("flags", () => {
       }),
       SeededWhen: childWhen(seeded, {
         there: (state) => {
+          expectTypeOf(state).toEqualTypeOf<Shown>()
+          return state.seed
+        },
+        key: (state) => {
           expectTypeOf(state).toEqualTypeOf<Shown>()
           return state.seed
         }
@@ -3986,10 +3991,12 @@ describe("what the types reject", () => {
       }),
       childWhen(flagged, {
         there: (state: Own) => state.locked ? Opt.some(true) : Opt.none(),
+        key: (state) => state.locked,
         tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
       }),
       child(flagged, {
         flags: (state: Own) => state.locked,
+        key: (state) => state.locked,
         tell: (state) => ({ _tag: "LockChanged", locked: state.locked })
       })
     ]
@@ -4002,9 +4009,9 @@ describe("what the types reject", () => {
     // @ts-expect-error: alone too.
     child(lockable, { tell: () => ({ _tag: "Unlocked" }) })
     // @ts-expect-error: and with flags.
-    child(flagged, { flags: () => true, tell: () => ({ _tag: "Unlocked" }) })
+    child(flagged, { flags: () => true, key: () => 1, tell: () => ({ _tag: "Unlocked" }) })
     // @ts-expect-error: there in some states too.
-    childWhen(flagged, { there: () => Opt.some(true), tell: () => ({ _tag: "Unlocked" }) })
+    childWhen(flagged, { there: () => Opt.some(true), key: () => 1, tell: () => ({ _tag: "Unlocked" }) })
     // A child that has no external messages is told nothing.
     const silent = program<{ state: number }>().make({ init: { state: 0 }, makeModel: (state) => state })
     // @ts-expect-error: by id.
@@ -4204,7 +4211,7 @@ describe("what the types reject", () => {
     }
     // @ts-expect-error: its first state depends on its flags.
     expect(child(unknowing)).toBeDefined()
-    expect(child(unknowing, { flags: () => Symbol() })).toBeDefined()
+    expect(child(unknowing, { flags: () => Symbol(), key: () => undefined })).toBeDefined()
     const flags: FlagsOf<typeof unknowing> = Symbol()
     // @ts-expect-error: a program whose first step is a value has no flags.
     const none: FlagsOf<typeof plain> = null

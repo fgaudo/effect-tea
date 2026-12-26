@@ -74,7 +74,12 @@ const courseState = (course: CourseId): fc.Arbitrary<Readonly<{ page: Course.Sta
           saves
         }, {
           Submission: works.map(({ graded, student }) =>
-            [student, { course, student, grading: graded.grading }] as const
+            [student, {
+              course,
+              student,
+              grading: graded.grading,
+              save: Opt.map(graded.save, (save): Save => ({ ...save, course, student }))
+            }] as const
           )
         })
         : stateOf(Course.course, { course, load: { _tag: load }, saves })
@@ -252,6 +257,14 @@ const savesOf = (student: StudentId, grading: Work.Grading): Saves => {
   return grading._tag === "Saving" ? [saving("Saving")] : Opt.toArray(grading.last).map(saving)
 }
 
+/** A piece of work of algebra, told the save that it shows. */
+const work = (student: StudentId, grading: Work.Grading): Work.State => ({
+  course: "algebra",
+  student,
+  grading,
+  save: Opt.fromUndefinedOr(savesOf(student, grading)[0])
+})
+
 // The algebra page, loaded, each piece of work in the state given for it, and its save as that shows it.
 const atAlgebra = (works: ReadonlyArray<readonly [StudentId, Work.Grading]>, saved = 0): State => {
   const saves = works.flatMap(([student, grading]) => savesOf(student, grading))
@@ -260,7 +273,7 @@ const atAlgebra = (works: ReadonlyArray<readonly [StudentId, Work.Grading]>, sav
       course: "algebra",
       load: Course.Load.Loaded({ submissions: works.map(([student]) => ({ student, score: Opt.none() })) }),
       saves
-    }, { Submission: works.map(([student, grading]) => [student, { course: "algebra", student, grading }] as const) })
+    }, { Submission: works.map(([student, grading]) => [student, work(student, grading)] as const) })
   })
 }
 
@@ -273,8 +286,6 @@ const atStudent = (load: Student.Load, saves: Saves = []): State =>
   stateOf(school, { route: Route.Student({ student: "ada" }), saves, saved: 0 }, {
     Student: { student: "ada", load, saves }
   })
-
-const work = (student: StudentId, grading: Work.Grading): Work.State => ({ course: "algebra", student, grading })
 
 describe("school", () => {
   describe("the address", () => {
@@ -491,6 +502,20 @@ describe("school", () => {
         .toBe(reject)
     })
 
+    test("the save of another work leaves what is typed in this one", () => {
+      const { state } = applyAll(
+        school.update,
+        [
+          inWork("ada", { _tag: "ScoreTyped", value: "9" }),
+          { _tag: "SaveEnded", work: { course: "algebra", student: "alan" }, outcome: "Saved" }
+        ],
+        atAlgebra([["ada", editing("80", Opt.some("Saved"))], ["alan", Work.Grading.Saving({ text: "87" })]])
+      )
+      expect(Opt.map(pagesOf(state).course, ({ works }) => works.map(({ grading }) => grading))).toEqual(
+        Opt.some([editing("9"), editing("87", Opt.some("Saved"))])
+      )
+    })
+
     test("what is typed is the text, and clears how the last save ended; nothing is typed while saving", () => {
       const { commands, events, state } = applyAll(
         school.update,
@@ -504,7 +529,7 @@ describe("school", () => {
             load: Course.Load.Loaded({ submissions: [{ student: "alan", score: Opt.none() }] }),
             saves: [{ course: "algebra", student: "alan", score: 87, status: "Saved" }]
           },
-          works: [work("alan", editing("88"))]
+          works: [{ ...work("alan", editing("87", Opt.some("Saved"))), grading: editing("88") }]
         }),
         commands: [],
         events: []

@@ -20,6 +20,7 @@ options?: Readonly<{
 ] : [
 options: Readonly<{
     flags: (state: State) => FlagsOf<P>;
+    key: (state: State) => unknown;
 }> & Listening<State> & Telling<State, P>
 ];
 
@@ -102,7 +103,8 @@ type ChildDeclaration<State, P, There> = {
     readonly _tag: "Child";
     readonly program: P;
     readonly there: There;
-    readonly key: (state: State) => Opt.Option<unknown>;
+    readonly from: (state: State) => Opt.Option<unknown>;
+    readonly key?: (state: State) => unknown;
     readonly listening?: (state: State) => boolean;
     readonly tell?: (state: State) => ExternalOf<P>;
 };
@@ -691,6 +693,7 @@ type WhenOptions<State, P> = ([FlagsOf<P>] extends [never] ? Readonly<{
     key?: (state: State) => unknown;
 }> : Readonly<{
     there: (state: State) => Opt.Option<FlagsOf<P>>;
+    key: (state: State) => unknown;
 }>) & Listening<State> & Telling<State, P>;
 
 // @public

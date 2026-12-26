@@ -398,10 +398,12 @@ describe("a program whose start throws", () => {
     [
       "own init, from its flags",
       () =>
-        Unflagged.withChildren({ Leaf: childWhen(seeded, { there: () => Opt.some(true) }) }).make({
-          init: { state: { on: true } },
-          makeModel: () => null
-        })
+        Unflagged.withChildren({ Leaf: childWhen(seeded, { there: () => Opt.some(true), key: () => undefined }) }).make(
+          {
+            init: { state: { on: true } },
+            makeModel: () => null
+          }
+        )
     ]
   ])("in a child's %s, in a parent with no flags: make throws the defect as it is", (_, made) => {
     let thrown: unknown

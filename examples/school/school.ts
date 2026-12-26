@@ -75,7 +75,7 @@ const isSaving = (save: Save): boolean => save.status === "Saving"
 
 /**
  * A grade to save. A second save of one work would race the first, and the records keep the last to end: so the work,
- * which starts again from its save, asks for none while one is under way.
+ * which is told its save, asks for none while one is under way.
  */
 const graded = ({ course, score, student }: Graded) => (state: Own) => ({
   state: { ...state, saves: withSave(state.saves, { course, student, score, status: "Saving" }) },
@@ -131,10 +131,12 @@ export const school = program<
 >().withChildren({
   Course: childWhen(Course.course, {
     there: (state) => state.route._tag === "Course" ? Opt.some({ course: state.route.course }) : Opt.none(),
+    key: (state) => state.route,
     tell: tellSaves
   }),
   Student: childWhen(Student.student, {
     there: (state) => state.route._tag === "Student" ? Opt.some({ student: state.route.student }) : Opt.none(),
+    key: (state) => state.route,
     tell: tellSaves
   })
 }).make({

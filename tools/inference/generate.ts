@@ -281,7 +281,8 @@ const childOptionsOf = (c: Case, a: (type: string) => string) => {
   }
   const fields = [
     ...(c.kidFlags && c.childOptions !== "there" ? [`flags: (${s}) => state.n`] : []),
-    ...(c.childOptions === "key" ? [`key: (${s}) => state.open`] : []),
+    // A child alone with flags says who it is, in each form.
+    ...(c.childOptions === "key" || c.kidFlags ? [`key: (${s}) => state.open`] : []),
     ...(c.childOptions === "there"
       ? [c.kidFlags ? `there: (${s}) => state.open ? Opt.some(state.n) : Opt.none()` : `there: (${s}) => state.open`]
       : []),
@@ -463,9 +464,9 @@ const parentLines = (declare: Declare, program: string, types: Types, assert: bo
       ? ", { flags: (): ReadonlyArray<readonly [number, number]> => [[1, 3]] }"
       : ", { ids: (): ReadonlyArray<number> => [1] }"
     : declare === "childWhen"
-    ? flagged ? ", { there: () => Opt.some(3) }" : ", { there: () => true }"
+    ? flagged ? ", { there: () => Opt.some(3), key: () => 3 }" : ", { there: () => true }"
     : flagged
-    ? ", { flags: () => 3 }"
+    ? ", { flags: () => 3, key: () => 3 }"
     : ""
   const lines = [
     `  const Parent = program<{ state: OuterOwn${external ? `; message: Go; external: ${types.external}` : ""} }>()`,
@@ -891,7 +892,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
 const generate = (c: Case): ReadonlyArray<Part> => {
   const { expected, lines } = madeOf(c)
   if (!isValid(c)) {
-    const flagged = c.named.has("flags") ? ", { flags: () => 3 }" : ""
+    const flagged = c.named.has("flags") ? ", { flags: () => 3, key: () => 3 }" : ""
     return [{
       label: "program",
       valid: verdictOf(c),

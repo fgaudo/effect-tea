@@ -108,7 +108,7 @@ describe("a session as JSON", () => {
     type Own = Readonly<{ about: Opt.Option<Opened> }>
     const pages = program<{ state: Own; flags: Opened; external: Readonly<{ _tag: "Left" }> }>().withChildren({
       Banner: child(banner),
-      About: childWhen(about, { there: (state: Own) => state.about })
+      About: childWhen(about, { there: (state: Own) => state.about, key: (state) => state.about })
     }).make({
       init: (flags) => ({ state: { about: Opt.some(flags) } }),
       external: () => () => ({ state: { about: Opt.none() } }),
@@ -138,8 +138,9 @@ describe("a session as JSON", () => {
   })
 })
 
-// A parent of every kind of child: a page that is there while it is open and rows by id, which start from flags and are
-// told its lock, and a lamp that starts again as the lock changes. It is a child itself, of a parent with no message.
+// A parent of every kind of child: a page that is there while it is open, again as another is opened, and rows by id,
+// which start from flags and are told its lock, and a lamp that starts again as the lock changes. It is a child itself,
+// of a parent with no message.
 const Seed = Schema.Struct({ seed: Schema.Int })
 type Seed = typeof Seed.Type
 const Part = Schema.Struct({ seed: Schema.Int, bumps: Schema.Int, locked: Schema.Boolean })
@@ -170,8 +171,11 @@ const ShelfMessage = Schema.TaggedUnion({
 })
 type ShelfMessage = typeof ShelfMessage.Type
 const shelf = program<{ state: Shelf; message: ShelfMessage }>().withChildren({
-  Page: childWhen(part, { there: (state: Shelf) => state.page, tell: ({ locked }: Shelf) => ({ locked }) }),
-  // Its flags are made anew at each call, and compared by value.
+  Page: childWhen(part, {
+    there: (state: Shelf) => state.page,
+    key: (state) => state.page,
+    tell: ({ locked }: Shelf) => ({ locked })
+  }),
   Row: childById(part, {
     flags: (state: Shelf) => state.rows.map(({ flags: { seed }, id }) => [id, { seed }] as const),
     tell: ({ locked }: Shelf) => ({ locked })
@@ -230,8 +234,8 @@ const everyChild = [
   inShelf({ _tag: "RowAdded", row: 2, seed: 1 })
 ]
 
-// The JSON leaves out what each child was started from, its flags or its `key`, which the state of its parent gives. Were
-// it another by `Equal`, the next step would start the child again.
+// The JSON leaves out the `key` of each child, which the state of its parent gives. Were it another by `Equal`, the
+// next step would start the child again.
 test(
   "a parent plays on from the state that its JSON gives as from that of the run, its children's children too",
   async () => {

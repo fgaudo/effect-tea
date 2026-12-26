@@ -773,7 +773,6 @@ export const mutations: ReadonlyArray<Mutation> = [
         "an answer for a child alone closed and opened again is rejected, and one for the instance there applies"
       ],
       ["src/compose.test.ts", "an answer for a child alone started again in one step by a new key is rejected"],
-      ["src/compose.test.ts", "an answer for a child by id started again in one step by other flags is rejected"],
       ["src/compose.test.ts", "an answer for a child by id removed and listed again at its id is rejected"],
       [
         "src/compose.test.ts",
@@ -1168,14 +1167,14 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "stateOf forgets the flags, or the key, that a child started from",
+    name: "stateOf forgets the key that a child started under",
     file: "src/compose.ts",
     from: "putAt(gathered, place, { ...entry, state: childState })",
     to: "putAt(gathered, place, { ...entry, key: undefined, state: childState })",
     killedBy: [
       [
         "src/compose.test.ts",
-        "a child put in the state given is the one started from its flags, or its key, which a step that gives them again keeps"
+        "a child put in the state given is the one of its id, or of its key, which a step that gives it again keeps"
       ]
     ]
   },
@@ -1253,26 +1252,29 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
+    name: "a child alone is started again for other flags",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "        const key = child.key?.(gathered.own)\n",
+    to: "        const key = wanted.value\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "other flags leave a child alone as it is, and another key starts it again, from the flags of that step"
+      ]
+    ]
+  },
+  {
     name: "a child alone is started again for a key equal by Equal",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "!Equal.equals(current.value.key, wanted.value)",
-    to: "current.value.key !== wanted.value",
+    from: "!Equal.equals(current.value.key, key)",
+    to: "current.value.key !== key",
     killedBy: [
       [
         "src/compose.test.ts",
         "another key starts a child alone again, and a key equal by Equal, a struct made anew, keeps it"
       ]
-    ]
-  },
-  {
-    name: "a child by id is started again for flags equal by Equal",
-    guarantees: ["A parent's children are those its own state lists"],
-    file: "src/compose.ts",
-    from: "Equal.equals(found.value.key, key)",
-    to: "found.value.key === key",
-    killedBy: [
-      ["src/compose.test.ts", "flags equal by Equal, a struct made anew at each call, keep a child by id"]
     ]
   },
   {
@@ -1311,12 +1313,12 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "children by id whose flags give an array made anew are reconciled",
     file: "src/compose.ts",
-    from: "    if (!flagged) {\n      if (!Object.is(one, other)) return false\n",
-    to: "    if (true) {\n      if (!Object.is(one, other)) return false\n",
+    from: "    const one: unknown = flagged ? (now[i] as readonly [unknown, unknown])[0] : now[i]\n",
+    to: "    const one: unknown = now[i]\n",
     killedBy: [
       [
         "src/compose.test.ts",
-        "children by id whose flags give an array made anew, of the same ids and flags, are left as they are"
+        "children by id whose flags give an array made anew, of the same ids, are left as they are, whatever the flags"
       ]
     ]
   },
@@ -1344,36 +1346,17 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "children by id are left as they are when another id is listed in the place of one",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "      if (!Object.is(one, other)) return false\n      continue\n",
-    to: "      continue\n",
-    killedBy: [
-      [
-        "src/compose.test.ts",
-        "children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled"
-      ]
-    ]
-  },
-  {
-    name: "children by id with flags are left as they are when another id is listed in the place of one",
-    guarantees: ["A parent's children are those its own state lists"],
-    file: "src/compose.ts",
-    from: "if (!Object.is(listed[0], before[0]) || !Object.is(listed[1], before[1])) return false",
-    to: "if (!Object.is(listed[1], before[1])) return false",
+    from: "    if (!Object.is(one, other)) return false\n",
+    to: "",
     killedBy: [
       [
         "src/compose.test.ts",
         "a step that lists another id in the place of one, with the same flags, drops the one and starts the other"
+      ],
+      [
+        "src/compose.test.ts",
+        "children by id whose ids give the very same object, or an array of the same ids made anew, are left as they are, and others are reconciled"
       ]
-    ]
-  },
-  {
-    name: "children by id are left as they are when the flags of one are others",
-    guarantees: ["A parent's children are those its own state lists"],
-    file: "src/compose.ts",
-    from: "if (!Object.is(listed[0], before[0]) || !Object.is(listed[1], before[1])) return false",
-    to: "if (!Object.is(listed[0], before[0])) return false",
-    killedBy: [
-      ["src/compose.test.ts", "other flags start a child by id again, from them, in one step, under other keys"]
     ]
   },
   {
@@ -5239,10 +5222,10 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]]
   },
   {
-    name: "a parent does not say to a replay the flags of its children by id",
+    name: "a parent says to a replay each child by id under its id and its flags",
     file: "src/compose.ts",
-    from: "(item) => child.flagged === true ? item as readonly [unknown, unknown] : [item, undefined] as const",
-    to: "(item) => [child.flagged === true ? (item as readonly [unknown])[0] : item, undefined] as const",
+    from: "(item) => [child.flagged === true ? (item as readonly [unknown, unknown])[0] : item, undefined] as const",
+    to: "(item) => [item, undefined] as const",
     killedBy: [[
       "src/recorder/codec.test.ts",
       "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"

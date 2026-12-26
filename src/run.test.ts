@@ -1173,7 +1173,9 @@ describe("defects", () => {
       () =>
         steppedOnce(
           start(
-            Parent.withChildren({ Child: child(seeded, { flags: (state) => state.count }) })
+            Parent.withChildren({
+              Child: child(seeded, { flags: (state) => state.count, key: (state) => state.count })
+            })
               .make({ ...counted, makeModel: () => null })
           )
         )
@@ -1275,7 +1277,7 @@ describe("defects", () => {
       () =>
         startedAtOne(
           start(
-            Flagged.withChildren({ Child: child(seeded, { flags: (state) => state.count }) })
+            Flagged.withChildren({ Child: child(seeded, { flags: (state) => state.count, key: () => undefined }) })
               .make({ init: (count) => ({ state: { count } }), makeModel: () => null }),
             { flags: 1 }
           )
@@ -1323,7 +1325,9 @@ describe("defects", () => {
       () =>
         startedAtOne(
           start(
-            Flagged.withChildren({ Child: child(started, { flags: (state) => once(state) ? boom() : 0 }) })
+            Flagged.withChildren({
+              Child: child(started, { flags: (state) => once(state) ? boom() : 0, key: () => undefined })
+            })
               .make({ init: (count) => ({ state: { count } }), makeModel: () => null }),
             { flags: 1 }
           )
@@ -1522,7 +1526,8 @@ describe("defects", () => {
             start(
               Desk.withChildren({
                 Leaf: child(flagged((flags) => ({ state: flags })), {
-                  flags: (state) => state.step === 1 ? boom() : { on: false }
+                  flags: (state) => state.step === 1 ? boom() : { on: false },
+                  key: () => undefined
                 })
               }).make({ init: initial, update: next, makeModel: () => null })
             ),
@@ -1549,7 +1554,8 @@ describe("defects", () => {
             start(
               Desk.withChildren({
                 Leaf: childWhen(flagged((flags) => flags.on ? boom() : { state: flags }), {
-                  there: (state) => Opt.some({ on: state.step === 1 })
+                  there: (state) => Opt.some({ on: state.step === 1 }),
+                  key: (state) => state.step
                 })
               }).make({ init: initial, update: next, makeModel: () => null })
             ),

@@ -70,4 +70,4 @@ export const reading: number = outputs
 
 // A child with flags given an `Option` of them, as a child that may not be there is given them by `there`, in the call
 // of `withChildren`: `smoke.ts` holds that the error is one, which says the type that `flags` takes.
-export const greeted = treeOf.withChildren({ Greeter: child(greeter, { flags: (state) => Opt.some(state.n) }) })
+export const greeted = treeOf.withChildren({ Greeter: child(greeter, { flags: (s) => Opt.some(s.n), key: () => 0 }) })

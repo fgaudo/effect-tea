@@ -278,13 +278,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   meanings share no object: `rehearse` starts no run, a `Driver` has no `run`, and a `Started` has no command to run
   by hand. Some 70 lines hold the name. The glossary's row **Rehearsal** says which `run` it is. _Reopen if_ a reader
   takes `rehearsal.run` for the run of the program, or one tool comes to give both.
-- **Another name for the `key` of an `Instance` and of a `Child`** (`given`, `startedFrom`), which is the flags of a
-  child with flags. Reasoned, in the same step: the member holds what the parent's state gave as the child started, the
-  one value that tells a start from another, and flags do there what `key` does. No common word says both: `startedFrom`
-  would say of what `key` gives what the glossary says of flags alone, and a new word is one more concept, for a member
-  that no program writes and `stateOf` fills. Its doc comment says which of the two it holds. _Reopen if_ a child comes
-  to have a `key` beside its flags ([`parked.md`](parked.md)), so that the member holds two values, or a test that reads
-  `instance.key` takes it for a subscription's key.
+- **Another name for the `key` of an `Instance`** (`given`, `startedFrom`). Reasoned, in the same step, when it was the
+  flags of a child with flags, and again on 26 December 2026, when it came to hold what `key` gives alone: the member
+  has the name of the option that fills it. _Reopen if_ a test that reads `instance.key` takes it for a subscription's
+  key.
 - **What `child` and `childById` take, mirrored in what they make** (`ids` and `flags` in a `ChildById`, `there` as a
   function in a `Child`), **and another name for the `flags` of `childById`**. Reasoned, 25 November 2026, in step 86
   ([`names.md`](../records/names.md)), and again in step 105

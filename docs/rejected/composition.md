@@ -30,15 +30,14 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
 - **The last listing of children by id kept in the state**, for the shortcut of the reconciliation. Measured on 22
   November 2026, and again in step 156, 22 December (`tools/bench/children.ts`), since `state.rows.map(…)`, the one form
   of `flags` that the guide shows, makes its list anew at each call. Taken instead: the two lists are read item by item
-  before any map is built, and the very same ids with the very same flags, by `Object.is`, skip it (`sameListing` in
-  `compose.ts`): 22 µs a step for 1000 rows, which cost 125 µs. The listing kept would save one of the two calls of
-  `flags` left to each step, for a field of the state. Rejected too:
-  - The two lists compared by `Equal` (measured): flags made anew at each call cost more on Node than the map did, 1069
-    ms against 665 ms, and less on Bun.
+  before any map is built, and the very same ids, by `Object.is`, skip it (`sameListing` in `compose.ts`): 22 µs a step
+  for 1000 rows, which cost 125 µs, and since 26 December 2026 whatever the flags, which no longer start a child again.
+  The listing kept would save one of the two calls of `flags` left to each step, for a field of the state. Rejected too:
+  - The two lists compared by `Equal` (measured): ids made anew at each call would cost more on Node than the map does.
   - A `Proxy` of the own state, which would tell the fields that `flags` reads (reasoned): a premise more.
   - An option that names what the list is made of (reasoned): a rule that nothing checks.
 
-  _Reopen if_ a user's program meets the cost of a list made anew, at a step or at a step for each row, or of flags made
+  _Reopen if_ a user's program meets the cost of a list made anew, at a step or at a step for each row, or of ids made
   anew. (In full: `98c9168`.)
 - **A declared `tell` that takes the id of a child, and what a child was last told kept in its instance.** Spiked, 25
   November 2026 ([`condition-down.md`](../records/condition-down.md)). With the id, a step of the parent's own that

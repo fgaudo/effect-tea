@@ -111,15 +111,15 @@ export const children = {
   }),
   Keyed: child(quiet, { key: (state: State) => state.fulls }),
   Shown: childWhen(quiet, { there: (state: State) => state.fulls > 0, listening: (state) => state.fulls < 10 }),
-  Greeter: childWhen(greeter, { there: (state: State) => state.opened }),
-  Started: child(greeter, { flags: (state: State) => state.fulls })
+  Greeter: childWhen(greeter, { there: (state: State) => state.opened, key: (state) => state.opened }),
+  Started: child(greeter, { flags: (state: State) => state.fulls, key: (state) => state.fulls })
 }
 
 // In the call of `withChildren`, the options take the parent's state with no annotation.
 withChildren({
   Row: childById(counter, { listening: (state) => state.ids.filter((id) => id > 0), ids: (state) => state.ids }),
   Shown: childWhen(quiet, { there: (state) => state.fulls > 0 }),
-  Started: child(greeter, { flags: (state) => state.fulls })
+  Started: child(greeter, { flags: (state) => state.fulls, key: (state) => state.fulls })
 })
 // The id is the one `ids` gives: `listening`, written before or after them, lists no other.
 withChildren({
@@ -132,7 +132,12 @@ child(quiet, { key: (state) => state.fulls })
 
 // A child with flags always there is given them, not an `Option` of them.
 // @ts-expect-error
-child(greeter, { flags: (state: State) => state.opened })
+child(greeter, { flags: (state: State) => state.opened, key: () => 0 })
+// A child alone with flags says who it is, always there or not.
+// @ts-expect-error
+child(greeter, { flags: (state: State) => state.fulls })
+// @ts-expect-error
+childWhen(greeter, { there: (state: State) => state.opened })
 // A child that may not be there is declared with `childWhen`, not with `child`.
 // @ts-expect-error
 child(quiet, { there: (state: State) => state.fulls > 0 })

@@ -28,7 +28,7 @@ export const app = program<{ state: Own }>().withChildren({
   // Always there. Hidden under About, the Clock keeps its state but stops ticking.
   Clock: child(Clock.clock, { listening: (state) => Opt.isNone(state.about) }),
   // There while the state gives its flags, and started from them.
-  About: childWhen(About.about, { there: (state) => state.about })
+  About: childWhen(About.about, { there: (state) => state.about, key: (state) => state.about })
 }).make({
   init: { state: { about: Opt.none() } },
   onEvent: {
@@ -61,16 +61,16 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 
 - **`child(program)` is always there.**
 - **`childWhen(program, { there })`** is there where `there` holds. Its model is an `Option`.
-- **A program that has flags starts from them.** `child(program, { flags })` is always there, and `flags` gives its
-  flags in each state. `childWhen(program, { there })` is there where `there` gives `Some` of them.
-- **`key`** gives a value, for a child without flags: `child(program, { key })` or
-  `childWhen(program, { there, key })`.
+- **A program that has flags starts from them.** `child(program, { flags, key })` is always there, and
+  `childWhen(program, { there, key })` is there where `there` gives `Some` of its flags. Other flags, later, leave the
+  child as it is: what changes while it is there, its parent tells it.
+- **`key` says who the child is**, as the route of a page. A child with flags must have one, and one
+  without may.
 - **A child that the state no longer lists is dropped.** Its state is gone, its subscriptions stop, and a message for
   it is rejected. A child that a later state lists again starts again, from its `init`.
-- **Other flags, or another value of `key`, are another child**, which starts again. They are compared with `Equal`, so
-  make them of what it compares by value: strings, numbers, and arrays and plain objects of them. A function made anew
-  there is another value each time: the child starts again at each step that makes the parent's own state anew, with
-  no error (see [what is left to you](./guarantees.md#what-is-left-to-you)).
+- **Another value of `key` is another child**, which starts again. Keys are compared with `Equal`, by value: a function
+  made anew there starts the child again at each step that makes the parent's own state anew, with no error (see
+  [what is left to you](./guarantees.md#what-is-left-to-you)).
 - **`listening`** says in which states the child's subscriptions run. Without it, they run whenever the child is
   there. In the example above, `listening` stops the clock's ticks while About is open, and the clock keeps its state.
 - **`tell`** gives, from the parent's state, an external message that the child is told:
@@ -161,12 +161,11 @@ For children by id, such as the rows of a list, use `childById` in place of `chi
 - **`listening` lists the ids of the rows that listen**: `(state) => state.running`.
 - **A row is read by its id.** `children.Row(id)` is its model, `children.Row.output(id)` its output, and
   `forwardTo(dispatch, 'Row', id)` its dispatch.
-- **Ids are compared by value**, with `Equal`. An id can be a string, a number, or a tuple or a struct of them.
-  An id that `ids` or `flags` lists twice is a defect.
+- **Ids are compared by value**, with `Equal`. An id can be a string, a number, a tuple or a struct of them. It names
+  its row, never its place in the list: a row dropped gives its state to the next.
 - **Ids that come back.** A row removed in one step, and listed again at the same id in a later step, is another
-  instance. It starts again, from its `init`, and the old row's answers are rejected. A click on a view drawn for the
-  old row reaches the new one, unless the ids are never reused, or the view's dispatch names its instance (see
-  [children's views](#childrens-views)).
+  instance, and the old row's answers are rejected. A click on a view drawn for the old row reaches the new one, unless
+  the ids are never reused, or the view's dispatch names its instance (see [children's views](#childrens-views)).
 
 ## Advice
 

@@ -340,7 +340,7 @@ describe("an answer in a part", () => {
     })
     type Own = Readonly<{ page: number }>
     const shell = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
-      Page: child(page, { flags: (state: Own) => state.page })
+      Page: child(page, { flags: (state: Own) => state.page, key: (state) => state.page })
     }).make({
       init: { state: { page: 1 } },
       update: (message) => () => ({ state: { page: message.page } }),

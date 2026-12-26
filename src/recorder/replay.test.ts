@@ -325,7 +325,7 @@ describe("what a program dies of in a replay", () => {
       makeModel: (name) => name
     })
     const app = program<{ state: string }>().withChildren({
-      Page: child(page, { flags: (name: string) => name === "xxx" ? defect("no such name") : name })
+      Page: child(page, { flags: () => "Ada", key: (name: string) => name === "xxx" ? defect("no such name") : name })
     }).make({ init: { state: "Ada" }, makeModel: (name) => name })
     const hidden = { ...app.init.state, own: "xxx" }
     const { alike, died, state } = replay(app, { _tag: "FromState", state: hidden, steps: [] })

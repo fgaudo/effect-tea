@@ -143,7 +143,7 @@ const outputsOf = <Flags>(own: Own<Flags>, children: Outputs): ReadonlyArray<unk
 ]
 
 /** What the declarations of the children say, for `withChildren` and for the model. */
-const declared = <Flags>() => ({
+const declared = <Flags extends LeafFlags>() => ({
   Row: {
     flags: (own: Own<Flags>) => own.rows,
     listening: (own: Own<Flags>) => own.rows.flatMap(([id]) => id.row === own.value ? [] : [id]),
@@ -151,6 +151,8 @@ const declared = <Flags>() => ({
   },
   Solo: {
     there: (own: Own<Flags>) => Opt.fromUndefinedOr(own.solo),
+    // A part of the flags alone, so that other flags often leave the child as it is.
+    key: (own: Own<Flags>) => own.solo === undefined ? 0 : own.solo.gen % 2,
     // Two values alone, so that a step often changes what the rows are told, and not what this child is.
     tell: (own: Own<Flags>): External => ({ _tag: "Valued", value: own.value >= 2 ? 2 : 0 })
   }
@@ -268,19 +270,20 @@ const leafModel: Modelled<LeafFlags, LeafMessage, Leaf> = {
 }
 
 type Name = "Row" | "Solo"
-/** A child that is there: its place, the number of its start, its flags, its state, and what its declaration told. */
-type Slot<Flags, State> = Readonly<{
+/** A child that is there: its place, the number of its start, its key, its state, and what its declaration told. */
+type Slot<State> = Readonly<{
   name: Name
   id: RowId | undefined
   instance: number
-  flags: Flags
+  // Of the child alone: an id says who a row is.
+  key: number | undefined
   state: State
   told: External | undefined
 }>
 type ParentState<Flags, State> = Readonly<{
   own: Own<Flags>
   starts: number
-  slots: ReadonlyArray<Slot<Flags, State>>
+  slots: ReadonlyArray<Slot<State>>
 }>
 type ParentMessage<Flags, Message> =
   | OwnMessage<Flags>
@@ -296,14 +299,16 @@ const untold = new Error("the model left a child that does not wait without what
 const parentModel = <Flags extends LeafFlags, Message, State>(
   child: Modelled<Flags, Message, State>
 ): Modelled<ParentFlags<Flags>, ParentMessage<Flags, Message>, ParentState<Flags, State>> => {
-  type Kept = Slot<Flags, State>
+  type Kept = Slot<State>
   type Whole = ParentState<Flags, State>
   const functions = pieces<Flags>()
   const { Row, Solo } = declared<Flags>()
   const valueOf = (name: Name, own: Own<Flags>) => (name === "Row" ? Row : Solo).tell(own)
-  const listedBy = (own: Own<Flags>): ReadonlyArray<Pick<Kept, "name" | "id" | "flags">> => [
-    ...Row.flags(own).map(([id, flags]) => ({ name: "Row", id, flags }) as const),
-    ...Opt.toArray(Solo.there(own)).map((flags) => ({ name: "Solo", id: undefined, flags }) as const)
+  const listedBy = (own: Own<Flags>): ReadonlyArray<Pick<Kept, "name" | "id" | "key"> & Readonly<{ flags: Flags }>> => [
+    ...Row.flags(own).map(([id, flags]) => ({ name: "Row", id, key: undefined, flags }) as const),
+    ...Opt.toArray(Solo.there(own)).map((flags) =>
+      ({ name: "Solo", id: undefined, key: Solo.key(own), flags }) as const
+    )
   ]
   const find = (slots: ReadonlyArray<Kept>, name: Name, id: RowId | undefined) =>
     slots.find((slot) => slot.name === name && Equal.equals(slot.id, id))
@@ -365,13 +370,13 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
     const reconcile = () => {
       const started = new Set<number>()
       const before = slots
-      slots = listedBy(own).map(({ flags, id, name }) => {
+      slots = listedBy(own).map(({ flags, id, key, name }) => {
         const found = find(before, name, id)
-        if (found !== undefined && Equal.equals(found.flags, flags)) return found
+        if (found !== undefined && found.key === key) return found
         if (found !== undefined) reach("a child started again")
         const { commands: first, state } = child.start(flags, play)
         starts += 1
-        const slot: Kept = { name, id, instance: starts, flags, state, told: undefined }
+        const slot: Kept = { name, id, instance: starts, key, state, told: undefined }
         started.add(starts)
         for (const command of first) commands.push(lift(slot, { command }))
         return slot

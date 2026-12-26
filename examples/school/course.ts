@@ -5,7 +5,7 @@ import { childById, defect, type MessageOf, type ModelOf, program, reject, type 
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { type CourseId, courses, type StudentId } from "./route.ts"
-import { saveOf, type Saves, type SavesChanged } from "./save.ts"
+import type { Saves, SavesChanged } from "./save.ts"
 import { Records, type Submission } from "./services.ts"
 import * as Work from "./submission.ts"
 
@@ -47,20 +47,16 @@ const Shown = Data.taggedEnum<Shown>()
 export const course = program<
   { state: Own; message: OwnMessage; external: SavesChanged; command: Command; event: Work.Event; flags: Flags }
 >().withChildren({
-  // A piece of work is there once the course has loaded, and starts from what the load gave of it, and from its save:
-  // each change of its save starts it again, and what a load read before a save ended is never shown as the grade.
+  // A piece of work is there once the course has loaded, and starts from what the load gave of it. It is told the saves
+  // as it starts, and at each change: so what a load read before a save ended is never shown as the grade.
   Submission: childById(Work.submission, {
     flags: (state) =>
       state.load._tag === "Loaded"
         ? state.load.submissions.map(({ score, student }) =>
-          [student, {
-            course: state.course,
-            student,
-            score,
-            save: saveOf(state.saves, { course: state.course, student })
-          }] as const
+          [student, { course: state.course, student, score }] as const
         )
-        : []
+        : [],
+    tell: (state) => ({ _tag: "SavesChanged", saves: state.saves })
   })
 }).make({
   init: ({ course }) => ({

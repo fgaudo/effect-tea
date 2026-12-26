@@ -84,7 +84,8 @@ does not hold.
   nothing but what it holds on purpose
 - A view sends only what its model holds
 - The advice of structuring a program
-- Flags, and what `key` gives, made of values that `Equal` compares by value
+- What `key` gives, made of values that `Equal` compares by value
+- Telling a child what changes in its flags
 - A parent starts elsewhere from a state that it made
 - What must stay private is in a service, not in a key
 - `update`, `external`, `makeModel`, `output` and `subscriptions` are pure, and no value is ever mutated
@@ -181,9 +182,9 @@ does not hold.
   - `child(program)` is always there
   - `childWhen(program, { there })`
   - A program that has flags starts from them
-  - `key`
+  - `key` says who the child is
   - A child that the state no longer lists is dropped
-  - Other flags, or another value of `key`, are another child
+  - Another value of `key` is another child
   - `listening`
   - `tell`
 - How a parent and its children start

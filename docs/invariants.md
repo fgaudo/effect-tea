@@ -83,7 +83,7 @@ tool reads it whole. Two pages beside it are read by what a change touches:
 - **The children are those the parent's own state lists, and an answer reaches the instance that asked for it, or is
   rejected.** After each step of the parent's own code (`init`, `update`, `external`, a handler of `onEvent`), the
   library starts each child the own state lists anew, with its first commands, drops each it no longer lists, and
-  starts again one whose flags or key differ by `Equal` (`reconcile` in `compose.ts`), and gives the names that started
+  starts again one alone whose key differs by `Equal` (`reconcile` in `compose.ts`), and gives the names that started
   a child to `sync`. A first step runs a child's `external`, and the parent's `onEvent`, only through what a
   declaration tells. So the state stays the fold of `update` over the messages, and the engine and the tools know
   nothing of children.
@@ -93,9 +93,9 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     its dispatch was given (`forwardTo`), which `makeModel` reads from the instance (`children.X.instance`), and is
     rejected by that same check; one that carries none names the place alone.
   - Children by id whose `ids`, or `flags`, gives the same listing for the own states before and after are not
-    reconciled: the very same object, or two arrays of the very same ids in one order, each with the very same flags
-    (`sameListing`). `ids` is pure, so it lists for the state before the children that are there. An id listed twice
-    is a `CompositionDefect`.
+    reconciled: the very same object, or two arrays of the very same ids in one order, whatever their flags, which are
+    read as a child starts (`sameListing`). `ids` is pure, so it lists for the state before the children that are
+    there. An id listed twice is a `CompositionDefect`.
 - **A dispatch is a function, and needs no services**: it applies its message on its caller's stack, and records what
   the program throws there (`attempt` and `recordThrown` in `engine.ts`, `record` of `Deaths` in `shell.ts`), never
   throwing it to the caller, whose fiber would take it for its own. No fiber is made for a message nor for a defect, so

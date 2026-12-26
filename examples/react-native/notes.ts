@@ -36,9 +36,10 @@ export const saved = (event: Note.Event) => (state: Own) =>
   })
 
 export const notes = program<{ state: Own; message: OwnMessage }>().withChildren({
-  // There while a note is open, and started from its text: a note opened again starts again.
+  // There while a note is open, and started from its text: a note opened again starts again, and so does another one.
   Note: childWhen(Note.note, {
-    there: (state) => Opt.flatMap(state.open, (index) => Opt.map(Arr.get(state.notes, index), (text) => ({ text })))
+    there: (state) => Opt.flatMap(state.open, (index) => Opt.map(Arr.get(state.notes, index), (text) => ({ text }))),
+    key: (state) => state.open
   })
 }).make({
   init: { state: { notes: ["Milk", "Call the plumber", "Return the books"], open: Opt.none() } },
