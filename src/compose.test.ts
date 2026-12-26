@@ -48,7 +48,7 @@ import {
 } from "./program.ts"
 import { start, type Started } from "./run.ts"
 import { standalone } from "./standalone.ts"
-import type { Subscription } from "./subscription.ts"
+import type { Subscription, Subscriptions } from "./subscription.ts"
 import { applyAll } from "./testing/apply-all.ts"
 import { drive } from "./testing/drive.ts"
 import { rehearse } from "./testing/rehearse.ts"
@@ -2130,6 +2130,113 @@ describe("what a child reads of its parent", () => {
     expect(book.makeViewModel(opened.state)).toEqual(Opt.some("a"))
   })
 
+  test("nor, where a step gives another value and lists one more parent that reads it, of the value before", () => {
+    type User = Readonly<{ name: string }>
+    const avatar = program<{ state: null; input: User }>().make({
+      init: { state: null },
+      makeViewModel: (_, { name }) => name
+    })
+    const profile = program<{ state: null; input: User }>()
+      .withChildren({ Avatar: child(avatar, { input: (_, user) => user }) })
+      .make({ init: () => ({ state: null }), makeViewModel: (_, children) => children.Avatar() })
+    // Its profile is there while somebody is signed in, and reads who.
+    const tab = program<{ state: null; input: Opt.Option<User> }>().withChildren({
+      Profile: childWhen(profile, {
+        there: (_, user) => Opt.isSome(user),
+        input: (_, user) => Opt.getOrElse(user, () => defect("the profile reads only while it is there"))
+      })
+    }).make({ init: () => ({ state: null }), makeViewModel: (_, children) => children.Profile() })
+    type Own = Readonly<{ user: Opt.Option<User>; tabs: ReadonlyArray<number> }>
+    const browser = program<{ state: Own; message: Partial<Own> }>()
+      .withChildren({ Tab: childById(tab, { ids: (state) => state.tabs, input: (state) => state.user }) })
+      .make({
+        init: { state: { user: Opt.none(), tabs: [1] } },
+        update: (change) => (state) => ({ state: { ...state, ...change } }),
+        makeViewModel: ({ tabs }, children) => tabs.map((id) => children.Tab(id))
+      })
+    const signedIn: Partial<Own> = { user: Opt.some({ name: "Ada" }), tabs: [1, 2] }
+    // The second tab starts under the new value: what it gives its profile under the one before is a defect.
+    const { state } = accepted(browser.update(signedIn)(browser.init.state))
+    expect(browser.makeViewModel(state)).toEqual([Opt.some("Ada"), Opt.some("Ada")])
+  })
+
+  test("a parent that a step starts beside another of its declaration is asked for its children only under the value that it starts under", () => {
+    type Courses = Readonly<Record<string, ReadonlyArray<string>>>
+    const work = program<{ state: null }>().make({ init: { state: null }, makeViewModel: () => null })
+    const page = program<{ state: string; input: Courses; flags: string }>().withChildren({
+      Work: childById(work, {
+        ids: (course, courses) => courses[course] ?? defect("a page is of a course that is there")
+      })
+    }).make({ init: (course) => ({ state: course }), makeViewModel: (course) => course })
+    type Own = Readonly<{ courses: Courses; pages: ReadonlyArray<string> }>
+    const school = program<{ state: Own; message: string }>().withChildren({
+      Page: childById(page, {
+        flags: ({ pages }) => pages.map((course) => [course, course] as const),
+        input: ({ courses }) => courses
+      })
+    }).make({
+      init: { state: { courses: { algebra: ["Ada"] }, pages: ["algebra"] } },
+      // The course added, and its page opened, in one step.
+      update: (course) => ({ courses, pages }) => ({
+        state: { courses: { ...courses, [course]: [] }, pages: [...pages, course] }
+      }),
+      makeViewModel: ({ pages }, children) => pages.map((course) => children.Page(course))
+    })
+    const { state } = accepted(school.update("music")(school.init.state))
+    expect(school.makeViewModel(state)).toEqual(["algebra", "music"])
+  })
+
+  test("an input is asked once for each own state, for all the children that a step starts, settles and tells", () => {
+    const row = program<{ state: ReadonlyArray<number>; external: "Halted"; event: "Stopped"; input: number }>().make({
+      init: { state: [] },
+      external: (_, halts) => (heard) => ({ state: [...heard, halts], events: ["Stopped"] }),
+      makeViewModel: (heard) => heard
+    })
+    // A parent, which another value settles.
+    const panel = program<{ state: null; external: "Halted"; event: "Stopped"; input: number }>()
+      .withChildren({ Row: child(row, { input: (_, halts) => halts }) })
+      .make({
+        init: () => ({ state: null }),
+        external: (message) => (state) => ({ state, tell: [{ _tag: "Row", message }] }),
+        onEvent: { Row: () => (state) => ({ state, events: ["Stopped"] }) },
+        makeViewModel: (_, children) => children.Row()
+      })
+    let asked = 0
+    type Own = Readonly<{ ids: ReadonlyArray<number>; halts: number }>
+    const panels = program<{ state: Own; message: Partial<Own> | "HaltClicked" }>()
+      .withChildren({
+        Panel: childById(panel, {
+          ids: ({ ids }) => ids,
+          input: ({ halts }) => {
+            asked++
+            return halts
+          }
+        })
+      })
+      .make({
+        init: { state: { ids: [], halts: 0 } },
+        update: (message) => (state) =>
+          message === "HaltClicked"
+            ? { state, tell: state.ids.map((id) => ({ _tag: "Panel", id, message: "Halted" }) as const) }
+            : { state: { ...state, ...message } },
+        // Each answer makes another own state, before the next panel is told.
+        onEvent: { Panel: () => (state) => ({ state: { ...state, halts: state.halts + 1 } }) },
+        makeViewModel: ({ ids }, children) => ids.map((id) => children.Panel(id))
+      })
+    let state = panels.init.state
+    const askedBy = (message: MessageOf<typeof panels>) => {
+      asked = 0
+      state = accepted(panels.update(message)(state)).state
+      return asked
+    }
+    // Of the state that starts the first three; then of the one before too, whose three are settled under another value.
+    expect(askedBy({ ids: [1, 2, 3] })).toBe(1)
+    expect(askedBy({ ids: [1, 2, 3, 4], halts: 10 })).toBe(2)
+    // Of the state that tells, and of each that an answer to it makes.
+    expect(askedBy("HaltClicked")).toBe(5)
+    expect(panels.makeViewModel(state)).toEqual([[10], [11], [12], [13]])
+  })
+
   test("another value that lists the very same ids reconciles none of them", () => {
     let walked = 0
     class Walked extends Set<number> {
@@ -2271,6 +2378,31 @@ describe("what a child reads of its parent", () => {
       // @ts-expect-error: a parent that reads gives its `init` as a function.
       reads.make({ init: { state: { role: role("guest"), ids: [] } }, makeViewModel: () => null })
     ).toBeDefined()
+  })
+
+  test("the types: an update, or subscriptions, typed apart that reads a value is refused where nobody gives it one", () => {
+    type Lock = "locked" | "open"
+    const reads: Update<number, "Up", never, never, Lock> = (_, lock) => (count) =>
+      lock === "locked" ? reject : { state: count + 1 }
+    const readsLess: Update<number, "Up", never, never, "open"> = () => (count) => ({ state: count + 1 })
+    const readsMore: Update<number, "Up", never, never, Lock | "ajar"> = () => (count) => ({ state: count + 1 })
+    const readsNothing: Update<number, "Up"> = () => (count) => ({ state: count + 1 })
+    const listens: Subscriptions<number, "ticks", Lock> = (_, lock) => lock === "locked" ? [] : ["ticks"]
+    const init = { state: 0 }
+    const makeViewModel = (count: number) => count
+    // @ts-expect-error: the program names no `input`.
+    expect(program<{ state: number; message: "Up" }>().make({ init, update: reads, makeViewModel })).toBeDefined()
+    // @ts-expect-error: its `input` has more values than the `update` reads.
+    expect(program<{ state: number; message: "Up"; input: Lock }>().make({ init, update: readsLess, makeViewModel }))
+      .toBeDefined()
+    const { make } = program<{ state: number; key: "ticks" }>()
+    // @ts-expect-error: the program names no `input`.
+    expect(make({ init, subscriptions: listens, listen: () => Channel.never, makeViewModel })).toBeDefined()
+    // Taken: what reads the value, more than it, or nothing.
+    for (const update of [reads, readsMore, readsNothing]) {
+      expect(program<{ state: number; message: "Up"; input: Lock }>().make({ init, update, makeViewModel }))
+        .toBeDefined()
+    }
   })
 })
 

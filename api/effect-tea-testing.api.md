@@ -20,7 +20,7 @@ type AnyProgram = {
 };
 
 // @public
-export const applyAll: <State, Message, Command, Event>(update: Update<State, Message, Command, Event>, messages: ReadonlyArray<NoInfer<Message>>, from: NoInfer<State>) => Folded<State, Command, Event>;
+export const applyAll: <State, Message, Command, Event>(update: (message: Message) => (state: State) => Transition<State, Command, Event>, messages: ReadonlyArray<NoInfer<Message>>, from: NoInfer<State>) => Folded<State, Command, Event>;
 
 // @public (undocumented)
 type Commanded<P, T> = P extends {
@@ -37,7 +37,7 @@ export type DispatchViolation<Message> = {
 };
 
 // @public
-export const dispatchViolations: <State, Message, Command, Event>(update: Update<State, Message, Command, Event>, input: Readonly<{
+export const dispatchViolations: <State, Message, Command, Event>(update: (message: Message) => (state: State) => Transition<State, Command, Event>, input: Readonly<{
     state: State;
     held: Iterable<Message>;
     candidates?: Iterable<Message>;

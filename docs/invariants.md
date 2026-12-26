@@ -58,15 +58,16 @@ touches:
   - What a parent tells is data of its step, `tell`, given to the children once the step's state is reconciled, in
     order, each to its end (`ownStep`). An item bound to an instance that an earlier item dropped or started again is
     told nothing.
-  - What the `input` of a declaration gives is asked for as the child is given it, from the own state as it is then
-    (`givenTo` in `compose.ts`), and no state keeps it. It is asked only of an own state where a child of the name is
-    there, as `key` and `listening` are.
+  - What the `input` of a declaration gives is asked for as a child is given it, from the own state as it is then, and
+    no state keeps it. A call asks it once of each own state and each value that the parent reads (`Under` in
+    `compose.ts`), for all the children of the name, and only where one is there, as `key` and `listening` are.
   - A parent that reads a value is settled under each. Once a step of its parent's own is reconciled, and before what
     the step lists in `tell` is told, a child that is a parent too, and reads another value than before the step, has
-    its own children reconciled under it, at every level below (`settleBelow`, `settle`). So each child in a state is
-    settled under what that state gives it, and in one of `stateOf`, which settles the states given (`placer`). A child
-    settled raises no event: only the commands of the children that it starts come of it. Its `init` is made under the
-    value too (`startUnder`), and one given elsewhere, whose state may be of another value, is settled as it starts.
+    its own children reconciled under it, at every level below (`settleBelow`, `settle`). One that the step started is
+    left as it is: it never had the value of before. So each child in a state is settled under what that state gives it,
+    and in one of `stateOf`, which settles the states given (`placer`). A child settled raises no event: only the
+    commands of the children that it starts come of it. Its `init` is made under the value too (`startUnder`), and one
+    given elsewhere, whose state may be of another value, is settled as it starts.
   - Whoever starts a program has no value to give it, so one that reads is started as `standalone` makes it
     (`standalone.ts`): the value is a field of its state, and another is an external message, which settles it. The
     engine, the run and the testing tools know nothing of a value.
@@ -89,8 +90,8 @@ touches:
     rejected by that same check; one that carries none names the place alone.
   - Children by id whose `ids`, or `flags`, gives the same listing for the own states before and after are not
     reconciled: the very same object, or two arrays of the very same ids in one order, whatever their flags, which are
-    read as a child starts (`sameListing`). `ids` is pure, so it lists for the state before the children that are
-    there. An id listed twice is a `CompositionDefect`.
+    read as a child starts (`sameListing`). `ids` is pure, so it lists, for the own state and the value of before, the
+    children that these left. An id listed twice is a `CompositionDefect`.
 - **A dispatch is a function, and needs no services**: it applies its message on its caller's stack, and records what
   the program throws there (`attempt` and `recordThrown` in `engine.ts`, `record` of `Deaths` in `shell.ts`), never
   throwing it to the caller, whose fiber would take it for its own. No fiber is made for a message nor for a defect, so
@@ -167,7 +168,8 @@ touches:
   - A replay (`src/recorder/`), of a session or of a part that `shrink` tries, makes no run: it calls the pure
     functions, and knows a child's command or key by the names that its parent says (`childrenKey` in `compose.ts`).
   - The JSON of a session leaves out the `key` of each `Instance`: once a step is taken it is equal to what the own
-    state gives (`reconcile`), where a replay finds it (`keyed` in `recorder/replay.ts`).
+    state gives, with the value that the parent reads (`reconcile`), and a replay asks them for it (`keyed` in
+    `recorder/replay.ts`). The children by id stay in the order of the map.
 - **The run writes no log of its own.** What the program logs is its own. Where the library names a message, in the
   `on` of a defect and in what the tools say, it names it by its tags alone (`describeByTag` in `log.ts`): a wrapped
   `message` or `command` is followed only when it is itself tagged, since a program's own field may hold data.
@@ -225,7 +227,8 @@ touches:
     releases of one command or one subscription are in the cause.
   - `onDied` hears the current state and the commands with no answer in it (`unanswered` in `engine.ts`). The two agree:
     a step takes out the command that it answers, and adds its own, where its state becomes the current one. It is told
-    once every fiber has ended, before the register is read, so what it throws is in the cause.
+    once every fiber has ended, in the thunk that then reads the register (`tellDeath`): no defect comes between, and
+    what it throws is in the cause.
   - The register is read once, as the run ends. One function runs the engine and ends it (`run` in `engine.ts`, called
     by `startWith`): its effects end once a defect is recorded (`died`), or as whoever runs it interrupts it, and the
     end follows. The run then reads the register, and ends with the defects first, in that order, then what else it
@@ -233,14 +236,14 @@ touches:
     run reads it at once. The end of the engine reports nothing, since the register holds it all: it stops applying
     (`stopped`, its one check, read in `apply` before each message), stops the fiber of effects first and waits for it
     (`stop`), so that nothing forks while it reads the sets, interrupts the other fibers and waits for their releases,
-    which record what they die of as they end. The stop of the fiber of effects has no mutation: the end interrupts
-    every fiber at once after it, so only the scheduler of the tests reaches what it keeps. The end never begins inside
-    a step: what waits on a death waits on the engine's `died`, which resumes it, for a defect recorded during a step,
-    only as the outermost call returns, and an end that comes during a step, as whoever runs the program stops it on the
-    stack of a listener that completed what it waits for, is marked as that call returns (`end`, `owe`), in the engine's
-    `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied, on that of a read of the
-    view model outside a step, once the view model's slot is written, and on that of `die` and of a fiber that dies, as
-    each records ("A step, and who may enter it").
+    which record what they die of as they end. Without that stop, a command whose start begins the end, not in its set
+    yet, would be interrupted as the set closes, with no mark: a defect that the program did not make. The end never
+    begins inside a step: what waits on a death waits on the engine's `died`, which resumes it, for a defect recorded
+    during a step, only as the outermost call returns, and an end that comes during a step, as whoever runs the program
+    stops it on the stack of a listener that completed what it waits for, is marked as that call returns (`end`, `owe`),
+    in the engine's `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied, on that
+    of a read of the view model outside a step, once the view model's slot is written, and on that of `die` and of a
+    fiber that dies, as each records ("A step, and who may enter it").
   - From the first defect on, the run applies no message: it calls no `update`, checked in the thunk before each
     message, with the end (the loop of `apply` in `engine.ts`), the only check. A defect in the thunk stops the step
     there: one of `update` changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys
@@ -369,12 +372,15 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 
 - **What a parent makes of a child is kept by its instance**: its view model, its lifted keys and its output
   (`keptByEntry` in `compose.ts`), for as long as that object lives, since the functions of a program are pure. The
-  instance is at one place, and replaced with the child's state, so what is kept needs one check, that the value which
-  the child reads is equal to the one that it was made for, and the very same state keeps the very same view model.
+  instance is replaced with the child's state, so what is kept needs one check, that the value which the child reads is
+  equal to the one that it was made for, and the very same state keeps the very same view model. Parents, or runs, that
+  started from one first state share its instances: where they give a child other values, each may have its view model
+  made anew.
   - What is made under another value, and is equal to what was made before, gives the object of before, so that a
     renderer draws no child that the value leaves as it was. The value read last takes the place of an equal one: one
     made anew at each call is then compared once for all the children, since `Equal` keeps what it found of two objects.
-    So an instance holds the value that its view model, its keys and its output were each last read under, one at most.
+    So an instance holds, while the child's state stays, the value that its view model, its keys and its output were
+    each last made under.
   - A key that is an object keeps, weakly, what its parent last wrapped it in (`wrapped`), so a message of one row makes
     one key anew at each level above its list. It is used only for the name, the id and the instance it was made for,
     since lists that start from one state share their rows' keys, and remake them in turn.
@@ -385,11 +391,12 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 - **A child's dispatch is the same while anyone holds it** (`forwardTo` in `dispatch.ts`): kept weakly by its parent's
   dispatch, its name, its id (by `Equal`) and the instance it names, and removed by a `FinalizationRegistry` once
   collected, or by the dispatch that takes its place before that callback has run. Never hold them strongly: ids that
-  are never reused, and the instances of a child that starts again, would pile up for as long as the run lasts.
-- **A run that goes on keeps nothing of the steps it has done**, but what waits. What lets go of each:
+  are never reused, and the instances of a child that starts again, would pile up.
+- **A run that goes on keeps nothing of the steps it has done**, but what waits, and the last values that its children
+  read (above), which grow with the children alone. What lets go of each:
   - A state is replaced by the next (`current` in `engine.ts`), and the view model read last goes at the next state,
-    read again or not (`last` in `run.ts`). A message leaves `pending`, a job `waiting` and then the queue, and a command
-    `unanswered` as it is answered, or ends with no message. A command's or a subscription's fiber leaves its
+    read again or not (`last` in `run.ts`). A message leaves `pending`, a job `waiting` and then the queue, and a
+    command `unanswered` as it is answered, or ends with no message. A command's or a subscription's fiber leaves its
     `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it nor of what its scope released (`premises.md`).
     A listener stopped leaves `listeners`.
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
@@ -403,10 +410,9 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     long as its run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event
     found, and what they read, for as long as something holds the event (`heard` in `bridges/snabbdom.ts`). A bridge
     that is stopped is no listener, and the run keeps nothing of it.
-  - The two tests of memory of a thousand rounds and more (`run.test.ts`), by collection and by the growth of the heap,
-    hold what grows with the messages, those rejected too, and allow a few objects to stay. The ends of a run, what only
-    the first step gives, what only a read replaces and the first and the last message, have a test each, by their own
-    objects, with none allowed to stay. What lets go is an assignment that replaces, or a closure that does not read,
+  - Two tests of a thousand rounds and more (`run.test.ts`) hold what grows with the messages, and allow a few objects
+    to stay. The ends of a run, what only the first step gives, what only a read replaces and the first and the last
+    message have a test each, with none allowed to stay. What lets go is an assignment, or a closure that does not read,
     not a check, so only the removal of a listener, the emptying of `last`, and the emptying of `pending` once the
     engine applies nothing (`engine.test.ts`, after a death) have a mutation: the tests were seen to fail under a
     retention of each of the others, written by hand.
@@ -468,10 +474,8 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   played in keeps only the read of the register as an interruption ends the scenario, which a program that dies of
   nothing does not show: `rehearse.test.ts` kills it ("a defect of what the command it was running releases fails it,
   once, before the interruption"). One has none: the region of the fork of the fiber of effects (the end of `effectsIn`
-  in `engine.ts`), which only keeps that fiber for the end to stop first: without it, `FiberSet` and `FiberMap` still
-  stop what that fiber forks late, and only the order of the releases at the end changes, which the guide leaves
-  unspecified, as for the stop of the fiber of effects. The checks beside them have mutations with deterministic
-  killers.
+  in `engine.ts`), which keeps that fiber for the end to stop first: interrupted before it is kept, it is offered no
+  job, and has forked nothing. The checks beside them have mutations with deterministic killers.
 - **What the engine gives a testing tool is its store** ([`one-engine.md`](records/one-engine.md), "What the engine
   gets", for how it came to be).
   - `Engine.store` makes the half of the engine that applies messages, by plain code, with no effect: `current`,

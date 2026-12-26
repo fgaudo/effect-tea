@@ -92,6 +92,17 @@ describe("applyAll", () => {
     expect(never).toBeDefined()
   })
 
+  test("the update of a program that reads a value is refused, and taken once it is given one", () => {
+    const { update } = program<{ state: number; message: "Up"; input: number }>().make({
+      init: { state: 0 },
+      update: (_, by) => (count) => ({ state: count + by }),
+      makeViewModel: (count) => count
+    })
+    // @ts-expect-error: nobody gives it the value.
+    expect(() => applyAll(update, ["Up"], 0)).toBeDefined()
+    expect(applyAll((message: "Up") => update(message, 2), ["Up", "Up"], 0).state).toBe(4)
+  })
+
   test("a rejection fails, naming the message", () => {
     expect(() => applyAll(update, ["Increment", "Forbidden"], closed)).toThrow("message 1 (Forbidden)")
   })

@@ -44,6 +44,11 @@ rules and the advice that change how to write a program: nothing there changes w
 - **Breaking**: `DefectSite` gains `'onDied'`. Upgrade: a `switch` over it, with no default, needs the new case.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 
+### Fixed
+
+- `shrink` could leave in a step that could go, where the session begins at a state whose children by id had changed
+  their order.
+
 ### Guide
 
 - "Recipes": a program with children starts again after a crash too, from the step that `onDied` gives, with no code of

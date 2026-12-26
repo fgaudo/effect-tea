@@ -102,7 +102,7 @@ type AnySchemas = Readonly<{
 }>
 type AnyProgramSchemas = AnySchemas & Readonly<{ external?: AnyCodec; flags?: AnyCodec; input?: AnyCodec }>
 
-// What a parent keeps of a child, less its `key`, which a replay finds in the parent's own state (`keyed`). Its schema
+// What a parent keeps of a child, less its `key`, which a replay asks the parent for (`keyed`). Its schema
 // would be one more to write, and a wrong one would throw as the session of a crash is written.
 const instanceOf = (state: AnyCodec): AnyCodec =>
   Schema.Struct({ instance: Schema.Int, state }).pipe(Schema.decodeTo(Schema.Any, {

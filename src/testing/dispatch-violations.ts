@@ -1,6 +1,6 @@
 import * as Equal from "effect/Equal"
 import * as HashSet from "effect/HashSet"
-import { reject, type Step, type Update } from "../update.ts"
+import { reject, type Step, type Transition } from "../update.ts"
 
 /**
  * A way a view model breaks its agreement with `update` in a state, as `dispatchViolations` finds it.
@@ -50,6 +50,9 @@ const doesNothing = <State, Command, Event>(step: Step<State, Command, Event>, s
  * Without candidates, it checks only the messages it is given. It calls `update` without a run, and fails with the
  * defect itself when `update` dies.
  *
+ * An `update` that reads an `input` does not compile here, since nobody would give it the value: give it one, as
+ * `(message: Message) => update(message, input)`.
+ *
  * @param update - The program's `update`.
  * @param options - `state`, the state to check in; `held`, the messages the view model of that state holds, as the test
  * reads them from `program.makeViewModel(state)`; `candidates`, what a user could ask for; `repeatable`, the messages
@@ -71,7 +74,8 @@ const doesNothing = <State, Command, Event>(step: Step<State, Command, Event>, s
  * @see The guide, "Testing tools".
  */
 export const dispatchViolations = <State, Message, Command, Event>(
-  update: Update<State, Message, Command, Event>,
+  // Written out, not `Update`: the reason is at `Update`.
+  update: (message: Message) => (state: State) => Transition<State, Command, Event>,
   { state, held, candidates = [], repeatable = () => false, inert = () => false, withheld = () => false }: Readonly<{
     state: State
     held: Iterable<Message>

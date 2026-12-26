@@ -9,7 +9,8 @@ import { type Program, startOf, type StateOf } from "./program.ts"
 import { standalone } from "./standalone.ts"
 import { reject, type Rejected, type Step, type Transition } from "./update.ts"
 
-// The composition, checked against a model of it written apart, over random histories, at two levels and at three.
+// The composition, checked against a model of it written apart, over random histories, at two levels, three and
+// four.
 // The parent has children by id and a child alone, and reads a value itself, as each child does. Each reaction of a
 // script is one step of the parent's own code, and may do at once all that a step may: change what the children read,
 // add, drop, start again or reorder children, run commands, raise events, and tell children. A child answers what it
@@ -164,14 +165,24 @@ const declared = <Flags extends LeafFlags>() => ({
     flags: (own: Own<Flags>, read: Value) => shown(own, read),
     listening: (own: Own<Flags>, read: Value) =>
       own.rows.flatMap(([id]) => id.row === valueOf(own, read) + 1 ? [] : [id]),
-    input: (own: Own<Flags>, read: Value): Value => ({ value: valueOf(own, read) })
+    // As a program's own may, it reads what the state holds only where a child is there: it is asked nowhere else.
+    input: (own: Own<Flags>, read: Value): Value => {
+      if (shown(own, read).length === 0) throw new Error("the input of Row asked where no row is there")
+      return { value: valueOf(own, read) }
+    }
   },
   Solo: {
     flags: (own: Own<Flags>, read: Value) => soloOf(own, read),
     // A part of the flags alone, so that other flags often leave the child as it is, and of what the parent reads.
-    key: (own: Own<Flags>, read: Value) => own.solo === undefined ? 0 : (own.solo.gen + (read.value === 2 ? 1 : 0)) % 2,
+    key: (own: Own<Flags>, read: Value) => {
+      if (own.solo === undefined || read.value === 3) throw new Error("the key of Solo asked where it is not there")
+      return (own.solo.gen + (read.value === 2 ? 1 : 0)) % 2
+    },
     // Two values alone, so that a step often changes what the rows read, and not what this child does.
-    input: (own: Own<Flags>, read: Value): Value => ({ value: valueOf(own, read) >= 2 ? 2 : 0 })
+    input: (own: Own<Flags>, read: Value): Value => {
+      if (Opt.isNone(soloOf(own, read))) throw new Error("the input of Solo asked where it is not there")
+      return { value: valueOf(own, read) >= 2 ? 2 : 0 }
+    }
   }
 })
 
@@ -246,6 +257,11 @@ const ofParents = declared<ParentFlags<LeafFlags>>()
 const grandparent = program<ParentTypes<ParentFlags<LeafFlags>>>()
   .withChildren({ Row: childById(parent, ofParents.Row), Solo: childWhen(parent, ofParents.Solo) })
   .make(pieces<ParentFlags<LeafFlags>>())
+
+const ofGrandparents = declared<ParentFlags<ParentFlags<LeafFlags>>>()
+const ancestor = program<ParentTypes<ParentFlags<ParentFlags<LeafFlags>>>>()
+  .withChildren({ Row: childById(grandparent, ofGrandparents.Row), Solo: childWhen(grandparent, ofGrandparents.Solo) })
+  .make(pieces<ParentFlags<ParentFlags<LeafFlags>>>())
 
 type Played<State> = Readonly<{ state: State; commands: ReadonlyArray<unknown>; events: ReadonlyArray<Raised> }>
 
@@ -677,6 +693,18 @@ const parentAgain = ({ state }: StateOf<typeof parentAlone>, input: Value) =>
 const grandparentAgain = ({ state }: StateOf<typeof grandparentAlone>, input: Value) =>
   standalone({ ...grandparent, init: { state } }).init({ input })
 
+const ofAncestor = historyOf(
+  parentFlags(parentFlags(parentFlags(leafFlags))),
+  parentMessage(
+    parentFlags(parentFlags(leafFlags)),
+    parentMessage(parentFlags(leafFlags), parentMessage(leafFlags, leafMessage))
+  )
+)
+const ancestorModelled = parentModel(grandparentModelled)
+const ancestorAlone = standalone(ancestor)
+const ancestorAgain = ({ state }: StateOf<typeof ancestorAlone>, input: Value) =>
+  standalone({ ...ancestor, init: { state } }).init({ input })
+
 // Each runs in one call, and shrinks a failure in it: the memory guard ends one that never does.
 test("a parent of children does what its model does, over random histories", async () => {
   await fc.assert(
@@ -690,6 +718,18 @@ test("a parent of parents does what its model does, over random histories", asyn
     fc.property(
       ofGrandparent,
       ([flags, messages]) => agree(grandparentAlone, grandparentAgain, grandparentModelled, flags, messages)
+    ),
+    { numRuns: 300 }
+  )
+}, Infinity)
+
+// Here alone does what is asked of a parent that a step starts, under a value that it never had, show: the declarations
+// of its own children throw where no child is there, and `Row`'s listing never does.
+test("and at four levels", async () => {
+  await fc.assert(
+    fc.property(
+      ofAncestor,
+      ([flags, messages]) => agree(ancestorAlone, ancestorAgain, ancestorModelled, flags, messages)
     ),
     { numRuns: 300 }
   )

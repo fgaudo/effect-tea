@@ -799,24 +799,24 @@ export const mutations: ReadonlyArray<Mutation> = [
       + "    }\n"
       + "    for (const command of result.commands ?? []) gathered.commands.push(wrapCommand(place, entry.instance)(command))\n"
       + "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, gathered)(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, gathered)(gathered.under.own)\n",
     to: "    const read = gathered.children\n"
       + "    if (!Object.is(result.state, entry.state)) {\n"
       + "      putAt(gathered, place, { instance: entry.instance, key: entry.key, state: result.state })\n"
       + "    }\n"
       + "    for (const command of result.commands ?? []) gathered.commands.push(wrapCommand(place, entry.instance)(command))\n"
       + "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, { ...gathered, children: read })(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, { ...gathered, children: read })(gathered.under.own)\n",
     killedBy: [["src/compose.test.ts", "a handler of onEvent reads the outputs as the child's step left them"]]
   },
   {
     name: "a handler of onEvent reads the outputs of before the earlier handlers of the child's step",
     file: "src/compose.ts",
     from: "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, gathered)(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, gathered)(gathered.under.own)\n",
     to: "    const read = gathered.children\n"
       + "    for (const event of result.events ?? []) {\n"
-      + "      const handled = onEventAt(place, event, { ...gathered, children: read })(gathered.own)\n",
+      + "      const handled = onEventAt(place, event, { ...gathered, children: read })(gathered.under.own)\n",
     killedBy: [
       [
         "src/compose.test.ts",
@@ -861,7 +861,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step of the parent's own is not reconciled",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "      reconcile(gathered, under)\n",
+    from: "      reconcile(gathered, Opt.some(before))\n",
     to: "",
     killedBy: [
       ["src/compose.test.ts", "a child that the step lists anew is started before it is told"],
@@ -889,7 +889,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step settles no child that reads another value",
     guarantees: ["A parent's children are those its own state lists", "A child reads its parent's state as it is"],
     file: "src/compose.ts",
-    from: "      settleBelow(gathered, under, starts)\n",
+    from: "      settleBelow(gathered, Opt.some(before), starts)\n",
     to: "",
     killedBy: [[
       "src/compose.test.ts",
@@ -912,8 +912,8 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "another value is reconciled as the value of before",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "    const before = Opt.isSome(was) ? Opt.some({ own, input: was.value }) : Opt.none()\n",
-    to: "    const before = Opt.some({ own, input: now })\n",
+    from: "    const before = Opt.isSome(was) ? Opt.some(underOf(under.own, was.value)) : Opt.none()\n",
+    to: "    const before = Opt.some(underOf(under.own, now))\n",
     killedBy: [[
       "src/compose.test.ts",
       "another value starts and drops the children of a parent that takes no step, two levels down"
@@ -1022,12 +1022,50 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "an input is asked for once for each child",
     file: "src/compose.ts",
-    from: "(read ??= { value: givenTo(name, under) }).value",
-    to: "(read = { value: givenTo(name, under) }).value",
-    killedBy: [[
-      "src/compose.test.ts",
-      "a value made anew at each call is asked for and compared once for all the children, once each was drawn"
-    ]]
+    from: "    if (!given.has(name)) given.set(name, childOf(name).input?.(own, input))\n",
+    to: "    given.set(name, childOf(name).input?.(own, input))\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a value made anew at each call is asked for and compared once for all the children, once each was drawn"
+      ],
+      [
+        "src/compose.test.ts",
+        "an input is asked once for each own state, for all the children that a step starts, settles and tells"
+      ]
+    ]
+  },
+  {
+    name: "what an input gave of an own state is given to the children of the next",
+    guarantees: ["A child reads its parent's state as it is"],
+    file: "src/compose.ts",
+    from: "    if (changed) gathered.under = underOf(step.state, before.input)\n",
+    to: "    if (changed) gathered.under = { ...before, own: step.state }\n",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "an input is asked once for each own state, for all the children that a step starts, settles and tells"
+      ],
+      ["src/composition.test.ts", "a parent of children does what its model does, over random histories"]
+    ]
+  },
+  {
+    name: "a parent that a step starts beside another is settled as if it had been under the value before",
+    guarantees: ["A parent's children are those its own state lists"],
+    file: "src/compose.ts",
+    from: "        if (entry.instance > starts) continue\n",
+    to: "",
+    killedBy: [
+      [
+        "src/compose.test.ts",
+        "a parent that a step starts beside another of its declaration is asked for its children only under the value that it starts under"
+      ],
+      [
+        "src/compose.test.ts",
+        "nor, where a step gives another value and lists one more parent that reads it, of the value before"
+      ],
+      ["src/composition.test.ts", "and at four levels"]
+    ]
   },
   {
     name: "the value that a child read last is not kept",
@@ -1074,7 +1112,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "another value reconciles the children that it lists as the one before did",
     file: "src/compose.ts",
-    from: "Opt.isSome(was) ? Opt.some({ own, input: was.value }) : Opt.none()",
+    from: "Opt.isSome(was) ? Opt.some(underOf(under.own, was.value)) : Opt.none()",
     to: "Opt.none()",
     killedBy: [["src/compose.test.ts", "another value that lists the very same ids reconciles none of them"]]
   },
@@ -1089,7 +1127,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step tells a child before it settles it",
     guarantees: ["A child reads its parent's state as it is"],
     file: "src/compose.ts",
-    from: "      settleBelow(gathered, under, starts)\n"
+    from: "      settleBelow(gathered, Opt.some(before), starts)\n"
       + "    }\n"
       + "    const tells = step.tell ?? none\n"
       + "    const bound = tells.map((tell) => {\n"
@@ -1128,7 +1166,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       + "      if (Opt.isNone(entry) || entry.value.instance !== instance) continue\n"
       + "      tellAt(gathered, place, entry.value, message)\n"
       + "    }\n"
-      + "    if (changed) settleBelow(gathered, under, starts)\n",
+      + "    if (changed) settleBelow(gathered, Opt.some(before), gathered.starts)\n",
     killedBy: [[
       "src/compose.test.ts",
       "a step that gives another value settles the child before it tells it something"
@@ -1204,7 +1242,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a child alone is started again for other flags",
     guarantees: ["A parent's children are those its own state lists"],
     file: "src/compose.ts",
-    from: "        const key = child.key?.(gathered.own, input)\n",
+    from: "        const key = child.key?.(own, input)\n",
     to: "        const key = wanted.value\n",
     killedBy: [
       [
@@ -1312,7 +1350,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "a step that changes nothing makes a new state",
     guarantees: ["A view model is made only when it is read"],
     file: "src/compose.ts",
-    from: "    const same = Object.is(gathered.own, was.own) && gathered.children === was.children\n",
+    from: "    const same = Object.is(own, was.own) && gathered.children === was.children\n",
     to: "    const same = false\n",
     killedBy: [
       ["src/compose.test.ts", "a step that changes nothing leaves the very same state"]
@@ -2987,7 +3025,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     name: "the engine's run ends without the mark of the end, though its scope closed without its stop",
     guarantees: ["Nothing ends in silence"],
     file: "src/engine.ts",
-    from: "        Effect.tap(() => end),\n",
+    from: "        Effect.tap(() => end)\n",
     to: "",
     killedBy: [
       [
@@ -3115,15 +3153,46 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "onDied hears a death before the end of the run",
     file: "src/engine.ts",
-    from:
-      "Effect.andThen(dying), Effect.scoped))).pipe(\n        Effect.tap(() => end),\n        Effect.tap(() => Effect.sync(tellDeath))\n",
-    to:
-      "Effect.andThen(dying), Effect.tap(() => Effect.sync(tellDeath)), Effect.scoped))).pipe(\n        Effect.tap(() => end)\n",
+    from: "Effect.andThen(dying), Effect.scoped))).pipe(\n        Effect.tap(() => end)\n      )\n"
+      + "    return {\n      effects: effectsIn,\n      died: dying,\n      run,\n      tellDeath,\n",
+    to: "Effect.andThen(dying), Effect.tap(() => Effect.sync(tellDeath)), Effect.scoped))).pipe(\n"
+      + "        Effect.tap(() => end)\n      )\n"
+      + "    return {\n      effects: effectsIn,\n      died: dying,\n      run,\n      tellDeath: () => undefined,\n",
     killedBy: [
       [
         "src/start.test.ts",
         "once every command has ended, and has released what it held, before whoever runs the program is told of the end"
       ]
+    ]
+  },
+  {
+    name: "onDied is told of a death before the thunk that reads what the run died of",
+    file: "src/run.ts",
+    from: "        Effect.flatMap((exit) => {\n"
+      + "          // Once every fiber has ended, so that a program started again finds released what this one held, and in the\n"
+      + "          // thunk of the read: a defect that a renderer gives `die` at a yield before it is told, and one after is in no\n"
+      + "          // cause.\n"
+      + "          engine?.tellDeath()\n",
+    to: "        Effect.tap(() => Effect.sync(() => engine?.tellDeath())),\n        Effect.flatMap((exit) => {\n",
+    killedBy: [
+      [
+        "src/start.test.ts",
+        "wherever the scheduler yields as a run is stopped: a run that dies of what a renderer gives then is heard"
+      ]
+    ]
+  },
+  {
+    name: "the end reads the fibers to stop before it has stopped the fiber of effects",
+    guarantees: ["Nothing ends in silence"],
+    file: "src/engine.ts",
+    from: "effects === undefined ? Effect.void : stopping(effects)",
+    to: "Effect.void",
+    killedBy: [
+      [
+        "src/engine.test.ts",
+        "a command whose runCommand begins the end of the engine as it is called is interrupted by that end"
+      ],
+      ["src/engine.test.ts", "a subscription that begins the end of the engine as it starts is interrupted by that end"]
     ]
   },
   {
@@ -5193,7 +5262,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a session begins at a state where a child of a child has no key",
     file: "src/recorder/replay.ts",
-    from: "state: keyed(program, state, given(own, input)) }] as const",
+    from: "state: keyed(program, state, read) }] as const",
     to: "state }] as const",
     killedBy: [[
       "src/recorder/codec.test.ts",
@@ -5203,11 +5272,32 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a session begins at a state where the children of a child that reads have the keys of no value",
     file: "src/recorder/replay.ts",
-    from: "keyed(program, state, given(own, input))",
+    from: "keyed(program, state, read)",
     to: "keyed(program, state)",
     killedBy: [[
       "src/recorder/codec.test.ts",
       "a parent plays on from the state that its JSON gives as from that of the run, its children's children too"
+    ]]
+  },
+  {
+    name: "a session begins at a state whose children by id are in the order of their list",
+    file: "src/recorder/replay.ts",
+    from: "    const there = entries.filter(([id]) => HashMap.has(keys, id))\n",
+    to:
+      "    const there = listed(own, input).flatMap(([id]) => entries.filter(([other]) => HashMap.has(HashMap.make([id, 0]), other)))\n",
+    killedBy: [[
+      "src/recorder/shrink.test.ts",
+      "a message of a key is of that very key where the session begins at a state whose children changed their order"
+    ]]
+  },
+  {
+    name: "a session that begins at a state asks what a child reads where no child is there",
+    file: "src/recorder/replay.ts",
+    from: "there.length === 0 ? undefined : given(own, input)",
+    to: "given(own, input)",
+    killedBy: [[
+      "src/recorder/replay.test.ts",
+      "what a child reads is asked once for all the children of a declaration, and only where one is there"
     ]]
   },
   {

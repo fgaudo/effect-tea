@@ -31,8 +31,8 @@ import {
   type ViewModelOf
 } from "./program.ts"
 import { madeKey } from "./recording.ts"
-import type { Listen, Subscription, Subscriptions } from "./subscription.ts"
-import { type InputArgs, reject, type Rejected, type Step, type Transition, type Update } from "./update.ts"
+import type { Listen, Subscription } from "./subscription.ts"
+import { type InputArgs, reject, type Rejected, type Step, type Transition } from "./update.ts"
 
 /**
  * A child that the library keeps: the number of its start, its key, and its state.
@@ -421,10 +421,15 @@ type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknow
   }>
 
 /** The pieces of a program without children: those of `Program`, of its own types alone. */
+// The shapes of `update` and of `subscriptions` are written out, never as `Update` and `Subscriptions`: the reason is at
+// `Update`.
 type ProgramConfig<State, Message, Command, Event, ViewModel, Ran, Heard, Key, External, Flags, Output, Input> =
-  & ListenOf<Key, Subscriptions<State, Key, Input>, Message, Heard>
+  & ListenOf<Key, (state: State, ...input: InputArgs<Input>) => ReadonlyArray<Key>, Message, Heard>
   & RunCommandOf<Command, Message, Ran>
-  & UpdateOf<Message, Update<State, Message, Command, Event, Input>>
+  & UpdateOf<
+    Message,
+    (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>
+  >
   & ExternalHandlerOf<
     External,
     (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>
@@ -533,9 +538,8 @@ type WrappedKey = Readonly<{ _tag: string; id?: unknown; instance: number; key: 
 // What one call of `update`, `external`, `init` or `stateOf` gathers: the parts of the state as they are replaced, and
 // the commands and the events of every step taken in it. It never leaves the call.
 type Gathered = {
-  own: unknown
-  // What the program reads of its own parent, one value for the whole call.
-  readonly input: unknown
+  // The own state, and what the program reads of its own parent, one value for the whole call.
+  under: Under
   starts: number
   children: Slots
   readonly commands: Array<unknown>
@@ -557,8 +561,12 @@ type UntypedChild = Readonly<{
   input?: (own: unknown, input: unknown) => unknown
 }>
 
-/** What a parent's declarations are functions of: its own state, and what it reads of its own parent. */
-type Under = Readonly<{ own: unknown; input: unknown }>
+/**
+ * What a parent's declarations are functions of: its own state, and what it reads of its own parent. Beside them, what
+ * each `input` gave of the two, by the name of the declaration: another own state is another `Under`, with nothing in it.
+ */
+type Under = Readonly<{ own: unknown; input: unknown; given: Map<string, unknown> }>
+const underOf = (own: unknown, input: unknown): Under => ({ own, input, given: new Map() })
 
 /**
  * Settles a parent whose value is another: the children that its own state lists under it are there, at every level
@@ -656,9 +664,9 @@ const makeProgram = (config: UntypedProgramConfig): unknown => ({
   ...(config.output === undefined ? {} : { output: config.output })
 })
 
-// What is made of a child's entry, kept for as long as the entry lives: an entry is at one place, and is replaced with
-// the child's state, and what a program makes of a state is pure, so the very same state gives the very same value under
-// equal values of what the child reads.
+// What is made of a child's entry, kept for as long as the entry lives: an entry is replaced with the child's state, and
+// what a program makes of a state is pure, so the very same state gives the very same value under equal values of what
+// the child reads. An entry is at one place, but for those of a first state that several parents started from.
 const keptByEntry = <A>(make: (place: Place, entry: Entry, input: unknown) => A) => {
   const kept = new WeakMap<Entry, Readonly<{ made: A; input: unknown }>>()
   return (place: Place, entry: Entry, input: unknown): A => {
@@ -737,19 +745,16 @@ const makeParent = (
       ...(isById(place.name) ? { id: place.id } : {}),
       ...(on === undefined ? {} : { on })
     })
-  // What a child reads, of the parent's own state as it is.
-  const givenTo = (name: string, { input, own }: Under): unknown => childOf(name).input?.(own, input)
-  // The same, asked for once for all the children of the name, and only where one is there: `input` may read what the own
-  // state holds only then.
-  const readTo = (name: string, under: Under): () => unknown => {
-    let read: Readonly<{ value: unknown }> | undefined
-    return () => (read ??= { value: givenTo(name, under) }).value
+  // What a child reads, of the parent's own state as it is: `input` is asked once for all the children of the name, since
+  // it may cost as much as they are. Called only where one is there: `input` may read what the own state holds only then.
+  const givenTo = (name: string, { given, input, own }: Under): unknown => {
+    if (!given.has(name)) given.set(name, childOf(name).input?.(own, input))
+    return given.get(name)
   }
   const open = (state: unknown, input: unknown): Gathered => {
     const whole = state as Kept<unknown, Slots>
     return {
-      own: whole.own,
-      input,
+      under: underOf(whole.own, input),
       starts: whole.starts,
       children: whole.children,
       commands: [],
@@ -758,8 +763,7 @@ const makeParent = (
   }
   // What a start gathers: no child is there yet.
   const opening = (own: unknown, commands: Array<unknown>, input: unknown): Gathered => ({
-    own,
-    input,
+    under: underOf(own, input),
     starts: 0,
     children: empty,
     commands,
@@ -768,10 +772,11 @@ const makeParent = (
   // The very same state where nothing of it was replaced, so that it makes no new view model.
   const close = (gathered: Gathered, before: unknown): Step<unknown, unknown, unknown> => {
     const was = before as Kept<unknown, Slots>
+    const { own } = gathered.under
     // A start counts one more, and replaces the children too.
-    const same = Object.is(gathered.own, was.own) && gathered.children === was.children
+    const same = Object.is(own, was.own) && gathered.children === was.children
     return {
-      state: same ? before : { own: gathered.own, starts: gathered.starts, children: gathered.children },
+      state: same ? before : { own, starts: gathered.starts, children: gathered.children },
       commands: gathered.commands,
       events: gathered.events
     }
@@ -793,7 +798,7 @@ const makeParent = (
     const { input, program } = childOf(place.name)
     const { state, commands = [] } = input === undefined
       ? startOf(program.init, from)
-      : startUnder(program, from, givenTo(place.name, gathered))
+      : startUnder(program, from, givenTo(place.name, gathered.under))
     const instance = ++gathered.starts
     for (const command of commands) gathered.commands.push(wrapCommand(place, instance)(command))
     return { instance, key, state }
@@ -801,19 +806,19 @@ const makeParent = (
   // The children that the parent's own state lists are there, each under the key it gives, and no other: one that it
   // no longer lists is dropped, one that it lists anew is started, and one alone whose key is another is another child.
   // Children by id whose `listed` gives the same listing for the own state of before are as they were (`sameListing`):
-  // `listed` is pure, so it lists there the children that the last reconciliation left.
+  // `listed` is pure, so it lists there, under the value of before, the children that the last reconciliation left.
   const reconcile = (gathered: Gathered, before: Opt.Option<Under>) => {
-    const { input } = gathered
+    const { input, own } = gathered.under
     for (const name of names) {
       const child = childOf(name)
       if (child._tag === "Child") {
-        const wanted = (child.from as (own: unknown, input: unknown) => Opt.Option<unknown>)(gathered.own, input)
+        const wanted = (child.from as (own: unknown, input: unknown) => Opt.Option<unknown>)(own, input)
         const current = gathered.children[name] as Opt.Option<Entry>
         if (Opt.isNone(wanted)) {
           if (Opt.isSome(current)) gathered.children = { ...gathered.children, [name]: Opt.none() }
           continue
         }
-        const key = child.key?.(gathered.own, input)
+        const key = child.key?.(own, input)
         if (Opt.isNone(current) || !Equal.equals(current.value.key, key)) {
           gathered.children = {
             ...gathered.children,
@@ -823,7 +828,7 @@ const makeParent = (
         continue
       }
       const listed = child.listed as (own: unknown, input: unknown) => Iterable<unknown>
-      const now = listed(gathered.own, input)
+      const now = listed(own, input)
       if (
         Opt.isSome(before) &&
         sameListing(now, listed(before.value.own, before.value.input), child.flagged === true)
@@ -852,10 +857,11 @@ const makeParent = (
   // The children of a name that are there, in the order the own state lists them.
   const listedOf = (gathered: Gathered, name: string): ReadonlyArray<readonly [Place, Entry]> => {
     const child = childOf(name)
+    const { input, own } = gathered.under
     const ids: ReadonlyArray<unknown> = child._tag === "Child"
       ? [undefined]
       : Array.from(
-        (child.listed as (own: unknown, input: unknown) => Iterable<unknown>)(gathered.own, gathered.input),
+        (child.listed as (own: unknown, input: unknown) => Iterable<unknown>)(own, input),
         (item) => child.flagged === true ? (item as readonly [unknown, unknown])[0] : item
       )
     return ids.flatMap((id) => {
@@ -875,25 +881,27 @@ const makeParent = (
     (name) => childOf(name).input !== undefined && Object.hasOwn(childOf(name).program, settleKey)
   )
   // Settles, at every level below, the children that read another value than the one that the state of `before` gives.
-  // One that was started since, numbered after `starts`, was started under this value, and settling it changes nothing.
   // A child settled takes no message, so it raises no event: only the commands of the children that it starts come of it.
   const settleBelow = (gathered: Gathered, before: Opt.Option<Under>, starts: number) => {
     for (const name of settling) {
       // `input` is asked only of an own state where a child of the name is there, as `key` and `listening` are.
       if (!wasThere(gathered.children[name] as Slot, starts)) continue
-      const now = givenTo(name, gathered)
+      const now = givenTo(name, gathered.under)
       const was = Opt.isSome(before) ? Opt.some(givenTo(name, before.value)) : Opt.none()
       if (Opt.isSome(was) && Equal.equals(was.value, now)) continue
       const settleChild = (childOf(name).program as unknown as Readonly<{ [settleKey]: Settle }>)[settleKey]
       for (const [place, entry] of listedOf(gathered, name)) {
+        // One started since, numbered after `starts`, began under the value of now: its own state may give no child under
+        // the one before, which it never had.
+        if (entry.instance > starts) continue
         childStep(gathered, place, entry, settleChild(was, now)(entry.state))
       }
     }
   }
   const settle: Settle = (was, now) => (state) => {
     const gathered = open(state, now)
-    const { own, starts } = gathered
-    const before = Opt.isSome(was) ? Opt.some({ own, input: was.value }) : Opt.none()
+    const { starts, under } = gathered
+    const before = Opt.isSome(was) ? Opt.some(underOf(under.own, was.value)) : Opt.none()
     reconcile(gathered, before)
     settleBelow(gathered, before, starts)
     return close(gathered, state)
@@ -904,10 +912,11 @@ const makeParent = (
       const on = describeByTag(event)
       throw defectAt(place, `The child "${place.name}" emitted the event ${String(on)}, which nothing handles`, on)
     }
-    const outputs = outputsOf(gathered.children, gathered)
+    const { children, under } = gathered
+    const outputs = outputsOf(children, under)
     return isById(place.name)
-      ? handle(place.id, event, outputs, gathered.input)
-      : handle(event, outputs, gathered.input)
+      ? handle(place.id, event, outputs, under.input)
+      : handle(event, outputs, under.input)
   }
   // A child's step: its state replaces the one kept, its commands are lifted, and each of its events is a step of the
   // parent's own, taken to its end before the next, whose handler reads the outputs of the children as they are then.
@@ -918,7 +927,7 @@ const makeParent = (
     }
     for (const command of result.commands ?? []) gathered.commands.push(wrapCommand(place, entry.instance)(command))
     for (const event of result.events ?? []) {
-      const handled = onEventAt(place, event, gathered)(gathered.own)
+      const handled = onEventAt(place, event, gathered)(gathered.under.own)
       ownStep(gathered, handled)
     }
   }
@@ -927,16 +936,15 @@ const makeParent = (
   // children that are there once the step is reconciled: a child that is not there then is the step's own mistake, a
   // defect, and one that an earlier item of the same `tell` dropped or started again is told nothing.
   const ownStep = (gathered: Gathered, step: UntypedStep) => {
-    const before = gathered.own
-    gathered.own = step.state
+    const before = gathered.under
+    const changed = !Object.is(step.state, before.own)
+    if (changed) gathered.under = underOf(step.state, before.input)
     for (const command of step.commands ?? []) gathered.commands.push(command)
     for (const event of step.events ?? []) gathered.events.push(event)
-    const changed = !Object.is(step.state, before)
-    const starts = gathered.starts
-    const under = Opt.some({ own: before, input: gathered.input })
     if (changed) {
-      reconcile(gathered, under)
-      settleBelow(gathered, under, starts)
+      const { starts } = gathered
+      reconcile(gathered, Opt.some(before))
+      settleBelow(gathered, Opt.some(before), starts)
     }
     const tells = step.tell ?? none
     const bound = tells.map((tell) => {
@@ -966,7 +974,7 @@ const makeParent = (
       const on = describeByTag(message)
       throw defectAt(place, `The external message ${String(on)} to "${place.name}", which has no external`, on)
     }
-    childStep(gathered, place, entry, answer(message, givenTo(place.name, gathered))(entry.state))
+    childStep(gathered, place, entry, answer(message, givenTo(place.name, gathered.under))(entry.state))
   }
   const update = (message: unknown, input: unknown) => (state: unknown) => {
     const place = placeOf(message)
@@ -977,7 +985,7 @@ const makeParent = (
       // An answer names the instance that asked: one for another instance at the same place does not apply.
       const instance = field(message, "instance")
       if (instance !== undefined && instance !== entry.value.instance) return reject
-      const result = childOf(place.name).program.update(field(message, "message"), givenTo(place.name, gathered))(
+      const result = childOf(place.name).program.update(field(message, "message"), givenTo(place.name, gathered.under))(
         entry.value.state
       ) as Step<unknown, unknown, unknown> | Rejected
       if (result === reject) return reject
@@ -986,7 +994,7 @@ const makeParent = (
     }
     if (config.update === undefined) return reject
     const gathered = open(state, input)
-    const result = config.update(message, outputsOf(gathered.children, gathered), input)(gathered.own)
+    const result = config.update(message, outputsOf(gathered.children, gathered.under), input)(gathered.under.own)
     if (result === reject) return reject
     ownStep(gathered, result)
     return close(gathered, state)
@@ -999,7 +1007,7 @@ const makeParent = (
     const gathered = opening(step.state, [...(step.commands ?? [])], input)
     reconcile(gathered, Opt.none())
     return {
-      state: { own: gathered.own, starts: gathered.starts, children: gathered.children },
+      state: { own: step.state, starts: gathered.starts, children: gathered.children },
       commands: gathered.commands
     }
   }
@@ -1023,13 +1031,12 @@ const makeParent = (
   // child that is always there, and for a listed id, an `Option` for a child alone that may not be there.
   const readAt = (
     slots: Slots,
-    { input, own }: Under,
+    under: Under,
     name: string,
     what: "view model" | "output" | "instance",
     make: (place: Place, entry: Entry, input: unknown) => unknown
   ) => {
-    const given = readTo(name, { own, input })
-    const read = (place: Place, entry: Entry) => make(place, entry, given())
+    const read = (place: Place, entry: Entry) => make(place, entry, givenTo(name, under))
     return childOf(name)._tag === "ChildById"
       ? (id: unknown) => read({ name, id }, there({ name, id }, entryAt(slots, { name, id }), what))
       : childOf(name).there === "always"
@@ -1051,7 +1058,7 @@ const makeParent = (
     Object.fromEntries(Arr.map(readable, (name) => [name, { output: readAt(slots, under, name, "output", outputOf) }]))
   const viewModelsFor = (state: unknown, input: unknown): unknown => {
     const { children: slots, own } = state as Kept<unknown, Slots>
-    const under = { own, input }
+    const under = underOf(own, input)
     return mapOwn(programs, (_, name) =>
       Object.assign(readAt(slots, under, name, "view model", viewModelOf), {
         instance: readAt(slots, under, name, "instance", instanceOf),
@@ -1084,7 +1091,7 @@ const makeParent = (
     }
     // A state given for a child that is a parent too may be of another value than the one that this state gives it.
     settleBelow(gathered, Opt.none(), gathered.starts)
-    return { own: gathered.own, starts: gathered.starts, children: gathered.children }
+    return { own, starts: gathered.starts, children: gathered.children }
   }
   const init = typeof given === "function" ? fromFlags(given, begin) : begin(given, undefined)
   return {
@@ -1115,15 +1122,14 @@ const makeParent = (
     // own key that could take a child's name, as they refuse such a command.
     subscriptions: (state: unknown, input: unknown) => {
       const whole = state as Kept<unknown, Slots>
-      const under = { own: whole.own, input }
+      const under = underOf(whole.own, input)
       const own = config.subscriptions?.(whole.own, outputsOf(whole.children, under), input) ?? none
       // The own keys first, then each child's, in the order the children are declared: a thousand children list a
       // thousand keys on every change of state, each made once for each state of its child.
       const keys: Array<unknown> = [...own]
       for (const name of names) {
-        const given = readTo(name, under)
         const listen = (place: Place, entry: Entry) => {
-          for (const key of liftedAt(place, entry, given())) keys.push(key)
+          for (const key of liftedAt(place, entry, givenTo(name, under))) keys.push(key)
         }
         const slot = whole.children[name] as Slot
         const { listening } = childOf(name)
@@ -1171,7 +1177,7 @@ const makeParent = (
     ...(ownExternal === undefined ? {} : {
       external: (message: unknown, input: unknown) => (state: unknown) => {
         const gathered = open(state, input)
-        ownStep(gathered, ownExternal(message, outputsOf(gathered.children, gathered), input)(gathered.own))
+        ownStep(gathered, ownExternal(message, outputsOf(gathered.children, gathered.under), input)(gathered.under.own))
         return close(gathered, state)
       }
     }),
@@ -1179,7 +1185,7 @@ const makeParent = (
     ...(ownOutput === undefined ? {} : {
       output: (state: unknown, input: unknown) => {
         const { children: slots, own } = state as Kept<unknown, Slots>
-        return ownOutput(own, outputsOf(slots, { own, input }), input)
+        return ownOutput(own, outputsOf(slots, underOf(own, input)), input)
       }
     }),
     [statesKey]: placer,
@@ -1500,10 +1506,10 @@ export type DeclareChildById = <State, P extends AnyProgram, Id, Input>(
  *   and `key` says who it is. Other flags alone leave it as it is, and another key starts it again, from the flags of
  *   that state. It does not compile without its `key`. One that never starts again gives a constant.
  * - `listening` says in which states its subscriptions run. Without it, they run in every state.
- * - `input` gives the value that the child reads, from a state of the parent where the child is there. It is asked for
- *   again wherever the child is given it, so it is of the parent's state as it is: nothing tells the child of another
- *   one. It is there exactly where the child's program names an `input`: a child that reads does not compile without
- *   it, and one that reads nothing does not compile with it.
+ * - `input` gives the value that the child reads, from a state of the parent where the child is there. It is of the
+ *   parent's state as it is whenever the child is given it: nothing tells the child of another one. It is there exactly
+ *   where the child's program names an `input`: a child that reads does not compile without it, and one that reads
+ *   nothing does not compile with it.
  *
  * Its options are functions of the parent's own state, which they take from `withChildren` where the child is declared
  * in its call. A child declared apart from it annotates that state, `(state: Own) => …`: without it, the state is

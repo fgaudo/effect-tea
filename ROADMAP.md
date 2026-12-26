@@ -51,7 +51,7 @@ longer its identity, `childWhen` takes them in `flags`, a child reads an `input`
 program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
 were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is steps 210 to 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the
+left is steps 211 to 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the
 third on.
 
 The report of the audits was analysed in step 209, on 26 December 2026. It is `docs/reports/2026-12-26-before-0.14.0.md`
@@ -61,34 +61,8 @@ nothing again. The failing tests are on the local branches `review-0.14-engine`,
 comment and no mutation of their own. What was refused is on `spike/audit-0.14-refused`, with what measured it. A review
 by Fable 5.2 changed the answers to C1, C2, T1 and U1.
 
-- **Step 210. The engine, the composition and the recorder: C1, C5, S2, T1, L1, F9 and F10.** Opus 5.6, `high`, by
-  `change-engine`, and `change-api` for T1. No API is added. All of it but L1 is on `spike/audit-0.14`, where the whole
-  suite passes but for the tests of C2, C3, C4, H1 and S1, which become sentences in 212.
-  - **C1. `settleBelow` leaves out a child that the step started** (`entry.instance > starts`), which began under the
-    new value and never had that of before. The value of before stays: without it a step walks the whole tree
-    ([`composition.md`](docs/rejected/composition.md), "Children settled with no value of before").
-  - **C5. `onDied` is told in the thunk that reads the register** (`run.ts`), so that no defect comes between the two.
-  - **S2. `keyed` keeps the children in the order of the map that it is given.**
-  - **T1. Where the library takes an `update`, or `subscriptions`, their shape is written out**, in `make`, `applyAll`
-    and `dispatchViolations`. TypeScript compares two uses of the alias `Update` by the variance of its parameters, and
-    so takes an `update` that reads a value where nobody gives it one, in a `make` that names no `input` too. A comment
-    there says it. `in out Input` on the alias closes it too, but refuses an `update` typed apart that reads nothing, in
-    a program whose view model alone reads. `src/update-shape.spike.ts` of the branch has the cases for the test of the
-    types.
-  - **L1. `input` is asked once for each own state**, for all the children of the declaration that a step starts,
-    settles or tells, and once for each declaration by `keyed`. A handler of `onEvent` changes the own state in the
-    middle of a call, so what was asked goes with it, and it is asked only where a child is there. Its test counts the
-    calls.
-  - **The histories of `src/composition.test.ts` get what `src/review-histories.test.ts` (`a39b5ea`) has and they
-    lack**: a fourth level, and an `input` and a `key` that throw where no child is there. C1 is found only so.
-  - `docs/invariants.md` follows, with each sentence of F10. What is kept of a child holds the value that it was last
-    made under, one at most for each of the three, for as long as the child's state stays. F9: the stop of the fiber of
-    effects gets its mutation.
-
-  Done when the tests of C1, C5 and S2 pass on Bun and on Node, each check has its mutation, and the checks of
-  `change-engine` pass, with `bun run inference` and the smoke test for T1.
 - **Step 211. A program that must act as its `input` changes, and one started again after a crash: U1, V1, V3, X1, X2,
-  L2 and E1 to E6.** Opus 5.6, `high`, by `add-example`. After 210. Two forms of the guide, and no API.
+  L2 and E1 to E6.** Opus 5.6, `high`, by `add-example`. Two forms of the guide, and no API.
   - **U1 and V1. The form that a program under `Host` has.** Its state keeps the value that it last acted on. While the
     `input` is another, its view model holds a message, where `update` takes it, and a component of its view sends that
     message in a layout effect: `update` then changes the state, runs commands and raises events, in the commit that
@@ -135,8 +109,9 @@ by Fable 5.2 changed the answers to C1, C2, T1 and U1.
     throws it. One that ends later is reported alone, though it met its defect before; and whether one that ends in the
     very task in which the effect does is heard is unspecified ([`bridges.md`](docs/rejected/bridges.md), "`onDied` of
     `Host` hearing each death"). The tests of `7bc96ae` come in, turned to say so.
-  - **S1.** `shrink` may leave a step that could go where several commands are equal. "Some seconds for a part of two
-    thousand" goes: no test may hold it.
+  - **S1.** `shrink` may leave a step that could go, as where several commands are equal. The sentence promises no case
+    where it never does: the order of the keys of two ids with one `Hash` rests on an open premise ("A `HashMap` that
+    `fromIterable`…"). "Some seconds for a part of two thousand" goes: no test may hold it.
   - **A lock** is a case of the state where the program itself locks, and is read from the `input` where its parent
     does: "What an element gives" says both.
   - **The changelog**: rename first, then compile (U2); tests of `external` and of `init.state` take `standalone` (U3);

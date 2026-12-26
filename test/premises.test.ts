@@ -8,10 +8,13 @@ import * as Cause from "effect/Cause"
 import * as Channel from "effect/Channel"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FiberMap from "effect/FiberMap"
 import * as FiberSet from "effect/FiberSet"
+import * as Hash from "effect/Hash"
+import * as HashMap from "effect/HashMap"
 import * as Pull from "effect/Pull"
 import * as Queue from "effect/Queue"
 import * as Scope from "effect/Scope"
@@ -470,6 +473,30 @@ describe("Effect keeps nothing of a child that has ended, in the fiber that fork
     expect(left.made).toBe(1_000)
     expect(left.left).toBeLessThanOrEqual(10)
   })
+})
+
+test("a HashMap that fromIterable makes of entries of another, in its order, iterates them in that order", () => {
+  // Of one hash, all of them: where the hashes differ, they alone may give the order.
+  class Id {
+    readonly id: number
+    constructor(id: number) {
+      this.id = id
+    }
+    [Equal.symbol](that: Equal.Equal): boolean {
+      return that instanceof Id && that.id === this.id
+    }
+    [Hash.symbol](): number {
+      return 1
+    }
+  }
+  const orderOf = (map: HashMap.HashMap<Id, number>) => Array.from(map, ([{ id }]) => id)
+  for (const ids of [[1, 2, 3], [3, 1, 2], [2, 3, 1]]) {
+    const map = HashMap.fromIterable(ids.map((id) => [new Id(id), id] as const))
+    const order = orderOf(map)
+    expect(orderOf(HashMap.fromIterable(map))).toEqual(order)
+    expect(orderOf(HashMap.fromIterable(Array.from(map).filter(([, id]) => id !== 1))))
+      .toEqual(order.filter((id) => id !== 1))
+  }
 })
 
 describe("Scope.close dies with the defect of a finalizer that dies", () => {

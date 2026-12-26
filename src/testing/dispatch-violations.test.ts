@@ -129,6 +129,18 @@ describe("dispatchViolations", () => {
     expect(never).toBeDefined()
   })
 
+  test("the update of a program that reads a value is refused, and taken once it is given one", () => {
+    const { update } = program<{ state: number; message: "Up"; input: "locked" | "open" }>().make({
+      init: { state: 0 },
+      update: (_, lock) => (count) => lock === "locked" ? reject : { state: count + 1 },
+      makeViewModel: (count) => count
+    })
+    // @ts-expect-error: nobody gives it the value.
+    expect(() => dispatchViolations(update, { state: 0, held: ["Up"] })).toBeDefined()
+    expect(dispatchViolations((message: "Up") => update(message, "locked"), { state: 0, held: ["Up"] }))
+      .toEqual([{ _tag: "Rejected", message: "Up" }])
+  })
+
   test("the InvariantDefect of defect fails it, as any error update throws, for a message held or a candidate", () => {
     const broken: Update<State, Message, "Ping", "Notify"> = (message) => (state) =>
       message === "Forbidden" ? defect("No Forbidden arrives here") : update(message)(state)

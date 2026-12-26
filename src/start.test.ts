@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
+import type * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
 import { child, childWhen, program } from "./compose.ts"
 import { defect, InvariantDefect, ProgramDefect } from "./defect.ts"
@@ -1044,5 +1045,61 @@ describe("whoever starts a program hears, once its run has died, the step to sta
     expect(wheres(await ended(fiber))).toEqual(["command: Error: the work", "onDied: Error: hearing"])
     // What it sends is applied by nobody.
     expect(app.viewModel().asked).toBe(1)
+  })
+
+  // A renderer that draws in a microtask gives `die` what the draw threw, as the run is stopped. The scheduler has the
+  // fibers of the run yield twice, at any two of the points where Effect asks, and the draw comes at the second.
+  test("wherever the scheduler yields as a run is stopped: a run that dies of what a renderer gives then is heard", () => {
+    const { program } = worker()
+    const outcome = (one: number, other: number) => {
+      const steps: Array<Heard> = []
+      const { app, run } = start({ ...program, init: { state: { asked: 1, done: [] }, commands: ["waits"] } }, {
+        onDied: (step) => void steps.push(step)
+      })
+      const tasks: Array<() => void> = []
+      const turns = () => {
+        for (let task = tasks.shift(); task !== undefined; task = tasks.shift()) task()
+      }
+      // Counted from the interruption on.
+      let asks: number | undefined
+      let isDrawn = false
+      const scheduler: Scheduler.Scheduler = {
+        executionMode: "async",
+        shouldYield: () => {
+          if (asks === undefined) return false
+          asks += 1
+          if (asks === other) {
+            // Before what the yield puts off, as a microtask is.
+            tasks.push(() => {
+              isDrawn = true
+              try {
+                app.die(new Error("a draw"))
+              } catch {
+                // The run had ended: it is thrown back to the renderer, and is in no cause.
+              }
+            })
+          }
+          return asks === one || asks === other
+        },
+        makeDispatcher: () => ({ scheduleTask: (task) => void tasks.push(task), flush: () => undefined })
+      }
+      const fiber = Effect.runFork(run, { scheduler })
+      turns()
+      asks = 0
+      fiber.interruptUnsafe()
+      turns()
+      const exit = fiber.pollUnsafe()
+      if (exit === undefined) throw new Error("the run did not end")
+      return { isDrawn, died: wheres(exit), heard: steps.length }
+    }
+    const missed: Array<string> = []
+    for (let one = 1; one <= 200; one++) {
+      for (let other = one + 1; other <= 200; other++) {
+        const { died, heard, isDrawn } = outcome(one, other)
+        if (!isDrawn) break
+        if (died.length !== heard) missed.push(`yields ${one} and ${other}: died of ${died.join(", ")}, heard ${heard}`)
+      }
+    }
+    expect(missed).toEqual([])
   })
 })

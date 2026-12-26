@@ -7,10 +7,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   an export is found that no page of the guide says how it is called.
 - **An audit that mends what it finds**, as `premise-review`, `promise-reading` and `guide-reader` had it until 25
   December 2026: the session that gathered the reports also weighed them, fixed the bugs and changed the promises, in
-  one commit. Undone by the owner. Before 0.13.1 that session chose and wrote its fixes in the eleven minutes after the
-  last report, at the effort of a review. The owner doubted it, and the two hardest choices, one of the API and one of
-  the engine, came out otherwise at a higher effort. An audit now writes a report, and a step at the level that the
-  owner names decides ([`reports/`](../reports/README.md)). _Reopen if_ the owner asks for it.
+  one commit. Undone by the owner. The two hardest choices before 0.13.1, made so at the effort of a review, came out
+  otherwise at a higher one. An audit now writes a report, and a step at the level that the owner names decides
+  ([`reports/`](../reports/README.md)). _Reopen if_ the owner asks for it. (In full: `a011c11`.)
 - **A framework of mutation testing (StrykerJS), or a run of mutants made by a rule before each release.** Reasoned, 15
   November 2026: a score is no promise that a named check has a named killer, the mutants equivalent over Effect would
   each be read by hand, and Stryker has no runner for `bun:test`. A rule was run once over the engine's files, on 23
@@ -24,9 +23,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   _Reopen if_ a window lets a mutant survive on a run alone.
 - **The guide tied to the inference matrix**, each item of "What does not compile" naming a `Violation`. Reasoned, 23
   November 2026, with a second opinion that ran 40 mutations: about 6 of 13 items have no `Violation`, and the CI would
-  check names against a matrix it never runs. The mutations of the types named the items instead (`refuses`), until
-  the lists of "Composition" and of "Anatomy of a program" went to the doc comments, on 25 November 2026: no list of
-  the guide is left to name. _Reopen if_ the matrix runs in the CI, or the guide gathers every refusal in one list.
+  check names against a matrix it never runs. Since 25 November 2026 those items are in the doc comments, and no list of
+  the guide is left to name. _Reopen if_ the matrix runs in the CI, or the guide gathers every refusal in one list. (In
+  full: `a011c11`.)
 - **A mutation for each check of the types** of `program.ts` and `compose.ts`, killed by a test of the types under
   `tsc`. Kept from step 44, of 23 November 2026, and taken out by the owner on 26 November: 64 mutations in 875 lines,
   each a text of the types to keep in step with every change of them, and a second half of the runner, to show that a
@@ -50,8 +49,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   - **A hunt for bugs as a procedure of its own, before each release.** `premise-review` is one already. Reopened on 22
     December 2026, by eleven bugs that a hunt found and a review had missed: `premise-review` now has a reviewer for
     each of five areas, the composition and the examples among them, and keeps the programs that they write. Met again
-    on 23 December 2026, as the hunt of `154e21c` found older bugs of the examples that the five areas of `a187bd1` had
-    read, and left as it is by the owner the day after. _Reopen if_ a later review of the five areas misses a bug that a
+    the day after, and left as it is by the owner. _Reopen if_ a later review of the five areas misses a bug that a
     reader with another brief then finds.
   - **A test of the time that `applyAll` and `rehearse` take**, given N and then 2N messages. Reasoned: such a test
     holds only the sites it drives, and costs tens of thousands of messages at each run, to read a ratio that the

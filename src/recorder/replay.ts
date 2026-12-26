@@ -134,8 +134,10 @@ export const byTags = (program: AnyProgram): Finds => ({
 
 type Slot = Opt.Option<Instance<unknown>> | HashMap.HashMap<unknown, Instance<unknown>>
 
-// The state that a session begins at, as the program keeps it: each child with the `key` that its parent's own state
-// gives, which the JSON of a session leaves out. In a state that the program made, it is equal to the one kept.
+// The state that a session begins at, as the program keeps it: each child with the `key` that its parent gives, of its
+// own state and of what it reads, which the JSON of a session leaves out. In a state that the program made, it is equal
+// to the one kept. Children by id, which have no `key`, stay in the order of the map given, in which the run listed
+// their keys: it may be another than that of the list, where two ids have one `Hash`.
 const keyed = (program: object, state: unknown, input?: unknown): unknown => {
   const inside = insideOf(program)
   if (inside !== undefined) {
@@ -147,12 +149,17 @@ const keyed = (program: object, state: unknown, input?: unknown): unknown => {
   const { children, own, starts } = state as Kept<unknown, Readonly<Record<string, Slot>>>
   const slots = Object.entries(said).map(([name, { given, listed, program }]) => {
     const slot = children[name] as Slot
-    const kept = listed(own, input).flatMap(([id, key]) => {
-      const found = Opt.isOption(slot) ? slot : HashMap.get(slot, id)
-      if (Opt.isNone(found)) return []
-      const { instance, state } = found.value
-      return [[id, { instance, key, state: keyed(program, state, given(own, input)) }] as const]
-    })
+    const entries = Opt.isOption(slot)
+      ? Opt.toArray(slot).map((entry) => [undefined, entry] as const)
+      : Array.from(slot)
+    const keys = HashMap.fromIterable(listed(own, input))
+    const there = entries.filter(([id]) => HashMap.has(keys, id))
+    // Asked once for all the children of the name, and only where one is there, as the parent asks for it.
+    const read = there.length === 0 ? undefined : given(own, input)
+    // By a method of an array: a declaration of the child may throw, and no callback given to Effect may.
+    const kept = there.map(([id, { instance, state }]) =>
+      [id, { instance, key: Opt.getOrUndefined(HashMap.get(keys, id)), state: keyed(program, state, read) }] as const
+    )
     return [name, Opt.isOption(slot) ? Opt.fromUndefinedOr(kept[0]?.[1]) : HashMap.fromIterable(kept)]
   })
   return { own, starts, children: Object.fromEntries(slots) }

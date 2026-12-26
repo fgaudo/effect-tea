@@ -180,6 +180,9 @@ export const andThen: {
  *
  * @see The guide, "Update".
  */
+// Where the library takes an `update`, its type is written out in full, and not by this name (`make`, `applyAll` and
+// `dispatchViolations`): TypeScript compares two uses of one alias by the variance of its parameters, by which it takes
+// an `update` that reads an `input` where nobody gives it one. So it does of `Subscriptions`.
 export type Update<State, Message, Command = never, Event = never, Input = never> = (
   message: Message,
   ...input: InputArgs<Input>

@@ -526,7 +526,7 @@ export type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, 
 export const program: <T extends DeclaredTypes>() => ProgramMaker<T>;
 
 // @public
-type ProgramConfig<State, Message, Command, Event, ViewModel, Ran, Heard, Key, External, Flags, Output, Input> = ListenOf<Key, Subscriptions<State, Key, Input>, Message, Heard> & RunCommandOf<Command, Message, Ran> & UpdateOf<Message, Update<State, Message, Command, Event, Input>> & ExternalHandlerOf<External, (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>> & OutputHandlerOf<Output, (state: State, ...input: InputArgs<Input>) => Output> & Readonly<{
+type ProgramConfig<State, Message, Command, Event, ViewModel, Ran, Heard, Key, External, Flags, Output, Input> = ListenOf<Key, (state: State, ...input: InputArgs<Input>) => ReadonlyArray<Key>, Message, Heard> & RunCommandOf<Command, Message, Ran> & UpdateOf<Message, (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>> & ExternalHandlerOf<External, (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>> & OutputHandlerOf<Output, (state: State, ...input: InputArgs<Input>) => Output> & Readonly<{
     init: Init<State, Command, Flags>;
     makeViewModel: (state: State, ...input: InputArgs<Input>) => ViewModel;
 }>;

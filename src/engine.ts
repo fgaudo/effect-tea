@@ -276,13 +276,18 @@ export interface Engine<State, Message, R = never, K = never, Command = unknown,
    * Runs the engine, and ends it. Called in a region nothing interrupts, whose `restore` it is given: the effects are
    * started and a death is awaited, both where `restore` lets whoever runs the engine interrupt it. However that ends,
    * of a death or of an interruption, the end follows: the mark, the fiber of effects stopped, then every other fiber
-   * at once, their releases awaited, and then `onDied`, where the register holds a defect. It gives what the effects
-   * ended with, an interruption or nothing, since what the fibers died of is in the register. Run once. Whoever must
-   * know when the first jobs are done asks `after` before it runs.
+   * at once, their releases awaited. It gives what the effects ended with, an interruption or nothing, since what the
+   * fibers died of is in the register. Run once. Whoever must know when the first jobs are done asks `after` before it
+   * runs.
    */
   readonly run: (
     restore: <A, E, R1>(effect: Effect.Effect<A, E, R1>) => Effect.Effect<A, E, R1>
   ) => Effect.Effect<Exit.Exit<void>, never, Exclude<R, Scope.Scope>>
+  /**
+   * Tells `onDied` the step to start the program again from, where the register holds a defect. Called once, after `run`,
+   * in the thunk that then reads the register: so no defect comes between the two, and what `onDied` throws is read too.
+   */
+  readonly tellDeath: () => void
   // What `drive` is given, through `startWith`, and the run does not use.
   /**
    * A job that only tells: the fiber of effects calls `done` once it has done every job before it. Asked in a step, it
@@ -685,8 +690,6 @@ const assemble = <State, Message, Command, K, Event>(
       )
     })
     const dying = Effect.andThen(died, outside)
-    // Once every fiber has ended, so that a program started again finds released what this one held, and before whoever
-    // runs the engine reads the register, which then holds what `onDied` throws.
     const tellDeath = () => {
       if (!dead()) return
       const commands = Array.from(unanswered as ReadonlySet<Core.Decided<Command>>, ({ command }) => command)
@@ -697,13 +700,13 @@ const assemble = <State, Message, Command, K, Event>(
     // at a yield of the scheduler, and a scope interrupted before that closes without it.
     const run: Engine<State, Message, R, K, Command, Event>["run"] = (restore) =>
       Effect.exit(restore(effectsIn.pipe(Effect.andThen(dying), Effect.scoped))).pipe(
-        Effect.tap(() => end),
-        Effect.tap(() => Effect.sync(tellDeath))
+        Effect.tap(() => end)
       )
     return {
       effects: effectsIn,
       died: dying,
       run,
+      tellDeath,
       after: (done: () => void) => {
         waiting.push({ gone: [], fresh: [], decided: [], done })
         owe(offer)

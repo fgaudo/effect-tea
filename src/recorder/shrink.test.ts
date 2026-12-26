@@ -494,6 +494,48 @@ test("the message of a subscription of a part is never of a key of other data", 
   expect(shrunk(clock, session, "ticked is broken")).toEqual(["Faster", "Ticked"])
 })
 
+// Rows that a click puts the other way round, each of which listens to its calls, and to its chat too once that is
+// open: two keys of the same tags. It dies of the first call, which the chat has no part in. Effect's `Hash` of "0h" is
+// that of "vn", so a map lists the two in the order in which they were put in it.
+test("a message of a key is of that very key where the session begins at a state whose children changed their order", async () => {
+  type Key = Readonly<{ _tag: "Listen"; to: "calls" | "chat" }>
+  const row = program<{ state: { readonly chat: boolean }; message: "ChatOpened" | "Rang"; key: Key }>().make({
+    init: { state: { chat: false } },
+    update: (message) => () => message === "Rang" ? defect("a call") : { state: { chat: true } },
+    subscriptions: (
+      { chat }
+    ) => [...(chat ? [{ _tag: "Listen", to: "chat" } as const] : []), { _tag: "Listen", to: "calls" }],
+    listen: ({ to }) =>
+      to === "chat"
+        ? Channel.never
+        : Channel.fromEffect(Effect.as(Effect.sleep(500), "Rang" as const)).pipe(
+          Channel.concatWith(() => Channel.never)
+        ),
+    makeViewModel: (state) => state
+  })
+  const partOf = async (ids: ReadonlyArray<string>) => {
+    const rows = program<{ state: ReadonlyArray<string>; message: Readonly<{ _tag: "Reversed" }> }>()
+      .withChildren({ Row: childById(row, { ids: (ids: ReadonlyArray<string>) => ids }) })
+      .make({
+        init: { state: ids },
+        update: () => (ids) => ({ state: [...ids].reverse() }),
+        makeViewModel: (ids, children) => ids.map((id) => children.Row(id))
+      })
+    const { session } = await recordRun(rows, [
+      { send: { _tag: "Reversed" as const } },
+      { send: { _tag: "Row" as const, id: ids[0] as string, message: "ChatOpened" as const } },
+      "half a second"
+    ], { limit: 2 })
+    expect([session._tag, session.steps.map(({ message }) => message)]).toEqual([
+      "FromState",
+      [{ _tag: "Row", id: ids[0], message: "ChatOpened" }, { _tag: "Row", id: ids[0], instance: 1, message: "Rang" }]
+    ] as never)
+    return shrunk(rows, session, "a call").map((message) => "message" in message ? message.message : message._tag)
+  }
+  expect(await partOf(["a", "b"])).toEqual(["Rang"])
+  expect(await partOf(["vn", "0h"])).toEqual(["Rang"])
+})
+
 describe("what a part is asked", () => {
   test("to die of nothing else, at a state in the middle too", async () => {
     // Its subscriptions die at `B` where no `A` came before it.

@@ -6,6 +6,7 @@ import * as Opt from "effect/Option"
 import { child, childById, program } from "../compose.ts"
 import { defect } from "../defect.ts"
 import { start } from "../run.ts"
+import { stateOf } from "../testing/state-of.ts"
 import { reject } from "../update.ts"
 import { recordRun } from "./programs.test_helper.ts"
 import { record } from "./record.ts"
@@ -330,6 +331,29 @@ describe("what a program dies of in a replay", () => {
     const hidden = { ...app.init.state, own: "xxx" }
     const { alike, died, state } = replay(app, { _tag: "FromState", state: hidden, steps: [] })
     expect([alike, said(died), state]).toEqual([true, "no such name", Opt.some(hidden)])
+  })
+
+  test("what a child reads is asked once for all the children of a declaration, and only where one is there", () => {
+    let asked = 0
+    const row = program<{ state: null; input: number }>().make({ init: { state: null }, makeViewModel: () => null })
+    const rows = program<{ state: ReadonlyArray<number> }>().withChildren({
+      Row: childById(row, {
+        ids: (ids) => ids,
+        input: (ids) => {
+          asked++
+          return ids[0] ?? defect("the rows read only while one is there")
+        }
+      })
+    }).make({ init: { state: [] }, makeViewModel: () => null })
+    const askedFrom = (ids: ReadonlyArray<number>) => {
+      const state = stateOf(rows, ids)
+      asked = 0
+      const { alike, died } = replay(rows, { _tag: "FromState", state, steps: [] })
+      expect([alike, died]).toEqual([true, Opt.none()])
+      return asked
+    }
+    expect(askedFrom([])).toBe(0)
+    expect(askedFrom([1, 2, 3])).toBe(askedFrom([1]))
   })
 
   test("the view model of the last state alone, which `alike` does not say", () => {

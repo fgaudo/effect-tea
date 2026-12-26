@@ -325,6 +325,10 @@ export const startWith = <
       if (engine !== undefined && began !== undefined) engine.after(began)
       return (engine === undefined ? Effect.exit(restore(Effect.void)) : engine.run(restore)).pipe(
         Effect.flatMap((exit) => {
+          // Once every fiber has ended, so that a program started again finds released what this one held, and in the
+          // thunk of the read: a defect that a renderer gives `die` at a yield before it is told, and one after is in no
+          // cause.
+          engine?.tellDeath()
           const read = deaths.all()
           end(read)
           return Core.endedWith(read, exit)
