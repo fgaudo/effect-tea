@@ -166,10 +166,11 @@ stay local ("Deciding"). One made with an AI agent ends with an `Assisted-by: <m
   is cut, for a link. Advice of design stands in a section "Advice", which binds nothing: it gives its reason, has no
   absolute, and names the case where it does not hold, where there is one. Advice of one program is a comment in its
   example's code, and an example never brings the rule that allows it.
-- **A finding of a review becomes a type, the message of a defect or a doc comment first, and a sentence of the guide
-  last**, and only by the test above. A page of the guide has a ceiling of words, which `bun run comments` holds: a
-  change that passes it cuts a sentence, or raises the ceiling and says why in its commit. What a change reads before
-  its first line has one too, which none raises: it cuts as much from what the same change reads.
+- **What a fix or a review finds becomes a type, or a defect's message, first.** A corner that no user builds on is
+  only a comment, beside the check or the invariant's test that holds it. A doc comment promises too: it takes a
+  sentence only where a user would call the export otherwise. The guide comes last, by the test above.
+  `bun run comments` holds two word ceilings: a guide page's, raised with a reason in the commit, and that of what a
+  change reads before its first line, never raised.
 - **A doc comment specifies its export, in plain words**: what it is, how it is called, the mistakes it refuses and
   what it throws, in a screen at most. It names the page of the guide that teaches its concept with a line
   `@see The guide, "<page>".`, never a link to the site, and never a section. Where a comment and that page say the

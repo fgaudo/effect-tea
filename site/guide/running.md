@@ -103,12 +103,11 @@ step, before you start the program from it: drop the seat, or tell the filter ag
 is the library's to write. So where a child says it, tell the program once it has started, and have it tell the child.
 Or keep the service outside the runs, or start from the program's own `init`.
 
-**What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and what
-`onApplied` or `onIgnored` heard of it, the state it replaced and that state's view model, a command or a subscription
-that ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no
-longer lists. The JavaScript engine then frees them when it chooses. What waits is kept, and so is what your program
-holds. A child may keep the last value of its `input`. A program that is [recorded](./recording-a-run.md) keeps the last
-messages of its run, with their commands, and two of its states.
+**What is done does not pile up.** While the run goes on, what it keeps does not grow with the messages it has applied
+or ignored, nor with the commands, the subscriptions, the listeners and the children that are gone. The JavaScript
+engine frees the rest when it chooses. What waits is kept, and so is what your program holds. A child that is there may
+keep the last value of its `input`. A program that is [recorded](./recording-a-run.md) keeps the last messages of its
+run, with their commands, and two of its states.
 
 ### Options
 

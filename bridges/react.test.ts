@@ -1204,7 +1204,7 @@ describe("Host", () => {
 
     // A subscription sends two messages in one task: the first makes a view model that React reads in its notice
     // without drawing it, the second one that throws. It yields first, so that it sends them in `settle`, inside an
-    // act.
+    // act. The doc comment of `Host` promises an earlier view model, and not which.
     test("a makeViewModel that throws leaves the last view model that did not throw drawn, though Host had not drawn it", async () => {
       const thrown = new Error("A view model that cannot be made")
       const gate = Deferred.makeUnsafe<void>()

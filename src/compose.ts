@@ -1690,8 +1690,7 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    *   and drops the children that its own state lists under that value, as a step of its own does.
    * - The events that it raises for one message, of its own, of a child or an external one, are handled by its own
    *   parent in the order they were raised, each to its end: those that a step lists, then those that its handlers
-   *   raise for the answers to what its children are told. So where a handler of a parent that has it for a child tells
-   *   it something, an event that it raises in answer is handled before those of the first message that still wait.
+   *   raise for the answers to what its children are told.
    * - `init` is a step of the parent's own: the library starts the children that its state lists.
    * - Its own pieces are there as those of a program without children are: `update` where `program` names its own
    *   `message`, and so on. What its children bring names none of them.

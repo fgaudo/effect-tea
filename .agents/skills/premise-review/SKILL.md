@@ -65,10 +65,10 @@ author had in mind (commit 73aeb05, and the end of a run stopped from a listener
 Two kinds of bug are of no cell. Look for each:
 - A cost in memory or in time that grows with the number of messages, or of keys, children or answers, with no need: a
   list copied at each message, a table that keeps what has ended. Found: the testing tools copied their lists at each
-  message. And what a sentence of the guide says is let go of, kept though it does not grow: read "What is done does not
-  pile up" ("Running") thing by thing, and name for each the reference that holds it and the assignment that drops it,
-  for the first one made and for the last one read. A test that allows a few to stay holds none of this. Found: a run
-  kept its first state, and the state read last.
+  message. And what the engine lets go of, kept though it does not grow, which breaks an invariant and no promise: read
+  "A run that goes on keeps nothing of the steps it has done" (docs/invariants.md) thing by thing, and name for each the
+  reference that holds it and the assignment that drops it, for the first one made and for the last one read. A test
+  that allows a few to stay holds none of this. Found: a run kept its first state, and the state read last.
 - A tool that imitates a dependency and does otherwise than it: a testing tool that runs what the engine runs, a
   bridge's tool that does what a renderer does. Found: messagesSentBy called a listener of a thunk as snabbdom does
   not.

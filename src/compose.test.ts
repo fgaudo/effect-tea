@@ -2937,6 +2937,7 @@ describe("steps that add up", () => {
     expect(accepted(top.update(left)(top.init.state)).state.own).toEqual(["one", "nudged", "two"])
   })
 
+  // The doc comment of `make` does not spell this case out: it follows from "each to its end" (`ownStep`).
   test("an event that a parent raises in answer to a handler of its own parent is heard before those that still wait", () => {
     type Halted = Readonly<{ _tag: "Halted" }>
     type Locked = Readonly<{ _tag: "Locked" }>

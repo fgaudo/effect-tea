@@ -244,18 +244,16 @@ const report = (error: unknown): void => {
  *   later value is a message, `{ _tag: 'InputChanged', input }`. Its `flags` stay those of the program.
  * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does.
  * - `onDied`, of the `options`, hears a run that has ended of a defect while `Host`'s effect lasts, before `Host`
- *   throws what it died of. One that ends later is reported alone, though it met its defect before. Whether it hears
- *   one that ends in the very task in which the effect does is unspecified. A program whose run never begins is not
- *   heard, as where its first view model throws.
+ *   throws what it died of. Whether it hears one that ends as the effect does, or after, is unspecified. A program
+ *   whose run never begins is not heard, as where its first view model throws.
  * - To start the program again from the step of `onDied`, give `Host` the program `{ ...program, init: step }`, and
  *   another `key` to `Host` and its error boundary together, which otherwise keeps its page. For a program that names
  *   an `input`, `init` is `{ ...step, state: step.state.state }`.
- * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and the program starts again from `init`,
- *   with the props of the last render. A start that throws then is reported, and thrown to the nearest error boundary.
- *   Where `<Activity>` hides `Host` and shows it again at once, before any microtask, the run goes on instead. The
- *   first run may have started the commands of `init` before it is interrupted. Under StrictMode, whether the commands
- *   of `init` start once or twice is unspecified. For a state that outlives a component, start the program yourself,
- *   and draw it with `Draw`.
+ * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and an effect in a later task starts the
+ *   program again from `init`, with the props of the last render. A start that throws then is reported, and thrown to
+ *   the nearest error boundary. The first run may have started the commands of `init` before it is interrupted. Under
+ *   StrictMode, whether the commands of `init` start once or twice is unspecified. For a state that outlives a
+ *   component, start the program yourself, and draw it with `Draw`.
  * - Fast Refresh is the same: an edit that remounts `Host`, as one that changes the hooks of a component above it, ends
  *   the run, and the edited program starts from `init`. An edit that keeps `Host` mounted keeps the run, and its
  *   program.
@@ -270,11 +268,10 @@ const report = (error: unknown): void => {
  *   reports an error itself. `Host` throws it too as it renders, for the nearest error boundary to draw its page in
  *   the place of the program's, until its effect ends, as it unmounts or `<Activity>` hides it. When React renders
  *   `Host`, and whether it keeps that render, is React's, and with no error boundary React reports what `Host` threw
- *   as well. A run that ends as the effect does, or after, is reported and not thrown. Whatever `fork` handles around
+ *   as well. A run that ends as the effect does, or after, is reported all the same. Whatever `fork` handles around
  *   the run is not reported or thrown again.
- * - A `makeViewModel` that throws is such a defect: until the run has ended, `Host` draws the last view model that did
- *   not throw, which it may not have drawn yet. A first view model that throws reaches the boundary as `Host` first
- *   renders, and the run never starts.
+ * - A `makeViewModel` that throws is such a defect: until the run has ended, `Host` draws an earlier view model. A
+ *   first view model that throws reaches the boundary as `Host` first renders, and the run never starts.
  *
  * @example
  * ```tsx

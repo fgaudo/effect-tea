@@ -326,9 +326,8 @@ const driving = Effect.fnUntraced(function*<
  * - When the scenario ends, or when whoever runs `drive` interrupts it, `drive` interrupts the run and waits for it.
  *   It then fails, as the run dies, on a defect of what the program releases as it stops.
  * - A defect of the program fails `drive` with the `ProgramDefect` the run dies with. The defect comes first in the
- *   cause, before what the scenario ended with, a defect of what the program releases too, and also when a wait
- *   matched a view model read before it. A defect of the first state, of its subscriptions or of its view model, fails
- *   it before the scenario begins.
+ *   cause, before what the scenario ended with. A defect of the first state, of its subscriptions or of its view model,
+ *   fails it before the scenario begins.
  *
  * @param program - The program to run.
  * @param scenario - What the user, and whoever starts the program, do, through the {@link Driver} it is given.

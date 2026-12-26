@@ -155,6 +155,6 @@ It fixes no bug, and adds nothing to a page.
   program that an agent wrote from the documentation and that went wrong is use, and reopens them. It becomes a step of
   [`ROADMAP.md`](../../../ROADMAP.md), or an entry of what was rejected. A verdict against the library is no failure of
   the trial: where its reason is right, "Bridges" or the README tells whoever chooses.
-- **A gap of the documentation** goes where `AGENTS.md`, "What belongs here", says that a finding goes: a type, the
-  message of a defect or a doc comment first, and a sentence of the guide last. What it promises is checked against a
-  test first.
+- **A gap of the documentation** goes where `AGENTS.md`, "What belongs here", says that a finding goes: a type or
+  the message of a defect first, then a doc comment, and a sentence of the guide last. What it promises is checked
+  against a test first.

@@ -81,8 +81,8 @@ What has changed, on each side:
 
 ```text
 You read what a library promises against its tests, and you change no file. Read AGENTS.md first, "What belongs
-here", from "Three places say what the library does" to "A finding of a review": it says where a promise stands, and
-what is unspecified. Then site/guide/index.md, "What a page promises".
+here", from "Three places say what the library does" to "What a fix or a review finds": it says where a promise stands,
+and what is unspecified. Then site/guide/index.md, "What a page promises".
 
 WHAT TO READ: <the pages of site/guide/, but for "With snabbdom" in "Bridges", and the doc comments of src/ and
 bridges/react.ts that name them, by file and export. In a reading of changes: the diff of each, where you read whole
@@ -138,7 +138,7 @@ with its file and line; the sentences that you could not sort, each with why; an
 ```text
 You read the rules that a guide gives a user's program against the code that its library ships for users to copy,
 and you change no file. Read AGENTS.md first, "What belongs here", from "Three places say what the library does" to
-"A finding of a review". Then site/guide/index.md, "What a page promises" and "How a page is laid out".
+"What a fix or a review finds". Then site/guide/index.md, "What a page promises" and "How a page is laid out".
 
 THE RULES: <every sentence under the "Rules" of a page of site/guide/ that says what a program must do, every item of
 "What is left to you" in site/guide/guarantees.md, and every piece of a section "Advice". In a reading of changes:
@@ -197,7 +197,9 @@ It cuts no sentence, words none again, adds no test and changes no example.
   unspecified, with a `**Breaking**` entry where `release` asks for one.
 - **A sentence false of the code** is a bug of one of the two. Where it is the code's, it is an open problem of
   `ROADMAP.md`, with its `test.failing`, and is fixed as any other. Where it is the sentence's, the promise changes as
-  `AGENTS.md` says one does: one sentence at a time, checked against the old one.
+  `AGENTS.md` says one does: one sentence at a time, checked against the old one. One that a corner alone makes false
+  gives the corner up, on purpose: it is worded to leave the corner out, or unspecified, and never to describe it, since
+  a sentence made exact at a corner is what the next reading finds false.
 - **Two places that differ**: the place where the promise stands rules, which is the doc comment for what an export
   refuses and throws, the page for a rule, and "Guarantees" for what holds of a run. The other is set to it, or cut
   for a link.

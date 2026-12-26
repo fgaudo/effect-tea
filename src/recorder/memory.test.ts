@@ -11,8 +11,8 @@ import { start } from "../run.ts"
 import { standalone } from "../standalone.ts"
 import { record } from "./record.ts"
 
-// As "Running" says, "What is done does not pile up": a run lets go of a state replaced and of a command that ended, and
-// one that is recorded keeps the last messages alone.
+// "A run that goes on keeps nothing of the steps it has done" (docs/invariants.md): it lets go of a state replaced and
+// of a command that ended, and one that is recorded keeps the last messages alone.
 // One `record` serves every start of its program, and lives as long as the page.
 test("a recorder lets go of the runs that are over, but of the latest, and of one whose defect someone holds", async () => {
   type Message = Readonly<{ _tag: "Typed" }> | Readonly<{ _tag: "Broke" }>

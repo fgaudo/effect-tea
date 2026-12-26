@@ -46,9 +46,7 @@ None is open.
 
 ## Next, in order
 
-No step is open. 0.14.0 is committed and tagged, `v0.14.0`, on the owner's machine: the owner pushes both and publishes
-("For the owner"). A change that needs a changelog entry before it is published reopens its section, as point 5 of
-"Releasing" says, in the skill [`release`](.agents/skills/release/SKILL.md).
+0.14.0 was published on 26 December 2026. No step is open.
 
 The report of the audits is `docs/reports/2026-12-26-before-0.14.0.md` as of `7d43ff1`, and the commits of the steps 209
 to 213 say what came of each finding. That of the second trial is `docs/reports/2026-12-26-delivery-slot.md` as of
@@ -70,8 +68,6 @@ of it.
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-- **0.14.0 is to be pushed and published**: `main` and the tag `v0.14.0`, which deploys the site, then the package
-  to npm.
 - **A bug of Effect that 4.2.2 mends**: `Effect.all` and `Effect.forEach` with `concurrency` start the branches that
   come after one that failed, in a rare order (`trial/hunt4-effect-all.test.ts` of `870d896`). It touches no promise of
   the library, only a scenario of `drive` that has already failed. To close it here would raise the peer range from

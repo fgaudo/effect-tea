@@ -406,7 +406,8 @@ const frail = program<{ state: number; message: "Counted" | "Broke" }>().make({
 })
 
 // The run dies once the effect of `Host` has ended, and before the microtask that ends the run. Shown again in that very
-// task, the run goes on, and so it is thrown, as under StrictMode, whose extra cleanup and setup are such a task.
+// task, the run goes on, and so it is thrown, as under StrictMode, whose extra cleanup and setup are such a task. No
+// page promises it of `<Activity>`.
 test.each([
   ["in the same task, it is thrown", "Crashed"],
   ["later, it starts anew", "Shown 0"]
@@ -448,7 +449,7 @@ test.each([
 })
 
 // The run meets its defect while the effect of `Host` lasts, and ends once what it holds is released: by then `Host` has
-// gone, and draws no page that could offer to start the program again.
+// gone, and draws no page that could offer to start the program again. No page promises that `onDied` does not hear it.
 test.each<[string, ReadonlyArray<Mode | "gone">, Readonly<{ heard: number; page: string }>]>([
   ["while the effect of Host lasts is heard by onDied, and thrown", [], { heard: 1, page: "Crashed" }],
   ["once Activity has hidden Host is reported alone", ["hidden"], { heard: 0, page: "" }],
