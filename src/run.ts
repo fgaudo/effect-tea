@@ -24,29 +24,29 @@ import type { Step, Update } from "./update.ts"
 /**
  * A handle on a program that was started, which a renderer reads.
  *
- * A renderer reads the model when it draws, and is told of each new state in the call that made it. One that draws
- * later reads the latest model when it draws.
+ * A renderer reads the view model when it draws, and is told of each new state in the call that made it. One that draws
+ * later reads the latest view model when it draws.
  *
  * @example
  * ```ts
- * const draw = (app: App<Model, Message>) => {
- *   console.log(app.model().count)
- *   app.dispatch(app.model().increment)
+ * const draw = (app: App<ViewModel, Message>) => {
+ *   console.log(app.viewModel().count)
+ *   app.dispatch(app.viewModel().increment)
  * }
  * ```
  *
  * @see The guide, "Running".
  * @see The guide, "Writing a bridge".
  */
-export interface App<Model, Message> {
+export interface App<ViewModel, Message> {
   /**
-   * The model of the current state. It is made when it is read, once while that state is the current one, so every
-   * read then gives the very same model. When `makeModel` throws, the defect is a defect in `'render'`, recorded once
-   * while that state is the current one, and `model()` throws it.
+   * The view model of the current state. It is made when it is read, once while that state is the current one, so every
+   * read then gives the very same view model. When `makeViewModel` throws, the defect is a defect in `'render'`,
+   * recorded once while that state is the current one, and `viewModel()` throws it.
    *
    * @see The guide, "Guarantees".
    */
-  readonly model: () => Model
+  readonly viewModel: () => ViewModel
   /**
    * Tells `listener` of each new state, once it is the current one, in the call that made it, and returns what stops
    * it. No listener is told of a rejected message, nor of the very same state. A stop takes effect at once: a listener
@@ -67,8 +67,8 @@ export interface App<Model, Message> {
   /**
    * Takes what a renderer threw as it drew, for a defect in `'render'`: from then on the program applies no message,
    * and its run dies of it. It is for a renderer that draws outside a listener, as in a microtask, where nothing of the
-   * run calls it. A defect that `model()` threw, of `makeModel` or of `init`, is taken as it is, and stays one defect.
-   * Once the run has ended, it throws back what the run's cause does not hold.
+   * run calls it. A defect that `viewModel()` threw, of `makeViewModel` or of `init`, is taken as it is, and stays one
+   * defect. Once the run has ended, it throws back what the run's cause does not hold.
    *
    * @see The guide, "Running".
    */
@@ -88,13 +88,13 @@ export interface App<Model, Message> {
  *   is unspecified.
  * - Nothing checks that `run` runs. Until it does, no defect is reported: from a defect on, the program applies no
  *   message, and `run` dies of it once it runs.
- * - An `init` that takes flags and throws is a defect in `'init'`: the handle is made all the same, `model()` throws
- *   the defect, and `run` dies of it. The `init` of a parent without flags runs as `make` makes the parent. A defect
- *   in `subscriptions` on the first state is recorded as the program starts too, and `run` dies of it.
+ * - An `init` that takes flags and throws is a defect in `'init'`: the handle is made all the same, `viewModel()`
+ *   throws the defect, and `run` dies of it. The `init` of a parent without flags runs as `make` makes the parent. A
+ *   defect in `subscriptions` on the first state is recorded as the program starts too, and `run` dies of it.
  *
  * @example
  * ```ts
- * const { app, run }: Started<Model, Message> = start(counter)
+ * const { app, run }: Started<ViewModel, Message> = start(counter)
  * drawInto(root, { app, view })
  * Effect.runPromise(run)
  * ```
@@ -102,10 +102,10 @@ export interface App<Model, Message> {
  * @see The guide, "Running".
  * @see The guide, "Guarantees".
  */
-export type Started<Model, Message, R = never, External = never> =
+export type Started<ViewModel, Message, R = never, External = never> =
   & {
     /** The handle a renderer reads. */
-    readonly app: App<Model, Message>
+    readonly app: App<ViewModel, Message>
     /** Runs the effects of the program, until it is interrupted or a defect ends it. */
     readonly run: Effect.Effect<never, never, R>
   }
@@ -121,19 +121,19 @@ export type Started<Model, Message, R = never, External = never> =
   })
 
 /** What `startWith` gives: the program started, its `tell` whatever the program has, and the engine's `owe`. */
-export type Running<Model, Message, R, External> =
-  & Started<Model, Message, R>
+export type Running<ViewModel, Message, R, External> =
+  & Started<ViewModel, Message, R>
   & Readonly<{ tell: (message: External) => void; owe: (owed: () => void) => void }>
 
-type Made<Model> =
-  | Readonly<{ made: true; model: Model }>
+type Made<ViewModel> =
+  | Readonly<{ made: true; viewModel: ViewModel }>
   | Readonly<{ made: false; defect: unknown }>
 
 // What a handle is made of: the engine, or the store, is missing when `init` threw, and there is no state. `first` is
 // the commands of the first step, for a testing tool, and none where `init` threw. `end` is given the defects of the
 // run's cause, in the thunk where the run reads them from its register.
-type Parts<Model, Message, Command, Built> = Readonly<{
-  app: App<Model, Message>
+type Parts<ViewModel, Message, Command, Built> = Readonly<{
+  app: App<ViewModel, Message>
   engine: Built | undefined
   first: ReadonlyArray<Core.Decided<Command>>
   end: (deaths: ReadonlyArray<Cause.Die>) => void
@@ -146,13 +146,13 @@ type StartOptions<State, Message, Command, Event> =
 
 /**
  * The handle and what applies its messages, by plain code, outside any fiber: `init`, the engine or the store that
- * `make` makes of the program's pure pieces, and the model of the current state, made when it is read. The run makes
- * the engine, with the program's `runCommand` and `listen` (`startWith`); a testing tool that plays the program itself
- * makes the store alone (`Engine.store`), and reads its models through the handle, as a renderer does.
+ * `make` makes of the program's pure pieces, and the view model of the current state, made when it is read. The run
+ * makes the engine, with the program's `runCommand` and `listen` (`startWith`); a testing tool that plays the program
+ * itself makes the store alone (`Engine.store`), and reads its view models through the handle, as a renderer does.
  */
 export const partsOf = <
   State,
-  Model,
+  ViewModel,
   Message,
   Command,
   CommandServices,
@@ -165,7 +165,7 @@ export const partsOf = <
 >(
   program: Program<{
     state: State
-    model: Model
+    viewModel: ViewModel
     message: Message
     command: Command
     commandServices: CommandServices
@@ -178,11 +178,11 @@ export const partsOf = <
   options: StartOptions<State, Message | External, Command, Event>,
   deaths: Shell.Deaths,
   make: (config: Engine.Config<State, Message | External, Command, Key, Event>) => Built
-): Parts<Model, Message, Command, Built> => {
+): Parts<ViewModel, Message, Command, Built> => {
   const { flags, ...runOptions } = options
   // Apart from the program, which holds the state of its `init`: the handle lives as long as the run.
-  const { makeModel } = program
-  // The defects the handle threw to a reader, recorded where they were thrown: those of `makeModel`, and that of an
+  const { makeViewModel } = program
+  // The defects the handle threw to a reader, recorded where they were thrown: those of `makeViewModel`, and that of an
   // `init` that threw. The sites of a step and `die` take them as they are, so that a defect that a renderer, or an
   // option, gives back is one defect, wherever it read it.
   const thrownToReaders = new Set<unknown>()
@@ -211,8 +211,8 @@ export const partsOf = <
     const recording = recorder?.({ ...recorded, first: Opt.none() })
     if (recording !== undefined) deaths.heard(recording.dies)
     thrownToReaders.add(defect)
-    const dead: App<Model, Message> = {
-      model: () => {
+    const dead: App<ViewModel, Message> = {
+      viewModel: () => {
         throw defect
       },
       subscribe: () => () => undefined,
@@ -235,32 +235,32 @@ export const partsOf = <
     subscriptions: program.subscriptions,
     hears: recording?.hears
   })
-  const modelOf = (state: State): Made<Model> => {
+  const viewModelOf = (state: State): Made<ViewModel> => {
     try {
-      return { made: true, model: makeModel(state) }
+      return { made: true, viewModel: makeViewModel(state) }
     } catch (thrown) {
-      // Recorded here, wherever the model is read: in a listener, or outside any fiber.
+      // Recorded here, wherever the view model is read: in a listener, or outside any fiber.
       const defect = Engine.recordThrown(deaths, "render", thrown)
       thrownToReaders.add(defect)
       return { made: false, defect }
     }
   }
-  // The model of the current state, or the defect `makeModel` threw, from the first read of it: a model is made only
-  // when it is read, and once for each state, a failed one too. A new state lets go of it, read again or not. The
-  // listener that does is the first of all, so no other reads the model of the state before.
-  let last: Made<Model> | undefined
+  // The view model of the current state, or the defect `makeViewModel` threw, from the first read of it: a view model
+  // is made only when it is read, and once for each state, a failed one too. A new state lets go of it, read again or
+  // not. The listener that does is the first of all, so no other reads the view model of the state before.
+  let last: Made<ViewModel> | undefined
   engine.subscribe(() => {
     last = undefined
   })
-  const model = (): Model => {
+  const viewModel = (): ViewModel => {
     // Made in a call of the engine: a defect recorded there may end the run once `last` holds it, on this stack, where
-    // whoever runs the program may read the model again.
-    const read = last ?? engine.enter(() => (last = modelOf(engine.current())))
-    if (read.made) return read.model
+    // whoever runs the program may read the view model again.
+    const read = last ?? engine.enter(() => (last = viewModelOf(engine.current())))
+    if (read.made) return read.viewModel
     throw read.defect
   }
   return {
-    app: { model, subscribe: engine.subscribe, dispatch: engine.dispatch, die },
+    app: { viewModel, subscribe: engine.subscribe, dispatch: engine.dispatch, die },
     engine,
     first: started.decided,
     end
@@ -277,7 +277,7 @@ export const partsOf = <
  */
 export const startWith = <
   State,
-  Model,
+  ViewModel,
   Message,
   Command,
   CommandServices,
@@ -289,7 +289,7 @@ export const startWith = <
 >(
   program: Program<{
     state: State
-    model: Model
+    viewModel: ViewModel
     message: Message
     command: Command
     commandServices: CommandServices
@@ -302,7 +302,7 @@ export const startWith = <
   options: StartOptions<State, Message | External, Command, Event>,
   deaths: Shell.Deaths,
   began?: () => void
-): Running<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External> => {
+): Running<ViewModel, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External> => {
   const fibers: Engine.Fibers<Message | External, Command, CommandServices | SubscriptionServices, Key> = {
     runCommand: runCommandOf(program),
     listen: listenOf(program)
@@ -345,22 +345,22 @@ export const startWith = <
 }
 
 /**
- * Reads the model of every state through the handle, for a testing tool told of each one: that of each new state in a
- * listener, on whatever stack made the state, given to `read`, and the first one, returned, whatever the first keys
- * did, as a renderer reads it to draw. A model that throws is recorded once, in `'render'`, where it is read, as the
- * handle records it, and the step goes on whole: the first is then `None`, and `read` is not called for a later one.
- * Returns what stops the listener too.
+ * Reads the view model of every state through the handle, for a testing tool told of each one: that of each new state
+ * in a listener, on whatever stack made the state, given to `read`, and the first one, returned, whatever the first
+ * keys did, as a renderer reads it to draw. A view model that throws is recorded once, in `'render'`, where it is read,
+ * as the handle records it, and the step goes on whole: the first is then `None`, and `read` is not called for a later
+ * one. Returns what stops the listener too.
  */
-export const readEach = <Model, Message>(
-  app: App<Model, Message>,
-  read: (model: Model) => void
-): Readonly<{ first: Opt.Option<Model>; unsubscribe: () => void }> => {
+export const readEach = <ViewModel, Message>(
+  app: App<ViewModel, Message>,
+  read: (viewModel: ViewModel) => void
+): Readonly<{ first: Opt.Option<ViewModel>; unsubscribe: () => void }> => {
   // Subscribed before the first read, so that no state is missed.
-  const unsubscribe = app.subscribe(() => read(app.model()))
+  const unsubscribe = app.subscribe(() => read(app.viewModel()))
   try {
-    return { first: Opt.some(app.model()), unsubscribe }
+    return { first: Opt.some(app.viewModel()), unsubscribe }
   } catch {
-    // Recorded where the model was read, or by `init`: the run dies of it.
+    // Recorded where the view model was read, or by `init`: the run dies of it.
     return { first: Opt.none(), unsubscribe }
   }
 }
@@ -376,7 +376,7 @@ export const readEach = <Model, Message>(
  * - A message sent before `run` starts is applied all the same, and its effects wait for `run`. So does the report of
  *   a defect: from the defect on, the program applies no message.
  * - A program started is run once. Whoever runs it ends it by interrupting `run`. Nothing checks that it is run.
- * - An `init` that takes flags and throws gives a handle whose `model()` throws the defect, and whose `run` dies of
+ * - An `init` that takes flags and throws gives a handle whose `viewModel()` throws the defect, and whose `run` dies of
  *   it. The `init` of a parent without flags runs as `make` makes the parent.
  * - One message at a time, in the order they were sent. A message is applied in the call that sends it. The
  *   subscriptions it stops and starts, and the start of its commands, follow in the run, in the order of the states.
@@ -406,7 +406,7 @@ export const readEach = <Model, Message>(
  */
 export const start = <
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   CommandServices = never,
@@ -419,7 +419,7 @@ export const start = <
 >(
   program: Program<{
     state: State
-    model: Model
+    viewModel: ViewModel
     message: Message
     command: Command
     commandServices: CommandServices
@@ -438,7 +438,7 @@ export const start = <
         & FlagsOption<NoInfer<Flags>>
         & EventsOption<NoInfer<Event>>
     ]
-): Started<Model, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External> => {
+): Started<ViewModel, Message, Needed<Command, CommandServices, Key, SubscriptionServices>, External> => {
   const { app, run, tell } = startWith(program, options, Shell.makeDeaths(() => true))
   // `tell` is there for every program, and `Started` names it for one that has external messages.
   return { app, run, tell }

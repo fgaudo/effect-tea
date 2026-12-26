@@ -99,7 +99,7 @@ export const payment = program<{
   },
   // #endregion program
   runCommand,
-  makeModel: (state) =>
+  makeViewModel: (state) =>
     state._tag === "Ready"
       ? { _tag: "Ready", order: state.order, failed: state.failed, pay: Message.PayClicked() } as const
       : { _tag: state._tag, order: state.order } as const

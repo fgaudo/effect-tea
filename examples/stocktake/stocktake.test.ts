@@ -17,14 +17,14 @@ import {
   Listening,
   Load,
   type Message,
-  type Model,
   Scanner,
   Server,
   ServerError,
   type ServerItem,
   Sheet,
   type State,
-  stocktake
+  stocktake,
+  type ViewModel
 } from "./stocktake.ts"
 import { view } from "./view.tsx"
 
@@ -41,31 +41,32 @@ const start = stocktake.init(flags)
 
 const loaded = applyAll(update, [{ _tag: "Loaded", items }], start.state).state
 
-/** What the counter types into the field of an item, where the model shows one. */
-const typing = (model: Model, id: string, value: string): Opt.Option<Message> => {
-  if (model._tag !== "Counting") return Opt.none()
+/** What the counter types into the field of an item, where the view model shows one. */
+const typing = (viewModel: ViewModel, id: string, value: string): Opt.Option<Message> => {
+  if (viewModel._tag !== "Counting") return Opt.none()
   return Opt.flatMap(
-    Opt.fromNullishOr(model.items.find((line) => line.id === id)),
-    ({ model: item }) => item.entry._tag === "Editable" ? Opt.some<Message>({ ...item.entry.typed, value }) : Opt.none()
+    Opt.fromNullishOr(viewModel.items.find((line) => line.id === id)),
+    ({ viewModel: item }) =>
+      item.entry._tag === "Editable" ? Opt.some<Message>({ ...item.entry.typed, value }) : Opt.none()
   )
 }
 
-/** The Submit the model holds, once every count is a whole number. */
-const submitOf = (model: Model): Opt.Option<Message> =>
-  model._tag === "Counting" && model.submit._tag === "Ready" ? Opt.some(model.submit.submit) : Opt.none()
+/** The Submit the view model holds, once every count is a whole number. */
+const submitOf = (viewModel: ViewModel): Opt.Option<Message> =>
+  viewModel._tag === "Counting" && viewModel.submit._tag === "Ready" ? Opt.some(viewModel.submit.submit) : Opt.none()
 
 const typedAt = (state: State, id: string, value: string): Message =>
-  Opt.getOrThrow(typing(stocktake.makeModel(state), id, value))
+  Opt.getOrThrow(typing(stocktake.makeViewModel(state), id, value))
 
-const counting = (model: Model) => {
-  if (model._tag !== "Counting") throw new Error(`Not counting: ${model._tag}`)
-  return model
+const counting = (viewModel: ViewModel) => {
+  if (viewModel._tag !== "Counting") throw new Error(`Not counting: ${viewModel._tag}`)
+  return viewModel
 }
 
-const textOf = (model: Model, id: string) =>
-  model._tag === "Loading" || model._tag === "LoadFailed"
+const textOf = (viewModel: ViewModel, id: string) =>
+  viewModel._tag === "Loading" || viewModel._tag === "LoadFailed"
     ? undefined
-    : model.items.find((line) => line.id === id)?.model.entry.text
+    : viewModel.items.find((line) => line.id === id)?.viewModel.entry.text
 
 /** The state after messages that start no command, which it checks. */
 const stored = (messages: ReadonlyArray<Message>, from: State): State => {
@@ -81,12 +82,12 @@ describe("update", () => {
   test("starts loading the aisle", () => {
     expect(start.commands ?? []).toEqual([])
     expect(stocktake.subscriptions(start.state)).toEqual([Key.Items({ aisle: "A3" })])
-    expect(stocktake.makeModel(start.state)._tag).toBe("Loading")
+    expect(stocktake.makeViewModel(start.state)._tag).toBe("Loading")
   })
 
   test("a failed load shows the error, and Retry loads again", () => {
     const failed = stored([{ _tag: "LoadFailed", error: "offline" }], start.state)
-    expect(stocktake.makeModel(failed)).toMatchObject({ _tag: "LoadFailed", error: "offline" })
+    expect(stocktake.makeViewModel(failed)).toMatchObject({ _tag: "LoadFailed", error: "offline" })
     expect(stocktake.subscriptions(failed)).toEqual([])
     const state = stored([{ _tag: "RetryClicked" }], failed)
     expect(state.load).toEqual(Load.Loading())
@@ -95,52 +96,53 @@ describe("update", () => {
   })
 
   test("the loaded items start empty, and the count cannot be submitted", () => {
-    const model = counting(stocktake.makeModel(loaded))
-    expect(model.items.map(({ id, model }) => [id, model.name, model.expected, model.entry])).toEqual([
-      ["i1", "Bolts", 10, { _tag: "Editable", text: "", typed: { _tag: "CountTyped", id: "i1" } }],
-      ["i2", "Nuts", 4, { _tag: "Editable", text: "", typed: { _tag: "CountTyped", id: "i2" } }]
-    ])
-    expect(model.total).toBe(0)
-    expect(model.submit._tag).toBe("Blocked")
+    const viewModel = counting(stocktake.makeViewModel(loaded))
+    expect(viewModel.items.map(({ id, viewModel }) => [id, viewModel.name, viewModel.expected, viewModel.entry]))
+      .toEqual([
+        ["i1", "Bolts", 10, { _tag: "Editable", text: "", typed: { _tag: "CountTyped", id: "i1" } }],
+        ["i2", "Nuts", 4, { _tag: "Editable", text: "", typed: { _tag: "CountTyped", id: "i2" } }]
+      ])
+    expect(viewModel.total).toBe(0)
+    expect(viewModel.submit._tag).toBe("Blocked")
     expect(update({ _tag: "SubmitClicked" })(loaded)).toBe(reject)
   })
 
   test("a typed whole number is counted in the total; anything else stays as typed and is invalid", () => {
     const state = typed(loaded, { i1: "7", i2: "3x" })
-    const model = counting(stocktake.makeModel(state))
-    expect(textOf(model, "i2")).toBe("3x")
-    expect(model.items.map(({ model }) => model.count._tag)).toEqual(["Valid", "Invalid"])
-    expect(model.total).toBe(7)
-    expect(model.submit._tag).toBe("Blocked")
+    const viewModel = counting(stocktake.makeViewModel(state))
+    expect(textOf(viewModel, "i2")).toBe("3x")
+    expect(viewModel.items.map(({ viewModel }) => viewModel.count._tag)).toEqual(["Valid", "Invalid"])
+    expect(viewModel.total).toBe(7)
+    expect(viewModel.submit._tag).toBe("Blocked")
     expect(update({ _tag: "SubmitClicked" })(state)).toBe(reject)
-    expect(counting(stocktake.makeModel(typed(state, { i2: "-1" }))).submit._tag).toBe("Blocked")
-    expect(counting(stocktake.makeModel(typed(state, { i2: "2" }))).total).toBe(9)
+    expect(counting(stocktake.makeViewModel(typed(state, { i2: "-1" }))).submit._tag).toBe("Blocked")
+    expect(counting(stocktake.makeViewModel(typed(state, { i2: "2" }))).total).toBe(9)
   })
 
   test("a scan adds one to its item, replacing the text", () => {
     const scan: Message = { _tag: "Scanned", code: "C-BOLT" }
     const once = stored([scan], loaded)
-    expect(textOf(stocktake.makeModel(once), "i1")).toBe("1")
+    expect(textOf(stocktake.makeViewModel(once), "i1")).toBe("1")
     const twice = stored([scan], typed(once, { i1: "41" }))
-    expect(textOf(stocktake.makeModel(twice), "i1")).toBe("42")
+    expect(textOf(stocktake.makeViewModel(twice), "i1")).toBe("42")
     // A scan over a text that is no whole number starts the count at one.
     const over = stored([scan], typed(loaded, { i1: "abc" }))
-    expect(textOf(stocktake.makeModel(over), "i1")).toBe("1")
-    expect(counting(stocktake.makeModel(twice)).total).toBe(42)
+    expect(textOf(stocktake.makeViewModel(over), "i1")).toBe("1")
+    expect(counting(stocktake.makeViewModel(twice)).total).toBe(42)
   })
 
   test("unknown scans are listed newest first, at most five", () => {
     const codes = ["u1", "u2", "u3", "u4", "u5", "u6"]
     const state = stored(codes.map((code): Message => ({ _tag: "Scanned", code })), loaded)
-    expect(counting(stocktake.makeModel(state)).unknown).toEqual(Opt.some(["u6", "u5", "u4", "u3", "u2"]))
-    expect(counting(stocktake.makeModel(loaded)).unknown).toEqual(Opt.none())
+    expect(counting(stocktake.makeViewModel(state)).unknown).toEqual(Opt.some(["u6", "u5", "u4", "u3", "u2"]))
+    expect(counting(stocktake.makeViewModel(loaded)).unknown).toEqual(Opt.none())
   })
 
   test("the scanner is listened to while open, and its end shows Reconnect, which listens again", () => {
     expect(stocktake.subscriptions(loaded)).toEqual([Key.Scanner()])
     const ended = stored([{ _tag: "ScannerDisconnected" }], loaded)
     expect(stocktake.subscriptions(ended)).toEqual([])
-    expect(counting(stocktake.makeModel(ended)).scanner._tag).toBe("Disconnected")
+    expect(counting(stocktake.makeViewModel(ended)).scanner._tag).toBe("Disconnected")
     const again = stored([{ _tag: "ReconnectClicked" }], ended)
     expect(stocktake.subscriptions(again)).toEqual([Key.Scanner()])
     expect(update({ _tag: "ReconnectClicked" })(again)).toBe(reject)
@@ -152,9 +154,9 @@ describe("update", () => {
     expect(commands).toEqual([
       Command.Submit({ aisle: "A3", counts: [{ id: "i1", counted: 10 }, { id: "i2", counted: 5 }] })
     ])
-    const model = counting(stocktake.makeModel(state))
-    expect(model.submit._tag).toBe("Submitting")
-    expect(model.items.map(({ model }) => model.entry._tag)).toEqual(["ReadOnly", "ReadOnly"])
+    const viewModel = counting(stocktake.makeViewModel(state))
+    expect(viewModel.submit._tag).toBe("Submitting")
+    expect(viewModel.items.map(({ viewModel }) => viewModel.entry._tag)).toEqual(["ReadOnly", "ReadOnly"])
     expect(update({ _tag: "SubmitClicked" })(state)).toBe(reject)
     expect(update({ _tag: "Scanned", code: "C-BOLT" })(state)).toBe(reject)
     // A key typed into the field drawn before the lock is rejected.
@@ -165,11 +167,11 @@ describe("update", () => {
     const ready = typed(loaded, { i1: "10", i2: "5" })
     const submitting = applyAll(update, [{ _tag: "SubmitClicked" }], ready).state
     const state = stored([{ _tag: "SubmitFailed", error: "refused" }], submitting)
-    const model = counting(stocktake.makeModel(state))
-    expect(model.error).toEqual(Opt.some("refused"))
-    expect(model.items.map(({ model }) => model.entry._tag)).toEqual(["Editable", "Editable"])
-    expect(model.submit._tag).toBe("Ready")
-    expect(textOf(stocktake.makeModel(typed(state, { i1: "9" })), "i1")).toBe("9")
+    const viewModel = counting(stocktake.makeViewModel(state))
+    expect(viewModel.error).toEqual(Opt.some("refused"))
+    expect(viewModel.items.map(({ viewModel }) => viewModel.entry._tag)).toEqual(["Editable", "Editable"])
+    expect(viewModel.submit._tag).toBe("Ready")
+    expect(textOf(stocktake.makeViewModel(typed(state, { i1: "9" })), "i1")).toBe("9")
   })
 
   test("a successful submit closes the stock-take, stops the scanner, and counts the items that differ", () => {
@@ -182,8 +184,8 @@ describe("update", () => {
     })
     const submitting = applyAll(update, [{ _tag: "SubmitClicked" }], ready).state
     const state = stored([{ _tag: "SubmitSucceeded" }], submitting)
-    const model = stocktake.makeModel(state)
-    expect(model).toMatchObject({ _tag: "Closed", total: 21, differing: 2 })
+    const viewModel = stocktake.makeViewModel(state)
+    expect(viewModel).toMatchObject({ _tag: "Closed", total: 21, differing: 2 })
     expect(stocktake.subscriptions(state)).toEqual([])
     expect(update(typedAt(ready, "i1", "11"))(state)).toBe(reject)
   })
@@ -235,37 +237,37 @@ const states = (): fc.Arbitrary<State> => {
 // The text that a test fills into what is typed, from the text that the count shows.
 type Fill = (shown: string) => string
 
-// What a model holds, a case at a time, in the order the view draws it: the scanner's control, what is typed into each
-// count that can be typed into, filled with a text, and the submit.
+// What a view model holds, a case at a time, in the order the view draws it: the scanner's control, what is typed into
+// each count that can be typed into, filled with a text, and the submit.
 const typedInto = (lines: ReadonlyArray<ItemLine>, fill: Fill): ReadonlyArray<Message> =>
-  lines.flatMap(({ model: { entry } }): ReadonlyArray<Message> =>
+  lines.flatMap(({ viewModel: { entry } }): ReadonlyArray<Message> =>
     entry._tag === "Editable" ? [{ ...entry.typed, value: fill(entry.text) }] : []
   )
 
-const messagesOf = (model: Model, fill: Fill): ReadonlyArray<Message> => {
-  switch (model._tag) {
+const messagesOf = (viewModel: ViewModel, fill: Fill): ReadonlyArray<Message> => {
+  switch (viewModel._tag) {
     case "Loading":
       return []
     case "LoadFailed":
-      return [model.retry]
+      return [viewModel.retry]
     case "Counting":
       return [
-        ...(model.scanner._tag === "Disconnected" ? [model.scanner.reconnect] : []),
-        ...typedInto(model.items, fill),
-        ...(model.submit._tag === "Ready" ? [model.submit.submit] : [])
+        ...(viewModel.scanner._tag === "Disconnected" ? [viewModel.scanner.reconnect] : []),
+        ...typedInto(viewModel.items, fill),
+        ...(viewModel.submit._tag === "Ready" ? [viewModel.submit.submit] : [])
       ]
     case "Closed":
-      return typedInto(model.items, fill)
+      return typedInto(viewModel.items, fill)
   }
 }
 
-// What a user could ask, a tag at a time. What is typed is the text given, at every item the model lists, so that a
-// count that takes it where it is drawn read-only is missing.
-const candidatesOf = (model: Model, text: string): ReadonlyArray<Message> =>
+// What a user could ask, a tag at a time. What is typed is the text given, at every item the view model lists, so that
+// a count that takes it where it is drawn read-only is missing.
+const candidatesOf = (viewModel: ViewModel, text: string): ReadonlyArray<Message> =>
   Object.values(
     {
-      CountTyped: model._tag === "Counting" || model._tag === "Closed"
-        ? model.items.map(({ id }) => ({ _tag: "CountTyped", id, value: text }) as const)
+      CountTyped: viewModel._tag === "Counting" || viewModel._tag === "Closed"
+        ? viewModel.items.map(({ id }) => ({ _tag: "CountTyped", id, value: text }) as const)
         : [],
       RetryClicked: [{ _tag: "RetryClicked" }],
       // The answers of the server, to the load and, below, to the submit.
@@ -281,21 +283,23 @@ const candidatesOf = (model: Model, text: string): ReadonlyArray<Message> =>
     } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
   ).flat()
 
-/** The texts that the counts of a model show. */
-const shownTexts = (model: Model): ReadonlyArray<string> =>
-  model._tag === "Counting" || model._tag === "Closed" ? model.items.map(({ model }) => model.entry.text) : []
+/** The texts that the counts of a view model show. */
+const shownTexts = (viewModel: ViewModel): ReadonlyArray<string> =>
+  viewModel._tag === "Counting" || viewModel._tag === "Closed"
+    ? viewModel.items.map(({ viewModel }) => viewModel.entry.text)
+    : []
 
-describe("the model", () => {
+describe("the view model", () => {
   // What is typed is filled with a text drawn, other than any that a count shows: typing the text that a count holds
   // changes nothing.
   test("holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(states(), text, (state, typed) => {
-      const model = stocktake.makeModel(state)
-      fc.pre(!shownTexts(model).includes(typed))
+      const viewModel = stocktake.makeViewModel(state)
+      fc.pre(!shownTexts(viewModel).includes(typed))
       expect(dispatchViolations(update, {
         state,
-        held: messagesOf(model, () => typed),
-        candidates: candidatesOf(model, typed)
+        held: messagesOf(viewModel, () => typed),
+        candidates: candidatesOf(viewModel, typed)
       })).toEqual([])
     }))
   })
@@ -305,27 +309,27 @@ describe("the model", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(states(), (state) => {
-        const model = stocktake.makeModel(state)
-        expect(sentBy(view, model)).toEqual(messagesOf(model, over))
+        const viewModel = stocktake.makeViewModel(state)
+        expect(sentBy(view, viewModel)).toEqual(messagesOf(viewModel, over))
       }))
     })
   })
 
-  test("is data: equal states, built apart, have equal models", async () => {
+  test("is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(states(), 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(stocktake.makeModel(one), stocktake.makeModel(other))).toBe(true)
+      expect(Equal.equals(stocktake.makeViewModel(one), stocktake.makeViewModel(other))).toBe(true)
     }))
   })
 
-  test("the load and the scanner are listened to exactly where the model shows them", async () => {
+  test("the load and the scanner are listened to exactly where the view model shows them", async () => {
     await fc.assert(fc.property(states(), (state) => {
-      const model = stocktake.makeModel(state)
-      const connected = model._tag === "Counting" && model.scanner._tag === "Listening"
+      const viewModel = stocktake.makeViewModel(state)
+      const connected = viewModel._tag === "Counting" && viewModel.scanner._tag === "Listening"
       expect(stocktake.subscriptions(state)).toEqual(
-        model._tag === "Loading" ? [Key.Items({ aisle: state.aisle })] : connected ? [Key.Scanner()] : []
+        viewModel._tag === "Loading" ? [Key.Items({ aisle: state.aisle })] : connected ? [Key.Scanner()] : []
       )
     }))
   })
@@ -396,21 +400,21 @@ const isScanner = (key: unknown): boolean => Equal.equals(key, Key.Scanner())
 describe("rehearse", () => {
   test("loads, takes the typed counts and submits them", async () => {
     const { server, submitted } = serverOf()
-    const { model, ignored } = await Effect.runPromise(
+    const { viewModel, ignored } = await Effect.runPromise(
       rehearse(
         stocktake,
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.hear(isItems, { _tag: "Loaded", items })
-          yield* rehearsal.send((model) => typing(model, "i1", "10"))
-          yield* rehearsal.send((model) => typing(model, "i2", "3"))
+          yield* rehearsal.send((viewModel) => typing(viewModel, "i1", "10"))
+          yield* rehearsal.send((viewModel) => typing(viewModel, "i2", "3"))
           yield* rehearsal.send(submitOf)
           yield* rehearsal.run((command) => command._tag === "Submit")
-          return { model: yield* rehearsal.model, ignored: yield* rehearsal.ignored }
+          return { viewModel: yield* rehearsal.viewModel, ignored: yield* rehearsal.ignored }
         }),
         { flags }
       ).pipe(Effect.provideService(Server, server))
     )
-    expect(model).toMatchObject({ _tag: "Closed", total: 13, differing: 1 })
+    expect(viewModel).toMatchObject({ _tag: "Closed", total: 13, differing: 1 })
     expect(submitted).toEqual([[{ id: "i1", counted: 10 }, { id: "i2", counted: 3 }]])
     expect(ignored).toEqual([])
   })
@@ -421,44 +425,44 @@ describe("rehearse", () => {
       rehearse(
         stocktake,
         Effect.fnUntraced(function*(rehearsal) {
-          expect((yield* rehearsal.model)._tag).toBe("Loading")
+          expect((yield* rehearsal.viewModel)._tag).toBe("Loading")
           yield* rehearsal.hear(isItems, { _tag: "LoadFailed", error: "the server is unreachable" })
-          const failed = yield* rehearsal.model
+          const failed = yield* rehearsal.viewModel
           expect(failed).toMatchObject({ _tag: "LoadFailed", error: "the server is unreachable" })
-          yield* rehearsal.send((model) => model._tag === "LoadFailed" ? Opt.some(model.retry) : Opt.none())
+          yield* rehearsal.send((viewModel) => viewModel._tag === "LoadFailed" ? Opt.some(viewModel.retry) : Opt.none())
           yield* rehearsal.hear(isItems, { _tag: "Loaded", items })
           // The feed, as the test of the scanner shows it sends it, then its end.
           for (const message of fed) yield* rehearsal.hear(isScanner, message)
-          const unplugged = counting(yield* rehearsal.model)
+          const unplugged = counting(yield* rehearsal.viewModel)
           expect(textOf(unplugged, "i1")).toBe("2")
           expect(unplugged.unknown).toEqual(Opt.some(["nope"]))
           expect(unplugged.scanner._tag).toBe("Disconnected")
-          yield* rehearsal.send((model) =>
-            model._tag === "Counting" && model.scanner._tag === "Disconnected"
-              ? Opt.some(model.scanner.reconnect)
+          yield* rehearsal.send((viewModel) =>
+            viewModel._tag === "Counting" && viewModel.scanner._tag === "Disconnected"
+              ? Opt.some(viewModel.scanner.reconnect)
               : Opt.none()
           )
           // Plugged in again, the scanner reads one more code.
           yield* rehearsal.hear(isScanner, { _tag: "Scanned", code: "C-NUT" })
-          yield* rehearsal.send((model) => typing(model, "i1", "10"))
-          yield* rehearsal.send((model) => typing(model, "i2", "4"))
+          yield* rehearsal.send((viewModel) => typing(viewModel, "i1", "10"))
+          yield* rehearsal.send((viewModel) => typing(viewModel, "i2", "4"))
           yield* rehearsal.send(submitOf)
-          const submitting = counting(yield* rehearsal.model)
+          const submitting = counting(yield* rehearsal.viewModel)
           expect(submitting.submit._tag).toBe("Submitting")
           // Nothing to type into while the counts are submitted.
           expect(Opt.isNone(typing(submitting, "i1", "11"))).toBe(true)
           yield* rehearsal.run((command) => command._tag === "Submit")
-          const refused = counting(yield* rehearsal.model)
+          const refused = counting(yield* rehearsal.viewModel)
           expect(refused.error).toEqual(Opt.some("the count was refused"))
-          yield* rehearsal.send((model) => typing(model, "i2", "5"))
+          yield* rehearsal.send((viewModel) => typing(viewModel, "i2", "5"))
           yield* rehearsal.send(submitOf)
           yield* rehearsal.runAll
-          return { model: yield* rehearsal.model, ignored: yield* rehearsal.ignored }
+          return { viewModel: yield* rehearsal.viewModel, ignored: yield* rehearsal.ignored }
         }),
         { flags }
       ).pipe(Effect.provideService(Server, server))
     )
-    expect(result.model).toMatchObject({ _tag: "Closed", total: 15, differing: 1 })
+    expect(result.viewModel).toMatchObject({ _tag: "Closed", total: 15, differing: 1 })
     expect(result.ignored).toEqual([])
     expect(submitted).toEqual([
       [{ id: "i1", counted: 10 }, { id: "i2", counted: 4 }],
@@ -474,7 +478,8 @@ describe("drive", () => {
     const shown = await Effect.runPromise(
       drive(
         { ...stocktake, init: { state: { aisle: "A3", load: Load.Loading() } } },
-        (driver) => driver.waitFor((model) => model._tag === "Counting" ? Opt.some(model.items) : Opt.none())
+        (driver) =>
+          driver.waitFor((viewModel) => viewModel._tag === "Counting" ? Opt.some(viewModel.items) : Opt.none())
       ).pipe(Effect.provideService(Server, server), Effect.provideService(Scanner, idle))
     )
     expect(shown.map(({ id }) => id)).toEqual(["i1", "i2"])
@@ -487,14 +492,16 @@ describe("drive", () => {
         stocktake,
         Effect.fnUntraced(function*(driver) {
           // The scanner's feed is three scans, then it is unplugged.
-          yield* driver.waitFor((model) =>
-            model._tag === "Counting" && model.scanner._tag === "Disconnected" ? Opt.some(model) : Opt.none()
+          yield* driver.waitFor((viewModel) =>
+            viewModel._tag === "Counting" && viewModel.scanner._tag === "Disconnected"
+              ? Opt.some(viewModel)
+              : Opt.none()
           )
-          const scanned = yield* driver.waitFor((model) => Opt.fromNullishOr(textOf(model, "i1")))
+          const scanned = yield* driver.waitFor((viewModel) => Opt.fromNullishOr(textOf(viewModel, "i1")))
           expect(scanned).toBe("2")
-          yield* driver.send((model) => typing(model, "i2", "4"))
+          yield* driver.send((viewModel) => typing(viewModel, "i2", "4"))
           yield* driver.send(submitOf)
-          return yield* driver.waitFor((model) => model._tag === "Closed" ? Opt.some(model) : Opt.none())
+          return yield* driver.waitFor((viewModel) => viewModel._tag === "Closed" ? Opt.some(viewModel) : Opt.none())
         }),
         { flags }
       ).pipe(

@@ -75,12 +75,12 @@ The clock needs nothing, so its key is the string `'ticks'`, and `listen` return
 
 {@includeCode ../../examples/timer/timer.ts#subscriptions}
 
-## Model and program
+## View model and program
 
-The model has a case for each phase the screen tells apart, each with the messages of its controls. The seconds left may
-have a fraction in the state, and the model rounds them:
+The view model has a case for each phase the screen tells apart, each with the messages of its controls. The seconds
+left may have a fraction in the state, and the view model rounds them:
 
-{@includeCode ../../examples/timer/timer.ts#model}
+{@includeCode ../../examples/timer/timer.ts#view-model}
 
 The program now names its commands and its keys, `key: 'ticks'`, and has `runCommand`, `subscriptions` and `listen`.
 You never name the program's services: the library reads them from `runCommand` and `listen`. Here the only service
@@ -89,8 +89,8 @@ is the bell.
 {@includeCode ../../examples/timer/timer.ts#program}
 
 Its view, the component `TimerView` in
-[`examples/timer/view.tsx`](../../examples/timer/view.tsx), is given the model and `dispatch` as its props. It draws
-each case as the duration's view did, and formats the seconds left as `m:ss`.
+[`examples/timer/view.tsx`](../../examples/timer/view.tsx), is given the view model and `dispatch` as its props. It
+draws each case as the duration's view did, and formats the seconds left as `m:ss`.
 
 ## What you have
 

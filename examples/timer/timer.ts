@@ -34,7 +34,7 @@ export type Message = Data.TaggedEnum<{
   Ticked: { seconds: number }
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 // #endregion state
 
@@ -56,7 +56,7 @@ export const runCommand = (command: Command): Execution<Message, Bell> => {
 // #endregion command
 
 // #region update
-// Each is asked by `update` and by `makeModel` alike, so that both give one answer.
+// Each is asked by `update` and by `makeViewModel` alike, so that both give one answer.
 const canTakeAMinute = ({ minutes, phase }: State): boolean => phase._tag === "Setting" && minutes > 1
 
 const secondsShown = (secondsLeft: number): number => Math.round(secondsLeft)
@@ -104,15 +104,15 @@ const ticks: Subscription<Message> = Channel.forever(
 )
 // #endregion subscriptions
 
-// #region model
-export type Model = Data.TaggedEnum<{
+// #region view-model
+export type ViewModel = Data.TaggedEnum<{
   Setting: { minutes: number; more: Message; less: Opt.Option<Message>; start: Message }
   Running: { secondsLeft: number; pause: Message; reset: Message }
   Paused: { secondsLeft: number; resume: Message; reset: Message }
   Finished: { reset: Message }
 }>
 
-const makeModel = (state: State): Model => {
+const makeViewModel = (state: State): ViewModel => {
   const { minutes, phase } = state
   const reset = Message.ResetClicked()
   switch (phase._tag) {
@@ -132,15 +132,16 @@ const makeModel = (state: State): Model => {
       return { _tag: "Finished", reset }
   }
 }
-// #endregion model
+// #endregion view-model
 
 // #region program
-export const timer = program<{ state: State; model: Model; message: Message; command: Command; key: "ticks" }>().make({
-  init: { state: { minutes: 25, phase: Phase.Setting() } },
-  update,
-  runCommand,
-  subscriptions: (state) => state.phase._tag === "Running" ? ["ticks"] : [],
-  listen: () => ticks,
-  makeModel
-})
+export const timer = program<{ state: State; viewModel: ViewModel; message: Message; command: Command; key: "ticks" }>()
+  .make({
+    init: { state: { minutes: 25, phase: Phase.Setting() } },
+    update,
+    runCommand,
+    subscriptions: (state) => state.phase._tag === "Running" ? ["ticks"] : [],
+    listen: () => ticks,
+    makeViewModel
+  })
 // #endregion program

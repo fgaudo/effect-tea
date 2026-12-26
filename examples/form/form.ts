@@ -1,11 +1,11 @@
-// A form that saves names. What is typed is a message of the form's, as a click is: the model holds it without the
+// A form that saves names. What is typed is a message of the form's, as a click is: the view model holds it without the
 // text, where the name can be typed, and the view fills the text that the element holds. The form's messages are
-// what is typed, Save and the answers of its command, and its model holds no function. The name's validity becomes
-// model data: "Save" exists only for a name that is not blank. Saving is a state that only its completion leaves, so a
-// second click is rejected, and a completion outside it cannot arrive: it is a defect. The name lives in the case of
-// the draft where it can be typed: what is typed while saving is rejected, and the model holds nothing to type there.
-// A failure gives the form back, as it was, and says which name it could not save.
-import { defect, type Execution, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
+// what is typed, Save and the answers of its command, and its view model holds no function. The name's validity becomes
+// view model data: "Save" exists only for a name that is not blank. Saving is a state that only its completion leaves,
+// so a second click is rejected, and a completion outside it cannot arrive: it is a defect. The name lives in the case
+// of the draft where it can be typed: what is typed while saving is rejected, and the view model holds nothing to type
+// there. A failure gives the form back, as it was, and says which name it could not save.
+import { defect, type Execution, type MessageOf, program, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
@@ -32,7 +32,7 @@ export type Own = Data.TaggedEnum<{
   SaveFailed: { name: string }
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Own = Data.taggedEnum<Own>()
 
 /** What `update` decides to do in the world, as data: `runCommand` is how it happens. */
@@ -60,7 +60,7 @@ const isBlank = (name: string) => name.trim() === ""
 
 type Editing = Data.TaggedEnum.Value<Draft, "Editing">
 
-/** The draft can be saved while it is edited and its name is not blank: `update` and `makeModel` both ask this. */
+/** The draft can be saved while it is edited and its name is not blank: `update` and `makeViewModel` both ask this. */
 const canSave = (draft: Draft): draft is Editing => draft._tag === "Editing" && !isBlank(draft.name)
 
 /** What is typed, held without its text: the view fills the text that the element holds. */
@@ -107,8 +107,8 @@ export const form = make({
     }
   },
   runCommand,
-  makeModel: ({ draft, saved }) => ({
-    // The view draws the field with this name, and, where the model shows an editor, fills what is typed with the
+  makeViewModel: ({ draft, saved }) => ({
+    // The view draws the field with this name, and, where the view model shows an editor, fills what is typed with the
     // text that the field holds.
     name: draft.name,
     editor: draft._tag === "Saving"
@@ -121,7 +121,7 @@ export const form = make({
   })
 })
 
-export type Model = ModelOf<typeof form>
+export type ViewModel = ViewModelOf<typeof form>
 
 /** The form's messages: what is typed, Save, and the answers of its command. */
 export type Message = MessageOf<typeof form>

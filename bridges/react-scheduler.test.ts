@@ -202,7 +202,7 @@ test.each([
             ? Effect.andThen(Deferred.await(lost), Effect.die(new Error("Lost")))
             : Effect.succeedSome("Loaded" as const)
         }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     let show = (_: Mode) => {}
     const Tab = (): ReactNode => {
@@ -210,7 +210,7 @@ test.each([
       show = setMode
       const loading = createElement(bridge.Host<string, string, "Loaded", "Load">, {
         program: inbox,
-        view: (model) => model
+        view: (viewModel) => viewModel
       })
       return inside
         ? createElement(Activity, { mode, children: createElement(Boundary, null, loading) })
@@ -248,7 +248,7 @@ const draft = program<{ state: string; message: "SaveClicked" | "Saved"; command
       yield* drafts.save
       return Opt.some("Saved" as const)
     }),
-  makeModel: (state, role) => `${state}, for ${role}`
+  makeViewModel: (state, role) => `${state}, for ${role}`
 })
 
 // The draft in `<Activity>`, which lists what its options hear.
@@ -262,7 +262,7 @@ const drafted = (mode: Mode, role: Role, fork: Fork<Drafts>, heard: Array<unknow
         options: { onApplied: ({ message }) => void heard.push(message) },
         input: role,
         fork,
-        view: (model) => model
+        view: (viewModel) => viewModel
       }
     )
   })
@@ -353,7 +353,7 @@ const seenWith = async (opens: "before it is hidden" | "after it is shown again"
   const seen = program<{ state: number; message: "Shown"; event: "Seen" }>().make({
     init: { state: 0 },
     update: () => (times) => ({ state: times + 1, events: ["Seen"] }),
-    makeModel: (times) => times
+    makeViewModel: (times) => times
   })
   const Part = ({ shown }: Readonly<{ shown: () => void }>) => {
     useLayoutEffect(() => shown(), [])
@@ -401,7 +401,7 @@ const frail = program<{ state: number; message: "Counted" | "Broke" }>().make({
     if (message === "Broke") throw new Error("Broken")
     return { state: state + 1 }
   },
-  makeModel: (state) => state
+  makeViewModel: (state) => state
 })
 
 // The run dies once the effect of `Host` has ended, and before the microtask that ends the run. Shown again in that very

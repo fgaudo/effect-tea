@@ -9,8 +9,8 @@ title: Guarantees
 This page lists what the library promises about a running program, so that you know what your program can count on.
 The library's tests check each guarantee. The second list is what the library leaves to you: the rules that nothing
 checks, which your program keeps. It adds no promise: where it says what the library does, the page it links promises
-it (see [what a page promises](./index.md#what-a-page-promises)). What the screen shows beside the program's model is
-each bridge's to promise (see [view](./view.md#rules)).
+it (see [what a page promises](./index.md#what-a-page-promises)). What the screen shows beside the program's view model
+is each bridge's to promise (see [view](./view.md#rules)).
 
 ## What you can rely on
 
@@ -52,22 +52,22 @@ each bridge's to promise (see [view](./view.md#rules)).
 - **Nothing ends in silence.** A subscription that ends sends one last message, and a defect anywhere in the program
   ends the run. The run dies with it, as a `ProgramDefect` that says where it happened (see
   [running](./running.md#when-a-defect-happens)).
-  - A listener of the `App` that throws, a `makeModel` that throws, and what a renderer gives `die` are defects too, in
-    `'render'`. So is an option of `start` that throws, each in its own name.
+  - A listener of the `App` that throws, a `makeViewModel` that throws, and what a renderer gives `die` are defects too,
+    in `'render'`. So is an option of `start` that throws, each in its own name.
   - A command or a subscription that the program interrupts is a defect too: one that interrupts itself (with
     `Effect.interrupt`, or by joining an interrupted fiber), or that another fiber of the program interrupts. Only the
     run, and whoever runs it, interrupt them. Whether one that interrupts itself, or that another fiber of the
     program interrupts, while the run stops it dies of a defect is unspecified.
-- **A model is made only when it is read.** While a state is the current one, its model is made once, however many
-  times it is read. So every read gives the very same model, and a bridge need not draw it again.
-  - A model that throws is a defect in `'render'`, recorded where the model is read, once while its state is the
-    current one.
+- **A view model is made only when it is read.** While a state is the current one, its view model is made once, however
+  many times it is read. So every read gives the very same view model, and a bridge need not draw it again.
+  - A view model that throws is a defect in `'render'`, recorded where the view model is read, once while its state is
+    the current one.
 
 ## What is left to you
 
 - **Whoever starts a program runs it.** Nothing checks that `run` runs, and a program that is never run reports no
   defect ([running](./running.md#rules)).
-  - Leave a program unrun only where none of its effects is meant to run: on a server, to draw its first model.
+  - Leave a program unrun only where none of its effects is meant to run: on a server, to draw its first view model.
   - Take `run` from what `start` gives, as `const { app, run } = start(program)`. A `run` that is never run is then a
     variable that is never used, which a linter can report. This helps, and checks nothing.
 - **Commands run to their end, or to the end of the run.** No change of state stops one, and `update` decides whether
@@ -86,18 +86,19 @@ each bridge's to promise (see [view](./view.md#rules)).
     the run would die with, and no defect says so.
 - **The program runs on the stack of whoever sends the message.** `update`, `external`, `subscriptions`, the options and
   the listeners of the `App` run in the call that sends the message: a handler of the view, a command's fiber, or a
-  subscription's. So does `makeModel`, where a renderer reads the model in that call, as the bridge to React may. A slow
-  one holds up the event that sent the message, and nothing bounds it. An element that reports at each of its events, as
-  a scroll does, runs a step at each, in its handler (see [what an element gives](./what-an-element-gives.md#advice)).
+  subscription's. So does `makeViewModel`, where a renderer reads the view model in that call, as the bridge to React
+  may. A slow one holds up the event that sent the message, and nothing bounds it. An element that reports at each of
+  its events, as a scroll does, runs a step at each, in its handler (see
+  [what an element gives](./what-an-element-gives.md#advice)).
 - **A subscription that sends faster than the screen refreshes holds the run back.** The bridge to snabbdom draws once
   for each task, or listener that the browser calls, that brings a new state, and React renders a store's new states
   the same way. So the run goes no faster than one draw a task. Let such a subscription send its messages by batches,
   as a `Stream` grouped within a time does (`Stream.groupedWithin`).
-- **The model holds what `update` accepts, all of it but what it withholds on purpose, and no control that does
+- **The view model holds what `update` accepts, all of it but what it withholds on purpose, and no control that does
   nothing but what it holds on purpose.** The run does not check it. `dispatchViolations` checks it in tests (see
-  [testing tools](./testing-tools.md)), and your renderer's tools check that the view draws what its model holds.
-- **A view sends only what its model holds**, and never builds a message itself, as [model](./model.md#rules) says. The
-  library does not enforce it.
+  [testing tools](./testing-tools.md)), and your renderer's tools check that the view draws what its view model holds.
+- **A view sends only what its view model holds**, and never builds a message itself, as
+  [view model](./view-model.md#rules) says. The library does not enforce it.
 - **The advice of [structuring a program](./structuring-a-program.md).** The library enforces none of it: the shape of
   the state, a view that draws and does not decide, a value that the user writes held by the program whose rules use
   it. What it does enforce is that a parent is given no child's state (see
@@ -106,7 +107,7 @@ each bridge's to promise (see [view](./view.md#rules)).
   time, since `Equal` compares a function by reference. Nothing says so: the child starts again, and loses its state
   (see [composition](./composition.md#when-a-child-is-there)).
   - An `Equal` and a `Hash` that your program writes, for a key, what `key` gives, an id, what `input` gives, or a child's
-    model or output, keep Effect's rules: values that `Equal` finds equal have the same `Hash`, both give the same
+    view model or output, keep Effect's rules: values that `Equal` finds equal have the same `Hash`, both give the same
     answer each time, and neither throws. Nothing checks them. Where one breaks them, what the library does with that
     value is undefined: which subscriptions and children it keeps, which dispatch it gives a child, what it draws of a
     child, and whether the run dies.
@@ -118,16 +119,16 @@ each bridge's to promise (see [view](./view.md#rules)).
 - **What must stay private is in a service, not in a key.** A key carries what its subscription needs (see
   [subscriptions](./subscriptions.md#rules)), and is shown whole: in a defect of its subscription, and in the `origin`
   that `onApplied` and `onIgnored` hear (see [running](./running.md)).
-- **`update`, `external`, `makeModel`, `output` and `subscriptions` are pure, and no value is ever mutated.** So are
+- **`update`, `external`, `makeViewModel`, `output` and `subscriptions` are pure, and no value is ever mutated.** So are
   an `init` that takes flags, the handlers of `onEvent`, and the functions that say which children are there, when
   they listen and what they read: `there`, `key`, `flags`, `ids`, `listening` and `input`. The library calls them
   when it chooses. No value that a program or a test gives the library, or that the library gives back, is mutated
-  once it is made, nested objects included: a state, a message, a command, an event, flags, a key, a model, an
+  once it is made, nested objects included: a state, a message, a command, an event, flags, a key, a view model, an
   output, and what a testing tool returns.
 - **A function of the program never interrupts the fiber it runs in.** It runs where the library calls it: an `init`
   that takes flags, and the first `subscriptions`, in the call of `start`; the `init` of the children of a parent
   without flags in the call of `make`; `update`, `external`, `subscriptions` and the options where the message was sent;
-  `makeModel` where the model is read. That may be the fiber of whoever starts the program, a command's, a
+  `makeViewModel` where the view model is read. That may be the fiber of whoever starts the program, a command's, a
   subscription's, one that calls the dispatch, or no fiber at all. A function could reach that fiber
   (`Fiber.getCurrent`). One that interrupts the fiber of a command or of a subscription is a defect of that command or
   subscription, not of the function (see [what you can rely on](#what-you-can-rely-on)). The run cannot tell an

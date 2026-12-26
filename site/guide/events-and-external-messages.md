@@ -38,7 +38,7 @@ onEvent: { Page: () => (state) => ({ state: leavePage(state) }) },
 ## Rules
 
 A parent and its children talk only through events, external messages, outputs and
-[inputs](./composition.md#what-a-child-reads), and the parent's `makeModel` is given its children's models.
+[inputs](./composition.md#what-a-child-reads), and the parent's `makeViewModel` is given its children's view models.
 
 ### Events
 
@@ -80,9 +80,9 @@ A parent and its children talk only through events, external messages, outputs a
 - **A child may declare an `output`**: a value of its state that its parent reads. It names the output's type with its
   other types, `program<{ state: State; output: Output }>()`, and gives `output: (state) => Output` to `make`. An
   event says that something happened. An output says what holds in a state, such as whether a stopwatch runs.
-- **A parent reads it as `children.Row.output(id)`**, as it reads a model: a value for a child that is always there and
-  for a listed id, and an `Option` for a child alone that may not be there. It reads it in its `update`, `external`,
-  `onEvent`, `makeModel`, own `output` and own `subscriptions`.
+- **A parent reads it as `children.Row.output(id)`**, as it reads a view model: a value for a child that is always there
+  and for a listed id, and an `Option` for a child alone that may not be there. It reads it in its `update`, `external`,
+  `onEvent`, `makeViewModel`, own `output` and own `subscriptions`.
   - In `update` and `external`, the outputs are of the children as they were before the step.
   - In a handler of `onEvent`, the outputs are of the children as the child's step that raised the event left them,
     and as the handlers of that step's earlier events, with what they told, left them.
@@ -147,7 +147,7 @@ Stopwatch: childById(Stopwatch.stopwatch, {
 
 - While the fact holds, the child's `update` rejects what the child's view sends, and takes what its commands and
   subscriptions send: a locked stopwatch ticks.
-- While the fact holds, the child's model shows no controls.
+- While the fact holds, the child's view model shows no controls.
 
 ### A child that must act on a change
 

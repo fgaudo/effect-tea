@@ -44,11 +44,15 @@ import { replay } from "./replay.ts"
 import type { Session } from "./session.ts"
 import { shrink } from "./shrink.ts"
 
-/** Runs a program that was started until a state whose model `fits`, and stops it. */
-const runUntil = async <Model>(app: App<Model, never>, run: Effect.Effect<never>, fits: (model: Model) => boolean) => {
+/** Runs a program that was started until a state whose view model `fits`, and stops it. */
+const runUntil = async <ViewModel>(
+  app: App<ViewModel, never>,
+  run: Effect.Effect<never>,
+  fits: (viewModel: ViewModel) => boolean
+) => {
   const reached = new Promise<void>((resolve) => {
     app.subscribe(() => {
-      if (fits(app.model())) resolve()
+      if (fits(app.viewModel())) resolve()
     })
   })
   const running = Effect.runFork(run)
@@ -59,7 +63,7 @@ const runUntil = async <Model>(app: App<Model, never>, run: Effect.Effect<never>
 const counter = program<{ state: number; message: "Up" | "Down" }>().make({
   init: { state: 0 },
   update: (message) => (count) => ({ state: message === "Up" ? count + 1 : count - 1 }),
-  makeModel: (count) => count
+  makeViewModel: (count) => count
 })
 
 const said = (thrown: Opt.Option<unknown>) => (Opt.getOrThrow(thrown) as Error).message
@@ -183,18 +187,18 @@ describe("what a session holds", () => {
       init: { state: 0, commands: [{ _tag: "Save" }] },
       update: () => (state) => ({ state: state + 1 }),
       runCommand: () => Effect.succeedSome("Saved" as const),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const page = program<{ state: object }>().withChildren({ Saver: child(saver) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.Saver()
+      makeViewModel: (_, children) => children.Saver()
     })
     const app = program<{ state: object; message: { readonly _tag: "Moved" }; command: typeof own }>()
       .withChildren({ Page: child(page) }).make({
         init: { state: {}, commands: [own] },
         update: () => (state) => ({ state }),
         runCommand: () => Effect.succeedSome({ _tag: "Moved" as const }),
-        makeModel: (_, children) => children.Page()
+        makeViewModel: (_, children) => children.Page()
       })
     const { last, session } = await recordRun(app, [])
     expect(session.steps.map(({ origin }) => origin)).toEqual([
@@ -234,7 +238,7 @@ describe("what a session holds", () => {
     const told = program<{ state: string; message: never; external: string }>().make({
       init: { state: "" },
       external: (message) => (state) => ({ state: state + message }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const recorder = record(told)
     const { tell } = start(recorder.program)
@@ -252,7 +256,7 @@ describe("what a session holds", () => {
     const fragile = program<{ state: number; message: "Up" | "Broke" }>().make({
       init: { state: 0 },
       update: (message) => (count) => message === "Broke" ? defect("broken") : { state: count + 1 },
-      makeModel: (count) => count
+      makeViewModel: (count) => count
     })
     const recorder = record(fragile)
     const { app, run } = start(recorder.program)
@@ -269,7 +273,7 @@ describe("what a session holds", () => {
     const flagged = program<{ state: number; message: "Clicked"; flags: string }>().make({
       init: (text) => ({ state: text === "" ? defect("no text") : text.length }),
       update: () => (state) => ({ state }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const recorder = record(flagged)
     start(recorder.program, { flags: "" })
@@ -284,7 +288,7 @@ describe("the session of a run that died is asked for by what it died of", () =>
   const fragile = program<{ state: number; message: "Up" | "Broke" }>().make({
     init: { state: 0 },
     update: (message) => (count) => message === "Broke" ? defect(`broken at ${count}`) : { state: count + 1 },
-    makeModel: (count) => count
+    makeViewModel: (count) => count
   })
   const messagesOf = Opt.map(({ steps }: Session<typeof fragile>) => steps.map(({ message }) => message))
 
@@ -370,11 +374,11 @@ describe("which start the latest session is of", () => {
     expect(recorder.latest()).toEqual(Opt.none())
     const parent = program<{ state: object }>().withChildren({ Counter: child(recorder.program) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.Counter()
+      makeViewModel: (_, children) => children.Counter()
     })
     const { app } = start(parent)
     app.dispatch({ _tag: "Counter", message: "Up" })
-    expect(app.model()).toBe(1)
+    expect(app.viewModel()).toBe(1)
     expect(recorder.latest()).toEqual(Opt.none())
   })
 
@@ -395,8 +399,8 @@ describe("which start the latest session is of", () => {
     const { app, run } = start({
       ...recorder.program,
       init: { state: { text: "kept", saving: 1, saved: [] }, commands: [{ _tag: "Save", text: "" }] }
-    } as unknown as Program<{ state: unknown; model: unknown; message: unknown }>)
-    const running = runUntil(app, run, (model) => (model as StateOf<typeof note>).saved.length === 1)
+    } as unknown as Program<{ state: unknown; viewModel: unknown; message: unknown }>)
+    const running = runUntil(app, run, (viewModel) => (viewModel as StateOf<typeof note>).saved.length === 1)
     app.dispatch({ _tag: "Typed", text: "more" })
     await running
     const session = Opt.getOrThrow(recorder.latest())
@@ -474,7 +478,7 @@ describe("a program that reads a value is recorded as it stands alone", () => {
         ]
       })
       const { alike, state } = replay(office, session)
-      expect([alike, office.makeModel(Opt.getOrThrow(state))]).toEqual([true, app.model()])
+      expect([alike, office.makeViewModel(Opt.getOrThrow(state))]).toEqual([true, app.viewModel()])
     }
   })
 
@@ -496,7 +500,7 @@ describe("a program that reads a value is recorded as it stands alone", () => {
       const session = Opt.getOrThrow(latest())
       expect(session).toMatchObject({ _tag: "FromState", state: started })
       const { alike, state } = replay(office, session)
-      expect([alike, office.makeModel(Opt.getOrThrow(state))]).toEqual([true, app.model()])
+      expect([alike, office.makeViewModel(Opt.getOrThrow(state))]).toEqual([true, app.viewModel()])
     }
   })
 })
@@ -514,17 +518,19 @@ test("a recorded program runs under start, drive and rehearse as the program doe
     const running = runUntil(app, run, ({ saved }) => saved.length === 2)
     app.dispatch({ _tag: "SaveClicked" })
     await running
-    states.push(app.model())
+    states.push(app.viewModel())
     await Effect.runPromise(drive(given[1], (driver) =>
       Effect.gen(function*() {
         yield* driver.send(() => Opt.some({ _tag: "SaveClicked" as const }))
-        states.push(yield* driver.waitFor((model) => model.saved.length === 2 ? Opt.some(model) : Opt.none()))
+        states.push(
+          yield* driver.waitFor((viewModel) => viewModel.saved.length === 2 ? Opt.some(viewModel) : Opt.none())
+        )
       }), { flags: "" }))
     await Effect.runPromise(rehearse(given[2], (rehearsal) =>
       Effect.gen(function*() {
         yield* rehearsal.send(() => Opt.some({ _tag: "SaveClicked" as const }))
         yield* rehearsal.runAll
-        states.push(yield* rehearsal.model)
+        states.push(yield* rehearsal.viewModel)
       }), { flags: "" }))
     return { states, sessions: recorders.map(({ latest }) => latest()) }
   }))
@@ -547,7 +553,7 @@ test("two commands that are equal, or the very same object, are told apart, thou
         init: { state: 0 },
         update: (message) => (state) => ({ state: state + 1, commands: message === "Clicked" ? [command] : [] }),
         runCommand: () => Effect.as(Effect.suspend(() => loads.shift() ?? Effect.void), Opt.some("Loaded" as const)),
-        makeModel: (state) => state
+        makeViewModel: (state) => state
       }
     )
     const recorder = record(loading, { limit: 2 })
@@ -576,7 +582,7 @@ test("a defect that no replay meets is told by the run alone, and the command th
       command._tag === "Send" && command.to === 2 ? Effect.die("no network") : Effect.succeedNone,
     subscriptions: () => [],
     listen: () => Channel.never,
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const recorder = record(sending)
   const { app, run } = start(recorder.program)
@@ -607,7 +613,7 @@ describe("a defect that no replay meets: the replay dies of nothing, and there i
       update: (message) => (count) => message === "Up" ? { state: count + 1 } : reject,
       subscriptions: (count) => count === 1 ? ["clock"] : [],
       listen: () => dies === "a subscription" ? Channel.die(new Error("broken")) : Channel.never,
-      makeModel: (count) => count
+      makeViewModel: (count) => count
     })
     const recorder = record(clock)
     const { app, run } = start(recorder.program, {

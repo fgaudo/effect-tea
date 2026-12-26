@@ -32,8 +32,8 @@ const died = (cause: Cause.Cause<unknown>) => {
 }
 
 // A program rehearsed with `messages`, one at a time from the step it starts from, its commands run after each, with its
-// model made on each state: what it died of, if it died. A message that `update` rejects is left out, as the run ignores
-// it.
+// view model made on each state: what it died of, if it died. A message that `update` rejects is left out, as the run
+// ignores it.
 const play = Effect.fnUntraced(
   function*(played: Played, messages: ReadonlyArray<unknown>) {
     // The case file has checked the types: here a program is any program.

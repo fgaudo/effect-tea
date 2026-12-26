@@ -59,7 +59,8 @@ changing an invariant, a premise or the API if that is what it takes.
    comment of the export says it: a type names a rule, in a member that no program gives, only where the mistake would
    compile without it. No refusal depends on the order in which a program writes the keys of an object. Three things
    are axioms, never checked: the functions of a program are pure, a user's values are immutable (none that a user
-   gives the library, or takes from it, is mutated once made, nested objects included), and a model holds no function.
+   gives the library, or takes from it, is mutated once made, nested objects included), and a view model holds no
+   function.
 3. **The public API is small, clear and symmetric.** Few concepts. Small is counted in concepts, not in exports: two
    functions of one plain signature each are smaller than one whose signature a conditional type chooses. One word for
    each concept, and one concept for each word: the guide's glossary is the dictionary. A name says what the thing is

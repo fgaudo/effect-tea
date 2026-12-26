@@ -10,13 +10,13 @@ import type { View } from "./snabbdom.ts"
 type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
 
 /**
- * For tests, and no part of what a bridge must do: what `view` can send in `model`, found without a DOM.
+ * For tests, and no part of what a bridge must do: what `view` can send in `viewModel`, found without a DOM.
  *
  * - It draws the view with a dispatch that records, draws each `thunk` as the renderer would, and calls every listener
  *   in the tree, in the order the tree holds them.
  * - Each listener gets an event whose `target` and `currentTarget` are one object, its element. The element holds the
  *   `value` and the `checked` of its `props`, as the view drew them. So a controlled element's handler sends the
- *   model's own value: each message it sends holds the value its model holds.
+ *   view model's own value: each message it sends holds the value its view model holds.
  * - `reports` gives what the element and its event report beyond that, as the offset of a scroll or the point of a
  *   press. Without it, a handler that reads another field gets `undefined`.
  * - It returns the messages recorded, as the root of the program receives them.
@@ -27,12 +27,12 @@ type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
  * it to `undefined`, `Object.assign(globalThis, { window: undefined })`: with Vitest as one of its `setupFiles`, with
  * Node by `--import`, with Bun as a `preload` of `bunfig.toml`.
  *
- * A model holds what `update` accepts, which a test reads from the model itself. This checks that the view sends it.
- * Where the model holds a message without its values, the test draws one record of them, and gives it to its reader
- * and to `reports` alike.
+ * A view model holds what `update` accepts, which a test reads from the view model itself. This checks that the view
+ * sends it. Where the view model holds a message without its values, the test draws one record of them, and gives it to
+ * its reader and to `reports` alike.
  *
  * @param view The view, as the bridge draws it.
- * @param model The model the view draws.
+ * @param viewModel The view model the view draws.
  * @param reports Called for each listener, with the listener's node and the name of its event. The fields of its
  *   `element` are laid over what the view drew, and the fields of its `event` are the event's own. A field may be a
  *   method that only reads, as `getBoundingClientRect`.
@@ -40,18 +40,18 @@ type Listener = Extract<NonNullable<On[string]>, (...args: never) => unknown>
  *
  * @example
  * ```ts
- * expect(messagesSentBy(view, model)).toEqual(messagesOf(model))
+ * expect(messagesSentBy(view, viewModel)).toEqual(messagesOf(viewModel))
  *
  * // A list whose handler reads the offset of its scroll.
- * expect(messagesSentBy(view, model, () => ({ element: { scrollTop: offset } }))).toEqual(messagesOf(model, offset))
+ * expect(messagesSentBy(view, viewModel, () => ({ element: { scrollTop: offset } }))).toEqual(messagesOf(viewModel, offset))
  * ```
  *
  * @see The guide, "Testing".
  * @see The guide, "Bridges".
  */
-export const messagesSentBy = <Model, Message>(
-  view: View<Model, Message>,
-  model: Model,
+export const messagesSentBy = <ViewModel, Message>(
+  view: View<ViewModel, Message>,
+  viewModel: ViewModel,
   reports: (node: VNode, type: string) => {
     readonly element?: object
     readonly event?: object
@@ -101,6 +101,6 @@ export const messagesSentBy = <Model, Message>(
     for (const [type, listeners] of Object.entries(node.data?.on ?? {})) listen(node, type, listeners)
     for (const child of node.children ?? []) visit(child)
   }
-  visit(view(model, (message) => void sent.push(message)))
+  visit(view(viewModel, (message) => void sent.push(message)))
   return sent
 }

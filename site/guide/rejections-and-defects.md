@@ -18,11 +18,11 @@ To tell the two apart, ask: could the message reach that state while the code of
 library are both right? If a fast finger, a slow draw or another device is enough, it is a `reject`. If only a bug can
 bring the message there, it is a `defect`.
 
-|                       | `reject`                                                                                    | `defect(reason)`                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **For a message…**    | that may arrive, and does not apply in this state                                           | that cannot arrive: a bug                                                                                      |
-| **For example**       | a tap on a model the state has moved past; the answer of a command for a row since replaced | a completion outside the state only its completion leaves; a subscription's message in a state without its key |
-| **What the run does** | ignores it, tells `onIgnored`, and keeps the state                                          | dies with a `ProgramDefect` that says where, whose `cause` is an `InvariantDefect` holding the reason          |
+|                       | `reject`                                                                                         | `defect(reason)`                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| **For a message…**    | that may arrive, and does not apply in this state                                                | that cannot arrive: a bug                                                                                      |
+| **For example**       | a tap on a view model the state has moved past; the answer of a command for a row since replaced | a completion outside the state only its completion leaves; a subscription's message in a state without its key |
+| **What the run does** | ignores it, tells `onIgnored`, and keeps the state                                               | dies with a `ProgramDefect` that says where, whose `cause` is an `InvariantDefect` holding the reason          |
 
 ## An example
 
@@ -37,15 +37,15 @@ runs, and the run drops what a stopped subscription sent (see
 
 **`defect` makes a bug loud.** [`form`](../../examples/form/form.ts) throws `defect` on a save that completes while
 nothing is saving. A rejection of that save would hide the bug. `defect` is for the synchronous functions of a
-program: `init`, `update`, `external`, `onEvent`, `makeModel`, `output`, `subscriptions`, and those of a child's
+program: `init`, `update`, `external`, `onEvent`, `makeViewModel`, `output`, `subscriptions`, and those of a child's
 declaration, as `there` or `ids`. Inside an Effect, `Effect.die` stays.
 
-**What the view draws never rules a message out.** A tap may come from a model drawn before, from two fingers before
-the next draw, or from a control still on screen while it animates away. So a message of the view may arrive in any
-state, from whatever model it was sent. It is rejected where it does not apply, and applied where it applies. If a
-message must not apply to a later state, the message says what it was for, so that `update` rejects it there.
+**What the view draws never rules a message out.** A tap may come from a view model drawn before, from two fingers
+before the next draw, or from a control still on screen while it animates away. So a message of the view may arrive in
+any state, from whatever view model it was sent. It is rejected where it does not apply, and applied where it applies.
+If a message must not apply to a later state, the message says what it was for, so that `update` rejects it there.
 
-**Nothing is cancelled when the state moves on**: not a command under way, not a model already drawn. So a message
+**Nothing is cancelled when the state moves on**: not a command under way, not a view model already drawn. So a message
 may arrive for a state that has left it behind.
 
 - The answer of a command reaches the `update` of the instance that asked for it, which rejects it where it no longer

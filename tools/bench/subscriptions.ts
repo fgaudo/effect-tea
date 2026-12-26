@@ -23,12 +23,12 @@ type RowMessage = Readonly<{ _tag: "Ticked" }>
 
 const ticks = Channel.never
 
-const row: Program<{ state: RowState; model: number; message: RowMessage; key: "ticks" }> = {
+const row: Program<{ state: RowState; viewModel: number; message: RowMessage; key: "ticks" }> = {
   init: { state: { seconds: 0 } },
   update: () => (state) => ({ state: { seconds: state.seconds + 1 } }),
   subscriptions: () => ["ticks"],
   listen: () => ticks,
-  makeModel: (state) => state.seconds
+  makeViewModel: (state) => state.seconds
 }
 
 type Own = Readonly<{ ids: ReadonlyArray<number> }>
@@ -37,7 +37,7 @@ const { withChildren } = program<{ state: Own }>()
 
 const list = withChildren({ Row: childById(row, { ids: (state) => state.ids }) }).make({
   init: { state: { ids: [] } },
-  makeModel: (state) => state.ids.length
+  makeViewModel: (state) => state.ids.length
 })
 
 const rounds = 7

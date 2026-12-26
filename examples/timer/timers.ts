@@ -1,6 +1,6 @@
 // The tutorial's third step: timers by id, each the timer of the second step as it is. Adding one and removing
 // one are the list's own messages; everything inside a timer is the timer's.
-import { childById, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
+import { childById, type MessageOf, program, reject, type StateOf, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Timer from "./timer.ts"
 
@@ -30,11 +30,11 @@ export const timers = program<{ state: Own; message: AddClicked | RemoveClicked 
           : reject
     }
   },
-  makeModel: (state, children) => ({
+  makeViewModel: (state, children) => ({
     add: { _tag: "AddClicked" } as AddClicked,
     timers: Arr.map(state.ids, (id) => ({
       id,
-      model: children.Timer(id),
+      viewModel: children.Timer(id),
       remove: { _tag: "RemoveClicked", id } as RemoveClicked
     }))
   })
@@ -42,7 +42,7 @@ export const timers = program<{ state: Own; message: AddClicked | RemoveClicked 
 
 export type State = StateOf<typeof timers>
 
-export type Model = ModelOf<typeof timers>
+export type ViewModel = ViewModelOf<typeof timers>
 
 /** The list's messages, made by the library: its own, and `{ _tag: 'Timer', id, message }`. */
 export type Message = MessageOf<typeof timers>

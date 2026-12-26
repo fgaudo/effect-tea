@@ -26,7 +26,7 @@ The bridges are entries of the package, in [`bridges/`](../../../bridges):
 ```
 bridges/
 ├─ snabbdom.ts               View, and drawInto for a program started
-├─ snabbdom-testing.ts       messagesSentBy, to check that a view draws what its model holds
+├─ snabbdom-testing.ts       messagesSentBy, to check that a view draws what its view model holds
 ├─ snabbdom-preload.ts       what bun test loads first (bunfig.toml), so that snabbdom loads without a DOM
 ├─ react.ts                  View, Host, HostProps, Fork, and Draw for a program started apart
 ├─ snabbdom.test.ts          the snabbdom bridge's tests, in a DOM
@@ -89,22 +89,22 @@ In `examples/` itself are [`README.md`](../../../examples/README.md),
 - **The view** follows the guide. With snabbdom, whose props module never removes a prop, it sets a prop such as
   `disabled` in every case (`counter/view-snabbdom.ts`). A value
   that an element holds is drawn as the guide's "What an element gives" says: a native controlled element with the
-  value its model holds, no key, and a handler that sends the message that its model holds for it, filled
+  value its view model holds, no key, and a handler that sends the message that its view model holds for it, filled
   with what the element holds.
   What the bridges leave out ("Bridges", "What is left out") is used by no example. A control drawn by the
-  program, as a slider, has its press and the moves of its drag messages of the model, heard by the element, which
-  captures the pointer (`volume`). A child's view is a component made with `memo`, given `model` and
+  program, as a slider, has its press and the moves of its drag messages of the view model, heard by the element, which
+  captures the pointer (`volume`). A child's view is a component made with `memo`, given `viewModel` and
   `dispatch` (`pages/view.tsx`). dprint takes the comma out of `<A,>`, which a `.tsx` needs: a generic function is no
   arrow there.
 - **An example that needs more than the guide gives is a change of design**, decided first ("Deciding" in
-  `AGENTS.md`): a renderer other than those of the bridges; a view that takes more than its model and its dispatch;
+  `AGENTS.md`): a renderer other than those of the bridges; a view that takes more than its view model and its dispatch;
   something on screen kept outside the program's state; a rule of the guide the example needs in order to be allowed.
-- **Messages live in the model**: a test reads them with a reader of its own, `messagesOf(model)`. A parent's reader
-  calls its children's and wraps what they return; a child's reader that two tests need lies in a module of its own
-  (`timer/timer.test_reader.ts`).
+- **Messages live in the view model**: a test reads them with a reader of its own, `messagesOf(viewModel)`. A parent's
+  reader calls its children's and wraps what they return; a child's reader that two tests need lies in a module of its
+  own (`timer/timer.test_reader.ts`).
 - **A bridge owes no `messagesSentBy`.** The snabbdom bridge has one, and `counter` and `form` check that
-  `messagesSentBy(view, model)` equals `messagesOf(model)`. Every view of React is checked the same with
-  `sentBy(view, model)`, which `inPage` gives (`page.test_dom.ts`): React draws the view alone in a DOM, with a
+  `messagesSentBy(view, viewModel)` equals `messagesOf(viewModel)`. Every view of React is checked the same with
+  `sentBy(view, viewModel)`, which `inPage` gives (`page.test_dom.ts`): React draws the view alone in a DOM, with a
   dispatch that records, and each button, field and link of the page is used in turn. One that sends nothing must be
   drawn locked. A control of another kind names its selector and its use (`volume.test.ts`). So the reader lists the
   messages in the order the view draws them. On React Native, a test acts on each control (`views.test_jest.tsx`). A
@@ -118,7 +118,7 @@ In `examples/` itself are [`README.md`](../../../examples/README.md),
   with an entry for each tag, checked with
   `satisfies { [Tag in Message['_tag']]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }` and flattened, a parent's
   from its children's (`pages/app.test.ts`): a tag no user sends has `[]`, and a comment says who sends it. A new check
-  of this kind is seen to fail on a model that shows what `update` rejects, and
+  of this kind is seen to fail on a view model that shows what `update` rejects, and
   on a reader that forgets a field. Another check that needs a DOM goes into the bridges' tests:
   `bridge.test_suite.ts` for every bridge, the bridge's own test for one renderer, `browser.test.ts` for what only a
   real browser shows. A view whose handlers follow several events of one act (`volume/view.test.ts`), or that draws only

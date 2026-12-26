@@ -12,11 +12,11 @@ import { ReactNode } from 'react';
 import type * as Scope from 'effect/Scope';
 
 // @public
-interface App<Model, Message> {
+interface App<ViewModel, Message> {
     readonly die: (thrown: unknown) => void;
     readonly dispatch: Dispatch<Message>;
-    readonly model: () => Model;
     readonly subscribe: (listener: () => void) => () => void;
+    readonly viewModel: () => ViewModel;
 }
 
 // @public
@@ -32,9 +32,9 @@ type Applied<State, Message, Command = never> = {
 type Dispatch<Message> = (message: Message) => void;
 
 // @public
-export const Draw: <Model, Message>(input: {
-    readonly app: App<Model, Message>;
-    readonly view: View<Model, Message>;
+export const Draw: <ViewModel, Message>(input: {
+    readonly app: App<ViewModel, Message>;
+    readonly view: View<ViewModel, Message>;
 }) => ReactNode;
 
 // @public
@@ -68,13 +68,13 @@ type Heard<State, Message, Command, Input> = [Input] extends [never] ? RunOption
 }>, NoInfer<Command>>;
 
 // @public
-export const Host: <State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Event = never, Input = never>(props: HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event, Input>) => ReactNode;
+export const Host: <State, ViewModel, Message, Command = never, CommandServices = never, SubscriptionServices = never, Flags = never, Key = never, External = never, Event = never, Input = never>(props: HostProps<State, ViewModel, Message, Command, CommandServices, SubscriptionServices, Flags, Key, External, Event, Input>) => ReactNode;
 
 // @public
-export type HostProps<State, Model, Message, Command, CommandServices, SubscriptionServices, Flags, Key = never, External = never, Event = never, Input = never> = {
+export type HostProps<State, ViewModel, Message, Command, CommandServices, SubscriptionServices, Flags, Key = never, External = never, Event = never, Input = never> = {
     readonly program: Program<{
         state: State;
-        model: Model;
+        viewModel: ViewModel;
         message: Message;
         command: Command;
         commandServices: CommandServices;
@@ -85,7 +85,7 @@ export type HostProps<State, Model, Message, Command, CommandServices, Subscript
         event: Event;
         input: Input;
     }>;
-    readonly view: View<Model, Message>;
+    readonly view: View<ViewModel, Message>;
 } & ([Flags] extends [never] ? {
     readonly options?: Heard<State, Message, Command, Input>;
 } : {
@@ -127,12 +127,12 @@ type Origin = {
 };
 
 // @public
-type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
+type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "viewModel">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
 
 // @public
 type ProgramTypes = Readonly<{
     state: unknown;
-    model: unknown;
+    viewModel: unknown;
     message: unknown;
     command?: unknown;
     commandServices?: unknown;
@@ -161,11 +161,11 @@ interface RunOptions<State, Message, Command = unknown> {
 }
 
 // @public (undocumented)
-type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
+type Shape<State, ViewModel, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
     readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>;
     readonly update: Update<State, Message, Command, Event, Input>;
     readonly subscriptions: Subscriptions<State, Key, Input>;
-    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model;
+    readonly makeViewModel: (state: State, ...input: InputArgs<Input>) => ViewModel;
 } & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
 
 // @public
@@ -189,7 +189,7 @@ type Transition<State, Command = never, Event = never, Tell = never> = Step<Stat
 type Update<State, Message, Command = never, Event = never, Input = never> = (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>;
 
 // @public
-export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => ReactNode;
+export type View<ViewModel, Message> = (viewModel: ViewModel, dispatch: Dispatch<Message>) => ReactNode;
 
 // @public (undocumented)
 type Waiting<State, Command, Flags, Input> = [Input] extends [never] ? never : [Flags] extends [never] ? () => Step<State, Command> : never;

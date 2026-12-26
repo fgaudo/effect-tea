@@ -10,10 +10,10 @@ import {
   defect,
   type Execution,
   type MessageOf,
-  type ModelOf,
   program,
   reject,
-  type StateOf
+  type StateOf,
+  type ViewModelOf
 } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
@@ -58,7 +58,7 @@ const courseIds = Object.keys(courses) as ReadonlyArray<CourseId>
 /** Where the menu goes: the courses, and each course. */
 const menu: ReadonlyArray<Target> = [Route.Courses(), ...courseIds.map((course) => Route.Course({ course }))]
 
-/** The page shown is this route: `update` and `makeModel` both ask this. */
+/** The page shown is this route: `update` and `makeViewModel` both ask this. */
 const shows = (state: Own, route: Route): boolean => Equal.equals(route, state.route)
 
 /**
@@ -117,15 +117,15 @@ export type Entry = Readonly<
 
 export type Page = Data.TaggedEnum<{
   Courses: object
-  Course: { model: Course.Model }
-  Student: { model: Student.Model }
+  Course: { viewModel: Course.ViewModel }
+  Student: { viewModel: Student.ViewModel }
   NotFound: object
 }>
 
 const Page = Data.taggedEnum<Page>()
 
-const there = <A>(model: Opt.Option<A>, page: string): A =>
-  Opt.getOrElse(model, () => defect(`The route shows ${page}, and its page is not there`))
+const there = <A>(viewModel: Opt.Option<A>, page: string): A =>
+  Opt.getOrElse(viewModel, () => defect(`The route shows ${page}, and its page is not there`))
 
 export const school = program<
   { state: Own; message: OwnMessage; command: Command; flags: Flags }
@@ -171,7 +171,7 @@ export const school = program<
   },
   onEvent: { Course: (event) => event._tag === "Opened" ? opened(event) : graded(event), Student: opened },
   runCommand,
-  makeModel: (state, children) => {
+  makeViewModel: (state, children) => {
     const { route } = state
     return {
       title: titleOf(route),
@@ -183,9 +183,9 @@ export const school = program<
       ),
       saved: `Grades saved: ${state.saved}`,
       page: route._tag === "Course"
-        ? Page.Course({ model: there(children.Course(), "a course") })
+        ? Page.Course({ viewModel: there(children.Course(), "a course") })
         : route._tag === "Student"
-        ? Page.Student({ model: there(children.Student(), "a student") })
+        ? Page.Student({ viewModel: there(children.Student(), "a student") })
         : route._tag === "Courses"
         ? Page.Courses()
         : Page.NotFound()
@@ -195,6 +195,6 @@ export const school = program<
 
 export type State = StateOf<typeof school>
 
-export type Model = ModelOf<typeof school>
+export type ViewModel = ViewModelOf<typeof school>
 
 export type Message = MessageOf<typeof school>

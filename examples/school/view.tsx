@@ -8,12 +8,12 @@ import { memo, type MouseEvent } from "react"
 import type * as Course from "./course.ts"
 import type { Link, LinkFollowed } from "./route.ts"
 import type { Outcome } from "./save.ts"
-import type { Entry, Message, Model, Page } from "./school.ts"
+import type { Entry, Message, Page, ViewModel } from "./school.ts"
 import type * as Student from "./student.ts"
 import type * as Work from "./submission.ts"
 
-/** What a component that draws a child is given: the child's model, and a dispatch for its messages. */
-type Drawn<Model, Message> = Readonly<{ model: Model; dispatch: Dispatch<Message> }>
+/** What a component that draws a child is given: the child's view model, and a dispatch for its messages. */
+type Drawn<ViewModel, Message> = Readonly<{ viewModel: ViewModel; dispatch: Dispatch<Message> }>
 
 // A click with a modifier key, or with a button other than the main one, is the browser's.
 const opensHere = (event: MouseEvent): boolean =>
@@ -63,16 +63,16 @@ const statusOf = (editor: Work.Editor) => {
   }
 }
 
-const WorkRow = memo(({ model, dispatch }: Drawn<Work.Model, Work.Message>) => {
-  const { editor } = model
+const WorkRow = memo(({ viewModel, dispatch }: Drawn<Work.ViewModel, Work.Message>) => {
+  const { editor } = viewModel
   return (
     <li>
-      {linkView(model.student, dispatch)}
+      {linkView(viewModel.student, dispatch)}
       {editor._tag === "Saving"
-        ? <input value={model.text} readOnly inputMode="numeric" aria-label="Score" />
+        ? <input value={viewModel.text} readOnly inputMode="numeric" aria-label="Score" />
         : (
           <input
-            value={model.text}
+            value={viewModel.text}
             onChange={(event) => dispatch({ ...editor.typed, value: event.target.value })}
             inputMode="numeric"
             aria-label="Score"
@@ -86,8 +86,8 @@ const WorkRow = memo(({ model, dispatch }: Drawn<Work.Model, Work.Message>) => {
   )
 })
 
-const CoursePage = memo(({ model, dispatch }: Drawn<Course.Model, Course.Message>) => {
-  const { work } = model
+const CoursePage = memo(({ viewModel, dispatch }: Drawn<Course.ViewModel, Course.Message>) => {
+  const { work } = viewModel
   return (
     <section>
       {work._tag === "Loading"
@@ -96,8 +96,8 @@ const CoursePage = memo(({ model, dispatch }: Drawn<Course.Model, Course.Message
         ? failed(() => dispatch(work.retry))
         : (
           <ul className="submissions">
-            {work.submissions.map(({ model, student }) => (
-              <WorkRow key={student} model={model} dispatch={forwardTo(dispatch, "Submission", student)} />
+            {work.submissions.map(({ viewModel, student }) => (
+              <WorkRow key={student} viewModel={viewModel} dispatch={forwardTo(dispatch, "Submission", student)} />
             ))}
           </ul>
         )}
@@ -105,8 +105,8 @@ const CoursePage = memo(({ model, dispatch }: Drawn<Course.Model, Course.Message
   )
 })
 
-const StudentPage = memo(({ model, dispatch }: Drawn<Student.Model, Student.Message>) => {
-  const { grades } = model
+const StudentPage = memo(({ viewModel, dispatch }: Drawn<Student.ViewModel, Student.Message>) => {
+  const { grades } = viewModel
   return (
     <section>
       {grades._tag === "Loading"
@@ -140,27 +140,27 @@ const pageView = (page: Page, dispatch: Dispatch<Message>) => {
     case "Courses":
       return <p>Choose a course to grade the work handed in.</p>
     case "Course":
-      return <CoursePage model={page.model} dispatch={forwardTo(dispatch, "Course")} />
+      return <CoursePage viewModel={page.viewModel} dispatch={forwardTo(dispatch, "Course")} />
     case "Student":
-      return <StudentPage model={page.model} dispatch={forwardTo(dispatch, "Student")} />
+      return <StudentPage viewModel={page.viewModel} dispatch={forwardTo(dispatch, "Student")} />
     case "NotFound":
       return <p>This address names no page of the school.</p>
   }
 }
 
-export const view: View<Model, Message> = (model, dispatch) => (
+export const view: View<ViewModel, Message> = (viewModel, dispatch) => (
   <div className="console">
     <header>
       <nav>
         <ul>
-          {model.menu.map((entry) => <li key={entry.title}>{entryView(entry, dispatch)}</li>)}
+          {viewModel.menu.map((entry) => <li key={entry.title}>{entryView(entry, dispatch)}</li>)}
         </ul>
       </nav>
-      <p className="grades">{model.saved}</p>
+      <p className="grades">{viewModel.saved}</p>
     </header>
     <main>
-      <h1>{model.title}</h1>
-      {pageView(model.page, dispatch)}
+      <h1>{viewModel.title}</h1>
+      {pageView(viewModel.page, dispatch)}
     </main>
   </div>
 )

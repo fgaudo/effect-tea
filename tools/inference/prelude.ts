@@ -64,13 +64,18 @@ export const stray = Channel.unwrap(Effect.map(Effect.service(Stray), (stray) =>
 
 // The types each function that takes a program gives back, read from what it returns.
 export type StartRead<S> = S extends {
-  readonly app: { readonly model: () => infer M; readonly dispatch: (message: infer Message) => unknown }
+  readonly app: { readonly viewModel: () => infer M; readonly dispatch: (message: infer Message) => unknown }
   readonly run: Effect.Effect<never, never, infer R>
-} ? { model: M; message: Message; services: R; external: S extends { readonly tell: (_: infer X) => void } ? X : never }
+} ? {
+    viewModel: M
+    message: Message
+    services: R
+    external: S extends { readonly tell: (_: infer X) => void } ? X : never
+  }
   : never
 export type DriveRead<D> = D extends
   Effect.Effect<Driver<infer M, infer Message, infer External, infer Event>, infer _E, infer R>
-  ? { model: M; message: Message; services: R; external: External; event: Event }
+  ? { viewModel: M; message: Message; services: R; external: External; event: Event }
   : never
 export type RehearseRead<X> = X extends Effect.Effect<
   Rehearsal<infer S, infer M, infer Message, infer C, infer E, infer CommandServices, infer External>,
@@ -78,7 +83,7 @@ export type RehearseRead<X> = X extends Effect.Effect<
   infer _R
 > ? {
     state: S
-    model: M
+    viewModel: M
     message: Message
     command: C
     event: E
@@ -114,7 +119,7 @@ const kidPieces = {
   runCommand: () => Effect.as(Effect.service(KidDb), Opt.none()),
   subscriptions: (): ReadonlyArray<"kid"> => ["kid"],
   listen: () => Channel.unwrap(Effect.map(Effect.service(KidFeed), (feed) => feed.ticks)),
-  makeModel: (state: KidState) => state.k,
+  makeViewModel: (state: KidState) => state.k,
   output: (state: KidState) => state.k > 0
 }
 
@@ -122,7 +127,7 @@ const kidPieces = {
 // parent, and its output read by it.
 export const kid = program<{
   state: KidState
-  model: number
+  viewModel: number
   message: KidMessage
   command: KidCommand
   event: KidEvent
@@ -134,7 +139,7 @@ export const kid = program<{
 // The same child, started from flags.
 export const kidF = program<{
   state: KidState
-  model: number
+  viewModel: number
   message: KidMessage
   command: KidCommand
   event: KidEvent
@@ -154,7 +159,7 @@ export type PClear = Readonly<{ _tag: "PClear" }>
 // of `kid`'s commands, keys and services.
 export const pal = program<{
   state: PalState
-  model: string
+  viewModel: string
   message: PalMessage
   event: PalEvent
   external: PClear
@@ -164,7 +169,7 @@ export const pal = program<{
   update: (message) => (state) =>
     message.text === state.text ? reject : { state: { text: message.text }, events: [{ _tag: "PChanged" }] },
   external: () => () => ({ state: { text: "" } }),
-  makeModel: (state) => state.text,
+  makeViewModel: (state) => state.text,
   output: (state) => state.text.length
 })
 

@@ -46,9 +46,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   the owner ([`exploration.md`](../records/exploration.md)): one timer is 39,050 states, children multiply them, and on
   the five examples it found nothing their tests should have caught. _Reopen if_ a walk keeps a composed program
   tractable without the test choosing its states, or finds a bug that no test the tools allow finds.
-- **A mark on a model's messages, so that a tool finds a reader that forgets one.** Reasoned, 15 November 2026
+- **A mark on a view model's messages, so that a tool finds a reader that forgets one.** Reasoned, 15 November 2026
   ([`boundary.md`](../records/boundary.md)): `Missing` finds such a reader, given a candidate that acts, and the mark
-  costs a constructor in every model. _Reopen if_ a reader forgets a fixed message and no test with `Missing` finds it.
+  costs a constructor in every view model. _Reopen if_ a reader forgets a fixed message and no test with `Missing` finds
+  it.
 - **`rehearse` and `drive` starting from a state given apart**, as `applyAll` does. Reasoned, 15 November 2026: they
   start as `run` does (`rehearse`'s `from` went in 0.8.0), and `{ ...program, init }` starts them elsewhere. _Reopen if_
   a test needs a start that no `init` says.
@@ -59,9 +60,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A tool that plays a flow from a list of messages, each command answered at once.** The package had one until 0.13.0,
   `simulate`, and `rehearse` with `runAll` after each `send` does the same: tried on 24 December 2026
   (`examples/flow.test.ts` of the local branch `trials-2026-12-24`), the two ended alike on 3000 random flows of two
-  examples. What was lost is the list of the messages applied, and a flow of a program that has no `makeModel`, or keys
-  and no `listen`. It was one of four ways to play a program, which a trial of the library took time to tell apart, and
-  neither of two trials used it (value 3). _Reopen if_ a user's test needs what a rehearsal cannot say.
+  examples. What was lost is the list of the messages applied, and a flow of a program that has no `makeViewModel`, or
+  keys and no `listen`. It was one of four ways to play a program, which a trial of the library took time to tell apart,
+  and neither of two trials used it (value 3). _Reopen if_ a user's test needs what a rehearsal cannot say.
 - **A list of what a step told, in what the testing tools give.** Reasoned, 26 November 2026, in step 93
   ([`application-report-0.9.md`](../records/application-report-0.9.md), point 6): a parent's `tell` is taken by the
   `update` that `make` composes, and leaves it as the child's state and commands, which a test reads where it reads the

@@ -58,7 +58,7 @@ export const star = program<{ state: State; message: Message; command: Command }
   init: { state: { wanted: false, kept: false, save: Save.Done() } },
   update,
   runCommand,
-  makeModel: ({ save, wanted }) => ({
+  makeViewModel: ({ save, wanted }) => ({
     starred: wanted,
     failed: save._tag === "Failed",
     click: Message.StarClicked({ starred: !wanted })

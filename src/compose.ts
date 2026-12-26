@@ -1,4 +1,4 @@
-// A parent declares its children, and the library generates how their messages, commands, subscriptions and models
+// A parent declares its children, and the library generates how their messages, commands, subscriptions and view models
 // reach them. The parent's state says which children are there, and the library keeps them, in the state of the
 // composed program, beside the parent's own: it starts and drops them after each step of the parent's own code.
 import * as Arr from "effect/Array"
@@ -23,12 +23,12 @@ import {
   type InputOf,
   type KeyOf,
   type MessageOf,
-  type ModelOf,
   type OutputOf,
   type Program,
   startOf,
   type StateOf,
-  type SubscriptionServicesOf
+  type SubscriptionServicesOf,
+  type ViewModelOf
 } from "./program.ts"
 import { madeKey } from "./recording.ts"
 import type { Listen, Subscription, Subscriptions } from "./subscription.ts"
@@ -82,7 +82,7 @@ type Declared = { readonly [declaration]: UntypedChild }
  * A child alone: what `child` and `childWhen` return, for `withChildren`.
  *
  * - A child that is always there is there in every state of its parent.
- * - A child declared with `childWhen` is there in the states its declaration says, and its model is an `Option`.
+ * - A child declared with `childWhen` is there in the states its declaration says, and its view model is an `Option`.
  * - Another value of `key` starts the child again, as another instance. Other flags alone do not.
  *
  * Only `child` and `childWhen` make one. The types refuse a child always there typed as one that may not be, or the
@@ -215,41 +215,41 @@ type RanServices<Ran> = Ran extends Execution<any, infer R> ? R : never
 type HeardServices<Heard> = Heard extends Subscription<any, infer R> ? R : never
 
 /**
- * The children's models, by name: `children` in `makeModel`.
+ * The children's view models, by name: `children` in `makeViewModel`.
  *
- * - A child that is always there gives its model, `children.Clock()`.
- * - A child alone that may not be there gives an `Option` of its model, `children.About()`.
- * - A child by id gives its model, `children.Row(id)`. Asking for an id that the parent's state does not list is a
+ * - A child that is always there gives its view model, `children.Clock()`.
+ * - A child alone that may not be there gives an `Option` of its view model, `children.About()`.
+ * - A child by id gives its view model, `children.Row(id)`. Asking for an id that the parent's state does not list is a
  *   defect, a `CompositionDefect`.
- * - A child that declares an `output` gives it beside its model, read in the same way: `children.Row.output(id)`.
+ * - A child that declares an `output` gives it beside its view model, read in the same way: `children.Row.output(id)`.
  * - Each child gives the number of its instance, read in the same way: `children.Row.instance(id)`. A view may give
  *   it to `forwardTo`, so that its messages name the instance, and to its renderer, as the key of what it draws.
  *
- * A child's model is the same object while the child keeps the very same state. A child started again is another
- * instance, with a model and a number of its own.
+ * A child's view model is the same object while the child keeps the very same state. A child started again is another
+ * instance, with a view model and a number of its own.
  *
  * @example
  * ```ts
- * makeModel: (state, children) => ({ clock: children.Clock() }),
+ * makeViewModel: (state, children) => ({ clock: children.Clock() }),
  * ```
  *
  * @see The guide, "Composition".
  */
-type Models<C> = {
+type ViewModels<C> = {
   readonly [K in keyof C & string]:
-    & (C[K] extends ChildByIdOf<infer Id, infer P> ? (id: Id) => ModelOf<P>
-      : IsAlways<C[K]> extends true ? () => ModelOf<ProgramOf<C[K]>>
-      : () => Opt.Option<ModelOf<ProgramOf<C[K]>>>)
+    & (C[K] extends ChildByIdOf<infer Id, infer P> ? (id: Id) => ViewModelOf<P>
+      : IsAlways<C[K]> extends true ? () => ViewModelOf<ProgramOf<C[K]>>
+      : () => Opt.Option<ViewModelOf<ProgramOf<C[K]>>>)
     & Readonly<{ instance: ReadInstance<C[K]> }>
     & ([OutputOf<ProgramOf<C[K]>>] extends [never] ? unknown : Readonly<{ output: ReadOutput<C[K]> }>)
 }
 
-/** How a parent reads the number of a child's instance: as its model, a value or an `Option`, by id. */
+/** How a parent reads the number of a child's instance: as its view model, a value or an `Option`, by id. */
 type ReadInstance<C> = C extends ChildByIdOf<infer Id, any> ? (id: Id) => number
   : IsAlways<C> extends true ? () => number
   : () => Opt.Option<number>
 
-/** How a parent reads a child's output: as its model, a value or an `Option`, by id for children by id. */
+/** How a parent reads a child's output: as its view model, a value or an `Option`, by id for children by id. */
 type ReadOutput<C> = C extends ChildByIdOf<infer Id, infer P> ? (id: Id) => OutputOf<P>
   : IsAlways<C> extends true ? () => OutputOf<ProgramOf<C>>
   : () => Opt.Option<OutputOf<ProgramOf<C>>>
@@ -258,8 +258,9 @@ type ReadOutput<C> = C extends ChildByIdOf<infer Id, infer P> ? (id: Id) => Outp
  * The outputs of the children `C` that declare one, by name: the `children` that a parent's `update`, `external`,
  * `onEvent`, `output` and `subscriptions` take last, for a function written apart from `make`.
  *
- * `C` is the type of the children that `withChildren` takes, declared apart from it. It holds no model, and no child
- * without `output`. What `makeModel` is given has the outputs too, so a function of `OutputsOf` serves it as well.
+ * `C` is the type of the children that `withChildren` takes, declared apart from it. It holds no view model, and no
+ * child without `output`. What `makeViewModel` is given has the outputs too, so a function of `OutputsOf` serves it as
+ * well.
  *
  * @example
  * ```ts
@@ -361,9 +362,9 @@ type OutputHandlerOf<Output, Piece> = [Output] extends [never] ? unknown
      * What the program's parent reads of it: a value of its state, as whether a stopwatch runs.
      *
      * It is required exactly when the program names an `output`, in `program`. A parent reads it as
-     * `children.Row.output(id)`, in its `update`, `external`, `onEvent`, `makeModel`, `output` and `subscriptions`. An
-     * event says that something happened, and an output says what holds in a state. A parent's own `output` takes its
-     * children's outputs last.
+     * `children.Row.output(id)`, in its `update`, `external`, `onEvent`, `makeViewModel`, `output` and `subscriptions`.
+     * An event says that something happened, and an output says what holds in a state. A parent's own `output` takes
+     * its children's outputs last.
      *
      * @see The guide, "Anatomy of a program".
      * @see The guide, "Events and external messages".
@@ -420,7 +421,7 @@ type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknow
   }>
 
 /** The pieces of a program without children: those of `Program`, of its own types alone. */
-type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, External, Flags, Output, Input> =
+type ProgramConfig<State, Message, Command, Event, ViewModel, Ran, Heard, Key, External, Flags, Output, Input> =
   & ListenOf<Key, Subscriptions<State, Key, Input>, Message, Heard>
   & RunCommandOf<Command, Message, Ran>
   & UpdateOf<Message, Update<State, Message, Command, Event, Input>>
@@ -438,11 +439,11 @@ type ProgramConfig<State, Message, Command, Event, Model, Ran, Heard, Key, Exter
      */
     init: Init<State, Command, Flags>
     /** What the program draws, from its state. */
-    makeModel: (state: State, ...input: InputArgs<Input>) => Model
+    makeViewModel: (state: State, ...input: InputArgs<Input>) => ViewModel
   }>
 
 /** The pieces of a parent: its own, which read its children's outputs, and `onEvent`, for its children's events. */
-type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, External, Flags, Output, Input> =
+type ParentConfig<State, C, Own, OwnCommand, Event, ViewModel, Ran, Heard, OwnKey, External, Flags, Output, Input> =
   & OnEventOf<State, C, OwnCommand, Event, Input>
   & ListenOf<
     OwnKey,
@@ -493,8 +494,8 @@ type ParentConfig<State, C, Own, OwnCommand, Event, Model, Ran, Heard, OwnKey, E
     init: [Input] extends [never] ? Init<State, OwnCommand, Flags>
       : [Flags] extends [never] ? () => Step<State, OwnCommand>
       : Init<State, OwnCommand, Flags>
-    /** What the program draws, from its own state and its children's models. */
-    makeModel: (state: State, children: Models<C>, ...input: InputArgs<Input>) => Model
+    /** What the program draws, from its own state and its children's view models. */
+    makeViewModel: (state: State, children: ViewModels<C>, ...input: InputArgs<Input>) => ViewModel
   }>
 
 // The own enumerable string keys of a record alone, in the order of `Object.keys`, as the spread and `Object.hasOwn`
@@ -572,7 +573,7 @@ type UntypedProgramConfig = Readonly<{
   runCommand?: (command: unknown) => Execution<unknown, unknown>
   subscriptions?: (state: unknown) => ReadonlyArray<unknown>
   listen?: Listen<unknown, unknown, unknown>
-  makeModel: (state: unknown) => unknown
+  makeViewModel: (state: unknown) => unknown
   output?: (state: unknown) => unknown
 }>
 
@@ -584,7 +585,7 @@ type UntypedConfig = Readonly<{
   runCommand?: (command: unknown) => Execution<unknown, unknown>
   subscriptions?: (state: unknown, children: unknown, input: unknown) => ReadonlyArray<unknown>
   listen?: Listen<unknown, unknown, unknown>
-  makeModel: (state: unknown, children: unknown, input: unknown) => unknown
+  makeViewModel: (state: unknown, children: unknown, input: unknown) => unknown
   output?: (state: unknown, children: unknown, input: unknown) => unknown
 }>
 
@@ -648,7 +649,7 @@ const makeProgram = (config: UntypedProgramConfig): unknown => ({
   [madeKey]: config.init,
   update: config.update ?? rejectAll,
   subscriptions: config.subscriptions ?? (() => none),
-  makeModel: config.makeModel,
+  makeViewModel: config.makeViewModel,
   ...(config.runCommand === undefined ? {} : { runCommand: config.runCommand }),
   ...(config.listen === undefined ? {} : { listen: config.listen }),
   ...(config.external === undefined ? {} : { external: config.external }),
@@ -764,7 +765,7 @@ const makeParent = (
     commands,
     events: []
   })
-  // The very same state where nothing of it was replaced, so that it makes no new model.
+  // The very same state where nothing of it was replaced, so that it makes no new view model.
   const close = (gathered: Gathered, before: unknown): Step<unknown, unknown, unknown> => {
     const was = before as Kept<unknown, Slots>
     // A start counts one more, and replaces the children too.
@@ -1009,20 +1010,22 @@ const makeParent = (
       wrapKey(place, entry.instance)
     )
   )
-  const modelOf = keptByEntry((place, entry, input) => childOf(place.name).program.makeModel(entry.state, input))
+  const viewModelOf = keptByEntry((place, entry, input) =>
+    childOf(place.name).program.makeViewModel(entry.state, input)
+  )
   const outputOf = keptByEntry((place, entry, input) =>
     (childOf(place.name).program as unknown as Readonly<{ output: (state: unknown, input: unknown) => unknown }>)
       .output(entry.state, input)
   )
-  const there = (place: Place, entry: Opt.Option<Entry>, what: "model" | "output" | "instance"): Entry =>
+  const there = (place: Place, entry: Opt.Option<Entry>, what: "view model" | "output" | "instance"): Entry =>
     Opt.getOrThrowWith(entry, () => defectAt(place, `The ${what} of "${place.name}", which is not in this state`))
-  // A child's model or output, or the number of its instance, read from the children of `slots`: a value for a child
-  // that is always there, and for a listed id, an `Option` for a child alone that may not be there.
+  // A child's view model or output, or the number of its instance, read from the children of `slots`: a value for a
+  // child that is always there, and for a listed id, an `Option` for a child alone that may not be there.
   const readAt = (
     slots: Slots,
     { input, own }: Under,
     name: string,
-    what: "model" | "output" | "instance",
+    what: "view model" | "output" | "instance",
     make: (place: Place, entry: Entry, input: unknown) => unknown
   ) => {
     const given = readTo(name, { own, input })
@@ -1046,11 +1049,11 @@ const makeParent = (
   // were when the parent's function was called, whenever it reads.
   const outputsOf = (slots: Slots, under: Under): unknown =>
     Object.fromEntries(Arr.map(readable, (name) => [name, { output: readAt(slots, under, name, "output", outputOf) }]))
-  const modelsFor = (state: unknown, input: unknown): unknown => {
+  const viewModelsFor = (state: unknown, input: unknown): unknown => {
     const { children: slots, own } = state as Kept<unknown, Slots>
     const under = { own, input }
     return mapOwn(programs, (_, name) =>
-      Object.assign(readAt(slots, under, name, "model", modelOf), {
+      Object.assign(readAt(slots, under, name, "view model", viewModelOf), {
         instance: readAt(slots, under, name, "instance", instanceOf),
         ...(Arr.contains(readable, name) ? { output: readAt(slots, under, name, "output", outputOf) } : {})
       }))
@@ -1162,7 +1165,8 @@ const makeParent = (
       if (config.listen === undefined) throw new Error("make: a key of its own, and no listen")
       return config.listen(key)
     },
-    makeModel: (state: unknown, input: unknown) => config.makeModel(ownOf(state), modelsFor(state, input), input),
+    makeViewModel: (state: unknown, input: unknown) =>
+      config.makeViewModel(ownOf(state), viewModelsFor(state, input), input),
     // Only where the program has external messages, as `Program` writes it.
     ...(ownExternal === undefined ? {} : {
       external: (message: unknown, input: unknown) => (state: unknown) => {
@@ -1199,8 +1203,8 @@ const makeParent = (
 
 /**
  * What a program declares of itself, by name, for `program`: its state, and its own messages, commands, events,
- * external messages, flags, output, input and keys. Its model may be named too: a model named is checked, and one not named is
- * inferred.
+ * external messages, flags, output, input and keys. Its view model may be named too: a view model named is checked, and
+ * one not named is inferred.
  *
  * - Each is the program's own: what its children bring is added to it.
  * - The services are never named: they are inferred from `runCommand`, `listen` and the children.
@@ -1211,8 +1215,8 @@ const makeParent = (
 type DeclaredTypes = Readonly<{
   /** Its own state. */
   state: unknown
-  /** What its view draws. Inferred from `makeModel` when it is not named. */
-  model?: unknown
+  /** What its view draws. Inferred from `makeViewModel` when it is not named. */
+  viewModel?: unknown
   /** Its own messages, those its `update` takes, if it has any: a program that names none has no `update`. */
   message?: unknown
   /** Its own commands, if it has any: what its `runCommand` runs. */
@@ -1243,11 +1247,11 @@ type Inferred = Readonly<{ "the services are inferred, never named": never }>
  * The way to make a program: its types named once, then `make`, which makes it, or `withChildren`, which takes the
  * children of a parent and gives its `make`.
  *
- * Naming the types first lets `update`, `makeModel` and the rest be typed without annotations. The types also say
+ * Naming the types first lets `update`, `makeViewModel` and the rest be typed without annotations. The types also say
  * the program's own messages, commands, events, external messages, flags, input and keys. A type that the program does not
  * name is a type that the program does not have: a program that names no messages has no `update`, and a step that
- * raises an event that the program does not name does not compile. The model may be named too. A model that is named
- * is checked, and a model that is not named is inferred. The services are never named: they are inferred.
+ * raises an event that the program does not name does not compile. The view model may be named too. A view model that
+ * is named is checked, and a view model that is not named is inferred. The services are never named: they are inferred.
  *
  * A child is any program. A parent declares its children with `child`, `childWhen` and `childById`, in the call of
  * `withChildren`, before `make`, and their options take the parent's own state from it. The parent's own state
@@ -1267,10 +1271,10 @@ type Inferred = Readonly<{ "the services are inferred, never named": never }>
  *
  * @example
  * ```ts
- * const counter = program<{ state: State; model: Model; message: Message }>().make({
+ * const counter = program<{ state: State; viewModel: ViewModel; message: Message }>().make({
  *   init: { state: { count: 0 } },
  *   update,
- *   makeModel: (state) => ({ count: state.count, increment: 'Increment' }),
+ *   makeViewModel: (state) => ({ count: state.count, increment: 'Increment' }),
  * })
  * ```
  *
@@ -1278,7 +1282,7 @@ type Inferred = Readonly<{ "the services are inferred, never named": never }>
  * ```ts
  * const app = program<{ state: State }>().withChildren({ Clock: child(clock) }).make({
  *   init: { state: {} },
- *   makeModel: (state, children) => ({ clock: children.Clock() }),
+ *   makeViewModel: (state, children) => ({ clock: children.Clock() }),
  * })
  * ```
  *
@@ -1294,7 +1298,7 @@ export const program = <T extends DeclaredTypes>(): ProgramMaker<T> =>
   }) as unknown as ProgramMaker<T>
 
 // A type `T` names is checked, `never` too; one it does not name is inferred.
-type Named<T, K extends "model", Inferred> = T extends { readonly [P in K]: infer V } ? V : Inferred
+type Named<T, K extends "viewModel", Inferred> = T extends { readonly [P in K]: infer V } ? V : Inferred
 
 // What `program` returns, and each of its functions, have names of their own: the declarations of a package that
 // exports one name it, where they would spell out every type of this module, for each field of the state.
@@ -1324,7 +1328,7 @@ export interface ProgramMaker<T extends DeclaredTypes> {
    * ```ts
    * export const app = withChildren({ Clock: child(clock) }).make({
    *   init: { state: {} },
-   *   makeModel: (state, children) => ({ clock: children.Clock() }),
+   *   makeViewModel: (state, children) => ({ clock: children.Clock() }),
    * })
    * ```
    *
@@ -1334,21 +1338,21 @@ export interface ProgramMaker<T extends DeclaredTypes> {
   /**
    * Makes a program without children from its pieces.
    *
-   * A model named in `program` is checked against `makeModel`, and a model not named is inferred from it. `update`
-   * may reject the program's own messages, as any `update` does. `external` never rejects. The program's commands need
-   * the services of its `runCommand`, and its subscriptions the services of its `listen`. Nothing names these
-   * services: they are inferred.
+   * A view model named in `program` is checked against `makeViewModel`, and a view model not named is inferred from it.
+   * `update` may reject the program's own messages, as any `update` does. `external` never rejects. The program's
+   * commands need the services of its `runCommand`, and its subscriptions the services of its `listen`. Nothing names
+   * these services: they are inferred.
    *
    * A program that names an `input` takes the value that it reads last, in its `update`, `external`, `output`,
-   * `subscriptions` and `makeModel`: `update: (message, lock) => (state) => …`. Its `init`, `runCommand` and `listen`
-   * are not given it.
+   * `subscriptions` and `makeViewModel`: `update: (message, lock) => (state) => …`. Its `init`, `runCommand` and
+   * `listen` are not given it.
    *
    * `update`, `external`, `output`, `runCommand`, and `subscriptions` with `listen`, are each there exactly where
    * `program` names their type: `message`, `external`, `output`, `command` and `key`. Where it names none, the
    * compiler says that the piece does not exist: name the type in `program`, or leave the piece out.
    *
-   * @param config - Its `init` and `makeModel`, and its `update`, `external`, `output`, `runCommand`, `subscriptions`
-   * and `listen` where it has them.
+   * @param config - Its `init` and `makeViewModel`, and its `update`, `external`, `output`, `runCommand`,
+   * `subscriptions` and `listen` where it has them.
    * @returns The program, which runs alone or as a child of another.
    *
    * @example
@@ -1356,7 +1360,7 @@ export interface ProgramMaker<T extends DeclaredTypes> {
    * const form = make({
    *   init: { state: { name: '' } },
    *   update: (message) => () => ({ state: { name: message.value } }),
-   *   makeModel: (state) => ({ name: state.name, typed: { _tag: 'NameTyped' } as const }),
+   *   makeViewModel: (state) => ({ name: state.name, typed: { _tag: 'NameTyped' } as const }),
    * })
    * ```
    *
@@ -1546,7 +1550,7 @@ export const child: DeclareChild = ((
 }) as never
 
 /**
- * Declares a child alone that may not be there, for `withChildren`: its model, its instance and its output are an
+ * Declares a child alone that may not be there, for `withChildren`: its view model, its instance and its output are an
  * `Option`.
  *
  * - `childWhen(program, { there })` is there in the states where `there` holds, and `key` may be given beside it,
@@ -1604,7 +1608,7 @@ export const childWhen: DeclareChildWhen = ((
  *   takes no `key`. What must change while it is there, it reads as its `input`.
  * - `listening` lists the ids of the children whose subscriptions run, among those that are there. Without it, they
  *   all run. An id that it lists and that is not there, or that it lists twice, is no defect.
- * - `children.Row(id)` is a row's model, and `forwardTo(dispatch, 'Row', id)` is the row's dispatch.
+ * - `children.Row(id)` is a row's view model, and `forwardTo(dispatch, 'Row', id)` is the row's dispatch.
  * - Ids are compared by value, with `Equal`. An id that `ids` or `flags` lists twice is a defect, a
  *   `CompositionDefect`.
  * - A row removed, and listed again at the same id in a later step, is another instance, which starts again.
@@ -1666,8 +1670,8 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    * Makes the parent from its pieces, and from its children.
    *
    * - The parent's functions are given its own state alone. Its state is that state, and the children that the library
-   *   keeps. `makeModel` is given the children's models too, and it alone: `update`, `external`, `onEvent`, `output`
-   *   and `subscriptions` are given what each child declares as its `output`.
+   *   keeps. `makeViewModel` is given the children's view models too, and it alone: `update`, `external`, `onEvent`,
+   *   `output` and `subscriptions` are given what each child declares as its `output`.
    * - A step of the parent's own lists in `tell` the external messages it gives its children, each by the child's name,
    *   with its id for children by id: another child, message or id does not compile. Each is given once the step is
    *   taken and its children are there, in order, to the instance that is there then: one that an earlier item of the
@@ -1686,7 +1690,7 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    * - The parent's commands need the services of its `runCommand` and of its children's commands, and its
    *   subscriptions those of its `listen` and of its children's subscriptions. Nothing names them: they are inferred.
    *
-   * @param config - Its `init` and `makeModel`, and its `update`, `external`, `output`, `runCommand`,
+   * @param config - Its `init` and `makeViewModel`, and its `update`, `external`, `output`, `runCommand`,
    * `subscriptions`, `listen` and `onEvent` where it has them.
    * @returns The parent, which runs alone or as a child of another.
    *
@@ -1695,7 +1699,7 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
    * withChildren({ Row: childById(row, { ids: (state) => state.ids }) }).make({
    *   init: { state: { ids: [] } },
    *   update: () => (state) => ({ state, tell: state.ids.map((id) => ({ _tag: 'Row', id, message: Cleared() })) }),
-   *   makeModel: (state, children) => ({ rows: state.ids.map((id) => children.Row(id)) }),
+   *   makeViewModel: (state, children) => ({ rows: state.ids.map((id) => children.Row(id)) }),
    * })
    * ```
    *
@@ -1707,18 +1711,18 @@ export interface ParentMaker<T extends DeclaredTypes, C extends Children<Field<T
 
 /**
  * The function of `program` that makes a program without children from its pieces. With no children to read, its
- * `update`, `external`, `output`, `subscriptions` and `makeModel` take no `children`.
+ * `update`, `external`, `output`, `subscriptions` and `makeViewModel` take no `children`.
  *
  * @group Types of the signatures
  * @see The guide, "Anatomy of a program".
  */
-export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = never>(
+export type MakeProgram<T extends DeclaredTypes> = <ViewModel, Ran = never, Heard = never>(
   config: ProgramConfig<
     Field<T, "state">,
     Field<T, "message">,
     Field<T, "command">,
     Field<T, "event">,
-    Named<T, "model", Model>,
+    Named<T, "viewModel", ViewModel>,
     Ran,
     Heard,
     Field<T, "key">,
@@ -1730,7 +1734,7 @@ export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = 
 ) => Program<
   Present<{
     state: Field<T, "state">
-    model: Named<T, "model", Model>
+    viewModel: Named<T, "viewModel", ViewModel>
     message: Field<T, "message">
     command: Field<T, "command">
     commandServices: RanServices<Ran>
@@ -1751,7 +1755,7 @@ export type MakeProgram<T extends DeclaredTypes> = <Model, Ran = never, Heard = 
  * @see The guide, "Composition".
  */
 export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "state">, InputFor<T>>> = <
-  Model,
+  ViewModel,
   Ran = never,
   Heard = never
 >(
@@ -1763,7 +1767,7 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
     Field<T, "message">,
     Field<T, "command">,
     Field<T, "event">,
-    Named<T, "model", Model>,
+    Named<T, "viewModel", ViewModel>,
     Ran,
     Heard,
     Field<T, "key">,
@@ -1786,7 +1790,7 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
           : Opt.Option<Instance<StateOf<ProgramOf<C[K]>>>>
       }
     >
-    model: Named<T, "model", Model>
+    viewModel: Named<T, "viewModel", ViewModel>
     // A child's message, as its parent receives it: `{ _tag: <child>, message }`, and its `id` for children by id. The
     // answer of a child's command, and a message of its subscriptions, carry the `instance` that asked for it too: an
     // answer for an instance that is no longer there is rejected. A message of the child's view names its instance
@@ -1832,10 +1836,10 @@ export type MakeParent<T extends DeclaredTypes, C extends Children<Field<T, "sta
 type Needs<Own, Children> = unknown extends Children ? unknown : unknown extends Own ? unknown : Own | Children
 
 // The types the program names, and only those: one it does not name would print as `never` in every hover and
-// declaration of the program. `state`, `model` and `message` stay, `never` too (a program with no messages); `Extract`
-// shows `Program` the fields it asks for, which a mapped type with `as` hides from it. Without it, the smoke test's
-// consumer names 39 types of its programs as `never`.
+// declaration of the program. `state`, `viewModel` and `message` stay, `never` too (a program with no messages);
+// `Extract` shows `Program` the fields it asks for, which a mapped type with `as` hides from it. Without it, the smoke
+// test's consumer names 39 types of its programs as `never`.
 type Present<T> = Extract<
-  { [K in keyof T as K extends "state" | "model" | "message" ? K : [T[K]] extends [never] ? never : K]: T[K] },
-  { state: unknown; model: unknown; message: unknown }
+  { [K in keyof T as K extends "state" | "viewModel" | "message" ? K : [T[K]] extends [never] ? never : K]: T[K] },
+  { state: unknown; viewModel: unknown; message: unknown }
 >

@@ -36,15 +36,15 @@ import { reject } from "./update.ts"
 // session. The list can clear all its rows at once, stopping their subscriptions together. The list has a field, a note
 // or a title, which a swap turns into the other, the text kept: what is typed names the field it is typed into, and is
 // rejected once the field is the other. The user types into the element of that field, which shows what the current
-// model holds and sends the message that it holds, filled with the text, as a controlled element does, or sends what is
-// typed from a model read before, as its element would have; clearing empties the field, and while it holds a text the
-// list searches for it, under a key of that text, and hears what the search sends, which names the start that sent
-// it. The program is started by plain code, and the user may act before its run begins. The renderer is plain code
-// too: a listener of the handle, told of each new state, which reads the model or not, as the fates say, and now and
-// then sends a poke from inside the step that told it. Whoever starts the program is its parent, in plain code: it
-// tells the list a message between two acts, and hears each event of the list, those of a swap, of what the search
-// found and of the answer to what it tells; as it hears one it does nothing, tells the list another message, or
-// throws. The list has a panel too, a child that reads which field it is, and that is a parent: while the field is a
+// view model holds and sends the message that it holds, filled with the text, as a controlled element does, or sends
+// what is typed from a view model read before, as its element would have; clearing empties the field, and while it
+// holds a text the list searches for it, under a key of that text, and hears what the search sends, which names the
+// start that sent it. The program is started by plain code, and the user may act before its run begins. The renderer is
+// plain code too: a listener of the handle, told of each new state, which reads the view model or not, as the fates
+// say, and now and then sends a poke from inside the step that told it. Whoever starts the program is its parent, in
+// plain code: it tells the list a message between two acts, and hears each event of the list, those of a swap, of what
+// the search found and of the answer to what it tells; as it hears one it does nothing, tells the list another message,
+// or throws. The list has a panel too, a child that reads which field it is, and that is a parent: while the field is a
 // title its cover is there, which a swap starts and drops with no step of the panel's, and which starts with a command
 // that answers when the scheduler says. What the user does, when the run begins, when commands complete, when ticks arrive and when releases end is
 // all in the hands of the scheduler of the tests (`test/scheduled.test_scheduler.ts`), which may also make any fiber
@@ -87,7 +87,7 @@ type Row = Readonly<{
   heard: number
   finished: boolean
 }>
-type RowModel = Readonly<{
+type RowViewModel = Readonly<{
   working: boolean
   work: Opt.Option<RowMessage>
   mute: Opt.Option<RowMessage>
@@ -174,21 +174,21 @@ type Fates = Readonly<{
   /** Whether the renderer stops listening before the act `at`, as a bridge stops when it is unmounted. */
   rendererStops: Opt.Option<number>
   /**
-   * How far the list has gone from its first state (`goneFrom`) where `makeModel` throws, on each such state: never on
-   * the first. The death is of the read that makes the model, in a notice, or outside a step where the renderer was
-   * told of the state and did not read it.
+   * How far the list has gone from its first state (`goneFrom`) where `makeViewModel` throws, on each such state: never
+   * on the first. The death is of the read that makes the view model, in a notice, or outside a step where the renderer
+   * was told of the state and did not read it.
    */
-  modelDies: Opt.Option<number>
-  /** Whether the renderer reads the model when it is told of a new state. */
+  viewModelDies: Opt.Option<number>
+  /** Whether the renderer reads the view model when it is told of a new state. */
   reads: ReadonlyArray<boolean>
-  /** Whether the renderer, once it has read the model, sends a poke of the first row from inside the step. */
+  /** Whether the renderer, once it has read the view model, sends a poke of the first row from inside the step. */
   pokes: ReadonlyArray<boolean>
   /** Whether the parent tells the list a message before each act. */
   tells: ReadonlyArray<boolean>
   /**
-   * What the parent does as it hears each event: nothing, or it reads the model, and lets out what the read throws, or
-   * it tells the list a message, from inside the step, or throws. It tells one for the last event of a step alone, and
-   * for no answer, which would never end.
+   * What the parent does as it hears each event: nothing, or it reads the view model, and lets out what the read
+   * throws, or it tells the list a message, from inside the step, or throws. It tells one for the last event of a step
+   * alone, and for no answer, which would never end.
    */
   hears: ReadonlyArray<"quick" | "reads" | "tells" | "throws">
   /**
@@ -270,7 +270,7 @@ const fates: fc.Arbitrary<Fates> = fc.record({
     { arbitrary: fc.constant(Opt.none()), weight: 8 },
     { arbitrary: fc.integer({ min: 0, max: 8 }).map(Opt.some), weight: 1 }
   ),
-  modelDies: fc.oneof(
+  viewModelDies: fc.oneof(
     { arbitrary: fc.constant(Opt.none()), weight: 3 },
     { arbitrary: fc.integer({ min: 1, max: 2 }).map(Opt.some), weight: 1 }
   ),
@@ -320,7 +320,7 @@ type Where = Extract<DefectSite, "subscription" | "command" | "render" | "onAppl
 /** What a holder other than a subscription is called in the events: a command, by its name. */
 type Holder = `command ${string}`
 
-/** Who reads the model, and when. */
+/** Who reads the view model, and when. */
 type Reader = "notice" | "start" | "typing" | "parent" | "end"
 
 /** What happened, in the order it happened, as the program's own code, the renderer and the options saw it. */
@@ -340,14 +340,15 @@ type Event =
   | Readonly<{ _tag: "Running" }>
   | Readonly<{ _tag: "Stopping"; where: Stop["where"] }>
   | Readonly<{ _tag: "Interrupting" }>
-  // Whoever runs the program told that the run has ended, on the stack where it ends: it reads the model, and sends.
+  // Whoever runs the program told that the run has ended, on the stack where it ends: it reads the view model, and
+  // sends.
   | Readonly<{ _tag: "RunEnded" }>
-  // The renderer told of a new state, or stopped; a model read, by the renderer as it starts or is told, by the
+  // The renderer told of a new state, or stopped; a view model read, by the renderer as it starts or is told, by the
   // element as the user types into it, or by whoever runs the program as it hears an event or as the run ends, and what
   // a read threw, `last` once nothing is under way; a poke the renderer sends from inside a step, and what the element sends.
   | Readonly<{ _tag: "Noticed" }>
   | Readonly<{ _tag: "Stopped" }>
-  | Readonly<{ _tag: "Read"; model: Model; why: Reader }>
+  | Readonly<{ _tag: "Read"; viewModel: ViewModel; why: Reader }>
   | Readonly<{ _tag: "Threw"; thrown: unknown; why: Reader | "last" }>
   // What a renderer gave `die`, once each, the defect or what the defect is of, and whether `die` threw it back.
   | Readonly<{ _tag: "Given"; what: unknown; back: boolean }>
@@ -370,8 +371,8 @@ type Event =
   // the scenario does not see.
   | Readonly<{ _tag: "Died"; where: Where; how: Death; defect: string; released: boolean }>
   // A death that the cause may hold, or not: of a fiber of the program that interrupts a command or a subscription once
-  // the run has stopped it, which is unspecified ("Guarantees"), or of a model read while the run may be ending, which
-  // may have read what it dies of.
+  // the run has stopped it, which is unspecified ("Guarantees"), or of a view model read while the run may be ending,
+  // which may have read what it dies of.
   | Readonly<{ _tag: "Excused"; where: Where; defect: string }>
 
 const listener = (born: number, session: number) => `${born}.${session}`
@@ -382,8 +383,8 @@ const interrupted = "interrupted by the program"
 /** What the renderer throws: from its listener, or as it draws outside one, given to `die`. */
 const thrownByListener = "the renderer's listener"
 const thrownByDraw = "the renderer's draw"
-/** What `makeModel` throws, an error made for each call, as `String` gives it. */
-const thrownByModel = "Error: the model"
+/** What `makeViewModel` throws, an error made for each call, as `String` gives it. */
+const thrownByViewModel = "Error: the view model"
 
 /** A death decided, by the fiber that decides it. */
 type Decision = Readonly<{ where: Where; how: Death; fiber: number }>
@@ -517,8 +518,8 @@ const initialOwnOf = (fates: Fates): ListOwn => {
 }
 
 /**
- * How far a state is from the first one, by its data alone, as `makeModel` may read it: the rows added since, and the
- * letters in the field.
+ * How far a state is from the first one, by its data alone, as `makeViewModel` may read it: the rows added since, and
+ * the letters in the field.
  */
 const goneFrom = (first: ListState, { own }: ListState) => own.born - first.own.born + own.field.text.length
 
@@ -590,7 +591,7 @@ const makeList = (fates: Fates, events: Array<Event>) => {
   const row: Program<
     {
       state: Row
-      model: RowModel
+      viewModel: RowViewModel
       message: RowMessage
       command: RowCommand
       commandServices: Scope.Scope
@@ -616,7 +617,7 @@ const makeList = (fates: Fates, events: Array<Event>) => {
           return state.listening
             ? reject
             : { state: { ...state, listening: true, session: state.session + 1, finished: false } }
-        // Accepted, and the very same state: its parent's stays the same too, and no model is made for it.
+        // Accepted, and the very same state: its parent's stays the same too, and no view model is made for it.
         case "Poked":
           return { state }
         // Accept any tick, and any end, muted or not: whether one of a stopped subscription can arrive is what the
@@ -656,7 +657,7 @@ const makeList = (fates: Fates, events: Array<Event>) => {
         ? [{ _tag: "Ticks" as const, id: state.id, born: state.born, session: state.session }]
         : [],
     listen: ({ born, id, session }) => ticking(id, born, session),
-    makeModel: (state) => ({
+    makeViewModel: (state) => ({
       working: state.working,
       work: state.working ? Opt.none() : Opt.some(RowMessage.WorkClicked()),
       mute: state.listening ? Opt.some(RowMessage.MuteClicked()) : Opt.none(),
@@ -702,13 +703,13 @@ const makeList = (fates: Fates, events: Array<Event>) => {
     init: { state: { answers: 0 }, commands: ["Load"] },
     update: () => ({ answers }) => ({ state: { answers: answers + 1 } }),
     runCommand: () => Effect.suspend(() => waits(fates, covers += 1)).pipe(Effect.as(Opt.some("Loaded" as const))),
-    makeModel: ({ answers }) => answers > 0
+    makeViewModel: ({ answers }) => answers > 0
   })
   const panel = program<{ state: null; input: Field["_tag"] }>().withChildren({
     Cover: childWhen(cover, { there: (_, field) => field === "Title" })
   }).make({
     init: () => ({ state: null }),
-    makeModel: (_, children) => children.Cover()
+    makeViewModel: (_, children) => children.Cover()
   })
   const List = program<
     { state: ListOwn; message: Own; external: Told; event: Raised; key: readonly ["search", string] }
@@ -759,7 +760,7 @@ const makeList = (fates: Fates, events: Array<Event>) => {
     }),
     subscriptions: ({ field: { text } }) => text === "" ? [] : [["search", text] as const],
     listen: ([, text]) => searching(text),
-    makeModel: (state, children) => ({
+    makeViewModel: (state, children) => ({
       field: state.field,
       cover: children.Panel(),
       typed: { _tag: "Typed", into: state.field._tag } as const,
@@ -779,17 +780,17 @@ const makeList = (fates: Fates, events: Array<Event>) => {
 }
 
 type List = ReturnType<typeof makeList>
-type Model = ReturnType<List["makeModel"]>
+type ViewModel = ReturnType<List["makeViewModel"]>
 type Message = Parameters<List["update"]>[0]
 /** What the options hear: a message of the program's, or what its parent tells it. */
 type Heard = Message | Told
 
 /**
- * What the user does, on whatever model the renderer read last, when the scheduler lets them: `pick` chooses among the
- * controls drawn, so that every act does something; `twice` is a double tap, a key and its undo on the element of the
- * field; `pause` is how many turns of the scheduler the user waits before; `stale` is a model read before, whose view
- * the act is on; `named` is whether the dispatch of a row names the instance that its model holds, as a view given the
- * number makes it.
+ * What the user does, on whatever view model the renderer read last, when the scheduler lets them: `pick` chooses among
+ * the controls drawn, so that every act does something; `twice` is a double tap, a key and its undo on the element of
+ * the field; `pause` is how many turns of the scheduler the user waits before; `stale` is a view model read before,
+ * whose view the act is on; `named` is whether the dispatch of a row names the instance that its view model holds, as a
+ * view given the number makes it.
  */
 type Act = Readonly<{ pick: number; twice: boolean; pause: number; stale: Opt.Option<number>; named: boolean }>
 
@@ -797,8 +798,8 @@ const act: fc.Arbitrary<Act> = fc.record({
   pick: fc.nat(),
   twice: fc.boolean(),
   pause: fc.integer({ min: 1, max: 4 }),
-  // An act on a model read before, now and then: what is typed into its field, as the element of that model would send
-  // it, or a tap on one of its rows.
+  // An act on a view model read before, now and then: what is typed into its field, as the element of that view model
+  // would send it, or a tap on one of its rows.
   stale: fc.oneof({ arbitrary: fc.constant(Opt.none()), weight: 5 }, { arbitrary: fc.nat().map(Opt.some), weight: 1 }),
   named: fc.boolean()
 })
@@ -815,17 +816,18 @@ type Control = (dispatch: Dispatch<Message>) => Effect.Effect<unknown>
 // The dispatch is called as the control is: when it returns, its message has been applied.
 const sent = <A>(_: void, message: A): Effect.Effect<A> => Effect.succeed(message)
 
-/** What the element of an older model would have sent: a text typed over the one that model drew, into its field. */
-const staleTyping = (model: Model, pick: number): Control => (dispatch) => {
-  const message: Typed = { ...model.typed, value: typed(model.field.text, pick) }
+/** What the element of an older view model would have sent: a text typed over the one that view model drew, into its
+ * field. */
+const staleTyping = (viewModel: ViewModel, pick: number): Control => (dispatch) => {
+  const message: Typed = { ...viewModel.typed, value: typed(viewModel.field.text, pick) }
   return sent(dispatch(message), message)
 }
 
 /**
- * What a row of the model shows, sent through the row's own dispatch: made from its name and its id, or, `named`, from
- * the instance that the model holds.
+ * What a row of the view model shows, sent through the row's own dispatch: made from its name and its id, or, `named`,
+ * from the instance that the view model holds.
  */
-const taps = ({ id, instance, row }: Model["rows"][number], named: boolean): ReadonlyArray<Control> =>
+const taps = ({ id, instance, row }: ViewModel["rows"][number], named: boolean): ReadonlyArray<Control> =>
   [...Arr.getSomes([row.work, row.mute, row.listen]), row.poke].map((message): Control => (dispatch) =>
     sent(
       (named ? forwardTo(dispatch, { _tag: "Rows", id, instance }) : forwardTo(dispatch, "Rows", id))(message),
@@ -833,13 +835,13 @@ const taps = ({ id, instance, row }: Model["rows"][number], named: boolean): Rea
     )
   )
 
-/** Every control the model shows, the element of the field first: a user can only use what is drawn. */
-const controls = (model: Model, typing: Control, named: boolean): ReadonlyArray<Control> => [
+/** Every control the view model shows, the element of the field first: a user can only use what is drawn. */
+const controls = (viewModel: ViewModel, typing: Control, named: boolean): ReadonlyArray<Control> => [
   typing,
-  (dispatch) => sent(dispatch(model.swap), model.swap),
-  ...model.add.map((add): Control => (dispatch) => sent(dispatch(add), add)),
-  ...Opt.toArray(model.clear).map((clear): Control => (dispatch) => sent(dispatch(clear), clear)),
-  ...model.rows.flatMap((row) => [
+  (dispatch) => sent(dispatch(viewModel.swap), viewModel.swap),
+  ...viewModel.add.map((add): Control => (dispatch) => sent(dispatch(add), add)),
+  ...Opt.toArray(viewModel.clear).map((clear): Control => (dispatch) => sent(dispatch(clear), clear)),
+  ...viewModel.rows.flatMap((row) => [
     (dispatch: Dispatch<Message>) => sent(dispatch(row.remove), row.remove),
     ...taps(row, named)
   ])
@@ -847,15 +849,15 @@ const controls = (model: Model, typing: Control, named: boolean): ReadonlyArray<
 
 /**
  * What a view older than the state sends: a tap on one of its rows, through a dispatch that names the instance drawn,
- * where the act names instances and the model has a row, and otherwise a text typed into its field.
+ * where the act names instances and the view model has a row, and otherwise a text typed into its field.
  */
-const staleControl = (model: Model, { named, pick }: Act): Control => {
-  const drawn = named ? model.rows.flatMap((row) => taps(row, true)) : []
-  return Arr.get(drawn, pick % Math.max(drawn.length, 1)).pipe(Opt.getOrElse(() => staleTyping(model, pick)))
+const staleControl = (viewModel: ViewModel, { named, pick }: Act): Control => {
+  const drawn = named ? viewModel.rows.flatMap((row) => taps(row, true)) : []
+  return Arr.get(drawn, pick % Math.max(drawn.length, 1)).pipe(Opt.getOrElse(() => staleTyping(viewModel, pick)))
 }
 
-const controlFor = (model: Model, { named, pick }: Act, typing: Control): Opt.Option<Control> => {
-  const drawn = controls(model, typing, named)
+const controlFor = (viewModel: ViewModel, { named, pick }: Act, typing: Control): Opt.Option<Control> => {
+  const drawn = controls(viewModel, typing, named)
   return Arr.get(drawn, pick % Math.max(drawn.length, 1))
 }
 
@@ -864,15 +866,15 @@ const innerOf = (message: Heard): unknown => message._tag === "Rows" ? message.m
 
 /**
  * Runs `acts` against the list, in a span of its own with debug logs enabled, and what was seen once nothing is under
- * way but what waits forever (`settled`, the number of events by then, and `last`, a model read then), then once
- * whoever runs it has interrupted it and it has ended: the span it ran in, and the models made. It is run under the
- * scheduler of the tests, which picks every order: each act waits for its turn as a `later` does.
+ * way but what waits forever (`settled`, the number of events by then, and `last`, a view model read then), then once
+ * whoever runs it has interrupted it and it has ended: the span it ran in, and the view models made. It is run under
+ * the scheduler of the tests, which picks every order: each act waits for its turn as a `later` does.
  */
 const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArray<Act>) {
   const events: Array<Event> = []
   const list = makeList(fates, events)
   let made = 0
-  // The state of each model made, by the model's identity, and by that of what `makeModel` threw.
+  // The state of each view model made, by its identity, and by that of what `makeViewModel` threw.
   const stateOf = new Map<unknown, ListState>()
   const counted: List = {
     ...list,
@@ -885,25 +887,25 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
       events.push({ _tag: "Updated" })
       return list.external(message)
     },
-    makeModel: (state) => {
+    makeViewModel: (state) => {
       made += 1
-      if (Opt.contains(fates.modelDies, goneFrom(list.init.state, state))) {
+      if (Opt.contains(fates.viewModelDies, goneFrom(list.init.state, state))) {
         // The first death of a run that nobody stops is in the cause, one that the run may have ended before may not be,
         // and one made once it has ended is in none.
         const certain = !events.some(({ _tag }) => _tag === "Died" || _tag === "Excused" || _tag === "Stopping")
-        const death = { where: "render", defect: thrownByModel } as const
+        const death = { where: "render", defect: thrownByViewModel } as const
         if (certain) events.push({ _tag: "Died", ...death, how: "defect", released: false })
         else if (!events.some(({ _tag }) => _tag === "RunEnded")) events.push({ _tag: "Excused", ...death })
-        const thrown = new Error("the model")
+        const thrown = new Error("the view model")
         stateOf.set(thrown, state)
         throw thrown
       }
-      const model = list.makeModel(state)
-      stateOf.set(model, state)
-      return model
+      const viewModel = list.makeViewModel(state)
+      stateOf.set(viewModel, state)
+      return viewModel
     }
   }
-  const shown: Array<Model> = []
+  const shown: Array<ViewModel> = []
   // Whoever runs the program stops the run once its turn comes, the run has started an effect, and so begun: plain
   // code interrupts the run's fiber where it is, and a `Deferred` wakes the fiber that interrupts it. A stop asked in a
   // callback of a step has the renderer poke in that step's notice, where it is still to come, so that a message is sent
@@ -941,7 +943,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     events.push({ _tag: "Died", where, how: "defect", defect: name, released: false })
     throw name
   }
-  // Started by plain code: the handle is there before the run begins, and so is its first model.
+  // Started by plain code: the handle is there before the run begins, and so is its first view model.
   let told = 0
   let raised = 0
   const telling = (inStep: boolean): Told => {
@@ -967,8 +969,8 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     }
   })
   // As a bridge does of what it meets as it draws: what `die` takes is the run's, and what it throws back is not.
-  // One of a draw is a death where it stands, before what the record of it wakes on this stack; one of a model already
-  // was, as the model was read.
+  // One of a draw is a death where it stands, before what the record of it wakes on this stack; one of a view model
+  // already was, as the view model was read.
   const give = (what: unknown) => {
     const died: Event = { _tag: "Died", where: "render", how: "defect", defect: String(what), released: false }
     if (!(what instanceof ProgramDefect)) events.push(died)
@@ -982,18 +984,19 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   }
   const read = (why: Reader) => {
     try {
-      const model = app.model()
-      events.push({ _tag: "Read", model, why })
-      shown.push(model)
-      return model
+      const viewModel = app.viewModel()
+      events.push({ _tag: "Read", viewModel, why })
+      shown.push(viewModel)
+      return viewModel
     } catch (thrown) {
       events.push({ _tag: "Threw", thrown, why })
       give(thrown)
       throw thrown
     }
   }
-  // A read by one that goes on where the model throws, whose death the run holds: the renderer's listener throws it.
-  const readOrNone = (why: Reader): Opt.Option<Model> => {
+  // A read by one that goes on where the view model throws, whose death the run holds: the renderer's listener throws
+  // it.
+  const readOrNone = (why: Reader): Opt.Option<ViewModel> => {
     try {
       return Opt.some(read(why))
     } catch {
@@ -1003,16 +1006,16 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   // As the parent hears an event: what the read throws goes out of `onEvent`, and is given to nobody.
   const readAsParent = () => {
     try {
-      events.push({ _tag: "Read", model: app.model(), why: "parent" })
+      events.push({ _tag: "Read", viewModel: app.viewModel(), why: "parent" })
     } catch (thrown) {
       events.push({ _tag: "Threw", thrown, why: "parent" })
       throw thrown
     }
   }
   // Once nothing is under way, apart from the reads of the renderer.
-  const readLast = (): Model | undefined => {
+  const readLast = (): ViewModel | undefined => {
     try {
-      return app.model()
+      return app.viewModel()
     } catch (thrown) {
       events.push({ _tag: "Threw", thrown, why: "last" })
       give(thrown)
@@ -1021,8 +1024,8 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   }
   let latest = read("start")
   let notices = 0
-  // The renderer's listener: told of each new state, it throws as the fates say, or reads the model or not, and now and
-  // then sends a message of its own, a poke of the first row, from inside the step that told it.
+  // The renderer's listener: told of each new state, it throws as the fates say, or reads the view model or not, and
+  // now and then sends a message of its own, a poke of the first row, from inside the step that told it.
   const stop = app.subscribe(() => {
     notices += 1
     events.push({ _tag: "Noticed" })
@@ -1034,26 +1037,27 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     const owed = pokeOwed
     pokeOwed = false
     if (!owed && !fateOf(fates.reads, notices)) return
-    const model = read("notice")
-    latest = model
-    const first = model.rows[0]
+    const viewModel = read("notice")
+    latest = viewModel
+    const first = viewModel.rows[0]
     if (first === undefined || (!owed && !fateOf(fates.pokes, notices))) return
     events.push({ _tag: "Reentering", message: first.row.poke })
     forwardTo(app.dispatch, "Rows", first.id)(first.row.poke)
   })
-  // A key typed into the element of the field, which shows what the current model holds, as a controlled element
-  // does: it sends the message that the model holds, filled with that value with the key, from a plain callback. Tapped
-  // twice, it is a key and its undo, which gives back the text the field held before: so a key of the search comes back
-  // while its earlier start still sends in enough scenarios for the test of what they reach to meet one on every seed.
+  // A key typed into the element of the field, which shows what the current view model holds, as a controlled element
+  // does: it sends the message that the view model holds, filled with that value with the key, from a plain callback.
+  // Tapped twice, it is a key and its undo, which gives back the text the field held before: so a key of the search
+  // comes back while its earlier start still sends in enough scenarios for the test of what they reach to meet one on
+  // every seed.
   const typing = (pick: number): Control => {
     let before: string | undefined
     return (dispatch) =>
       Effect.sync(() => {
         const drawn = readOrNone("typing")
         if (Opt.isNone(drawn)) return
-        const model = drawn.value
-        const message: Typed = { ...model.typed, value: before ?? typed(model.field.text, pick) }
-        before = model.field.text
+        const viewModel = drawn.value
+        const message: Typed = { ...viewModel.typed, value: before ?? typed(viewModel.field.text, pick) }
+        before = viewModel.field.text
         events.push({ _tag: "Typed", message })
         dispatch(message)
         return message
@@ -1089,8 +1093,8 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
     ),
     { startImmediately: true }
   )
-  // The user acts on what the renderer read last, from the first model on: before the run has begun, and after it has
-  // ended too, when a dispatch applies nothing.
+  // The user acts on what the renderer read last, from the first view model on: before the run has begun, and after it
+  // has ended too, when a dispatch applies nothing.
   for (const [nth, act] of acts.entries()) {
     for (let turn = 0; turn < act.pause; turn++) yield* later(undefined)
     stopsHere("act")
@@ -1133,17 +1137,17 @@ type Outcome = Effect.Success<ReturnType<typeof runScenario>>
 
 const isTyped = (message: Heard): message is Typed => message._tag === "Typed"
 
-/** A message of a row's view whose dispatch named the instance that its model held: no answer, and no tick. */
+/** A message of a row's view whose dispatch named the instance that its view model held: no answer, and no tick. */
 type Tap = Extract<Message, Readonly<{ _tag: "Rows" }>> & Readonly<{ instance: number }>
 const tapped: ReadonlySet<RowMessage["_tag"]> = new Set(["WorkClicked", "MuteClicked", "ListenClicked", "Poked"])
 const isTap = (message: Heard): message is Tap =>
   message._tag === "Rows" && message.instance !== undefined && tapped.has(message.message._tag)
 
-/** The row that each instance was drawn for, by its `born`, as the models that were read held them. */
+/** The row that each instance was drawn for, by its `born`, as the view models that were read held them. */
 const drawnFor = (events: ReadonlyArray<Event>): ReadonlyMap<number, number> =>
   new Map(
     events.flatMap((event) =>
-      event._tag === "Read" ? event.model.rows.map(({ born, instance }) => [instance, born] as const) : []
+      event._tag === "Read" ? event.viewModel.rows.map(({ born, instance }) => [instance, born] as const) : []
     )
   )
 
@@ -1158,7 +1162,7 @@ const finalState = (first: ListState, events: ReadonlyArray<Event>): ListState =
 
 /**
  * The very state after the first `count` events, by its identity: the first state is the one the first message heard
- * was given, or, when none was, the one of the first model read.
+ * was given, or, when none was, the one of the first view model read.
  */
 const sameStateAfter = (
   events: ReadonlyArray<Event>,
@@ -1172,7 +1176,7 @@ const sameStateAfter = (
     if (event._tag === "Ignored") return event.ignored.state
   }
   const first = events.find((event) => event._tag === "Read")
-  return first?._tag === "Read" ? stateOf.get(first.model) : undefined
+  return first?._tag === "Read" ? stateOf.get(first.viewModel) : undefined
 }
 
 /** What the step of an accepted message raises, as the list writes it. */
@@ -1384,9 +1388,9 @@ test("the scenarios reach every message, every way of dying, and what each prope
   const seed = Opt.getOrElse(chosen.seed, () => Math.floor(Math.random() * 2 ** 31))
   const reached = new Set<string>()
   // The two rarest cases, a defect after a stop asked in its step and a run that ends on the stack of the read whose
-  // model throws, come some 3 times each in 2000 scenarios, and 2000 missed the first on a seed in 25: 6000 meet each
-  // some 10 times, and miss it on a seed in some 20000.
-  await property(({ events, first, made: models }) => {
+  // view model throws, come some 3 times each in 2000 scenarios, and 2000 missed the first on a seed in 25: 6000 meet
+  // each some 10 times, and miss it on a seed in some 20000.
+  await property(({ events, first, made: viewModels }) => {
     events.forEach((event, index) => {
       if (Opt.isSome(answerOf(event)) && given(events.slice(0, index)).has(Opt.getOrThrow(answerOf(event)))) {
         reached.add("an answer after its release")
@@ -1421,7 +1425,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
       if (event._tag === "Reentering") reached.add("a message a listener sends")
       if (event._tag === "Typed") reached.add("a text typed into the element")
       if (event._tag === "Heard") reached.add(`${event.event._tag} heard`)
-      if (event._tag === "Threw" && event.why === "parent") reached.add("a model that throws, read in onEvent")
+      if (event._tag === "Threw" && event.why === "parent") reached.add("a view model that throws, read in onEvent")
       if (event._tag === "Telling" && event.inStep) reached.add("a message told from onEvent")
       if (event._tag === "Acquired" && !listeners(stateAfter(first, events, index)).includes(event.listener)) {
         reached.add("a subscription started once its key had gone")
@@ -1453,12 +1457,12 @@ test("the scenarios reach every message, every way of dying, and what each prope
       if (event.defect === thrownByListener) reached.add("a defect a listener throws")
       if (event.defect === thrownByDraw) reached.add("a defect given to die")
     }
-    const dead = events.findIndex((event) => event._tag === "Died" && event.defect === thrownByModel)
+    const dead = events.findIndex((event) => event._tag === "Died" && event.defect === thrownByViewModel)
     const next = dead === -1
       ? undefined
       : events.slice(dead + 1).find(({ _tag }) => _tag === "Threw" || _tag === "RunEnded")
-    if (next?._tag === "Threw") reached.add("a model that throws")
-    if (next?._tag === "RunEnded") reached.add("a run that ends on the stack of the read whose model throws")
+    if (next?._tag === "Threw") reached.add("a view model that throws")
+    if (next?._tag === "RunEnded") reached.add("a run that ends on the stack of the read whose view model throws")
     if (events.some(({ _tag }) => _tag === "Ignored")) reached.add("rejected")
     const stopping = events.findIndex(({ _tag }) => _tag === "Stopping")
     const asked = events[stopping]
@@ -1504,11 +1508,11 @@ test("the scenarios reach every message, every way of dying, and what each prope
       reached.add("a message applied before the run began")
     }
     const states = 1 + applied(events).filter(({ before, after }) => before !== after).length
-    if (models < states) reached.add("a state whose model was never read")
+    if (viewModels < states) reached.add("a state whose view model was never read")
     if (releaseOvertaken(events)) reached.add("a release overtaken")
-    const reads = events.flatMap((event) => event._tag === "Read" ? [event.model] : [])
-    if (reads.some((model, index) => index > 0 && reads[index - 1] === model)) {
-      reached.add("a model read twice for one state")
+    const reads = events.flatMap((event) => event._tag === "Read" ? [event.viewModel] : [])
+    if (reads.some((viewModel, index) => index > 0 && reads[index - 1] === viewModel)) {
+      reached.add("a view model read twice for one state")
     }
   }, { numRuns: 6000, seed })
   const places: ReadonlyArray<Where> = ["command", "subscription"]
@@ -1531,8 +1535,8 @@ test("the scenarios reach every message, every way of dying, and what each prope
     ),
     "a defect a listener throws",
     "a defect given to die",
-    "a model that throws",
-    "a run that ends on the stack of the read whose model throws",
+    "a view model that throws",
+    "a run that ends on the stack of the read whose view model throws",
     "onApplied defect",
     "onIgnored defect",
     "onEvent defect",
@@ -1541,7 +1545,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
     "Heard heard",
     "Answered heard",
     "a message told from onEvent",
-    "a model that throws, read in onEvent",
+    "a view model that throws, read in onEvent",
     "rejected",
     "a text typed into a field that is gone",
     "a text replaced",
@@ -1557,8 +1561,8 @@ test("the scenarios reach every message, every way of dying, and what each prope
     "a tap for a row added again at its id",
     "a new state once the renderer stopped",
     "a message applied before the run began",
-    "a state whose model was never read",
-    "a model read twice for one state",
+    "a state whose view model was never read",
+    "a view model read twice for one state",
     "a span of the program",
     "a release overtaken",
     "a message a listener sends",
@@ -1715,7 +1719,7 @@ describe("One message at a time, in the order they were sent", () => {
     Infinity
   )
 
-  // What a controlled element sends is the message of the current model, which a dispatch applied at once keeps
+  // What a controlled element sends is the message of the current view model, which a dispatch applied at once keeps
   // current: nothing typed into it is ever for a field that is gone.
   test("what is typed into the element is never rejected", async () => {
     await property(({ events }) => {
@@ -1779,9 +1783,9 @@ describe("An answer reaches the instance that asked for it, or is rejected", () 
     }, { numRuns: 1000 })
   }, Infinity)
 
-  // A view may be older than the state: the user acts on the model that the renderer read last. A tap whose dispatch
-  // names the instance that this model held reaches the row it was drawn for, by what the parent's own state said of
-  // it then, or is rejected, though a row added again at its id would accept it.
+  // A view may be older than the state: the user acts on the view model that the renderer read last. A tap whose
+  // dispatch names the instance that this view model held reaches the row it was drawn for, by what the parent's own
+  // state said of it then, or is rejected, though a row added again at its id would accept it.
   test("a tap that names its instance reaches the row it was drawn for, or is rejected", async () => {
     await property(({ events }) => {
       const drawn = drawnFor(events)
@@ -1949,8 +1953,8 @@ describe("Nothing ends in silence", () => {
     })
   }, Infinity)
 
-  // Before the end, as it goes on and after it: what `makeModel` throws once the run dies or is stopped is excused from
-  // the deaths above, and is held by this.
+  // Before the end, as it goes on and after it: what `makeViewModel` throws once the run dies or is stopped is excused
+  // from the deaths above, and is held by this.
   test(
     "what a renderer gives die is in the cause of the run once, or is thrown back, never both nor neither",
     async () => {
@@ -1965,7 +1969,7 @@ describe("Nothing ends in silence", () => {
           const held = died.filter((defect) =>
             defect === event.what || (defect instanceof ProgramDefect && defect.cause === event.what)
           )
-          const what = event.what instanceof ProgramDefect ? "a model's defect" : "a draw's"
+          const what = event.what instanceof ProgramDefect ? "a view model's defect" : "a draw's"
           reached.add(`${what}, ${event.back ? "thrown back" : "held"}, ${index < ended ? "before" : "after"} the end`)
           expect({ what, held: held.length }).toEqual({ what, held: event.back ? 0 : 1 })
         })
@@ -1974,9 +1978,9 @@ describe("Nothing ends in silence", () => {
         "a draw's, held, before the end",
         "a draw's, thrown back, before the end",
         "a draw's, thrown back, after the end",
-        "a model's defect, held, before the end",
-        "a model's defect, held, after the end",
-        "a model's defect, thrown back, after the end"
+        "a view model's defect, held, before the end",
+        "a view model's defect, held, after the end",
+        "a view model's defect, thrown back, after the end"
       ].filter((which) => !reached.has(which))
       expect(missing).toEqual([])
     },
@@ -2016,25 +2020,26 @@ describe("Nothing ends in silence", () => {
   }, Infinity)
 })
 
-describe("A model is made only when it is read", () => {
+describe("A view model is made only when it is read", () => {
   test(
-    "a model read after a notice is of the latest state, and the very same state has the very same model",
+    "a view model read after a notice is of the latest state, and the very same state has the very same view model",
     async () => {
       await property(({ events, stateOf }) => {
         const broken: Array<string> = []
-        let previous: Model | undefined
+        let previous: ViewModel | undefined
         events.forEach((event, index) => {
           // A message whose `onApplied` throws is heard, and its state never made: reads after a death are left out.
           if (event._tag !== "Read" || firstDeath(events) < index) return
-          if (stateOf.get(event.model) !== sameStateAfter(events, stateOf, index)) {
+          if (stateOf.get(event.viewModel) !== sameStateAfter(events, stateOf, index)) {
             broken.push(`a ${event.why} read at ${index}`)
           }
           if (
-            previous !== undefined && stateOf.get(previous) === stateOf.get(event.model) && previous !== event.model
+            previous !== undefined && stateOf.get(previous) === stateOf.get(event.viewModel) &&
+            previous !== event.viewModel
           ) {
-            broken.push(`a new model of the same state at ${index}`)
+            broken.push(`a new view model of the same state at ${index}`)
           }
-          previous = event.model
+          previous = event.viewModel
         })
         expect(broken).toEqual([])
       })
@@ -2042,10 +2047,10 @@ describe("A model is made only when it is read", () => {
     Infinity
   )
 
-  // Whoever runs the program reads the model as the run ends, on the stack of the read whose model ends it.
-  test("a model is made only when read, once for each state read, and one that throws is one defect", async () => {
+  // Whoever runs the program reads the view model as the run ends, on the stack of the read whose view model ends it.
+  test("a view model is made only when read, once for each state read, and one that throws is one defect", async () => {
     await property(({ events, made, last, stateOf }) => {
-      const read = new Set(events.flatMap((event) => event._tag === "Read" ? [stateOf.get(event.model)] : []))
+      const read = new Set(events.flatMap((event) => event._tag === "Read" ? [stateOf.get(event.viewModel)] : []))
       if (last !== undefined) read.add(stateOf.get(last))
       const threw = new Map<ListState | undefined, Set<unknown>>()
       for (const event of events) {
@@ -2059,7 +2064,7 @@ describe("A model is made only when it is read", () => {
     }, { numRuns: 1500 })
   }, Infinity)
 
-  test("once everything has happened, a model read is of the last state", async () => {
+  test("once everything has happened, a view model read is of the last state", async () => {
     await property(({ events, last, stateOf }) => {
       if (firstDeath(events) < events.length || stoppedEarly(events)) return
       expect(last === undefined ? undefined : stateOf.get(last)).toBe(sameStateAfter(events, stateOf))

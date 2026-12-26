@@ -4,7 +4,7 @@
 // lock is a fact that all the stopwatches see as one: the list gives it once, in their declaration, and each reads it.
 // Halting is in a module of its own, `halting.ts`, to show a parent split by concern: a program this small would keep
 // it here.
-import { childById, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
+import { childById, type MessageOf, program, reject, type StateOf, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
 import * as Halting from "./halting.ts"
@@ -48,19 +48,19 @@ export const list = program<{ state: Own; message: OwnMessage | Halting.StopAllC
     onEvent: {
       Stopwatch: (id) => (state) => ({ state: { ...state, ids: Arr.filter(state.ids, (other) => other !== id) } })
     },
-    makeModel: (state, children) => ({
+    makeViewModel: (state, children) => ({
       add: OwnMessage.AddClicked() as OwnMessage,
       lock: state.lock._tag === "Locked"
         ? { _tag: "Locked" as const, unlock: OwnMessage.UnlockClicked() as OwnMessage }
         : { _tag: "Unlocked" as const, lock: OwnMessage.LockClicked() as OwnMessage },
       stopAll: Halting.stopAll(state, children),
-      stopwatches: Arr.map(state.ids, (id) => ({ id, model: children.Stopwatch(id) }))
+      stopwatches: Arr.map(state.ids, (id) => ({ id, viewModel: children.Stopwatch(id) }))
     })
   })
 
 export type State = StateOf<typeof list>
 
-export type Model = ModelOf<typeof list>
+export type ViewModel = ViewModelOf<typeof list>
 
 /** The list's messages, made by the library: its own, and `{ _tag: 'Stopwatch', id, message }`. */
 export type Message = MessageOf<typeof list>

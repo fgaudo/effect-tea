@@ -67,7 +67,7 @@ const noteWith = (bug: boolean) =>
               : { _tag: "Failed", reason: command.text }
           )
         ),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 export const note = noteWith(false)
 export const buggyNote = noteWith(true)
@@ -105,7 +105,7 @@ export const watchWith = (bug: boolean) =>
     external: () => (state) => ({ state: { ...state, running: false } }),
     subscriptions: ({ running, seconds }) => running || (bug && seconds > 0) ? [{ _tag: "Second" }] : [],
     listen: () => Channel.forever(Channel.fromEffect(Effect.as(Effect.sleep("1 second"), { _tag: "Ticked" as const }))),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 
 type Watches = Readonly<{ last: number; ids: ReadonlyArray<number> }>
@@ -120,7 +120,7 @@ const watchesWith = (bug: boolean) =>
         ? { state: { last: state.last + 1, ids: [...state.ids, state.last + 1] } }
         : { state, tell: state.ids.map((id) => ({ _tag: "Watch", id, message: { _tag: "Halted" } })) },
     onEvent: { Watch: (id) => (state) => ({ state: { ...state, ids: Arr.filter(state.ids, (one) => one !== id) } }) },
-    makeModel: ({ ids }, children) => ids.map((id) => children.Watch(id))
+    makeViewModel: ({ ids }, children) => ids.map((id) => children.Watch(id))
   })
 export const watches = watchesWith(false)
 export const buggyWatches = watchesWith(true)
@@ -159,7 +159,7 @@ const polledWith = (bug: boolean) =>
         key === "idle"
           ? Channel.never
           : Channel.forever(Channel.fromEffect(Effect.as(Effect.sleep("1 second"), "Read" as const))),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
   )
 export const polled = polledWith(false)
@@ -191,7 +191,7 @@ export const feedWith = (bug: boolean, answers: FeedAnswers) => {
         const { after, fails } = answers[loads++ % answers.length] as FeedAnswers[number]
         return Effect.as(Effect.sleep(after), Opt.some<FeedMessage>({ _tag: fails ? "Failed" : "Loaded" }))
       }),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 }
 export const feedSchemas = { message: FeedMessage, state: Feed }
@@ -231,7 +231,7 @@ const deskWith = (bug: boolean) =>
       subscriptions: ({ open, seconds }, { canEdit }) => open && (canEdit || (bug && seconds > 0)) ? ["second"] : [],
       listen: () =>
         Channel.forever(Channel.fromEffect(Effect.as(Effect.sleep("1 second"), { _tag: "Ticked" as const }))),
-      makeModel: (state, { canEdit }) => ({ ...state, canEdit })
+      makeViewModel: (state, { canEdit }) => ({ ...state, canEdit })
     })
 
 const Floor = Schema.Struct({ desks: Schema.Array(Schema.Int) })
@@ -255,14 +255,14 @@ const officeWith = (bug: boolean) => {
   }).make({
     init: () => ({ state: { desks: [1] } }),
     update: ({ desk }) => ({ desks }) => desks.includes(desk) ? reject : { state: { desks: [...desks, desk] } },
-    makeModel: (_, children) => children.Front()
+    makeViewModel: (_, children) => children.Front()
   })
   return program<{ state: string; input: Role; external: Readonly<{ _tag: "Renamed"; name: string }>; flags: string }>()
     .withChildren({ Floor: child(floor, { input: (_: string, role: Role) => role }) })
     .make({
       init: (name) => ({ state: name }),
       external: ({ name }) => () => ({ state: name }),
-      makeModel: (name, children) => ({ name, front: children.Floor() })
+      makeViewModel: (name, children) => ({ name, front: children.Floor() })
     })
 }
 /** The office as its parent declares it. */
@@ -381,7 +381,7 @@ export const recordRun = <P extends AnyProgram, Message>(
     let last: unknown = (typeof init === "function" ? init(flags) : init).state
     const { app, run, tell } = start(
       recorder.program as unknown as Program<
-        { state: unknown; model: unknown; message: Message; flags: unknown; external: unknown }
+        { state: unknown; viewModel: unknown; message: Message; flags: unknown; external: unknown }
       >,
       {
         flags,

@@ -7,24 +7,24 @@
 import { VNode } from 'snabbdom';
 
 // @public
-interface App<Model, Message> {
+interface App<ViewModel, Message> {
     readonly die: (thrown: unknown) => void;
     readonly dispatch: Dispatch<Message>;
-    readonly model: () => Model;
     readonly subscribe: (listener: () => void) => () => void;
+    readonly viewModel: () => ViewModel;
 }
 
 // @public
 type Dispatch<Message> = (message: Message) => void;
 
 // @public
-export const drawInto: <Model, Message>(root: Element, input: {
-    readonly app: App<Model, Message>;
-    readonly view: View<Model, Message>;
+export const drawInto: <ViewModel, Message>(root: Element, input: {
+    readonly app: App<ViewModel, Message>;
+    readonly view: View<ViewModel, Message>;
 }) => () => void;
 
 // @public
-export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => VNode;
+export type View<ViewModel, Message> = (viewModel: ViewModel, dispatch: Dispatch<Message>) => VNode;
 
 // (No @packageDocumentation comment for this package)
 

@@ -87,4 +87,4 @@ nothing.
 **Some defects are met by no replay**: those of a command, of a subscription, of an option of `start`, or of a renderer.
 `replay` then dies of nothing, and `shrink` gives `None`: the `ProgramDefect` says where the run died. The command that
 died, where a step of the session decided it, is in the replay's `pending`, among those with no answer: run it by hand,
-with `program.runCommand(command)`. For a renderer, draw the model of the last `state`.
+with `program.runCommand(command)`. For a renderer, draw the view model of the last `state`.

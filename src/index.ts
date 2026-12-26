@@ -46,11 +46,11 @@ export type {
   InputOf,
   KeyOf,
   MessageOf,
-  ModelOf,
   OutputOf,
   Program,
   StateOf,
   SubscriptionServicesOf,
+  ViewModelOf,
   WithListen,
   WithRunCommand
 } from "./program.ts"

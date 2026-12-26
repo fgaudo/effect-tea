@@ -17,7 +17,7 @@ export type Message = Data.TaggedEnum<{
   FormatPicked: { format: Format }
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 
 /** Asks for About, with the time the clock shows (none before its first tick). */
@@ -41,7 +41,7 @@ const ticks: Subscription<Message> = Channel.forever(
   )
 )
 
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   time: string
   openAbout: Message
   format: Readonly<{ _tag: "Iso"; toUnix: Message } | { _tag: "Unix"; toIso: Message }>
@@ -50,16 +50,17 @@ export type Model = Readonly<{
 const formatted = (now: DateTime.Utc, format: Format): string =>
   format === "Iso" ? DateTime.formatIso(now) : String(Math.floor(DateTime.toEpochMillis(now) / 1000))
 
-export const clock = program<{ state: State; model: Model; message: Message; event: Event; key: "ticks" }>().make({
-  init: { state: { maybeNow: Opt.none(), format: "Iso" } },
-  update,
-  subscriptions: () => ["ticks"],
-  listen: () => ticks,
-  makeModel: (state) => ({
-    time: Opt.match(state.maybeNow, { onNone: () => "", onSome: (now) => formatted(now, state.format) }),
-    openAbout: Message.AboutClicked(),
-    format: state.format === "Iso"
-      ? { _tag: "Iso", toUnix: Message.FormatPicked({ format: "Unix" }) }
-      : { _tag: "Unix", toIso: Message.FormatPicked({ format: "Iso" }) }
+export const clock = program<{ state: State; viewModel: ViewModel; message: Message; event: Event; key: "ticks" }>()
+  .make({
+    init: { state: { maybeNow: Opt.none(), format: "Iso" } },
+    update,
+    subscriptions: () => ["ticks"],
+    listen: () => ticks,
+    makeViewModel: (state) => ({
+      time: Opt.match(state.maybeNow, { onNone: () => "", onSome: (now) => formatted(now, state.format) }),
+      openAbout: Message.AboutClicked(),
+      format: state.format === "Iso"
+        ? { _tag: "Iso", toUnix: Message.FormatPicked({ format: "Unix" }) }
+        : { _tag: "Unix", toIso: Message.FormatPicked({ format: "Iso" }) }
+    })
   })
-})

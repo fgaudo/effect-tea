@@ -10,7 +10,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   (`73aeb05`, `a9c9747`, `c074855`) and removed on 27 November 2026, reasoned, by the owner's rule of that day
   ("What the library owes, and to whom" in `AGENTS.md`): no page shows any of the five, and none was met by use. Of
   the five, the optional child spread in by a condition, `{ ...(flag ? { b: … } : {}) }`, is the one a user is
-  likeliest to write: it compiles, and its `makeModel` throws where the flag is off. A child that is there by a
+  likeliest to write: it compiles, and its `makeViewModel` throws where the flag is off. A child that is there by a
   condition is declared with `childWhen`. _Reopen if_ a user reports one of the five.
 - **Checks of a program that `make` does not make, and of a wide tag**: a child written as an object, checked as a
   program of the types read back from it (`CheckedChild`); an own message, command or key whose tag is `string`, a
@@ -65,8 +65,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   children, and the API forks there, at `withChildren`. _Reopen if_ a parent must name a type that a program without
   children cannot.
 - **The functions that declare children given to a callback, `withChildren(({ child }) => ({ … }))`.** Probed in the
-  review of 27 November 2026, with TypeScript 5.9, 6.0 and 7.0: it holds, with the state, the messages and the model
-  of `examples/pages` the very same and the tags of a `tell` kept, and children declared apart are read from
+  review of 27 November 2026, with TypeScript 5.9, 6.0 and 7.0: it holds, with the state, the messages and the view
+  model of `examples/pages` the very same and the tags of a `tell` kept, and children declared apart are read from
   `ParentMaker<T, infer C>`. Decided in step 115: it is a callback for what an import does. _Reopen if_ the state no
   longer reaches the options of a child declared in the call of `withChildren`.
 - **The children in the call that names the types, `program<T>(children)`.** Reasoned in the review of 27 November
@@ -173,16 +173,17 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   was for ([`kept-children.md`](../records/kept-children.md), "What was not taken from the second opinion"). _Reopen if_
   an answer reaches, inside one program, a state its `update` cannot tell from the one that asked.
 - **`renderToString`, a first frame for server-side rendering.** Reasoned, 16 November 2026, with a second opinion: the
-  first model is data a program gives (`program.makeModel(program.init.state)`), and a server now calls `start` and
-  reads the handle. _Reopen if_ a server needs the state after the commands of `init` have answered.
+  first view model is data a program gives (`program.makeViewModel(program.init.state)`), and a server now calls `start`
+  and reads the handle. _Reopen if_ a server needs the state after the commands of `init` have answered.
 - **Offers as tokens, checked against `update`.** Shipped in 0.3.0 (`ae4661b`), removed in 0.6.0 (`3c3fdf9`): every
   page carried rules for a bug that leaves the state unchanged and the property tests find. _Reopen if_ such a bug is
   found in an application, and neither the property tests nor `dispatchViolations` find it.
-- **An offer that asks `update`, and is an `Option`.** Reasoned, 22 November 2026: a model has cases and an `Option`
-  two, it holds nothing by construction, it hides a rejection by mistake that `Rejected` finds today, it costs a call
-  of `update` per message of each model, it can die in `makeModel`, and it is three lines over `update` and `reject`.
-  A condition is a case of the state, or one function of it that `update` and `makeModel` both call. _Reopen if_ a
-  control is shown in a state where `update` rejects its message, and no test with `dispatchViolations` finds it.
+- **An offer that asks `update`, and is an `Option`.** Reasoned, 22 November 2026: a view model has cases and an
+  `Option` two, it holds nothing by construction, it hides a rejection by mistake that `Rejected` finds today, it costs
+  a call of `update` per message of each view model, it can die in `makeViewModel`, and it is three lines over `update`
+  and `reject`. A condition is a case of the state, or one function of it that `update` and `makeViewModel` both call.
+  _Reopen if_ a control is shown in a state where `update` rejects its message, and no test with `dispatchViolations`
+  finds it.
 - **`describeKey`, an option for how a key appears in the logs and in a `ProgramDefect`.** Reasoned, 13 and 14 November
   2026, with a second opinion: a key is the identity its author chose, and reporting is the job of whoever runs the
   program. The guide says that what must stay private goes in a service. _Reopen if_ a program needs a key that must
@@ -200,25 +201,25 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   of the keys ([`bounce`](../../examples/bounce/bounce.test.ts)). _Reopen if_ a key's message that `update` rejects, or
   that does nothing, is found in an application, and such a test does not find it.
 - **A value that an element reports, declared in `make` with the message made of it.** Reasoned, 23 November 2026: it
-  holds nothing the held message does not, for a third way to send. _Reopen if_ a model cannot hold such a message as
-  data, or a view cannot fill it without building the rest.
+  holds nothing the held message does not, for a third way to send. _Reopen if_ a view model cannot hold such a message
+  as data, or a view cannot fill it without building the rest.
 - **An input declared in `make`, whose writes the library stores**. Shipped in 0.8.0, and removed
   on 25 November 2026, as step 61 decided ([`decisions-weighed.md`](../records/decisions-weighed.md), point 4;
   [`registers.md`](../records/registers.md); [`stored-form.md`](../records/stored-form.md);
-  [`application-report.md`](../records/application-report.md)): it did by a second concept what a message that the model
-  holds without its value does, with a place declared in `make`, a write that no model held, a rule of `set` that
-  nothing checked, and a tool for that rule. With it went a write followed by a message, for a fact that comes with a
-  value ([`value-in-message.md`](../records/value-in-message.md), "Decided"). An entry of each input in the model
-  ([`input-in-the-model.md`](../records/input-in-the-model.md)) had been spiked, and refused by the owner: a type of the
-  library's in every model. _Reopen if_ a value of an element is found that a held message cannot carry, or programs
-  lose what is typed, or send a value that their model does not hold, where their tests with `dispatchViolations` pass.
-  (In full: `98c9168`.)
-- **A parent's `update` given its children's models**, or what a user writes in a child. Reasoned, 16 November 2026, and
-  weighed again on 22 November when `output` was taken ([`kept-children.md`](../records/kept-children.md), "A value that
-  a parent reads"): a parent gets no child's state, a model has one reader, and a parent keeps no copy. A value the user
-  writes belongs to the program whose rules use it ("Structuring a program"); what a parent must read of a child is its
-  `output`. _Reopen if_ a value the parent must read can be neither a message of its own, by id or not, that `update`
-  stores in its state, nor a child's `output`. (In full: `98c9168`.)
+  [`application-report.md`](../records/application-report.md)): it did by a second concept what a message that the view
+  model holds without its value does, with a place declared in `make`, a write that no view model held, a rule of `set`
+  that nothing checked, and a tool for that rule. With it went a write followed by a message, for a fact that comes with
+  a value ([`value-in-message.md`](../records/value-in-message.md), "Decided"). An entry of each input in the view model
+  ([`input-in-the-model.md`](../records/input-in-the-model.md)) had been spiked, and refused by the owner: a type of
+  the library's in every view model. _Reopen if_ a value of an element is found that a held message cannot carry, or
+  programs lose what is typed, or send a value that their view model does not hold, where their tests with
+  `dispatchViolations` pass. (In full: `98c9168`.)
+- **A parent's `update` given its children's view models**, or what a user writes in a child. Reasoned, 16 November
+  2026, and weighed again on 22 November when `output` was taken ([`kept-children.md`](../records/kept-children.md), "A
+  value that a parent reads"): a parent gets no child's state, a view model has one reader, and a parent keeps no copy.
+  A value the user writes belongs to the program whose rules use it ("Structuring a program"); what a parent must read
+  of a child is its `output`. _Reopen if_ a value the parent must read can be neither a message of its own, by id or
+  not, that `update` stores in its state, nor a child's `output`. (In full: `98c9168`.)
 - **The wrapping of a child's message as a public, or an internal, function.** Reasoned with a probe of `tsc`, 15
   November 2026 ([`boundary.md`](../records/boundary.md), "A question"): the compiler already refuses a wrong name, id
   or message in a literal; the one check it adds is a stray `id` on a literal that is not fresh. Asked again on 27
@@ -227,14 +228,14 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `{ _tag, instance, message }`, and a message for a child that is not there names no instance. _Reopen if_ a tool must
   lift a child's message with no type to lean on, or the stray `id` is found in an application's tests.
 - **The number of an instance as a parameter of `forwardTo`**, after the id or in an object of options; **an address
-  that `makeModel` reads whole**, `children.X.address()`; and **the number read in `update`, `external`, `onEvent` and
-  `output`**. Reasoned in step 92, 26 November 2026. `forwardTo` is given no program, so at run time it cannot tell an
-  instance from an id, where an object in the place of the name, `{ _tag, id, instance }`, says which it is. An address
-  would be a new word, where a view needs the number alone as a key. A step that read the number would make two states
-  that differ in their numbers alone behave apart. _Reopen if_ a view is found to pair a child's model with another
-  child's name, which an address would refuse, or a step must tell one start from another. (In full: `98c9168`.)
+  that `makeViewModel` reads whole**, `children.X.address()`; and **the number read in `update`, `external`, `onEvent`
+  and `output`**. Reasoned in step 92, 26 November 2026. `forwardTo` is given no program, so at run time it cannot tell
+  an instance from an id, where an object in the place of the name, `{ _tag, id, instance }`, says which it is. An
+  address would be a new word, where a view needs the number alone as a key. A step that read the number would make two
+  states that differ in their numbers alone behave apart. _Reopen if_ a view is found to pair a child's view model with
+  another child's name, which an address would refuse, or a step must tell one start from another. (In full: `98c9168`.)
 - **A reading of a child that may not be there which throws where it is not**, as for an id that is not listed, **and
-  one reading of its model, its output and its instance**. Asked by an application on 27 November 2026
+  one reading of its view model, its output and its instance**. Asked by an application on 27 November 2026
   ([`application-report-0.10.md`](../records/application-report-0.10.md), point 5). Reasoned. The first would take from
   a parent the defect that it writes where a case of its state goes with the child. But it would compile and then die
   where the `Option` refuses, against the second rule of the types of a program (`AGENTS.md`, "What belongs here"): a
@@ -261,10 +262,16 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   rejects, as it applies what `update` accepts, so each option is named by what the run did. In a testing tool the two
   words part: a rejected message is ignored, or fails the test. And `Rejected` is the type of `reject`. _Reopen if_ a
   reader looks for the option under `reject`, and the glossary's line on what is ignored does not lead there.
-- **`model` for `makeModel`, and `keys` for `subscriptions`**, so that each piece reads as `output` and `listen` do.
-  Reasoned, in the same step: a model is made, and kept by the identity of its state, where an output is read;
-  `subscriptions` is Elm's word for what a state listens to, and its keys are how it says it; and `makeModel` is in
-  every program, and in 735 lines of the repository. _Reopen if_ a reader takes either piece for something else.
+- **`viewModel` for `makeViewModel`, and `keys` for `subscriptions`**, so that each piece reads as `output` and `listen`
+  do. Reasoned, in the same step: a view model is made, and kept by the identity of its state, where an output is read;
+  and `subscriptions` is Elm's word for what a state listens to, and its keys are how it says it. _Reopen if_ a reader
+  takes either piece for something else.
+- **`model`, the word for what a view reads until 0.14.0, and other words for it.** Reasoned in step 201, 26 December
+  2026. In The Elm Architecture, and in MVC, the model is the state: one word named two things to a reader who knows
+  either (value 3), and the README, the tutorial and the guide each had to warn of it. "View model" is in use for what a
+  view shows and what its controls send. `props` is what both renderers give a node; `view` is the function that draws,
+  as in Elm; and a row has no `screen`. The cost is a second word in each sentence, close to "view". _Reopen if_ readers
+  take a view model for an object that changes, as some frameworks have it, or for the view.
 - **A second entry of the package for the types that only signatures name** (`ProgramMaker`, `DeclareChild` and their
   kin). Spiked, 24 November 2026, with TypeScript 7.0.2, on a package of two entries, outside git: a declaration that
   needs such a type, in a file that imports the first entry alone, fails under `bundler` (TS2883), and names a path
@@ -313,18 +320,18 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `Ignored`. Reasoned, in the same step: an applied message has two states and an ignored one has one. `state` beside
   `before` would not say which of the two it is, and `before` alone would promise an `after`. _Reopen if_ a third
   report of the run comes to hold a state.
-- **`'runCommand'` and `'listen'`, for the sites `'command'` and `'subscription'` of `DefectSite`; `'makeModel'`, apart
-  from `'render'`; and `site`, for `where`.** Reasoned, in the same step: a site is a moment of the run, not a function
-  of the program. `'update'` holds `onEvent` and a child's `external` too, `'render'` holds `makeModel` because a model
-  is made as it is read, and what dies in `'command'` is most often the effect that a command became. `where` is the
-  question that the field answers, as `on` is. _Reopen if_ a crash report or a test is found to take `'subscription'`
-  for `'subscriptions'`, or a user must tell a defect of `makeModel` from one of the renderer where the `cause` does not
-  say which it is. (In full: `98c9168`.)
-- **Other names in a `Rehearsal` and a `Driver`**: `dispatch`, for `send`; and `model` as a function, as an `App` has
-  it. Reasoned, in the same step: `send` goes through the model, as a user does, and `dispatch` is a `Dispatch<Message>`
-  wherever it appears, so a `Driver` has both. `model` is the model of the current state in each: a function for plain
-  code, which a renderer calls, and an effect in a scenario, where it fails with the program's defect, as `state` and
-  `pending` are effects. _Reopen if_ one object comes to give a model both ways.
+- **`'runCommand'` and `'listen'`, for the sites `'command'` and `'subscription'` of `DefectSite`; `'makeViewModel'`,
+  apart from `'render'`; and `site`, for `where`.** Reasoned, in the same step: a site is a moment of the run, not a
+  function of the program. `'update'` holds `onEvent` and a child's `external` too, `'render'` holds `makeViewModel`
+  because a view model is made as it is read, and what dies in `'command'` is most often the effect that a command
+  became. `where` is the question that the field answers, as `on` is. _Reopen if_ a crash report or a test is found to
+  take `'subscription'` for `'subscriptions'`, or a user must tell a defect of `makeViewModel` from one of the renderer
+  where the `cause` does not say which it is. (In full: `98c9168`.)
+- **Other names in a `Rehearsal` and a `Driver`**: `dispatch`, for `send`; and `viewModel` as a function, as an `App`
+  has it. Reasoned, in the same step: `send` goes through the view model, as a user does, and `dispatch` is a
+  `Dispatch<Message>` wherever it appears, so a `Driver` has both. `viewModel` is the view model of the current state in
+  each: a function for plain code, which a renderer calls, and an effect in a scenario, where it fails with the
+  program's defect, as `state` and `pending` are effects. _Reopen if_ one object comes to give a view model both ways.
 - **`timeout`, for the `patience` of `drive`.** Reasoned, in the same step: beside a scenario, a timeout reads as the
   limit of the whole scenario, which the test runner has, and `patience` is that of each wait. _Reopen if_ a reader sets
   `patience` to bound a scenario, or looks for it under `timeout`.
@@ -371,11 +378,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   comes to have a meaning for `undefined` of its own, or a user's program cannot be written without it. (In full:
   `98c9168`.)
 - **A declaration of the composition of a large program**: an event of a child passed on with no handler, one child
-  among several read as a tagged union of its name and model, or a tool of the tests that wraps a message of a
+  among several read as a tagged union of its name and view model, or a tool of the tests that wraps a message of a
   grandchild by a path. Weighed on 2 December 2026, on a program that an agent wrote from the package alone, a school's
   console of twenty pages: what repeats costs one line for each child at each level, and a page added takes about seven
   edits in two files, as Elm's pages do. Each design would save those lines with a second way to do what `onEvent`,
-  `makeModel` or a literal does (value 3). A message to one of 10,000 rows cost 73 µs of
+  `makeViewModel` or a literal does (value 3). A message to one of 10,000 rows cost 73 µs of
   `subscriptions` that day under 100 sections, and 440 µs in one list; each level above a list of 1000 adds some 50 µs
   to 142 (25 December 2026). _Reopen if_ a user's program pays more than a line for each child at each level, or meets
   the cost of a level. (In full: `98c9168`.)
@@ -415,12 +422,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **`every(period, effect)`**, a subscription that asks again and again. Asked by the same trial. Run
   (`trial/time.test.ts` of the local branch `step-196-prototypes`): `Channel.forever` over the request and a sleep does
   it: a recipe. _Reopen if_ users get it wrong.
-- **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
+- **A function that keeps what `makeViewModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
   (`trials/probes/rows.test.tsx` of the local branch `trials-2026-12-24`): 1000 rows are drawn at a key without it, and
   one with it. It is a `WeakMap` of JavaScript, and knows nothing of a program, so it is a recipe of the guide
   ("Structuring a program"), which `stocktake` shows. _Reopen if_ users get its key wrong, as a lock left out of it.
 - **A child given later, `child(() => comment)`**, for a program that is its own child. Probed with `tsc` on 24 December
   2026: a program whose types are inferred stays circular (TS7022), and one compiles only where the user writes by hand
-  the whole state, `Kept` and `Instance` included, the messages and the model that the library derives. A message would
-  be wrapped once for each level too. A flat list with the id of each parent needs none of it. _Reopen if_ TypeScript
-  comes to infer such a program, or a user's tree cannot be kept flat.
+  the whole state, `Kept` and `Instance` included, the messages and the view model that the library derives. A message
+  would be wrapped once for each level too. A flat list with the id of each parent needs none of it. _Reopen if_
+  TypeScript comes to infer such a program, or a user's tree cannot be kept flat.

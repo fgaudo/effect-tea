@@ -9,10 +9,11 @@ engine does not.
   a DOM. A message that an element fills carries the value the element holds, and names no value it replaces, so a
   key typed on a view older than the state would send that view's text over the state: so a bridge draws each new
   state before the browser handles the next event.
-  - The bridge to React reads the model with `useSyncExternalStore` ([`premises.md`](../premises.md), of a controlled
-    input and of a store updated outside its events). React subscribes in an effect, which may come after the browser
-    has painted: a key typed before it would be lost with the next. So `Draw` sets a state in a layout effect for each
-    `App` (`Subscribed`), and React then runs every effect left at once (react.dev, "useLayoutEffect", "Caveats").
+  - The bridge to React reads the view model with `useSyncExternalStore` ([`premises.md`](../premises.md), of a
+    controlled input and of a store updated outside its events). React subscribes in an effect, which may come after the
+    browser has painted: a key typed before it would be lost with the next. So `Draw` sets a state in a layout effect
+    for each `App` (`Subscribed`), and React then runs every effect left at once (react.dev, "useLayoutEffect",
+    "Caveats").
   - The bridge to snabbdom gives an element drawn with a `value` or a `checked` in `props` that prop back in the draw
     after it has reported, where the element differs (`giveBack`), since snabbdom sets a prop only where the vnode
     changed. It draws in a microtask after each notice, and after each message its view's `dispatch` sends, whether it
@@ -22,7 +23,7 @@ engine does not.
     browser sends for a text field only as the user leaves it. The notices of one task are drawn once; a message a
     listener sends during a patch is drawn after it, in a microtask of its own; a draw asked for before the bridge stops
     is not made after it. The check that asks one microtask for a task's notices (`if (queued) return`) has no mutation:
-    a second one draws the model drawn last, which patches nothing.
+    a second one draws the view model drawn last, which patches nothing.
   - A browser changes an element for the user first, and reports it with `input` or `change` later, so a draw may come
     between the two: a click on a checkbox toggles it, is heard by its row, and only then is reported; WebKit drops a
     text dragged from a field into another in both, then reports one after the other; and Firefox reports a choice in
@@ -105,6 +106,6 @@ engine does not.
   `<Activity>` keeps the state of a `Host` that it hides, and React may render it before any microtask
   ([`premises.md`](../premises.md)). The setup gives back the death of a run that goes on, as under StrictMode, which
   the run keeps. Nothing marks whether a boundary got what a render threw: each mark that `Host` kept lost a death
-  ([`rejected/bridges.md`](../rejected/bridges.md), "A death of `Host`'s run told once"). A defect of `makeModel` is
-  told as the run ends, by that death alone: the model that `Draw` reads never throws past the first, which is read
+  ([`rejected/bridges.md`](../rejected/bridges.md), "A death of `Host`'s run told once"). A defect of `makeViewModel` is
+  told as the run ends, by that death alone: the view model that `Draw` reads never throws past the first, which is read
   before the run is forked, so `Draw` throws nothing of a run that has ended.

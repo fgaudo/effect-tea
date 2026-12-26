@@ -93,7 +93,7 @@ the page under way is stopped, and its rows never come under the new filter:
 
 In a program under `Host`, Escape closes a menu, wherever the focus is. No element of the view hears it, and `Host`
 gives no `App` to bind a listener to. React calls the view as it renders, so the view may draw a component that has a
-hook of its own. This one draws nothing, and listens while the model holds the message:
+hook of its own. This one draws nothing, and listens while the view model holds the message:
 
 {@includeCode ../../examples/recipes/menu.tsx#view}
 
@@ -115,7 +115,7 @@ middle of a save would wait for ever. Start a parent again from the outputs of i
 "Running" shows.
 
 Start again when the user asks for it, with a button of the crash screen, and not by yourself: the last state may be the
-very one that the program dies on, as where `makeModel` throws, and it would die for ever. Beside it, offer to start
+very one that the program dies on, as where `makeViewModel` throws, and it would die for ever. Beside it, offer to start
 from the program's own `init`.
 
 Where nobody is there to ask, as at a ticket machine, start again by yourself, after a wait. Count the runs in a row
@@ -164,7 +164,7 @@ itself. Where a seat is bought, take it out of `held` first.
 ### A page that must know what a part holds
 
 The page around that part lets the user pay only while it holds a seat. `Host` reads no `output`: what the part holds is
-in its model, and a component of its view gives it to the page, as it changes and as the part leaves.
+in its view model, and a component of its view gives it to the page, as it changes and as the part leaves.
 
 {@includeCode ../../examples/recipes/checkout.tsx#part}
 

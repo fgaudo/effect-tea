@@ -7,11 +7,11 @@ reopened goes back there; one decided against becomes an entry of the file of wh
 - **Running only the mutations a diff touches** (`--changed`). Deferred by the owner on 15 November 2026, for the
   parallel run: a change elsewhere can make a check redundant, which such a selection does not run. _Reopen if_ the
   parallel run grows slow again; the whole run stays before a release.
-- **Draws a bridge skips by the equality of models** ([`registers.md`](../records/registers.md), "To explore"). Measured
-  on 16 and 17 November 2026 in happy-dom, on the bridge of frames since gone: a skip by `Equal` cost about twice the
-  drawing it saved, and drawing a thousand rows again about 1 ms. The bridge to snabbdom skips a model that is the very
-  one it drew last. _Reopen if_ a browser, or a heavier row, shows drawing an unchanged model to cost more than its
-  comparison by `Equal`.
+- **Draws a bridge skips by the equality of view models** ([`registers.md`](../records/registers.md), "To explore").
+  Measured on 16 and 17 November 2026 in happy-dom, on the bridge of frames since gone: a skip by `Equal` cost about
+  twice the drawing it saved, and drawing a thousand rows again about 1 ms. The bridge to snabbdom skips a view model
+  that is the very one it drew last. _Reopen if_ a browser, or a heavier row, shows drawing an unchanged view model to
+  cost more than its comparison by `Equal`.
 - **A child by id that starts again at its id**, as by a key listed beside its flags, `[id, flags, key]`. Deferred on 26
   December 2026, tried on `examples/school`: an id says who a child by id is, and what changes while it is there it
   reads as its `input`, as a piece of work reads the saves of its course. Added later, it breaks nothing. _Reopen if_ a

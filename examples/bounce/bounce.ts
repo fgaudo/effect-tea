@@ -2,7 +2,7 @@
 // by equal steps of `dt`, its flags: a subscription, while the ball flies, sends one `Stepped` for each `dt` of time the
 // screen's frames have gone through, and `update` advances the ball by `dt`. The steps carry no time, so the same steps
 // give the same flight, in a test as in the browser. After the steps of each frame, the subscription sends `Advanced`,
-// the part of the next step the screen is into: the state keeps it, `update` decides nothing by it, and `makeModel`
+// the part of the next step the screen is into: the state keeps it, `update` decides nothing by it, and `makeViewModel`
 // gives the height between the step before and the current one, by that part.
 import { defect, program, type Subscription, type Update } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
@@ -45,7 +45,7 @@ export type Message = Data.TaggedEnum<{
   Advanced: { alpha: number }
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 
 const gravity = 400
@@ -61,7 +61,8 @@ const longestFrame = 250
 const toTheTop = (height: number) => Math.sqrt(2 * gravity * Math.max(100 - height, 0))
 
 // One step of `dt` milliseconds, velocity first (semi-implicit Euler). A ball that reaches the floor bounces there. The
-// new step starts at `alpha` 0: a model drawn before the next `Advanced` shows the ball at the step before, never back.
+// new step starts at `alpha` 0: a view model drawn before the next `Advanced` shows the ball at the step before, never
+// back.
 const stepped = (state: State, velocity: number): State => {
   const seconds = state.dt / 1000
   const falling = velocity - gravity * seconds
@@ -155,16 +156,16 @@ export const flying = (state: State): boolean => state.ball._tag === "Flying"
 
 /**
  * The throw, and the height to draw the ball at. The screen draws a ball at a height, at rest as in flight, so the
- * model tells them apart no more than the screen does.
+ * view model tells them apart no more than the screen does.
  */
-export type Model = Readonly<{ throw: Message; height: number }>
+export type ViewModel = Readonly<{ throw: Message; height: number }>
 
-export const bounce = program<{ state: State; model: Model; message: Message; flags: Flags; key: Key }>().make({
+export const bounce = program<{ state: State; viewModel: ViewModel; message: Message; flags: Flags; key: Key }>().make({
   init: ({ dt }) => ({ state: { dt, height: 100, ball: Ball.Flying({ velocity: 0, previous: 100, alpha: 0 }) } }),
   update,
   subscriptions: (state) => flying(state) ? [Key.Steps({ dt: state.dt })] : [],
   listen: ({ dt }) => steps(dt),
-  makeModel: (state) => ({
+  makeViewModel: (state) => ({
     throw: Message.ThrowClicked(),
     height: state.ball._tag === "Flying"
       ? state.ball.previous + (state.height - state.ball.previous) * state.ball.alpha

@@ -62,7 +62,7 @@ export const addressOf = (route: Route): Opt.Option<string> =>
 /** A click on a link of a page, a message of that page's own. */
 export type LinkFollowed = Readonly<{ _tag: "LinkFollowed"; target: Target }>
 
-/** A link as a model holds it: where it goes, what it reads, and the message of its click. */
+/** A link as a view model holds it: where it goes, what it reads, and the message of its click. */
 export type Link = Readonly<{ href: string; title: string; follow: LinkFollowed }>
 
 /**

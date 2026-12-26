@@ -1,7 +1,7 @@
 // Two sliders side by side, both drawn by the program: a native range whose bounds narrow below its value changes that
 // value itself, which no edit of the user reports, so the bridges leave it out, and a widget that changes its own value
 // is replaced by one the program draws. Neither slider holds a value of its own: a press on its track starts a drag, a
-// message that the model holds without which pointer pressed, where it is and where the track lies, which the view
+// message that the view model holds without which pointer pressed, where it is and where the track lies, which the view
 // fills as the element and its event report them. `update` sets the level at the point pressed, and keeps where the
 // track lies for the drag. The track hears the moves and the release too, from the press on, so no move is lost to a
 // subscription that would start a moment later. Each says which pointer it is of, so that a second finger neither moves
@@ -67,7 +67,7 @@ export type Message = Data.TaggedEnum<{
   DragEnded: { pointerId: number }
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 
 const within = (at: number, max: number) => Math.min(Math.max(Math.round(at), 0), max)
@@ -98,7 +98,7 @@ const dragged = (state: State): Opt.Option<Slider> =>
   state.drag._tag === "Dragging" ? Opt.some(state.drag.slider) : Opt.none()
 
 // Whether a press on `slider` starts a drag: while nothing is dragged, and the media only while heard. Asked by
-// `update` and by `makeModel` alike, so that both give one answer.
+// `update` and by `makeViewModel` alike, so that both give one answer.
 const pressable = (state: State, slider: Slider): boolean =>
   state.drag._tag === "Idle" && !(slider === "Media" && state.sound._tag === "Muted")
 
@@ -179,7 +179,7 @@ export const Hears = Data.taggedEnum<Hears>()
 /** What a slider is drawn from: its level, how far it may go, and what its track hears. */
 export type Track = Readonly<{ level: number; max: number; hears: Hears }>
 
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   media: Track
   sound:
     | Readonly<{ _tag: "Muted"; unmute: Message }>
@@ -197,10 +197,10 @@ const hears = (state: State, slider: Slider): Hears => {
     : Hears.Nothing()
 }
 
-export const volume = program<{ state: State; model: Model; message: Message }>().make({
+export const volume = program<{ state: State; viewModel: ViewModel; message: Message }>().make({
   init: { state: { media: 50, sound: Sound.Audible(), ringer: 80, limit: Limit.Full(), drag: Drag.Idle() } },
   update,
-  makeModel: (state) => ({
+  makeViewModel: (state) => ({
     // Muted, the media's slider shows 0, and cannot be dragged.
     media: { level: state.sound._tag === "Muted" ? 0 : state.media, max: 100, hears: hears(state, "Media") },
     sound: state.sound._tag === "Muted"

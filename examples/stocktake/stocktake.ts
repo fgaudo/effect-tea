@@ -1,10 +1,10 @@
 // The stock-take of one aisle, as one program: the items are loaded from the server, a scanner feed adds to the item
 // it scans, and the counts are submitted once every item holds a whole number. The load and the feed, which the program
 // wants only in some states, are subscriptions, and the submit, which must end, a command. What is typed into the count
-// of an item is a message of the sheet's, with the item's id: the model holds it without the text, where the count can
-// be typed into, and the view fills the text. An item is no child: the sheet adds to its count on a scan, and locks
+// of an item is a message of the sheet's, with the item's id: the view model holds it without the text, where the count
+// can be typed into, and the view fills the text. An item is no child: the sheet adds to its count on a scan, and locks
 // and submits it.
-import { defect, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
+import { defect, type MessageOf, program, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"
 import * as Context from "effect/Context"
@@ -170,7 +170,7 @@ const atLocked = atCounts.tag("Locked")
 const read = <A>(at: Optic.Optional<State, A>) => (state: State): Opt.Option<A> =>
   Result.getSuccess(at.getResult(state))
 
-// The conditions that `update` and `makeModel` both ask, each written once.
+// The conditions that `update` and `makeViewModel` both ask, each written once.
 
 /** The scanner is listened to while the aisle is counted and the scanner plugged. */
 const listens = (state: State): boolean => Opt.exists(read(atScanner)(state), ({ _tag }) => _tag === "Listening")
@@ -210,13 +210,14 @@ const kept = <K extends object, V>(make: (key: K) => V): (key: K) => V => {
   }
 }
 
-const itemOf = ({ id, name, expected, text }: Line, entry: ItemModel["entry"]): ItemLine => ({
+const itemOf = ({ id, name, expected, text }: Line, entry: ItemViewModel["entry"]): ItemLine => ({
   id,
-  model: { name, expected, count: countOf(text), entry }
+  viewModel: { name, expected, count: countOf(text), entry }
 })
 
-// The model of a line is the same object while the line is, so a view made with `memo` draws again only the line that
-// changed. What else the model of a line reads is whether the counts are open: each answer keeps models of its own.
+// The view model of a line is the same object while the line is, so a view made with `memo` draws again only the line
+// that changed. What else the view model of a line reads is whether the counts are open: each answer keeps view models
+// of its own.
 const editable = kept((line: Line) =>
   itemOf(line, { _tag: "Editable", text: line.text, typed: { _tag: "CountTyped", id: line.id } })
 )
@@ -314,7 +315,7 @@ export const stocktake = make({
       ? [Key.Scanner()]
       : [],
   listen: (key) => key._tag === "Items" ? items(key.aisle) : scans,
-  makeModel: (state): Model => {
+  makeViewModel: (state): ViewModel => {
     switch (state.load._tag) {
       case "Loading":
         return { _tag: "Loading" }
@@ -329,11 +330,11 @@ export const stocktake = make({
         const total = Arr.reduce(
           items,
           0,
-          (sum, { model }) => sum + (model.count._tag === "Valid" ? model.count.count : 0)
+          (sum, { viewModel }) => sum + (viewModel.count._tag === "Valid" ? viewModel.count.count : 0)
         )
         if (sheet._tag === "Closed") {
-          const differing = Arr.filter(items, ({ model }) =>
-            model.count._tag !== "Valid" || model.count.count !== model.expected).length
+          const differing = Arr.filter(items, ({ viewModel }) =>
+            viewModel.count._tag !== "Valid" || viewModel.count.count !== viewModel.expected).length
           return { _tag: "Closed", items, total, differing }
         }
         return {
@@ -356,7 +357,7 @@ export const stocktake = make({
   }
 })
 
-export type ItemModel = Readonly<{
+export type ItemViewModel = Readonly<{
   name: string
   expected: number
   count: Count
@@ -366,9 +367,9 @@ export type ItemModel = Readonly<{
     | Readonly<{ _tag: "ReadOnly"; text: string }>
 }>
 
-export type ItemLine = Readonly<{ id: string; model: ItemModel }>
+export type ItemLine = Readonly<{ id: string; viewModel: ItemViewModel }>
 
-export type Model =
+export type ViewModel =
   | Readonly<{ _tag: "Loading" }>
   | Readonly<{ _tag: "LoadFailed"; error: string; retry: Own }>
   | Readonly<{
@@ -385,4 +386,4 @@ export type Model =
 
 export type Message = MessageOf<typeof stocktake>
 
-export type StocktakeModel = ModelOf<typeof stocktake>
+export type StocktakeViewModel = ViewModelOf<typeof stocktake>

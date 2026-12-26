@@ -21,7 +21,7 @@ const clicked = <const Message>(message: Message) =>
 const counter = program<{ state: number; message: "Up" }>().make({
   init: { state: 0 },
   update: () => (count) => ({ state: count + 1 }),
-  makeModel: (count) => count
+  makeViewModel: (count) => count
 })
 
 describe("an origin is found again by its tags", () => {
@@ -55,7 +55,7 @@ describe("an origin is found again by its tags", () => {
         subscriptions: () => clock ? [{ _tag: "Clock" }, { _tag: "Push" }] : [{ _tag: "Push" }],
         listen: ({ _tag }) =>
           _tag === "Clock" ? Channel.never : Channel.end("Pushed" as const).pipe(Channel.mapDone((message) => message)),
-        makeModel: ({ saves }) => saves
+        makeViewModel: ({ saves }) => saves
       })
   const answer = {
     message: "Saved",
@@ -98,7 +98,7 @@ describe("an origin is found again by its tags", () => {
       init: { state: 0, commands: [{ _tag: "Load", what: "slow" }, { _tag: "Load", what: "fast" }] },
       update: () => (state) => ({ state: state + 1 }),
       runCommand: ({ what }) => what === "slow" ? Effect.never : Effect.succeedSome("Loaded" as const),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const { session } = await recordRun(loads, [])
     expect(session.steps.map(({ origin }) => origin)).toEqual([{ _tag: "Command", step: 0, at: 1, tags: "Load" }])
@@ -115,7 +115,7 @@ describe("an origin is found again by its tags", () => {
           ? { state: saves, commands: [{ _tag: "Save" }] }
           : { state: saves + 1 },
       runCommand: () => Effect.succeedNone,
-      makeModel: (saves) => saves
+      makeViewModel: (saves) => saves
     })
     const played = replay(clicks, {
       _tag: "FromStart",
@@ -153,14 +153,14 @@ describe("an origin in a child is found by the children that the parent declares
             : defect("a tick of a row that is stopped"),
         subscriptions: ({ running }) => running || !halts ? ["ticks"] : [],
         listen: () => Channel.never,
-        makeModel: (state) => state
+        makeViewModel: (state) => state
       })
     type Rows = Readonly<{ ids: ReadonlyArray<number> }>
     const rows = (halts: boolean) =>
       program<{ state: Rows }>().withChildren({ Row: childById(row(halts), { ids: (state: Rows) => state.ids }) }).make(
         {
           init: { state: { ids: [1, 2] } },
-          makeModel: () => 0
+          makeViewModel: () => 0
         }
       )
     const tick = (id: number, at: number) => ({
@@ -184,7 +184,7 @@ describe("an origin in a child is found by the children that the parent declares
     const books = (halts: boolean) =>
       program<{ state: Books }>().withChildren({
         Book: childById(rows(halts), { ids: (state: Books) => state.ids })
-      }).make({ init: { state: { ids: [{ book: 7 }] } }, makeModel: () => 0 })
+      }).make({ init: { state: { ids: [{ book: 7 }] } }, makeViewModel: () => 0 })
     const steps = session.steps.map(({ message, origin, outcome }) => ({
       message: { _tag: "Book", id: { book: 7 }, message } as const,
       origin: origin._tag === "Subscription" ? { ...origin, tags: `Book › ${origin.tags}` } : origin,
@@ -199,20 +199,20 @@ describe("an origin in a child is found by the children that the parent declares
       init: { state: 0, commands: [{ _tag: "Load" }] },
       update: () => () => defect("loaded is broken"),
       runCommand: () => Effect.succeedSome("Loaded" as const),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const site = (headed: boolean) => {
       const { make } = program<{ state: object }>().withChildren({ Counter: child(counter), Page: child(page) })
       const alone = program<{ state: object }>().withChildren({ Page: child(page) })
       return (headed
-        ? make({ init: { state: {} }, makeModel: (_, children) => children.Page() })
-        : alone.make({ init: { state: {} }, makeModel: (_, children) => children.Page() })) as ReturnType<
+        ? make({ init: { state: {} }, makeViewModel: (_, children) => children.Page() })
+        : alone.make({ init: { state: {} }, makeViewModel: (_, children) => children.Page() })) as ReturnType<
           typeof alone.make<number>
         >
     }
     const app = (headed: boolean) => {
       const { make } = program<{ state: object }>().withChildren({ Site: child(site(headed)) })
-      return make({ init: { state: {} }, makeModel: (_, children) => children.Site() })
+      return make({ init: { state: {} }, makeViewModel: (_, children) => children.Site() })
     }
     const recorder = record(app(false))
     await Effect.runPromiseExit(start(recorder.program).run)
@@ -233,7 +233,7 @@ describe("an origin in a child is found by the children that the parent declares
       update: (message) => (asked) => ({ state: message === "Asked" || asked }),
       // The first one never answers.
       runCommand: () => Effect.suspend(() => ++calls === 1 ? Effect.never : Effect.succeedSome("Loaded" as const)),
-      makeModel: (asked) => asked
+      makeViewModel: (asked) => asked
     })
     type Own = Readonly<{ page: number }>
     const shell = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
@@ -241,7 +241,7 @@ describe("an origin in a child is found by the children that the parent declares
     }).make({
       init: { state: { page: 1 } },
       update: (message) => () => ({ state: { page: message.page } }),
-      makeModel: (_, children) => children.Page()
+      makeViewModel: (_, children) => children.Page()
     })
     const { session } = await recordRun(shell, [
       { send: { _tag: "Opened" as const, page: 2 } },
@@ -272,7 +272,7 @@ test("the commands with no answer are in the order in which the steps decided th
       ran.push(key)
       return Channel.never
     },
-    makeModel: (count) => count
+    makeViewModel: (count) => count
   })
   const broke = { message: "Broke", origin: { _tag: "Dispatch" }, outcome: "Died" } as const
   const steps = [clicked("Clicked"), clicked("Clicked")]
@@ -287,7 +287,7 @@ describe("what a program dies of in a replay", () => {
     const flagged = program<{ state: number; message: "Up"; flags: number }>().make({
       init: (flags) => flags === 0 ? defect("no flags") : { state: flags },
       update: () => (count) => ({ state: count + 1 }),
-      makeModel: (count) => count
+      makeViewModel: (count) => count
     })
     expect(replay(flagged, { _tag: "FromStart", flags: 2, steps: [clicked("Up")] }).state).toEqual(Opt.some(3))
     const { alike, died, state } = replay(flagged, { _tag: "FromStart", flags: 0, steps: [clicked("Up")] })
@@ -301,7 +301,7 @@ describe("what a program dies of in a replay", () => {
         update: (message) => () => ({ state: message }),
         subscriptions: (state) => state === broken ? defect(`no key of ${state}`) : [],
         listen: () => Channel.never,
-        makeModel: (state) => state
+        makeViewModel: (state) => state
       })
     const session: Session<ReturnType<typeof doors>> = {
       _tag: "FromStart",
@@ -322,21 +322,21 @@ describe("what a program dies of in a replay", () => {
   test("the declaration of a child, which cannot read the state that a session begins at", () => {
     const page = program<{ state: string; flags: string }>().make({
       init: (name) => ({ state: name }),
-      makeModel: (name) => name
+      makeViewModel: (name) => name
     })
     const app = program<{ state: string }>().withChildren({
       Page: child(page, { flags: () => "Ada", key: (name: string) => name === "xxx" ? defect("no such name") : name })
-    }).make({ init: { state: "Ada" }, makeModel: (name) => name })
+    }).make({ init: { state: "Ada" }, makeViewModel: (name) => name })
     const hidden = { ...app.init.state, own: "xxx" }
     const { alike, died, state } = replay(app, { _tag: "FromState", state: hidden, steps: [] })
     expect([alike, said(died), state]).toEqual([true, "no such name", Opt.some(hidden)])
   })
 
-  test("the model of the last state alone, which `alike` does not say", () => {
+  test("the view model of the last state alone, which `alike` does not say", () => {
     const named = program<{ state: string; message: Readonly<{ _tag: "Typed"; text: string }> }>().make({
       init: { state: "" },
       update: ({ text }) => () => ({ state: text }),
-      makeModel: (text) => text.includes("%") ? defect("bad text") : text
+      makeViewModel: (text) => text.includes("%") ? defect("bad text") : text
     })
     const typed = (text: string) => clicked({ _tag: "Typed", text } as const)
     const passing = replay(named, { _tag: "FromStart", steps: [typed("50%"), typed("50")] })

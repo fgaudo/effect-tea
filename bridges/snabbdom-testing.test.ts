@@ -1,7 +1,7 @@
 // `messagesSentBy`, the snabbdom bridge's own way to find what a view sends, does what its comment says, without a DOM;
 // then its premise on snabbdom (`docs/premises.md`), checked against snabbdom itself, in a DOM (happy-dom), and what
-// `drawInto` draws over several models, checked against it.
-import { type Dispatch, forwardTo, type MessageOf, type ModelOf, program, reject, start } from "@fgaudo/effect-tea"
+// `drawInto` draws over several view models, checked against it.
+import { type Dispatch, forwardTo, type MessageOf, program, reject, start, type ViewModelOf } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as fc from "fast-check"
@@ -75,7 +75,7 @@ describe("messagesSentBy", () => {
     ])
   })
 
-  test("finds what controlled elements send, each filled with the value its model holds", () => {
+  test("finds what controlled elements send, each filled with the value its view model holds", () => {
     type Held = Readonly<{ name: string; agreed: boolean }>
     type Given =
       | Readonly<{ _tag: "NameTyped"; value: string }>
@@ -86,26 +86,29 @@ describe("messagesSentBy", () => {
       update: (message) => (state) => ({
         state: message._tag === "NameTyped" ? { ...state, name: message.value } : { ...state, agreed: message.value }
       }),
-      makeModel: (state) => ({
+      makeViewModel: (state) => ({
         ...state,
         nameTyped: { _tag: "NameTyped" } as const,
         agreedChecked: { _tag: "AgreedChecked" } as const
       })
     })
-    const formView: View<ModelOf<typeof form>, MessageOf<typeof form>> = (model, dispatch) =>
+    const formView: View<ViewModelOf<typeof form>, MessageOf<typeof form>> = (viewModel, dispatch) =>
       h("main", [
         h("input", {
-          props: { value: model.name },
-          on: { input: (event) => dispatch({ ...model.nameTyped, value: (event.target as HTMLInputElement).value }) }
+          props: { value: viewModel.name },
+          on: {
+            input: (event) => dispatch({ ...viewModel.nameTyped, value: (event.target as HTMLInputElement).value })
+          }
         }),
         h("input", {
-          props: { type: "checkbox", checked: model.agreed },
+          props: { type: "checkbox", checked: viewModel.agreed },
           on: {
-            change: (event) => dispatch({ ...model.agreedChecked, value: (event.target as HTMLInputElement).checked })
+            change: (event) =>
+              dispatch({ ...viewModel.agreedChecked, value: (event.target as HTMLInputElement).checked })
           }
         })
       ])
-    expect(messagesSentBy(formView, form.makeModel({ name: "Ada", agreed: true }))).toEqual([
+    expect(messagesSentBy(formView, form.makeViewModel({ name: "Ada", agreed: true }))).toEqual([
       { _tag: "NameTyped", value: "Ada" },
       { _tag: "AgreedChecked", value: true }
     ])
@@ -118,26 +121,26 @@ describe("messagesSentBy", () => {
       | Readonly<{ _tag: "Pressed"; clientX: number; left: number; width: number }>
     type Held = Readonly<{ scrollEnded: Readonly<{ _tag: "ScrollEnded" }>; pressed: Readonly<{ _tag: "Pressed" }> }>
     const held: Held = { scrollEnded: { _tag: "ScrollEnded" }, pressed: { _tag: "Pressed" } }
-    const messagesOf = (model: Held, { clientX, left, offset, width }: Values): ReadonlyArray<Sent> => [
-      { ...model.scrollEnded, offset },
-      { ...model.pressed, clientX, left, width }
+    const messagesOf = (viewModel: Held, { clientX, left, offset, width }: Values): ReadonlyArray<Sent> => [
+      { ...viewModel.scrollEnded, offset },
+      { ...viewModel.pressed, clientX, left, width }
     ]
-    const press = (model: Held, dispatch: Dispatch<Sent>) =>
+    const press = (viewModel: Held, dispatch: Dispatch<Sent>) =>
       h("div.track", {
         on: {
           pointerdown: (event) => {
             const { left, width } = (event.currentTarget as HTMLElement).getBoundingClientRect()
-            dispatch({ ...model.pressed, clientX: event.clientX, left, width })
+            dispatch({ ...viewModel.pressed, clientX: event.clientX, left, width })
           }
         }
       })
-    const view: View<Held, Sent> = (model, dispatch) =>
+    const view: View<Held, Sent> = (viewModel, dispatch) =>
       h("ul.list", {
         on: {
           scrollend: (event) =>
-            dispatch({ ...model.scrollEnded, offset: (event.currentTarget as HTMLElement).scrollTop })
+            dispatch({ ...viewModel.scrollEnded, offset: (event.currentTarget as HTMLElement).scrollTop })
         }
-      }, [thunk("div.track", press, [model, dispatch])])
+      }, [thunk("div.track", press, [viewModel, dispatch])])
     const values = fc.record({ offset: fc.nat(), clientX: fc.integer(), left: fc.integer(), width: fc.nat() })
     await fc.assert(fc.property(values, (drawn) => {
       const reports = (node: VNode) =>
@@ -304,11 +307,11 @@ describe("snabbdom, as messagesSentBy rests on it", () => {
   })
 })
 
-// The rows of a list drawn over several models: each row by a thunk, keyed by the row, of one of the row's two trees,
-// which may be one tree. A row given what it was given in the draw before skips its view, wherever the row has moved,
-// and a row given its other tree draws again, with other listeners, since their messages name the tree: so a model is
-// drawn after one whose thunks skipped, as after one that drew them. Half the trees are in an element that listens, so
-// that a row's own element often has a listener, and is patched, not replaced, as the row draws again.
+// The rows of a list drawn over several view models: each row by a thunk, keyed by the row, of one of the row's two
+// trees, which may be one tree. A row given what it was given in the draw before skips its view, wherever the row has
+// moved, and a row given its other tree draws again, with other listeners, since their messages name the tree: so a
+// view model is drawn after one whose thunks skipped, as after one that drew them. Half the trees are in an element
+// that listens, so that a row's own element often has a listener, and is patched, not replaced, as the row draws again.
 type Rows = ReadonlyArray<Readonly<{ row: number; other: boolean; tree: Tree }>>
 type Next = Readonly<{ _tag: "Next" }>
 const rowsView: View<Rows, string | Next> = (rows, dispatch) =>
@@ -322,7 +325,7 @@ const rowTrees = fc.tuple(trees, fc.boolean()).map(([tree, bare]): Tree =>
   bare ? tree : { kind: "element", sel: "div", key: false, click: "one", input: 0, children: [tree] }
 )
 const pair = fc.tuple(rowTrees, fc.option(rowTrees)).map(([tree, other]) => [tree, other ?? tree] as const)
-const models = fc.tuple(pair, pair, pair).chain((pairs) =>
+const viewModels = fc.tuple(pair, pair, pair).chain((pairs) =>
   fc.array(
     fc.tuple(fc.shuffledSubarray([0, 1, 2], { minLength: 2 }), fc.tuple(fc.boolean(), fc.boolean(), fc.boolean())).map((
       [shown, others]
@@ -331,24 +334,24 @@ const models = fc.tuple(pair, pair, pair).chain((pairs) =>
   )
 )
 
-describe("drawInto, over models drawn one after another", () => {
+describe("drawInto, over view models drawn one after another", () => {
   beforeAll(() => GlobalRegistrator.register())
   afterAll(() => GlobalRegistrator.unregister())
 
-  test("after each draw, the elements call the listeners that messagesSentBy finds in the model drawn last", async () => {
-    await fc.assert(fc.property(models, async (models) => {
+  test("after each draw, the elements call the listeners that messagesSentBy finds in the view model drawn last", async () => {
+    await fc.assert(fc.property(viewModels, async (viewModels) => {
       const sent: Array<string | Next> = []
       const shown = program<{ state: number; message: string | Next }>().make({
         init: { state: 0 },
         update: (message) => (state) => typeof message === "string" ? reject : { state: state + 1 },
-        makeModel: (state): Rows => models[state] ?? []
+        makeViewModel: (state): Rows => viewModels[state] ?? []
       })
       const { app } = start(shown, { onIgnored: ({ message }) => void sent.push(message) })
       document.body.innerHTML = "<div id=\"app\"></div>"
       const stop = drawInto(document.querySelector("#app")!, { app, view: rowsView })
-      // The message after the last model draws no row.
-      for (const model of models) {
-        expect(fire(sent)).toEqual(messagesSentBy(rowsView, model))
+      // The message after the last view model draws no row.
+      for (const viewModel of viewModels) {
+        expect(fire(sent)).toEqual(messagesSentBy(rowsView, viewModel))
         app.dispatch({ _tag: "Next" })
         await new Promise<void>((resolve) => queueMicrotask(resolve))
       }

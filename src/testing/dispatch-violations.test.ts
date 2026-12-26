@@ -63,7 +63,7 @@ describe("dispatchViolations", () => {
       .toEqual([{ _tag: "ActsTwice", message: "Increment" }, { _tag: "ActsTwice", message: "Pinged" }])
   })
 
-  test("reports a message update rejects in the state the model was made from", () => {
+  test("reports a message update rejects in the state the view model was made from", () => {
     expect(dispatchViolations(update, { state: closed, held: ["Forbidden"], repeatable }))
       .toEqual([{ _tag: "Rejected", message: "Forbidden" }])
   })
@@ -177,19 +177,19 @@ const notified: FormMessage = { _tag: "Notified" }
 const idle: Form = { isOpen: false, isSaving: false, text: "" }
 
 describe("dispatchViolations, of the candidates", () => {
-  test("reports what update accepts and the model does not hold", () => {
+  test("reports what update accepts and the view model does not hold", () => {
     expect(dispatchViolations(updateForm, { state: { ...idle, isOpen: true }, held: [], candidates: [opened, shut] }))
       .toEqual([{ _tag: "Missing", message: shut }])
   })
 
-  test("ignores what update rejects, and what the model holds, compared by value", () => {
+  test("ignores what update rejects, and what the view model holds, compared by value", () => {
     expect(dispatchViolations(updateForm, { state: idle, held: [{ _tag: "Opened" }], candidates: [opened, shut] }))
       .toEqual([])
     expect(dispatchViolations(updateForm, { state: idle, held: [typed("milk")], candidates: [typed("milk")] }))
       .toEqual([])
   })
 
-  test("ignores what the model withholds on purpose", () => {
+  test("ignores what the view model withholds on purpose", () => {
     const withheld = (message: FormMessage, state: Form) => message._tag === "Typed" && state.isSaving
     expect(dispatchViolations(updateForm, {
       state: { ...idle, isSaving: true },
@@ -225,8 +225,8 @@ describe("dispatchViolations, of the candidates", () => {
   })
 })
 
-// A sheet of counts by id, which `update` stores where the state has a count, and a model that shows rows by the
-// state's own list, as a broken `makeModel` would: a row may be editable where the state has no count, or read-only
+// A sheet of counts by id, which `update` stores where the state has a count, and a view model that shows rows by the
+// state's own list, as a broken `makeViewModel` would: a row may be editable where the state has no count, or read-only
 // where it has one.
 type Sheet = Readonly<{
   counts: Readonly<Record<string, string>>
@@ -241,7 +241,7 @@ const sheet = Sheet.make({
   init: { state: { counts: {}, rows: [] } },
   update: ({ id, value }) => (state) =>
     Object.hasOwn(state.counts, id) ? { state: { ...state, counts: { ...state.counts, [id]: value } } } : reject,
-  makeModel: ({ counts, rows }) =>
+  makeViewModel: ({ counts, rows }) =>
     rows.map(({ id, editable }) => ({
       id,
       text: counts[id] ?? "",
@@ -250,18 +250,18 @@ const sheet = Sheet.make({
     }))
 })
 
-type Row = ReturnType<typeof sheet.makeModel>[number]
+type Row = ReturnType<typeof sheet.makeViewModel>[number]
 
 // What is typed, filled with a text other than the one the row shows, so that its step does something.
 const typedOver = ({ typed, text }: Row): MessageOf<typeof sheet> => ({ ...typed, value: `${text}0` })
 
 describe("dispatchViolations, of what an element gives", () => {
-  test("Rejected finds a field that update does not store, and Missing a field the model shows as read-only", () => {
+  test("Rejected finds a field that update does not store, and Missing a field the view model shows as read-only", () => {
     const state: Sheet = {
       counts: { milk: "1", tea: "2" },
       rows: [{ id: "milk", editable: true }, { id: "eggs", editable: true }, { id: "tea", editable: false }]
     }
-    const rows = sheet.makeModel(state)
+    const rows = sheet.makeViewModel(state)
     expect(dispatchViolations(sheet.update, {
       state,
       held: rows.filter(({ editable }) => editable).map(typedOver),
@@ -273,27 +273,27 @@ describe("dispatchViolations, of what an element gives", () => {
   })
 })
 
-// A state shared by the tests of a program with children by id, as "Testing" writes them: the model of the state is
-// checked with `dispatchViolations`, and the step of a message by `Equal`, against a state made with `stateOf`. Not
+// A state shared by the tests of a program with children by id, as "Testing" writes them: the view model of the state
+// is checked with `dispatchViolations`, and the step of a message by `Equal`, against a state made with `stateOf`. Not
 // with `toEqual`: the check hashes the state, and Effect keeps the hash in the nodes of a `HashMap`, which `toEqual`
 // reads.
 describe("dispatchViolations, and the state it was given, then compared by value", () => {
   const counter = program<{ state: Readonly<{ count: number }>; message: "Clicked" }>().make({
     init: { state: { count: 0 } },
     update: () => ({ count }) => ({ state: { count: count + 1 } }),
-    makeModel: ({ count }) => ({ count, click: "Clicked" as const })
+    makeViewModel: ({ count }) => ({ count, click: "Clicked" as const })
   })
   const counters = program<{ state: Readonly<{ ids: ReadonlyArray<number> }> }>().withChildren({
     Counter: childById(counter, { ids: (state) => state.ids })
   }).make({
     init: { state: { ids: [] } },
-    makeModel: ({ ids }, children) => ids.map((id) => ({ id, ...children.Counter(id) }))
+    makeViewModel: ({ ids }, children) => ids.map((id) => ({ id, ...children.Counter(id) }))
   })
   const clicked = (id: number): MessageOf<typeof counters> => ({ _tag: "Counter", id, message: "Clicked" })
   const checked = (state: StateOf<typeof counters>) =>
     dispatchViolations(counters.update, {
       state,
-      held: counters.makeModel(state).map(({ id }) => clicked(id)),
+      held: counters.makeViewModel(state).map(({ id }) => clicked(id)),
       repeatable: () => true
     })
 

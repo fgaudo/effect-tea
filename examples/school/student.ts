@@ -1,7 +1,7 @@
 // A student: the grades, loaded anew each time the page opens, by a subscription that stops where it is left, each with
 // a link to its course, which the page asks the school to open with an event. The school tells it the saves: one may
 // end while the page is open.
-import { defect, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
+import { defect, type MessageOf, program, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
@@ -40,7 +40,7 @@ export type Own = Data.TaggedEnum<{
   RetryClicked: object
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Own = Data.taggedEnum<Own>()
 
 /** The load of the grades of a student, listened to while the page waits for it. */
@@ -69,7 +69,7 @@ const scoreIn = (state: State, saves: Saves, grades: ReadonlyArray<Grade>, cours
     Opt.map(({ score }) => score)
   )
 
-/** The grades shown, each linking to its course: `update` follows these links, and `makeModel` draws them. */
+/** The grades shown, each linking to its course: `update` follows these links, and `makeViewModel` draws them. */
 const shownOf = (state: State, saves: Saves): ReadonlyArray<GradeShown> => {
   const { load } = state
   if (load._tag !== "Loaded") return []
@@ -123,7 +123,7 @@ export const student = program<
       }),
       Channel.fromEffectDone
     ),
-  makeModel: (state, saves) => {
+  makeViewModel: (state, saves) => {
     const { load } = state
     const grades = shownOf(state, saves)
     return {
@@ -138,6 +138,6 @@ export const student = program<
   }
 })
 
-export type Model = ModelOf<typeof student>
+export type ViewModel = ViewModelOf<typeof student>
 
 export type Message = MessageOf<typeof student>

@@ -8,7 +8,7 @@ import { reservation } from "./reservation.ts"
 // #region part
 type Seat = string | undefined
 
-/** Gives the page the seat of the model before the browser paints, and takes it back as the part leaves. */
+/** Gives the page the seat of the view model before the browser paints, and takes it back as the part leaves. */
 const Held = ({ seat, ...page }: Readonly<{ seat: Seat; onSeat: (seat: Seat) => void }>) => {
   const onSeat = useEffectEvent(page.onSeat)
   useLayoutEffect(() => {
@@ -21,10 +21,10 @@ const Held = ({ seat, ...page }: Readonly<{ seat: Seat; onSeat: (seat: Seat) => 
 export const Part = ({ client, onSeat }: Readonly<{ client: Client; onSeat: (seat: Seat) => void }>) => (
   <Host
     program={reservation}
-    view={(model, dispatch) => (
+    view={(viewModel, dispatch) => (
       <>
-        <Held seat={model._tag === "Reserved" ? model.id : undefined} onSeat={onSeat} />
-        {view(model, dispatch)}
+        <Held seat={viewModel._tag === "Reserved" ? viewModel.id : undefined} onSeat={onSeat} />
+        {view(viewModel, dispatch)}
       </>
     )}
     fork={(run) => Effect.runFork(Effect.provide(run, seatsOf(client)))}

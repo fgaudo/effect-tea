@@ -3,7 +3,7 @@ title: Guide
 children:
   - ./anatomy-of-a-program.md
   - ./update.md
-  - ./model.md
+  - ./view-model.md
   - ./view.md
   - ./commands.md
   - ./subscriptions.md
@@ -80,9 +80,9 @@ The pieces of a program:
 - [Anatomy of a program](./anatomy-of-a-program.md): a program is a plain object with up to eight pieces, made with
   `program`, and a parent's `make` takes `onEvent` too. The pieces connect in a loop.
 - [Update](./update.md): `update` takes a message, then the state, and returns the next step, or `reject`.
-- [Model](./model.md): `makeModel(state)` turns the state into what the view reads: what it shows, and the messages
-  its controls send.
-- [View](./view.md): a view draws the model. Its controls send the program's messages with `dispatch`.
+- [View model](./view-model.md): `makeViewModel(state)` turns the state into what the view reads: what it shows, and the
+  messages its controls send.
+- [View](./view.md): a view draws the view model. Its controls send the program's messages with `dispatch`.
 
 Its effects:
 
@@ -100,9 +100,10 @@ A larger program:
 - [Events and external messages](./events-and-external-messages.md): a child raises an event to ask its parent for
   something. A parent sends a child an external message.
 - [What an element gives](./what-an-element-gives.md): values that an element holds or reports, such as the text of a
-  field or the offset of a scroll. Each is a message that the model holds without its value, and that the view fills.
-- [Structuring a program](./structuring-a-program.md): advice on how to shape the state, the messages, the model and
-  the children. It binds nothing, and the examples follow it.
+  field or the offset of a scroll. Each is a message that the view model holds without its value, and that the view
+  fills.
+- [Structuring a program](./structuring-a-program.md): advice on how to shape the state, the messages, the view model
+  and the children. It binds nothing, and the examples follow it.
 - [Recipes](./recipes.md): what many programs need, put together from the other pages, such as a search that waits for
   the last key, a notice that goes by itself, or the pages of a list. It binds nothing.
 

@@ -67,7 +67,7 @@ class Boundary extends Component<Readonly<{ children?: ReactNode }>> {
 const panelWith = (bug: boolean) =>
   program<{
     state: Panel
-    model: Shown
+    viewModel: Shown
     message: Message
     command: Load
     key: string
@@ -89,7 +89,7 @@ const panelWith = (bug: boolean) =>
     runCommand: ({ what }) => what === "never" ? Effect.never : Effect.succeedSome({ _tag: "Loaded" as const, what }),
     subscriptions: (_, { level }) => [String(level)],
     listen: (level) => Channel.end({ _tag: "RightsSeen" as const, level: Number(level) }),
-    makeModel: (state, input) => ({ input, state })
+    makeViewModel: (state, input) => ({ input, state })
   })
 const panel = panelWith(false)
 const alone = standalone(panel)
@@ -115,9 +115,9 @@ const hosted = async (
         program: given,
         options: { flags: "Ada" },
         input: { level },
-        view: (model) => {
-          drawn = model
-          return createElement("p", null, model.state.loaded.join())
+        view: (viewModel) => {
+          drawn = viewModel
+          return createElement("p", null, viewModel.state.loaded.join())
         }
       }
     )
@@ -261,7 +261,7 @@ describe("the session of a run that dies under Host is its own", () => {
             Channel.never
           )
         ),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const recorder = record(customer)
     // Each crash, told by the run (`fork`) and by React.
@@ -384,17 +384,17 @@ describe("the session of a run that dies under Host is its own", () => {
 
 describe("the session of a program that reads begins with the value of the render that starts it", () => {
   test("in its flags, alone for a program that has none of its own", async () => {
-    const sign = program<{ state: string; model: string; message: "Clicked"; input: string }>().make({
+    const sign = program<{ state: string; viewModel: string; message: "Clicked"; input: string }>().make({
       init: { state: "Ada" },
       update: () => (state) => ({ state }),
-      makeModel: (name, role) => `${name}, ${role}`
+      makeViewModel: (name, role) => `${name}, ${role}`
     })
     const recorder = record(sign)
     const into = document.body.appendChild(document.createElement("div"))
     const root = createRoot(into)
     const node = createElement(
       Host<string, string, "Clicked", never, never, never, never, never, never, never, string>,
-      { program: recorder.program, input: "admin", view: (model) => model }
+      { program: recorder.program, input: "admin", view: (viewModel) => viewModel }
     )
     await act(async () => root.render(node))
     const drawn = into.textContent

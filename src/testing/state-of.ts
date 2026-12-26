@@ -34,7 +34,7 @@ type StatesOf<Children> = {
  * @param program - The parent, made with `withChildren`.
  * @param own - The parent's own state.
  * @param states - The states of its children, by name.
- * @returns The parent's whole state, for its `update`, its `makeModel` and the testing tools.
+ * @returns The parent's whole state, for its `update`, its `makeViewModel` and the testing tools.
  *
  * @example
  * ```ts

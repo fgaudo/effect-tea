@@ -1,6 +1,6 @@
 // The panel of one customer in an application in React, which keeps the customers and saves them. The panel may be left,
 // and opened again, while its save is under way.
-import { type ModelOf, program, reject } from "@fgaudo/effect-tea"
+import { program, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import * as Data from "effect/Data"
 import * as Opt from "effect/Option"
@@ -28,7 +28,7 @@ export const panel = program<
     // The application locks the panel, by `input`, before the user's next act.
     return canSave(state.name) ? { state, events: [{ _tag: "SaveRequested", ...state }] } : reject
   },
-  makeModel: ({ name }, access) =>
+  makeViewModel: ({ name }, access) =>
     isOpen(access)
       ? {
         _tag: "Open",
@@ -40,15 +40,18 @@ export const panel = program<
 })
 // #endregion program
 
-export const view: View<ModelOf<typeof panel>, Message> = (model, dispatch) =>
-  model._tag === "Locked"
-    ? <input value={model.name} readOnly />
+export const view: View<ViewModelOf<typeof panel>, Message> = (viewModel, dispatch) =>
+  viewModel._tag === "Locked"
+    ? <input value={viewModel.name} readOnly />
     : (
       <>
-        <input value={model.name} onChange={(event) => dispatch({ ...model.typed, value: event.target.value })} />
+        <input
+          value={viewModel.name}
+          onChange={(event) => dispatch({ ...viewModel.typed, value: event.target.value })}
+        />
         <button
-          disabled={Opt.isNone(model.save)}
-          onClick={() => Opt.isSome(model.save) && dispatch(model.save.value)}
+          disabled={Opt.isNone(viewModel.save)}
+          onClick={() => Opt.isSome(viewModel.save) && dispatch(viewModel.save.value)}
         >
           Save
         </button>

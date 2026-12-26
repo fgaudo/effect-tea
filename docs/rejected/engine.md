@@ -82,7 +82,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A dispatch that records a defect with a fiber made for it, and asks the runtime which fiber it runs in.** Spiked,
   20 November 2026 (`26b2cc1` on `claude/spike-sync-dispatch-b4e430`), refused by the owner
   ([`synchronous-dispatch.md`](../records/synchronous-dispatch.md), E3): each half rested on a premise read only in the
-  source. A synchronous `record` and a model's defect recorded where it is read need neither. Its second premise, a
+  source. A synchronous `record` and a view model's defect recorded where it is read need neither. Its second premise, a
   fiber resumed on the stack of whoever completes its `Deferred`, was adopted on 21 November as a premise of the tests
   alone. _Reopen if_ a defect must be recorded where a synchronous `record` cannot, and Effect documents that
   `Effect.runSyncExit` inside a running fiber leaves that fiber the current one.
@@ -130,8 +130,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   run and the testing tools come to share less than a step, so that copies kept in step by a test cost less.
 - **Telling `onIgnored` whether a rejected message came from the frame of the current state.** Reasoned, 16 November
   2026: the run has one dispatch and cannot tell a frame without a change of `Dispatch` and of every bridge, and
-  reporting what the model holds and `update` rejects is the runtime check that "`reject` means one thing" rules out;
-  `onIgnored` is given the state and the message, so an application may compare them. _Reopen if_ rejections in
+  reporting what the view model holds and `update` rejects is the runtime check that "`reject` means one thing" rules
+  out; `onIgnored` is given the state and the message, so an application may compare them. _Reopen if_ rejections in
   production are shown to hide bugs the property tests cannot reach, and a frame can reach the run without a change of
   `Dispatch`.
 - **A bridge that tells the run which state it drew**, so that the run names the instances of that state in each
@@ -140,7 +140,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   that names its instance holds, a handler of a draw older than the state, and not where a renderer has given the
   elements of the old child the handlers of the new one. It costs a rule of every bridge that nothing checks, a
   function of every program that names the instances of a message, and a run that knows of frames. A view gives its
-  dispatch the number instead, which `makeModel` reads. _Reopen if_ a renderer can tell the bridge which draw the
+  dispatch the number instead, which `makeViewModel` reads. _Reopen if_ a renderer can tell the bridge which draw the
   screen showed when an event was made.
 - **Telling a program that was started and never run, as it runs**: a `dispatch` that throws, a warning or a log.
   Reasoned, 21 November 2026, with a second opinion: the library itself makes such programs (a server's first draw, a
@@ -189,7 +189,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     failing.
   - **`reject`, with an `onIgnored` that reports.** Reasoned: it hides the bug from the tests and from the reader.
 
-  A `makeModel`, an `output` or a `subscriptions` can carry no command, and that is no gap known: its assertion says
+  A `makeViewModel`, an `output` or a `subscriptions` can carry no command, and that is no gap known: its assertion says
   that a state cannot be, and nothing it returns would change that state. _Reopen if_ a user reports a bug to go on from
   in such a function all the same, or an application whose report was lost because the run ended before its command
   started. (In full: `98c9168`.)
@@ -204,14 +204,14 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   found. The check that an instance is still the one there, in three places of `compose.ts`, and the value of a `Turn`,
   read in two: a few lines each, in the code that two models and the histories agree on. How a handler is called, by
   `hear` and by `messagesSentBy`: a property holds the two alike. What a call fails with after a defect, in `failed` of
-  `rehearse` and in the `model` of `drive`: five lines. The type `Needed`: a copy made for the declarations of a
+  `rehearse` and in the `viewModel` of `drive`: five lines. The type `Needed`: a copy made for the declarations of a
   consumer. The rest is signatures. _Reopen if_ a bug is found in one copy that another has not.
 - **A subscription's source told whether its key is current**, as an `isActive()` given to `listen`. Reasoned, 8
   December 2026, from a user's report: Android asks at each press of the back button whether the app takes it, and a
   source that answered by whether its subscription ran answered of an older state. The reading closes one side alone,
   that of a key that is gone: once a key is there, nothing listens yet. The `App` answers both, for the plain code that
-  starts the program: `model()` reads the current state, and `dispatch` applies its message before it returns. _Reopen
-  if_ a source must answer by the state where no code can hold the `App`. (In full: `98c9168`.)
+  starts the program: `viewModel()` reads the current state, and `dispatch` applies its message before it returns.
+  _Reopen if_ a source must answer by the state where no code can hold the `App`. (In full: `98c9168`.)
 - **A hook called in the step as a key comes and goes**, so that a source of the platform's is held and released in
   the call that changed the state. Reasoned, 8 December 2026, from the same report: a second kind of subscription,
   whose code acts inside a step, for what a listener of the `App` does already, told of each new state in the call

@@ -7,9 +7,9 @@
 // typed one. A program of `make` crosses what it names, its subscriptions, its output, whether its own pieces need
 // services, and its children: none, a child alone or by id, a child beside one of other types, and a child that lacks
 // one of its pieces. How it is written is crossed in full with what `make` infers, and the other axes meet those and
-// each other in pairs (`crossings`). Each valid case asserts, with `Exactly`, the state, model, messages, commands,
-// events, external messages, flags, services, keys and output read back from the program, and is given to every
-// function that takes a program:
+// each other in pairs (`crossings`). Each valid case asserts, with `Exactly`, the state, view model, messages,
+// commands, events, external messages, flags, services, keys and output read back from the program, and is given to
+// every function that takes a program:
 // `Program<…>` of the expected types, `start`, `drive`, `rehearse`, `record`, `child`, `childWhen` and `childById`,
 // each in a part of its own, which must take it and give back the same types, or refuse it where the table of the
 // differences meant says (`checks`, `formsRefused`). A broken program of `make` must fail to compile
@@ -63,9 +63,9 @@ const readJson = Effect.fnUntraced(function*(file: string) {
   return JSON.parse(yield* fs.readFileString(file))
 })
 
-type Name = "model" | "message" | "command" | "event" | "external" | "flags" | "output" | "input"
+type Name = "viewModel" | "message" | "command" | "event" | "external" | "flags" | "output" | "input"
 // `message` is named exactly when the program has an `update`: it follows from the form of `update`.
-const names: ReadonlyArray<Name> = ["model", "command", "event", "external", "flags"]
+const names: ReadonlyArray<Name> = ["viewModel", "command", "event", "external", "flags"]
 // What the program listens to: nothing, a key whose subscription answers an own message, or one that answers none (it
 // only runs until its key goes). Spike of step 30: a program that names no key has no `subscriptions`, so the empty
 // map of before is the special case that is refused.
@@ -99,7 +99,7 @@ type ChildOptions = "plain" | "key" | "there" | "listening"
 type Tell = "none" | "inline" | "ternary" | "switch" | "mapped"
 type Violation =
   | "wrongMessage"
-  | "wrongModel"
+  | "wrongViewModel"
   | "wrongCommand"
   | "missingRunCommand"
   | "wrongEvent"
@@ -164,7 +164,7 @@ const M: Record<Comp, string> = {
   childById: "MChildById",
   pair: "MPair"
 }
-const inferredModel: Record<Comp, string> = {
+const inferredViewModel: Record<Comp, string> = {
   none: "{ count: number }",
   child: "{ count: number; kid: number }",
   childById: "{ count: number; kids: number[] }",
@@ -212,7 +212,7 @@ const kidsModule = () =>
         const named = (name: string, type: string) => type === "never" ? [] : [`${name}: ${type}`]
         const fields = [
           "state: KidState",
-          "model: number",
+          "viewModel: number",
           ...named("message", t.message),
           ...named("command", t.command),
           ...named("event", t.event),
@@ -244,8 +244,8 @@ const kidsModule = () =>
               : "listen: () => Channel.unwrap(Effect.map(Effect.service(KidFeed), (feed) => feed.ticks)),"
           ]),
           shape === "reads"
-            ? "makeModel: (state, input) => input.locked ? 0 : state.k,"
-            : "makeModel: (state) => state.k,",
+            ? "makeViewModel: (state, input) => input.locked ? 0 : state.k,"
+            : "makeViewModel: (state) => state.k,",
           ...(t.output === "never" ? [] : ["output: (state) => state.k > 0,"])
         ]
         return [
@@ -320,7 +320,7 @@ const childOptionsOf = (c: Case, a: (type: string) => string) => {
   return fields.length === 0 ? "" : `, { ${fields.join(", ")} }`
 }
 
-// Whether the child alone may not be there, so that its model is an `Option`.
+// Whether the child alone may not be there, so that its view model is an `Option`.
 const sometimes = (c: Case) => c.comp !== "childById" && c.childOptions === "there"
 
 // A part of a case, checked apart by its lines: the program, or what one function makes of it. A case of one part is
@@ -331,7 +331,7 @@ type Member = Readonly<{ id: string; parts: ReadonlyArray<Part> }>
 // The types of a program, as the readers of `program.ts` give them back.
 type Types = Readonly<{
   state: string
-  model: string
+  viewModel: string
   message: string
   command: string
   event: string
@@ -345,7 +345,7 @@ type Types = Readonly<{
 }>
 const readers: Readonly<Record<keyof Types, string>> = {
   state: "StateOf",
-  model: "ModelOf",
+  viewModel: "ViewModelOf",
   message: "MessageOf",
   command: "CommandOf",
   event: "EventOf",
@@ -410,7 +410,7 @@ type Piece =
   | "init"
   | "update"
   | "subscriptions"
-  | "makeModel"
+  | "makeViewModel"
   | "runCommand"
   | "listen"
   | "external"
@@ -421,7 +421,7 @@ const pieces: ReadonlyArray<Piece> = [
   "init",
   "update",
   "subscriptions",
-  "makeModel",
+  "makeViewModel",
   "runCommand",
   "listen",
   "external",
@@ -433,7 +433,7 @@ const running: ReadonlySet<Piece> = new Set<Piece>([
   "init",
   "update",
   "subscriptions",
-  "makeModel",
+  "makeViewModel",
   "runCommand",
   "listen"
 ])
@@ -496,8 +496,10 @@ const parentTypes = (types: Types, declare: Declare): Types => {
     state: `Kept<OuterOwn, { readonly Inner: ${
       byId ? `HashMap.HashMap<number, Instance<${types.state}>>` : `Opt.Option<Instance<${types.state}>>`
     } }>`,
-    // Its model beside its output, which the parent reads where the program has one.
-    model: types.output === "never" ? read(types.model) : `readonly [${read(types.model)}, ${read(types.output)}]`,
+    // Its view model beside its output, which the parent reads where the program has one.
+    viewModel: types.output === "never"
+      ? read(types.viewModel)
+      : `readonly [${read(types.viewModel)}, ${read(types.output)}]`,
     message: `${external ? "Go | " : ""}Readonly<{ _tag: 'Inner'; message: ${types.message}; instance?: number }>${at}`,
     command: types.command === "never"
       ? "never"
@@ -549,7 +551,7 @@ const parentLines = (declare: Declare, program: string, types: Types, assert: bo
   }
   const read = (what: string) => byId ? `children.Inner${what}(1)` : `children.Inner${what}()`
   lines.push(
-    `    makeModel: (_, children) => ${
+    `    makeViewModel: (_, children) => ${
       types.output === "never" ? read("") : `[${read("")}, ${read(".output")}] as const`
     },`
   )
@@ -607,7 +609,7 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
       return [
         `  const started = start(${program}${startOptions(types, assert)})`,
         ...read("StartRead", "started", {
-          model: types.model,
+          viewModel: types.viewModel,
           message: types.message,
           services,
           external: types.external
@@ -618,7 +620,7 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
       return [
         `  const driven = drive(${program}, (driver) => Effect.succeed(driver)${flags})`,
         ...read("DriveRead", "driven", {
-          model: types.model,
+          viewModel: types.viewModel,
           message: types.message,
           services,
           external: types.external,
@@ -630,7 +632,7 @@ const useLines = (use: Use, program: string, types: Types, assert: boolean, onEv
         `  const rehearsed = rehearse(${program}, (rehearsal) => Effect.succeed(rehearsal)${flags})`,
         ...read("RehearseRead", "rehearsed", {
           state: types.state,
-          model: types.model,
+          viewModel: types.viewModel,
           message: types.message,
           command: types.command,
           event: types.event,
@@ -732,7 +734,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   // Whether the parent reads its child's output: where the child has one.
   const reads = kidded && kt.output !== "never"
   const typeFields = [`state: ${state}`]
-  if (has("model")) typeFields.push(`model: ${M[c.comp]}`)
+  if (has("viewModel")) typeFields.push(`viewModel: ${M[c.comp]}`)
   if (has("message")) {
     typeFields.push(v === "clash" ? `message: Own | Readonly<{ _tag: '${tagOf[c.comp]}' }>` : "message: Own")
   }
@@ -934,26 +936,26 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
     ]
     if (handlers.length > 0) entries.push(`    onEvent: { ${handlers.join(", ")} },`)
   }
-  // makeModel
-  const model = v === "wrongModel" ? "String(state.n)" : reading ? "input.locked ? 0 : state.n" : "state.n"
+  // makeViewModel
+  const viewModel = v === "wrongViewModel" ? "String(state.n)" : reading ? "input.locked ? 0 : state.n" : "state.n"
   const input = reading ? `, input${a("Rd")}` : ""
   const s = `state${a(state)}`
-  const kidModel = sometimes(c) ? "Opt.getOrElse(children.Kid(), () => 0)" : "children.Kid()"
+  const kidViewModel = sometimes(c) ? "Opt.getOrElse(children.Kid(), () => 0)" : "children.Kid()"
   switch (c.comp) {
     case "none":
-      entries.push(`    makeModel: (${s}${input}) => ({ count: ${model} }),`)
+      entries.push(`    makeViewModel: (${s}${input}) => ({ count: ${viewModel} }),`)
       break
     case "child":
-      entries.push(`    makeModel: (${s}, children${input}) => ({ count: ${model}, kid: ${kidModel} }),`)
+      entries.push(`    makeViewModel: (${s}, children${input}) => ({ count: ${viewModel}, kid: ${kidViewModel} }),`)
       break
     case "childById":
       entries.push(
-        `    makeModel: (${s}, children${input}) => ({ count: ${model}, kids: state.ids.map((id) => children.Kid(id)) }),`
+        `    makeViewModel: (${s}, children${input}) => ({ count: ${viewModel}, kids: state.ids.map((id) => children.Kid(id)) }),`
       )
       break
     case "pair":
       entries.push(
-        `    makeModel: (${s}, children${input}) => ({ count: ${model}, kid: ${kidModel}, pals: state.ids.map((id) => children.Pal(id)) }),`
+        `    makeViewModel: (${s}, children${input}) => ({ count: ${viewModel}, kid: ${kidViewModel}, pals: state.ids.map((id) => children.Pal(id)) }),`
       )
       break
   }
@@ -989,7 +991,7 @@ const madeOf = (c: Case): Readonly<{ lines: ReadonlyArray<string>; expected: Typ
   const serving = (service: string) => c.services ? service : "never"
   const expected: Types = {
     state: kidded ? `Kept<${state}, { readonly Kid: ${kept}${pals} }>` : state,
-    model: has("model") ? M[c.comp] : inferredModel[c.comp],
+    viewModel: has("viewModel") ? M[c.comp] : inferredViewModel[c.comp],
     message,
     command: has("command") || kidCommands ? command : "never",
     event: has("event") ? "Ev" : "never",
@@ -1061,7 +1063,7 @@ type HandCase = Readonly<{
 // A hand-written case's program, `made`, and the types it gives back.
 const handOf = (c: HandCase): Readonly<{ lines: ReadonlyArray<string>; expected: Types }> => {
   const has = (name: HandName) => c.named.has(name)
-  const fields = ["state: SNone", "model: MNone", "message: Own"]
+  const fields = ["state: SNone", "viewModel: MNone", "message: Own"]
   if (has("command")) fields.push("command: Cmd")
   if (has("event")) fields.push("event: Ev")
   if (has("external")) fields.push("external: Ext")
@@ -1105,11 +1107,11 @@ const handOf = (c: HandCase): Readonly<{ lines: ReadonlyArray<string>; expected:
       : "    subscriptions: () => [],"
   )
   if (c.subs) lines.push("    listen: () => feed,")
-  lines.push("    makeModel: (state) => ({ count: state.n }),")
+  lines.push("    makeViewModel: (state) => ({ count: state.n }),")
   lines.push("  }")
   const expected: Types = {
     state: "SNone",
-    model: "MNone",
+    viewModel: "MNone",
     message: "Own",
     command: has("command") ? "Cmd" : "never",
     event: has("event") ? "Ev" : "never",
@@ -1244,14 +1246,14 @@ const crossedInPairs = (sizes: ReadonlyArray<number>, ok: (row: Row) => boolean)
 }
 
 // How a program of `make` is written, crossed in full with what `make` infers of it, which a writing can lose: its
-// children, a model not named, and the services of its own pieces. So a lead of three axes among these is found, as a
-// program that fails to compile only reversed, not annotated and with its model left to inference. The form of
-// `update` belongs to the writing: with the order and the annotations it chooses the cases given to every function
+// children, a view model not named, and the services of its own pieces. So a lead of three axes among these is found,
+// as a program that fails to compile only reversed, not annotated and with its view model left to inference. The form
+// of `update` belongs to the writing: with the order and the annotations it chooses the cases given to every function
 // (`representative`), which so meet each value of every other axis.
 type Order = Case["order"]
 type Kernel = Readonly<{
   comp: Comp
-  model: boolean
+  viewModel: boolean
   services: boolean
   update: UpdateForm
   order: Order
@@ -1260,11 +1262,11 @@ type Kernel = Readonly<{
 const comps: ReadonlyArray<Comp> = ["none", "child", "childById", "pair"]
 const updates: ReadonlyArray<UpdateForm> = ["absent", "annotated", "contextual", "outside"]
 const kernels: ReadonlyArray<Kernel> = comps.flatMap((comp) =>
-  [false, true].flatMap((model) =>
+  [false, true].flatMap((viewModel) =>
     [true, false].flatMap((services) =>
       updates.flatMap((update) =>
         (["canonical", "reversed"] as const).flatMap((order) =>
-          [false, true].map((annotate) => ({ comp, model, services, update, order, annotate }))
+          [false, true].map((annotate) => ({ comp, viewModel, services, update, order, annotate }))
         )
       )
     )
@@ -1279,8 +1281,8 @@ const layouts: ReadonlyArray<Layout> = [
 ]
 const layoutsTold = (comp: Comp, told: boolean) => new Set(layoutsOf(comp).map((l) => layoutKey(told ? l : untold(l))))
 // The other axes, each crossed in pairs with the kernel and with each other: the layout of a parent, what its child
-// lacks, what the program names beside its model, its output, and its subscriptions. `pal` lacks no piece of its own
-// types, so a pair crosses no shape of its child.
+// lacks, what the program names beside its view model, its output, and its subscriptions. `pal` lacks no piece of its
+// own types, so a pair crosses no shape of its child.
 const kids: ReadonlyArray<KidShape> = ["full", ...kidShapes]
 const toggles: ReadonlyArray<boolean> = [false, true]
 const listened: ReadonlyArray<Subs> = ["none", "emits", "silent"]
@@ -1317,7 +1319,7 @@ for (const row of crossings) {
   const { kernel, kid, layout, subs, toggles: on } = drawn(row)
   if (kernel === undefined || kid === undefined || layout === undefined || subs === undefined) continue
   const named = new Set<Name>([
-    ...(kernel.model ? ["model" as const] : []),
+    ...(kernel.viewModel ? ["viewModel" as const] : []),
     ...toggled.filter((name, index) => on[index] === true && name !== "output" && name !== "input")
   ])
   if (kernel.update !== "absent") named.add("message")
@@ -1341,7 +1343,7 @@ const violations: ReadonlyArray<
   Readonly<{ violation: Violation; applies: (c: Case) => boolean; named?: (named: Set<Name>) => void }>
 > = [
   { violation: "wrongMessage", applies: (c) => c.update !== "absent" },
-  { violation: "wrongModel", applies: () => true },
+  { violation: "wrongViewModel", applies: () => true },
   { violation: "wrongCommand", applies: (c) => c.update !== "absent" },
   { violation: "missingRunCommand", applies: () => true },
   { violation: "wrongEvent", applies: (c) => c.update !== "absent" },
@@ -1449,7 +1451,7 @@ const objectEntries = (o: ObjectCase): ReadonlyArray<readonly [Piece, string]> =
   const commands = has("command") ? ", commands: [save]" : ""
   const events = has("event") ? ", events: [saved]" : ""
   // Typed where the pieces are annotated: else `start` would infer the state from the literal, and `StateOf` read it
-  // from `makeModel`, which differ by a `readonly`, in a form that no page shows.
+  // from `makeViewModel`, which differ by a `readonly`, in a form that no page shows.
   const initState = `${st(has("flags") ? "flags" : "0")}${o.annotate ? " as SNone" : ""}`
   const key = keyOf(o.subs)
   const entries: Array<readonly [Piece, string]> = [
@@ -1483,7 +1485,7 @@ const objectEntries = (o: ObjectCase): ReadonlyArray<readonly [Piece, string]> =
       : `subscriptions: (state${a(S)})${o.annotate ? `: ReadonlyArray<${key}>` : ""} => ${n} > 0 ? [${key}] : [],`
   ])
   if (key !== undefined) entries.push(["listen", `listen: (key${a(key)}) => ${o.subs === "emits" ? "feed" : "held"},`])
-  entries.push(["makeModel", `makeModel: (state${a(S)}) => ({ count: ${n} }),`])
+  entries.push(["makeViewModel", `makeViewModel: (state${a(S)}) => ({ count: ${n} }),`])
   if (has("output")) entries.push(["output", `output: (state${a(S)}) => ${n} > 0,`])
   return entries
 }
@@ -1503,7 +1505,7 @@ const objectTypes = (o: ObjectCase): Types => {
   const spread = o.form === "spread"
   return {
     state: spread || o.annotate ? "SNone" : "{ n: number }",
-    model: spread ? "MNone" : "{ count: number }",
+    viewModel: spread ? "MNone" : "{ count: number }",
     message: "Own",
     command: has("command") ? "Cmd" : "never",
     event: has("event") ? "Ev" : "never",
@@ -1589,7 +1591,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     init: { state: { n: 0 } },
     subscriptions: (state) => state.n > 0 ? ['lock'] : [],
     listen: () => held,
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   const message: Exactly<MessageOf<typeof made>, never> = true
   const services: Exactly<SubscriptionServicesOf<typeof made>, Lock> = true
@@ -1601,7 +1603,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     body: `  const made = program<{ state: SNone }>().make({
     init: { state: { n: 0 } },
     subscriptions: () => [],
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   const message: Exactly<MessageOf<typeof made>, never> = true
   const services: Exactly<SubscriptionServicesOf<typeof made>, never> = true
@@ -1615,7 +1617,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     update: () => (state) => ({ state }),
     subscriptions: () => ['lock', 'own'],
     listen: (key) => key === 'lock' ? held : feed,
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   const services: Exactly<SubscriptionServicesOf<typeof made>, Lock | Feed> = true
   return services`
@@ -1624,14 +1626,14 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
   ...["{}", "Readonly<{}>", "Record<never, never>"].map((type) => ({
     id: `special.state-without-fields.${type}`,
     valid: true,
-    body: `  const made = program<{ state: ${type} }>().make({ init: { state: {} }, makeModel: () => null })
+    body: `  const made = program<{ state: ${type} }>().make({ init: { state: {} }, makeViewModel: () => null })
   const used = child(made)
   return used`
   })),
   {
     id: "special.state-number",
     valid: true,
-    body: `  const made = program<{ state: number }>().make({ init: { state: 0 }, makeModel: (n) => n })
+    body: `  const made = program<{ state: number }>().make({ init: { state: 0 }, makeViewModel: (n) => n })
   const state: Exactly<StateOf<typeof made>, number> = true
   const used = child(made)
   return [state, used]`
@@ -1639,48 +1641,48 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
   {
     id: "special.state-object",
     valid: true,
-    body: `  const made = program<{ state: object }>().make({ init: { state: {} }, makeModel: () => null })
+    body: `  const made = program<{ state: object }>().make({ init: { state: {} }, makeViewModel: () => null })
   const state: Exactly<StateOf<typeof made>, object> = true
   const used = child(made)
   return [state, used]`
   },
-  // `model: never` named is checked: a model that is drawn is refused, one that is never drawn is true.
+  // `viewModel: never` named is checked: a view model that is drawn is refused, one that is never drawn is true.
   {
-    id: "special.model-never-drawn",
+    id: "special.view-model-never-drawn",
     valid: false,
     body:
-      `  const made = program<{ state: SNone; model: never }>().make({ init: { state: { n: 0 } }, makeModel: (state) => state.n })
+      `  const made = program<{ state: SNone; viewModel: never }>().make({ init: { state: { n: 0 } }, makeViewModel: (state) => state.n })
   return made`
   },
   {
-    id: "special.model-never-not-drawn",
+    id: "special.view-model-never-not-drawn",
     valid: true,
-    body: `  const made = program<{ state: SNone; model: never }>().make({
+    body: `  const made = program<{ state: SNone; viewModel: never }>().make({
     init: { state: { n: 0 } },
-    makeModel: () => {
+    makeViewModel: () => {
       throw new Error('never drawn')
     },
   })
-  const model: Exactly<ModelOf<typeof made>, never> = true
-  return model`
+  const viewModel: Exactly<ViewModelOf<typeof made>, never> = true
+  return viewModel`
   },
   // A misspelled name is a name not given: the program compiles as it would without it.
   {
     id: "special.misspelled-name-in-program",
     valid: true,
     body:
-      `  const made = program<{ state: SNone; modl: MNone }>().make({ init: { state: { n: 0 } }, makeModel: (state) => ({ count: state.n }) })
-  const model: Exactly<ModelOf<typeof made>, { count: number }> = true
-  return model`
+      `  const made = program<{ state: SNone; viewModl: MNone }>().make({ init: { state: { n: 0 } }, makeViewModel: (state) => ({ count: state.n }) })
+  const viewModel: Exactly<ViewModelOf<typeof made>, { count: number }> = true
+  return viewModel`
   },
   {
     id: "special.misspelled-name-in-Program",
     valid: true,
-    body: `  const made: Program<{ state: SNone; model: MNone; message: Own; evnt: Ev }> = {
+    body: `  const made: Program<{ state: SNone; viewModel: MNone; message: Own; evnt: Ev }> = {
     init: { state: { n: 0 } },
     update: () => (state) => ({ state }),
     subscriptions: () => [],
-    makeModel: (state) => ({ count: state.n }),
+    makeViewModel: (state) => ({ count: state.n }),
   }
   const event: Exactly<EventOf<typeof made>, never> = true
   return event`
@@ -1699,7 +1701,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     init: { state: { m: 0 } },
     external: () => (state) => ({ state, tell: [{ _tag: 'Kid', message: { _tag: '${sent}' } }] }),
     onEvent: { Kid: () => (state) => ({ state }) },
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   const external: Exactly<ExternalOf<typeof parent>, Readonly<{ _tag: ${tag} }>> = true
   const message: Exactly<MessageOf<typeof parent>, Readonly<{ _tag: 'Kid'; message: KidMessage; instance?: number }>> = true
@@ -1712,7 +1714,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     body: `  const made = program<{ state: SNone; external: ${type} }>().make({
     init: { state: { n: 0 } },
     external: () => (state) => ({ state }),
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   const read: Exactly<ExternalOf<typeof made>, ${type}> = true
   return read`
@@ -1727,7 +1729,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
       } }>().make({
     init: { state: { n: 0 } },
     update: () => (state) => ({ state }),${place === "command" ? "\n    runCommand: () => Effect.succeedNone," : ""}
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   const read: Exactly<${
         place === "message" ? "MessageOf" : place === "command" ? "CommandOf" : "EventOf"
@@ -1736,12 +1738,12 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     }))
   ),
   {
-    id: "special.wide-model.any",
+    id: "special.wide-view-model.any",
     valid: true,
     body:
-      `  const made = program<{ state: SNone; model: any }>().make({ init: { state: { n: 0 } }, makeModel: (state) => state.n })
-  const model: Exactly<ModelOf<typeof made>, any> = true
-  return model`
+      `  const made = program<{ state: SNone; viewModel: any }>().make({ init: { state: { n: 0 } }, makeViewModel: (state) => state.n })
+  const viewModel: Exactly<ViewModelOf<typeof made>, any> = true
+  return viewModel`
   },
   // What a step tells is folded by `andThen`, and keeps its literal tags there too.
   {
@@ -1756,7 +1758,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
         tell: state.ids.map((id) => ({ _tag: 'Kid', id, message: { _tag: 'KReset' } })),
       })),
     onEvent: { Kid: () => (state) => ({ state }) },
-    makeModel: () => null,
+    makeViewModel: () => null,
   })
   return parent`
   },
@@ -1767,7 +1769,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     body: `  const made = program<{ state: SNone; message: Own }>().withChildren({}).make({
     init: { state: { n: 0 } },
     update: () => (state) => ({ state }),
-    makeModel: (state) => state.n,
+    makeViewModel: (state) => state.n,
   })
   const state: Exactly<StateOf<typeof made>, Kept<SNone, {}>> = true
   const message: Exactly<MessageOf<typeof made>, Own> = true
@@ -1777,18 +1779,18 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     id: "special.generic-program-of-t",
     valid: true,
     body:
-      `  const models = <T extends { state: object; model: unknown; message: unknown }>(p: Program<T>) => p.makeModel
+      `  const viewModels = <T extends { state: object; viewModel: unknown; message: unknown }>(p: Program<T>) => p.makeViewModel
   const maker = <T extends { state: object }>() => program<T>()
-  const made = maker<{ state: SNone }>().make({ init: { state: { n: 0 } }, makeModel: (state) => state.n })
-  const model: Exactly<ReturnType<typeof models<{ state: SNone; model: number; message: never }>>, (state: SNone) => number> = true
-  return [models(made), model]`
+  const made = maker<{ state: SNone }>().make({ init: { state: { n: 0 } }, makeViewModel: (state) => state.n })
+  const viewModel: Exactly<ReturnType<typeof viewModels<{ state: SNone; viewModel: number; message: never }>>, (state: SNone) => number> = true
+  return [viewModels(made), viewModel]`
   },
   // A function that makes a parent of any program is an overload over erased types (the guide, "Composition"): the
   // rules of a child are not decided for a type parameter.
   {
     id: "special.generic-program-of-t-as-child",
     valid: "refused",
-    body: `  const asChild = <T extends { state: SNone; model: unknown; message: unknown }>(p: Program<T>) =>
+    body: `  const asChild = <T extends { state: SNone; viewModel: unknown; message: unknown }>(p: Program<T>) =>
     child(p)
   return asChild`
   },
@@ -1797,7 +1799,7 @@ const specials: ReadonlyArray<Readonly<{ id: string; valid: Verdict; body: strin
     id: "special.generic-make-of-t",
     valid: false,
     body:
-      `  const made = <T extends { state: SNone }>() => program<T>().make({ init: { state: { n: 0 } }, makeModel: () => null })
+      `  const made = <T extends { state: SNone }>() => program<T>().make({ init: { state: { n: 0 } }, makeViewModel: () => null })
   return made`
   }
 ]
@@ -2128,7 +2130,7 @@ import * as HashMap from 'effect/HashMap'
 import * as Opt from 'effect/Option'
 import {
   andThen, child, childById, childWhen, type CommandOf, forwardTo, type CommandServicesOf, type EventOf, type ExternalOf, type FlagsOf, type Instance, type Kept, type KeyOf,
-  type MessageOf, type ModelOf, type InputOf, type OutputOf, type Program, program, type ProgramDefect, reject, standalone, start, type StateOf,
+  type MessageOf, type ViewModelOf, type InputOf, type OutputOf, type Program, program, type ProgramDefect, reject, standalone, start, type StateOf,
   type SubscriptionServicesOf, type Transition, type Update,
 } from '../src/index.ts'
 import { record, replay, shrink } from '../src/recorder/index.ts'
@@ -2261,7 +2263,7 @@ export const parent = withChildren({ ${ids.map((i) => `K${i}: child(kid)`).join(
   init: { state: { n: 0 } },
   update: () => (state) => ({ state, tell: [{ _tag: 'K${count - 1}', message: { _tag: 'KReset' } }] }),
   onEvent: { ${ids.map((i) => `K${i}: () => (state) => ({ state })`).join(", ")} },
-  makeModel: (_, children) => ({ ${ids.map((i) => `k${i}: children.K${i}()`).join(", ")} }),
+  makeViewModel: (_, children) => ({ ${ids.map((i) => `k${i}: children.K${i}()`).join(", ")} }),
 })
 
 export type Message = MessageOf<typeof parent>

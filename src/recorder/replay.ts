@@ -27,8 +27,8 @@ export type Replay<P> = {
   /** Whether each step came to what it came to in the run, whatever the program then died of. */
   readonly alike: boolean
   /**
-   * What the program died of: what `init`, `update`, `external` or `subscriptions` threw, or `makeModel` of the last
-   * state. It is the defect itself, the `cause` of the `ProgramDefect` of a run.
+   * What the program died of: what `init`, `update`, `external` or `subscriptions` threw, or `makeViewModel` of the
+   * last state. It is the defect itself, the `cause` of the `ProgramDefect` of a run.
    */
   readonly died: Opt.Option<unknown>
   /**
@@ -49,7 +49,7 @@ export type Replay<P> = {
  *   commands, or whose states list other keys, an origin is searched by its tags, and a message that nobody sends is
  *   `Impossible`. What a view sent, or whoever started the program, plays in every state, and so does an answer to a
  *   command decided before the `state` that a session begins at.
- * - `makeModel` is called on the last state alone: a model of a state in the middle may never have been read.
+ * - `makeViewModel` is called on the last state alone: a view model of a state in the middle may never have been read.
  * - A defect of a command, of a subscription, of an option or of a renderer is not met here: `died` is `None`. The
  *   command that a run died in is in `pending`, where a step of the session decided it.
  * - A session that begins at a state plays on a program with the same declarations of children.
@@ -238,7 +238,7 @@ export const play = (program: AnyProgram, session: AnySession, finds: Finds): Pl
       state = result.state
       keys = program.subscriptions(state)
     }
-    program.makeModel(state)
+    program.makeViewModel(state)
   } catch (thrown) {
     return ended(Opt.some(state), Opt.some(thrown))
   }

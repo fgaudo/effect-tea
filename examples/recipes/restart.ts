@@ -36,7 +36,7 @@ export const notes = program<{ state: State; message: Message; command: Command 
     }
   },
   runCommand,
-  makeModel: ({ _tag, text }) =>
+  makeViewModel: ({ _tag, text }) =>
     _tag === "Saving"
       ? { _tag, text } as const
       : { _tag: "Open", text, typed: { _tag: "TextTyped" }, save: Message.SaveClicked() } as const

@@ -19,7 +19,7 @@ test("a recorder lets go of the runs that are over, but of the latest, and of on
   const fragile = program<{ state: number; message: Message }>().make({
     init: { state: 0 },
     update: ({ _tag }) => (count) => _tag === "Broke" ? defect("broken") : { state: count + 1 },
-    makeModel: (count) => count
+    makeViewModel: (count) => count
   })
   const recorder = record(fragile)
   /** Runs it until it dies, or is stopped, and gives what it ended with, and a message that it was sent. */
@@ -59,10 +59,10 @@ test.each(["with no children", "with a child"] as const)(
         init: { state, commands: [command] },
         update: ({ text }: Message) => () => ({ state: { text } }),
         runCommand: () => Effect.succeedNone,
-        makeModel: ({ text }: Doc) => text
+        makeViewModel: ({ text }: Doc) => text
       }
       const Editor = program<{ state: Doc; message: Message; command: Command }>()
-      const help = program<{ state: number }>().make({ init: { state: 0 }, makeModel: (state) => state })
+      const help = program<{ state: number }>().make({ init: { state: 0 }, makeViewModel: (state) => state })
       const { app, run } = form === "with a child"
         ? start(
           record(
@@ -93,7 +93,7 @@ describe("a recorded run that has passed its limit lets go of what came before i
     init: (state) => ({ state, commands: [{ _tag: "Backup", doc: state }] }),
     update: ({ text }) => () => ({ state: { text }, commands: [{ _tag: "Backup", doc: { text } }] }),
     runCommand: () => Effect.succeedNone,
-    makeModel: ({ text }) => text
+    makeViewModel: ({ text }) => text
   })
   const limit = 10
 
@@ -137,7 +137,7 @@ describe("a recorded run that has passed its limit lets go of what came before i
   const reader = program<{ state: Doc; message: Message; input: boolean }>().make({
     init: { state: { text: "" } },
     update: ({ text }) => () => ({ state: { text } }),
-    makeModel: ({ text }, isLocked) => `${text} ${isLocked}`
+    makeViewModel: ({ text }, isLocked) => `${text} ${isLocked}`
   })
   test.each(["recorded, then made to stand alone", "made to stand alone, then recorded"] as const)(
     "of a program that reads a value and is started elsewhere, %s",

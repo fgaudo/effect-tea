@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Opt from "effect/Option"
 import { list, type Message } from "./list/list.ts"
 import type * as Stopwatch from "./list/stopwatch.ts"
-import { app, type Model } from "./pages/app.ts"
+import { app, type ViewModel } from "./pages/app.ts"
 import { Bell, Phase, timer, update } from "./timer/timer.ts"
 
 const anHour = 3_600_000
@@ -64,18 +64,18 @@ const timerAfter = (phase: Phase, wakes: ReadonlyArray<Wake>, minutes = 1): Prom
       { ...timer, init: { state: { minutes, phase } } },
       Effect.fnUntraced(function*(driver) {
         if (phase._tag === "Setting") {
-          yield* driver.send((model) => model._tag === "Setting" ? Opt.some(model.start) : Opt.none())
+          yield* driver.send((viewModel) => viewModel._tag === "Setting" ? Opt.some(viewModel.start) : Opt.none())
         }
         yield* asleep
         for (const [millis, set] of wakes) {
           yield* wake(millis, set)
           // The page is done with this wake once the timer has ended, or waits for the next one.
           yield* Effect.raceFirst(
-            driver.waitFor((model) => model._tag === "Finished" ? Opt.some(undefined) : Opt.none()),
+            driver.waitFor((viewModel) => viewModel._tag === "Finished" ? Opt.some(undefined) : Opt.none()),
             asleep
           )
         }
-        const shown = yield* driver.model
+        const shown = yield* driver.viewModel
         return shown._tag === "Running" ? `${shown.secondsLeft} seconds left` : shown._tag
       })
     ).pipe(Effect.provideService(Bell, Bell.of({ ring: Effect.void })), provide)
@@ -91,12 +91,12 @@ const stopwatchAfter = (wakes: ReadonlyArray<Wake>): Promise<number | undefined>
     drive(
       list,
       Effect.fnUntraced(function*(driver) {
-        yield* driver.send((model) => Opt.some(model.add))
+        yield* driver.send((viewModel) => Opt.some(viewModel.add))
         yield* driver.send(({ stopwatches: [first] }) =>
           first === undefined
             ? Opt.none()
             : Opt.flatMap(
-              first.model.controls,
+              first.viewModel.controls,
               ({ watch }) => watch._tag === "Stopped" ? Opt.some(to(first.id, watch.start)) : Opt.none()
             )
         )
@@ -106,7 +106,7 @@ const stopwatchAfter = (wakes: ReadonlyArray<Wake>): Promise<number | undefined>
           // The page is done with this wake once it waits for the next one.
           yield* asleep
         }
-        return (yield* driver.model).stopwatches[0]?.model.seconds
+        return (yield* driver.viewModel).stopwatches[0]?.viewModel.seconds
       })
     ).pipe(provide)
   )
@@ -169,17 +169,17 @@ describe("a running stopwatch", () => {
 
 test("the clock of a page shows the time as it starts, then at each wake, late or with the system clock set", async () => {
   const { asleep, provide, wake } = lateClock()
-  const timeOf = ({ page }: Model) => page._tag === "Clock" ? page.model.time : undefined
+  const timeOf = ({ page }: ViewModel) => page._tag === "Clock" ? page.viewModel.time : undefined
   const shown = await Effect.runPromise(
     drive(
       app,
       Effect.fnUntraced(function*(driver) {
         yield* asleep
-        const times = [timeOf(yield* driver.model)]
+        const times = [timeOf(yield* driver.viewModel)]
         for (const [millis, set] of [[1000], [60_000], [1000, -anHour]] satisfies ReadonlyArray<Wake>) {
           yield* wake(millis, set)
           yield* asleep
-          times.push(timeOf(yield* driver.model))
+          times.push(timeOf(yield* driver.viewModel))
         }
         return times
       })

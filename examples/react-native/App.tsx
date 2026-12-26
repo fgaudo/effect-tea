@@ -8,7 +8,7 @@ import { counter } from "../counter/counter.ts"
 import { logCrash } from "../crash.ts"
 import { form } from "../form/form.ts"
 import { Storage, StorageError } from "../form/storage.ts"
-import { type Message as NotesMessage, type Model as NotesModel, notes } from "./notes.ts"
+import { type Message as NotesMessage, notes, type ViewModel as NotesViewModel } from "./notes.ts"
 import { counterView, formView, notesView } from "./views.tsx"
 
 // A slow storage that refuses "error", to show a failure.
@@ -24,13 +24,13 @@ const fork: Fork<Storage> = (run) => Effect.runFork(Effect.provideService(run, S
 // #region back
 /**
  * What a press of the device's back button does, as the platform asks at the press whether the app takes it: the
- * message of the model of the current state is applied, and the press is taken; with none, it goes to the platform,
- * which leaves the app.
+ * message of the view model of the current state is applied, and the press is taken; with none, it goes to the
+ * platform, which leaves the app.
  */
-export const pressBack = (app: App<NotesModel, NotesMessage>) => (): boolean => {
-  const model = app.model()
-  if (model._tag === "List") return false
-  app.dispatch(model.back)
+export const pressBack = (app: App<NotesViewModel, NotesMessage>) => (): boolean => {
+  const viewModel = app.viewModel()
+  if (viewModel._tag === "List") return false
+  app.dispatch(viewModel.back)
   return true
 }
 

@@ -21,7 +21,7 @@ type AnyProgram = {
     readonly init: Step<any, any> | ((flags: any) => Step<any, any>);
     readonly update: any;
     readonly subscriptions: any;
-    readonly makeModel: any;
+    readonly makeViewModel: any;
 };
 
 // @public (undocumented)
@@ -101,7 +101,7 @@ type InputArgs<Input> = [Input] extends [never] ? [] : [input: Input];
 
 // @public
 type InputOf<P> = P extends {
-    readonly makeModel: (...args: infer A) => any;
+    readonly makeViewModel: (...args: infer A) => any;
 } ? A extends readonly [any, infer I] ? I : never : never;
 
 // @public
@@ -152,11 +152,6 @@ type MessageOf<P> = P extends {
 } ? M : never;
 
 // @public
-type ModelOf<P> = P extends {
-    readonly makeModel: (state: any, input: any) => infer M;
-} ? M : never;
-
-// @public
 type Outcome = "Applied" | "Ignored" | "Died";
 
 // @public
@@ -178,7 +173,7 @@ type Partly<T> = {
 };
 
 // @public
-type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
+type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "viewModel">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
 
 // @public
 class ProgramDefect extends ProgramDefect_base<Fields & Readonly<{
@@ -206,7 +201,7 @@ type ProgramSchemas<P> = Schemas<StateOf<P>, MessageOf<P>> & ([ExternalOf<P>] ex
 // @public
 type ProgramTypes = Readonly<{
     state: unknown;
-    model: unknown;
+    viewModel: unknown;
     message: unknown;
     command?: unknown;
     commandServices?: unknown;
@@ -301,11 +296,11 @@ type SessionStep<Message, External> = {
 });
 
 // @public (undocumented)
-type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
+type Shape<State, ViewModel, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
     readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>;
     readonly update: Update<State, Message, Command, Event, Input>;
     readonly subscriptions: Subscriptions<State, Key, Input>;
-    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model;
+    readonly makeViewModel: (state: State, ...input: InputArgs<Input>) => ViewModel;
 } & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
 
 // @public
@@ -319,7 +314,7 @@ type Standalone<P> = {
         input: InputOf<P>;
         state: StateOf<P>;
     }>;
-    model: ModelOf<P>;
+    viewModel: ViewModelOf<P>;
     message: MessageOf<P>;
     command: CommandOf<P>;
     commandServices: CommandServicesOf<P>;
@@ -343,7 +338,7 @@ type StateAt<Slot> = Slot extends HashMap.HashMap<any, Instance<infer State>> | 
 
 // @public
 type StateOf<P> = P extends {
-    readonly makeModel: (state: infer S, input: any) => any;
+    readonly makeViewModel: (state: infer S, input: any) => any;
 } ? S : never;
 
 // @public
@@ -375,6 +370,11 @@ type Transition<State, Command = never, Event = never, Tell = never> = Step<Stat
 
 // @public
 type Update<State, Message, Command = never, Event = never, Input = never> = (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>;
+
+// @public
+type ViewModelOf<P> = P extends {
+    readonly makeViewModel: (state: any, input: any) => infer M;
+} ? M : never;
 
 // @public (undocumented)
 type Waiting<State, Command, Flags, Input> = [Input] extends [never] ? never : [Flags] extends [never] ? () => Step<State, Command> : never;

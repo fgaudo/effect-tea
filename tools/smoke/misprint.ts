@@ -27,7 +27,7 @@ const timed = program<{ state: Readonly<{ at: number }>; command: "Now"; message
     init: { state: { at: 0 } },
     update: () => (state) => ({ state, commands: ["Now" as const] }),
     runCommand: () => Effect.as(Effect.service(Clock), Opt.none()),
-    makeModel: () => null
+    makeViewModel: () => null
   })
 
 const treeOf = program<{ state: Readonly<{ n: number }> }>()
@@ -37,7 +37,7 @@ const tree = treeOf.withChildren({
   Outer: child(outer),
   Served: child(served),
   Timed: child(timed)
-}).make({ init: { state: { n: 0 } }, makeModel: () => null })
+}).make({ init: { state: { n: 0 } }, makeViewModel: () => null })
 
 declare const pressedUnder: (key: KeyOf<typeof tree>) => Opt.Option<MessageOf<typeof tree>>
 

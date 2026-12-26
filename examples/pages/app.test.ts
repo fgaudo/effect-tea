@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
 import { inPage } from "../page.test_dom.ts"
 import * as About from "./about.ts"
-import { app, type Message, type Model, type State } from "./app.ts"
+import { app, type Message, type State, type ViewModel } from "./app.ts"
 import type * as Clock from "./clock.ts"
 import { view } from "./view.tsx"
 
@@ -71,15 +71,18 @@ const codec = sessionCodec(app, {
 })
 // #endregion codec
 
-// What the model holds: the message of the page on top, wrapped as the parent receives it, in the order the view
+// What the view model holds: the message of the page on top, wrapped as the parent receives it, in the order the view
 // draws them, for the test of the view below.
-const messagesOf = ({ page }: Model): ReadonlyArray<Message> =>
+const messagesOf = ({ page }: ViewModel): ReadonlyArray<Message> =>
   page._tag === "Clock"
     ? [
-      { _tag: "Clock", message: page.model.format._tag === "Iso" ? page.model.format.toUnix : page.model.format.toIso },
-      { _tag: "Clock", message: page.model.openAbout }
+      {
+        _tag: "Clock",
+        message: page.viewModel.format._tag === "Iso" ? page.viewModel.format.toUnix : page.viewModel.format.toIso
+      },
+      { _tag: "Clock", message: page.viewModel.openAbout }
     ]
-    : [{ _tag: "About", message: page.model.back }]
+    : [{ _tag: "About", message: page.viewModel.back }]
 
 // What a user could ask of each page, a tag at a time: not the ticks, which only the clock sends, nor the saying,
 // which only About's command answers with.
@@ -147,14 +150,14 @@ describe("pages", () => {
     test("the Clock shows the format picked, and rejects the format it shows", () => {
       const toUnix: Message = { _tag: "Clock", message: { _tag: "FormatPicked", format: "Unix" } }
       const toIso: Message = { _tag: "Clock", message: { _tag: "FormatPicked", format: "Iso" } }
-      const shown = ({ page }: Model) => page._tag === "Clock" ? page.model.time : page._tag
+      const shown = ({ page }: ViewModel) => page._tag === "Clock" ? page.viewModel.time : page._tag
       const { state: iso, commands } = applyAll(app.update, [ticked(90_000)], app.init.state)
       expect(commands).toEqual([])
-      expect(shown(app.makeModel(iso))).toBe("1970-01-01T00:01:30.000Z")
+      expect(shown(app.makeViewModel(iso))).toBe("1970-01-01T00:01:30.000Z")
       expect(app.update(toIso)(iso)).toBe(reject)
       const { state: unix, commands: picked } = applyAll(app.update, [toUnix], iso)
       expect(picked).toEqual([])
-      expect(shown(app.makeModel(unix))).toBe("90")
+      expect(shown(app.makeViewModel(unix))).toBe("90")
       expect(app.update(toUnix)(unix)).toBe(reject)
     })
 
@@ -175,13 +178,13 @@ describe("pages", () => {
     })
   })
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     // Under About, the Clock's format would change on the page hidden below it: held back on purpose. Its About
     // would do nothing there, so it is no control missing.
     await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(app.update, {
         state: before,
-        held: messagesOf(app.makeModel(before)),
+        held: messagesOf(app.makeViewModel(before)),
         candidates: userMessages,
         withheld: (message, state) =>
           message._tag === "Clock" && message.message._tag === "FormatPicked" && Opt.isSome(state.own.about)
@@ -194,26 +197,26 @@ describe("pages", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = app.makeModel(before)
-        expect(sentBy(view, model)).toEqual(messagesOf(model))
+        const viewModel = app.makeViewModel(before)
+        expect(sentBy(view, viewModel)).toEqual(messagesOf(viewModel))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(app.makeModel(one), app.makeModel(other))).toBe(true)
+      expect(Equal.equals(app.makeViewModel(one), app.makeViewModel(other))).toBe(true)
     }))
   })
 
-  test("the app listens to the Clock exactly where the model shows the Clock", async () => {
+  test("the app listens to the Clock exactly where the view model shows the Clock", async () => {
     await fc.assert(fc.property(state, (before) => {
-      expect(listening(before)).toEqual(app.makeModel(before).page._tag === "Clock" ? ["Clock"] : [])
+      expect(listening(before)).toEqual(app.makeViewModel(before).page._tag === "Clock" ? ["Clock"] : [])
     }))
   })
 
@@ -222,7 +225,7 @@ describe("pages", () => {
       app,
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.send(({ page }) =>
-          page._tag === "Clock" ? Opt.some({ _tag: "Clock", message: page.model.openAbout }) : Opt.none()
+          page._tag === "Clock" ? Opt.some({ _tag: "Clock", message: page.viewModel.openAbout }) : Opt.none()
         )
         yield* rehearsal.run((command) => command._tag === "About")
         return yield* rehearsal.state
@@ -232,7 +235,7 @@ describe("pages", () => {
   })
 
   // As it runs: a user opens About with the Clock's own message, through the Clock's dispatch, asked for at each
-  // model, as a view asks for it each time it is drawn.
+  // view model, as a view asks for it each time it is drawn.
   test("a user opens About, and the Clock's dispatch is the same function every time it is asked for", async () => {
     const clockDispatches = new Set<unknown>()
     await Effect.runPromise(drive(
@@ -245,14 +248,14 @@ describe("pages", () => {
         }
         const open = yield* driver.waitFor(({ page }) => {
           const dispatch = clock()
-          return page._tag === "Clock" && page.model.time !== ""
-            ? Opt.some(() => dispatch(page.model.openAbout))
+          return page._tag === "Clock" && page.viewModel.time !== ""
+            ? Opt.some(() => dispatch(page.viewModel.openAbout))
             : Opt.none()
         })
         open()
         yield* driver.waitFor(({ page }) => {
           clock()
-          return page._tag === "About" ? page.model.saying : Opt.none()
+          return page._tag === "About" ? page.viewModel.saying : Opt.none()
         })
       }),
       { patience: "3 seconds" }
@@ -265,19 +268,21 @@ describe("pages", () => {
       const recorder = record(app, { limit })
       const shown = await Effect.runPromise(drive(
         recorder.program,
-        Effect.fnUntraced(function*({ model, send, waitFor }) {
-          const openAbout = ({ page }: Model): Opt.Option<Message> =>
-            page._tag === "Clock" ? Opt.some({ _tag: "Clock", message: page.model.openAbout }) : Opt.none()
-          const goBack = ({ page }: Model): Opt.Option<Message> =>
-            page._tag === "About" ? Opt.some({ _tag: "About", message: page.model.back }) : Opt.none()
-          const saying = waitFor(({ page }) => page._tag === "About" ? page.model.saying : Opt.none())
-          yield* waitFor(({ page }) => page._tag === "Clock" && page.model.time !== "" ? Opt.some(page) : Opt.none())
+        Effect.fnUntraced(function*({ viewModel, send, waitFor }) {
+          const openAbout = ({ page }: ViewModel): Opt.Option<Message> =>
+            page._tag === "Clock" ? Opt.some({ _tag: "Clock", message: page.viewModel.openAbout }) : Opt.none()
+          const goBack = ({ page }: ViewModel): Opt.Option<Message> =>
+            page._tag === "About" ? Opt.some({ _tag: "About", message: page.viewModel.back }) : Opt.none()
+          const saying = waitFor(({ page }) => page._tag === "About" ? page.viewModel.saying : Opt.none())
+          yield* waitFor(({ page }) =>
+            page._tag === "Clock" && page.viewModel.time !== "" ? Opt.some(page) : Opt.none()
+          )
           yield* send(openAbout)
           yield* saying
           yield* send(goBack)
           yield* send(openAbout)
           yield* saying
-          return yield* model
+          return yield* viewModel
         }),
         { patience: "3 seconds" }
       ))
@@ -286,7 +291,7 @@ describe("pages", () => {
       const read = Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(session))))
       const { alike, state } = replay(app, read)
       expect(alike).toBe(true)
-      expect(app.makeModel(Opt.getOrThrow(state))).toEqual(shown)
+      expect(app.makeViewModel(Opt.getOrThrow(state))).toEqual(shown)
     }
   })
 })

@@ -3,7 +3,7 @@ import * as HashSet from "effect/HashSet"
 import { reject, type Step, type Update } from "../update.ts"
 
 /**
- * A way a model breaks its agreement with `update` in a state, as `dispatchViolations` finds it.
+ * A way a view model breaks its agreement with `update` in a state, as `dispatchViolations` finds it.
  *
  * @example
  * ```ts
@@ -16,11 +16,11 @@ import { reject, type Step, type Update } from "../update.ts"
 export type DispatchViolation<Message> = {
   /**
    * Which check the message breaks:
-   * - `Rejected`, a message the model holds that `update` rejects: a button shown in the wrong state;
-   * - `Inert`, a message the model holds whose step does nothing: a control shown that does nothing;
-   * - `ActsTwice`, a message the model holds that acts again when sent twice from the same model, as a double tap
-   *   would: a one-shot action would happen twice;
-   * - `Missing`, a candidate `update` accepts that the model does not hold: a control missing from the screen.
+   * - `Rejected`, a message the view model holds that `update` rejects: a button shown in the wrong state;
+   * - `Inert`, a message the view model holds whose step does nothing: a control shown that does nothing;
+   * - `ActsTwice`, a message the view model holds that acts again when sent twice from the same view model, as a double
+   *   tap would: a one-shot action would happen twice;
+   * - `Missing`, a candidate `update` accepts that the view model does not hold: a control missing from the screen.
    */
   readonly _tag: "Rejected" | "Inert" | "ActsTwice" | "Missing"
   /** The message that breaks it. */
@@ -35,15 +35,15 @@ const doesNothing = <State, Command, Event>(step: Step<State, Command, Event>, s
   && (step.events?.length ?? 0) === 0
 
 /**
- * Checks a model against `update` in a state, both ways, by the messages the model holds there.
+ * Checks a view model against `update` in a state, both ways, by the messages the view model holds there.
  *
  * It finds four kinds of violation:
  *
- * - `Rejected`: `update` rejects a message the model holds.
- * - `Inert`: the step of a message the model holds does nothing. Doing nothing means the same state by `Equal`, with
- *   no commands and no events. Keep states data: a value without structural equality compares by reference. An
+ * - `Rejected`: `update` rejects a message the view model holds.
+ * - `Inert`: the step of a message the view model holds does nothing. Doing nothing means the same state by `Equal`,
+ *   with no commands and no events. Keep states data: a value without structural equality compares by reference. An
  *   `inert` message is not reported.
- * - `ActsTwice`: a message the model holds acts again when sent twice from the same model, by the same rule.
+ * - `ActsTwice`: a message the view model holds acts again when sent twice from the same view model, by the same rule.
  * - `Missing`: a candidate that `update` accepts is not among the messages held, compared by `Equal`. A candidate whose
  *   step does nothing is not missing. A `withheld` candidate is not missing either.
  *
@@ -51,18 +51,18 @@ const doesNothing = <State, Command, Event>(step: Step<State, Command, Event>, s
  * defect itself when `update` dies.
  *
  * @param update - The program's `update`.
- * @param options - `state`, the state to check in; `held`, the messages the model of that state holds, as the test
- * reads them from `program.makeModel(state)`; `candidates`, what a user could ask for; `repeatable`, the messages
- * meant to act again in a state when sent twice (a "+1"), which must still do something; `inert`, the messages a model
- * may hold in a state though their step does nothing there; `withheld`, the messages a model may leave out on purpose
- * in a state.
+ * @param options - `state`, the state to check in; `held`, the messages the view model of that state holds, as the test
+ * reads them from `program.makeViewModel(state)`; `candidates`, what a user could ask for; `repeatable`, the messages
+ * meant to act again in a state when sent twice (a "+1"), which must still do something; `inert`, the messages a view
+ * model may hold in a state though their step does nothing there; `withheld`, the messages a view model may leave out
+ * on purpose in a state.
  * @returns Every violation it finds, so that a test asserts there are none.
  *
  * @example
  * ```ts
  * expect(dispatchViolations(update, {
  *   state: { count },
- *   held: messagesOf(counter.makeModel({ count })),
+ *   held: messagesOf(counter.makeViewModel({ count })),
  *   candidates: ['Increment', 'Decrement'],
  *   repeatable: () => true,
  * })).toEqual([])

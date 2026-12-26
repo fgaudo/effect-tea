@@ -17,11 +17,11 @@ import {
   type VNode
 } from "snabbdom"
 
-export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => VNode
+export type View<ViewModel, Message> = (viewModel: ViewModel, dispatch: Dispatch<Message>) => VNode
 
-export const drawInto = <Model, Message>(root: Element, { app, view }: {
-  readonly app: App<Model, Message>
-  readonly view: View<Model, Message>
+export const drawInto = <ViewModel, Message>(root: Element, { app, view }: {
+  readonly app: App<ViewModel, Message>
+  readonly view: View<ViewModel, Message>
 }): () => void => {
   // The elements on screen, each with the props of its last draw.
   const drawn = new Map<HTMLInputElement, { readonly value?: string; readonly checked?: boolean }>()
@@ -36,11 +36,11 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   ])
   let tree: Element | VNode = document.createElement("div")
   root.replaceChildren(tree)
-  let last: { readonly model: Model } | undefined
+  let last: { readonly viewModel: ViewModel } | undefined
   const draw = () => {
-    const model = app.model()
-    if (last?.model !== model) tree = patch(tree, view(model, dispatch))
-    last = { model }
+    const viewModel = app.viewModel()
+    if (last?.viewModel !== viewModel) tree = patch(tree, view(viewModel, dispatch))
+    last = { viewModel }
     // snabbdom sets a prop only where the view changed it: what the user typed and the state rejected is taken back here.
     for (const [element, { checked, value }] of drawn) {
       if (value !== undefined && element.value !== value) element.value = value

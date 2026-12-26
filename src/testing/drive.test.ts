@@ -48,7 +48,7 @@ describe("drive", () => {
   }
 
   // Typing is shown while not saving, and saving only for a text that is not empty.
-  type NoteModel =
+  type NoteViewModel =
     | Readonly<{ _tag: "Saving"; note: Note; explode: Edit }>
     | Readonly<{ _tag: "Empty"; note: Note; changeText: (text: string) => Edit; explode: Edit }>
     | Readonly<{
@@ -61,7 +61,7 @@ describe("drive", () => {
 
   const noteProgram = (
     onStop: Effect.Effect<void>
-  ): Program<{ state: Note; model: NoteModel; message: Edit; command: NoteCommand; key: "ping" }> => ({
+  ): Program<{ state: Note; viewModel: NoteViewModel; message: Edit; command: NoteCommand; key: "ping" }> => ({
     init: { state: { text: "", isSaving: false, saved: Opt.none(), pings: 0 } },
     update: editNote,
     runCommand: (command) =>
@@ -72,7 +72,7 @@ describe("drive", () => {
         Channel.concatWith(() => Channel.never),
         Channel.ensuring(onStop)
       ),
-    makeModel: (note): NoteModel => {
+    makeViewModel: (note): NoteViewModel => {
       const explode: Edit = { _tag: "Explode" }
       if (note.isSaving) return { _tag: "Saving", note, explode }
       const changeText = (text: string): Edit => ({ _tag: "Typed", text })
@@ -82,10 +82,10 @@ describe("drive", () => {
     }
   })
 
-  const typing = (text: string) => (model: NoteModel) =>
-    model._tag === "Saving" ? Opt.none() : Opt.some(model.changeText(text))
+  const typing = (text: string) => (viewModel: NoteViewModel) =>
+    viewModel._tag === "Saving" ? Opt.none() : Opt.some(viewModel.changeText(text))
 
-  const saving = (model: NoteModel) => model._tag === "Drafted" ? Opt.some(model.save) : Opt.none()
+  const saving = (viewModel: NoteViewModel) => viewModel._tag === "Drafted" ? Opt.some(viewModel.save) : Opt.none()
 
   test("runs the commands and subscriptions, returns what the scenario returns, then stops the program", async () => {
     let stopped = false
@@ -95,10 +95,10 @@ describe("drive", () => {
     const saved = await Effect.runPromise(drive(
       program,
       Effect.fnUntraced(function*(driver) {
-        yield* driver.waitFor((model) => model.note.pings === 1 ? Opt.some(true) : Opt.none())
+        yield* driver.waitFor((viewModel) => viewModel.note.pings === 1 ? Opt.some(true) : Opt.none())
         yield* driver.send(typing("milk"))
-        yield* driver.send((model) => model.note.text === "milk" ? saving(model) : Opt.none())
-        return yield* driver.waitFor((model) => model.note.saved)
+        yield* driver.send((viewModel) => viewModel.note.text === "milk" ? saving(viewModel) : Opt.none())
+        return yield* driver.waitFor((viewModel) => viewModel.note.saved)
       })
     ))
     expect(saved).toBe("milk")
@@ -114,8 +114,8 @@ describe("drive", () => {
       program,
       Effect.fnUntraced(function*(driver) {
         yield* driver.send(typing("milk"))
-        yield* driver.send((model) => model.note.text === "milk" ? saving(model) : Opt.none())
-        return yield* driver.waitFor((model) => model.note.saved)
+        yield* driver.send((viewModel) => viewModel.note.text === "milk" ? saving(viewModel) : Opt.none())
+        return yield* driver.waitFor((viewModel) => viewModel.note.saved)
       })
     )))
     expect(saved).toBe("milk")
@@ -125,14 +125,14 @@ describe("drive", () => {
   test("a program with flags starts from the flags the test gives it", async () => {
     const program = noteProgram(Effect.void)
     const seeded: Program<
-      { state: Note; model: NoteModel; message: Edit; command: NoteCommand; flags: string; key: "ping" }
+      { state: Note; viewModel: NoteViewModel; message: Edit; command: NoteCommand; flags: string; key: "ping" }
     > = {
       ...program,
       init: (text) => ({ state: { text, isSaving: false, saved: Opt.none(), pings: 0 } })
     }
     const text = await Effect.runPromise(drive(
       seeded,
-      (driver) => driver.waitFor((model) => Opt.some(model.note.text)),
+      (driver) => driver.waitFor((viewModel) => Opt.some(viewModel.note.text)),
       { flags: "eggs" }
     ))
     expect(text).toBe("eggs")
@@ -141,11 +141,11 @@ describe("drive", () => {
   })
 
   // Its one step raises an event, and leaves the very same state.
-  const quiet: Program<{ state: number; model: number; message: "Go"; event: "quiet" }> = {
+  const quiet: Program<{ state: number; viewModel: number; message: "Go"; event: "quiet" }> = {
     init: { state: 0 },
     update: () => (state) => ({ state, events: ["quiet"] }),
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
 
   test("takes no option of start, which would hear each step", () => {
@@ -184,7 +184,7 @@ describe("drive", () => {
         ...program,
         init: { state: { text: "milk", isSaving: true, saved: Opt.none(), pings: 0 }, commands: ["Store"] }
       },
-      (driver) => driver.waitFor((model) => model.note.saved)
+      (driver) => driver.waitFor((viewModel) => viewModel.note.saved)
     ))
     expect(saved).toBe("milk")
   })
@@ -192,12 +192,12 @@ describe("drive", () => {
   test("a program a parent could hold is driven too: it calls neither its external, where the scenario tells it nothing, nor its output", async () => {
     type Count = Readonly<{ count: number }>
     const calls = { external: 0, output: 0 }
-    const held: Program<{ state: Count; model: number; message: "Inc"; external: "Reset"; output: number }> = {
+    const held: Program<{ state: Count; viewModel: number; message: "Inc"; external: "Reset"; output: number }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 } }),
       external: () => () => (calls.external++, { state: { count: 0 } }),
       subscriptions: () => [],
-      makeModel: ({ count }) => count,
+      makeViewModel: ({ count }) => count,
       output: ({ count }) => (calls.output++, count)
     }
     const counted = drive(
@@ -213,13 +213,13 @@ describe("drive", () => {
 
   test("lists the events that the program raises, and tells it what its parent would", async () => {
     const telling: Program<
-      { state: Readonly<{ told: number }>; model: number; message: "Tell"; event: string; external: number }
+      { state: Readonly<{ told: number }>; viewModel: number; message: "Tell"; event: string; external: number }
     > = {
       init: { state: { told: 0 } },
       update: () => ({ told }) => ({ state: { told: told + 1 }, events: [`update at ${told}`, "again"] }),
       external: (told) => () => ({ state: { told }, events: [`told ${told}`] }),
       subscriptions: () => [],
-      makeModel: ({ told }) => told
+      makeViewModel: ({ told }) => told
     }
     const seen = await Effect.runPromise(drive(
       telling,
@@ -227,32 +227,32 @@ describe("drive", () => {
         const before = yield* driver.events
         yield* driver.send(() => Opt.some("Tell" as const))
         yield* driver.tell(5)
-        const model = yield* driver.model
-        return { before, model, after: yield* driver.events }
+        const viewModel = yield* driver.viewModel
+        return { before, viewModel, after: yield* driver.events }
       })
     ))
-    expect(seen).toEqual({ before: [], model: 5, after: ["update at 0", "again", "told 5"] })
+    expect(seen).toEqual({ before: [], viewModel: 5, after: ["update at 0", "again", "told 5"] })
     // @ts-expect-error: an external message of the program, not one of its own.
     expect(() => drive(telling, (driver) => driver.tell("Tell"))).toBeDefined()
     // @ts-expect-error: a program without external messages is told nothing.
     expect(() => drive({ ...noteProgram(Effect.void) }, (driver) => driver.tell(5))).toBeDefined()
   })
 
-  test("send waits for a model that shows the message", async () => {
+  test("send waits for a view model that shows the message", async () => {
     const saved = await Effect.runPromise(drive(
       noteProgram(Effect.void),
       Effect.fnUntraced(function*(driver) {
         // Not shown while the text is empty.
         yield* Effect.all([driver.send(saving), driver.send(typing("eggs"))], { concurrency: "unbounded" })
-        return yield* driver.waitFor((model) => model.note.saved)
+        return yield* driver.waitFor((viewModel) => viewModel.note.saved)
       })
     ))
     expect(saved).toBe("eggs")
   })
 
-  test("a wait sees the current model, never one made before it", async () => {
+  test("a wait sees the current view model, never one made before it", async () => {
     type Ticked = Readonly<{ count: number }>
-    // Each tick waits for the model of the count before it to be made, so that every count is read.
+    // Each tick waits for the view model of the count before it to be made, so that every count is read.
     const made = Arr.makeBy(3, () => Deferred.makeUnsafe<void>())
     const ticks = (count: number): Subscription<"Tick", never> => {
       const gate = made[count]
@@ -262,10 +262,10 @@ describe("drive", () => {
           Channel.concatWith(() => ticks(count + 1))
         )
     }
-    const program: Program<{ state: Ticked; model: number; message: "Tick"; key: "ticks" }> = {
+    const program: Program<{ state: Ticked; viewModel: number; message: "Tick"; key: "ticks" }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 } }),
-      makeModel: ({ count }) => {
+      makeViewModel: ({ count }) => {
         const gate = made[count]
         if (gate !== undefined) Deferred.doneUnsafe(gate, Effect.void)
         return count
@@ -288,7 +288,7 @@ describe("drive", () => {
       drive(
         noteProgram(Effect.void),
         Effect.fnUntraced(function*(driver) {
-          yield* driver.send((model) => Opt.some(model.explode))
+          yield* driver.send((viewModel) => Opt.some(viewModel.explode))
           return yield* Effect.never
         })
       )
@@ -301,7 +301,7 @@ describe("drive", () => {
     const exit = await Effect.runPromiseExit(drive(
       noteProgram(Effect.die("release")),
       Effect.fnUntraced(function*(driver) {
-        yield* driver.waitFor((model) => model.note.pings === 1 ? Opt.some(true) : Opt.none())
+        yield* driver.waitFor((viewModel) => viewModel.note.pings === 1 ? Opt.some(true) : Opt.none())
         return yield* Effect.fail("scenario")
       })
     ))
@@ -318,14 +318,14 @@ describe("drive", () => {
     ).toEqual(["subscription: release", "scenario"])
   })
 
-  // The model of the second state throws as it is read, after the model of the first. The release of the subscription
-  // waits for the scenario, so the run cannot end before the scenario has waited, and returned.
-  test("a wait matches a model read before a defect of a later model, and drive ends with the defect first all the same", async () => {
+  // The view model of the second state throws as it is read, after the view model of the first. The release of the
+  // subscription waits for the scenario, so the run cannot end before the scenario has waited, and returned.
+  test("a wait matches a view model read before a defect of a later view model, and drive ends with the defect first all the same", async () => {
     type Count = Readonly<{ count: number }>
     const listening = Deferred.makeUnsafe<void>()
     const gate = Deferred.makeUnsafe<void>()
     let after: Opt.Option<Readonly<{ read: Exit.Exit<Count>; matched: number }>> = Opt.none()
-    const program: Program<{ state: Count; model: Count; message: "Up"; key: "k" }> = {
+    const program: Program<{ state: Count; viewModel: Count; message: "Up"; key: "k" }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 } }),
       subscriptions: () => ["k" as const],
@@ -333,8 +333,8 @@ describe("drive", () => {
         Channel.unwrap(Effect.as(Deferred.succeed(listening, undefined), Channel.never)).pipe(
           Channel.ensuring(Deferred.await(gate))
         ),
-      makeModel: (state) => {
-        if (state.count === 2) throw new Error("model")
+      makeViewModel: (state) => {
+        if (state.count === 2) throw new Error("viewModel")
         return state
       }
     }
@@ -345,7 +345,7 @@ describe("drive", () => {
         yield* driver.send(() => Opt.some("Up"))
         yield* driver.send(() => Opt.some("Up"))
         after = Opt.some({
-          read: yield* Effect.exit(driver.model),
+          read: yield* Effect.exit(driver.viewModel),
           matched: yield* driver.waitFor(({ count }) => count === 1 ? Opt.some(count) : Opt.none())
         })
         yield* Deferred.succeed(gate, undefined)
@@ -361,12 +361,12 @@ describe("drive", () => {
   })
 
   // The run may end before its renderer has its handle, which `drive` begins the scenario with.
-  test("a subscription of init that dies fails a scenario waiting for a model, before its patience", async () => {
+  test("a subscription of init that dies fails a scenario waiting for a view model, before its patience", async () => {
     type Still = Readonly<{ still: boolean }>
-    const program: Program<{ state: Still; model: Still; message: never; key: "dies" }> = {
+    const program: Program<{ state: Still; viewModel: Still; message: never; key: "dies" }> = {
       init: { state: { still: true } },
       update: () => (state) => ({ state }),
-      makeModel: (state) => state,
+      makeViewModel: (state) => state,
       subscriptions: () => ["dies" as const],
       listen: () => Channel.fromEffectDone(Effect.die("boom"))
     }
@@ -385,7 +385,7 @@ describe("drive", () => {
         { patience: "20 millis" }
       ).pipe(Effect.provide(TestClock.layer()))
     )
-    expect(Exit.isFailure(exit) && String(Cause.squash(exit.cause))).toContain("No model showed")
+    expect(Exit.isFailure(exit) && String(Cause.squash(exit.cause))).toContain("No view model showed")
   })
 
   test("a wait longer than the patience fails with the patience and its unit, given as a number of milliseconds", async () => {
@@ -407,12 +407,12 @@ describe("drive", () => {
     expect(waited).toBeGreaterThanOrEqual(1900)
   }, 10_000)
 
-  test("a wait longer than the patience fails with the latest model as its cause", async () => {
+  test("a wait longer than the patience fails with the latest view model as its cause", async () => {
     const exit = await Effect.runPromiseExit(drive(
       noteProgram(Effect.void),
       Effect.fnUntraced(function*(driver) {
         yield* driver.send(typing("milk"))
-        yield* driver.waitFor((model) => model.note.text === "milk" ? Opt.some(model) : Opt.none())
+        yield* driver.waitFor((viewModel) => viewModel.note.text === "milk" ? Opt.some(viewModel) : Opt.none())
         return yield* driver.waitFor(() => Opt.none())
       }),
       { patience: 20 }
@@ -427,8 +427,8 @@ describe("drive", () => {
       Effect.fnUntraced(function*(driver) {
         yield* driver.send(typing("milk\neggs"))
         yield* driver.send(typing("milk"))
-        yield* driver.send((model) => model.note.text === "milk" ? saving(model) : Opt.none())
-        return yield* driver.waitFor((model) => model.note.saved)
+        yield* driver.send((viewModel) => viewModel.note.text === "milk" ? saving(viewModel) : Opt.none())
+        return yield* driver.waitFor((viewModel) => viewModel.note.saved)
       })
     ))
     expect(saved).toBe("milk")
@@ -436,12 +436,12 @@ describe("drive", () => {
 
   test("a subscription's message that update rejects is ignored, as when the program runs", async () => {
     type Ticks = Readonly<{ count: number }>
-    const ticking: Program<{ state: Ticks; model: number; message: "Late" | "Tick"; key: "ticks" }> = {
+    const ticking: Program<{ state: Ticks; viewModel: number; message: "Late" | "Tick"; key: "ticks" }> = {
       init: { state: { count: 0 } },
       update: (message) => ({ count }) => message === "Late" ? reject : { state: { count: count + 1 } },
       subscriptions: () => ["ticks"],
       listen: () => Channel.mapDone(Channel.succeed<"Late" | "Tick">("Late"), (): "Late" | "Tick" => "Tick"),
-      makeModel: ({ count }) => count
+      makeViewModel: ({ count }) => count
     }
     // `Late` comes first, and the run goes on to `Tick`: rejected, it failed nothing.
     const count = await Effect.runPromise(drive(
@@ -455,7 +455,7 @@ describe("drive", () => {
     const released: Array<string> = []
     type Holding = Readonly<{ count: number }>
     const holding: Program<
-      { state: Holding; model: number; message: "Held"; command: "Hold"; commandServices: Scope.Scope }
+      { state: Holding; viewModel: number; message: "Held"; command: "Hold"; commandServices: Scope.Scope }
     > = {
       init: { state: { count: 0 }, commands: ["Hold"] },
       update: () => ({ count }) => ({ state: { count: count + 1 } }),
@@ -464,7 +464,7 @@ describe("drive", () => {
           Effect.as(Opt.some<"Held">("Held"))
         ),
       subscriptions: () => [],
-      makeModel: ({ count }) => count
+      makeViewModel: ({ count }) => count
     }
     const driven: Effect.Effect<number> = drive(
       holding,
@@ -480,15 +480,18 @@ describe("drive and a defect of the step the scenario waits for", () => {
   // subscriptions, and one that waits on fails with a defect of its commands too. One that ended may have ended the
   // run before they started, as the end of the run stops the fiber of effects with the jobs it had not taken.
   type Count = Readonly<{ count: number }>
-  type Model = Readonly<{ count: number; next: "Next" }>
-  const counting = { init: { state: { count: 0 } }, makeModel: ({ count }: Count): Model => ({ count, next: "Next" }) }
+  type ViewModel = Readonly<{ count: number; next: "Next" }>
+  const counting = {
+    init: { state: { count: 0 } },
+    makeViewModel: ({ count }: Count): ViewModel => ({ count, next: "Next" })
+  }
   const next = ({ count }: Count) => ({ count: count + 1 })
   const boom = (): never => {
     throw new Error("boom")
   }
 
   const whereItDied = async (
-    program: Program<{ state: Count; model: Model; message: "Next"; command: "Crash" }>,
+    program: Program<{ state: Count; viewModel: ViewModel; message: "Next"; command: "Crash" }>,
     then: Effect.Effect<void> = Effect.void
   ) => {
     const exit = await Effect.runPromiseExit(drive(
@@ -531,11 +534,11 @@ describe("drive and a defect of the step the scenario waits for", () => {
 describe("drive and the commands of the step a wait sees", () => {
   type Going = Readonly<{ listening: boolean; done: boolean }>
 
-  test("a wait that ends once a model shows a step does not wait for the step's commands, which start after it", async () => {
+  test("a wait that ends once a view model shows a step does not wait for the step's commands, which start after it", async () => {
     const log: Array<"waited" | "started"> = []
     const listening = Deferred.makeUnsafe<void>()
     const gate = Deferred.makeUnsafe<void>()
-    const program: Program<{ state: Going; model: Going; message: "Go" | "Done"; command: "Answer"; key: "k" }> = {
+    const program: Program<{ state: Going; viewModel: Going; message: "Go" | "Done"; command: "Answer"; key: "k" }> = {
       init: { state: { listening: true, done: false } },
       update: (message) => (state) =>
         message === "Go"
@@ -550,17 +553,17 @@ describe("drive and the commands of the step a wait sees", () => {
         Channel.unwrap(Effect.as(Deferred.succeed(listening, undefined), Channel.never)).pipe(
           Channel.ensuring(Deferred.await(gate))
         ),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const done = await Effect.runPromise(drive(
       program,
       Effect.fnUntraced(function*(driver) {
         yield* Deferred.await(listening)
         yield* driver.send(() => Opt.some("Go"))
-        yield* driver.waitFor((model) => model.listening ? Opt.none() : Opt.some(model))
+        yield* driver.waitFor((viewModel) => viewModel.listening ? Opt.none() : Opt.some(viewModel))
         log.push("waited")
         yield* Deferred.succeed(gate, undefined)
-        return yield* driver.waitFor((model) => model.done ? Opt.some(true) : Opt.none())
+        return yield* driver.waitFor((viewModel) => viewModel.done ? Opt.some(true) : Opt.none())
       })
     ))
     expect(done).toBe(true)
@@ -573,7 +576,7 @@ describe("drive interrupted by whoever runs it", () => {
   type Still = Readonly<{ seen: number }>
   const dying = (
     started: Deferred.Deferred<void>
-  ): Program<{ state: Still; model: Still; message: "Tick"; key: "ticks" }> => ({
+  ): Program<{ state: Still; viewModel: Still; message: "Tick"; key: "ticks" }> => ({
     init: { state: { seen: 0 } },
     update: () => (state) => ({ state }),
     subscriptions: () => ["ticks" as const],
@@ -582,7 +585,7 @@ describe("drive interrupted by whoever runs it", () => {
         Channel.concatWith(() => Channel.never),
         Channel.onExit(() => Effect.die("release"))
       ),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 
   // As the run interrupted by whoever runs it keeps such a defect in its cause ("a subscription that dies while an
@@ -615,10 +618,10 @@ describe("drive and a scenario the death of the run interrupts", () => {
     const log: Array<"released" | "drive ended"> = []
     const go = Deferred.makeUnsafe<void>()
     // The subscription dies once the scenario has begun.
-    const program: Program<{ state: Still; model: Still; message: never; key: "dies" }> = {
+    const program: Program<{ state: Still; viewModel: Still; message: never; key: "dies" }> = {
       init: { state: { still: true } },
       update: () => (state) => ({ state }),
-      makeModel: (state) => state,
+      makeViewModel: (state) => state,
       subscriptions: () => ["dies" as const],
       listen: () => Channel.fromEffectDone(Effect.andThen(Deferred.await(go), Effect.die("boom")))
     }
@@ -642,7 +645,7 @@ describe("drive and a scenario that throws before it returns its effect", () => 
 
   test("nothing of the program happens once drive has ended", async () => {
     const log: Array<"started" | "released" | "drive ended"> = []
-    const program: Program<{ state: Still; model: Still; message: "Tick"; key: "ticks" }> = {
+    const program: Program<{ state: Still; viewModel: Still; message: "Tick"; key: "ticks" }> = {
       init: { state: { still: true } },
       update: () => (state) => ({ state }),
       subscriptions: () => ["ticks" as const],
@@ -651,7 +654,7 @@ describe("drive and a scenario that throws before it returns its effect", () => 
           log.push("started")
           return Channel.never
         })).pipe(Channel.ensuring(Effect.sync(() => log.push("released")))),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const exit = await Effect.runPromise(Effect.gen(function*() {
       const exit = yield* Effect.exit(drive(program, () => {
@@ -668,27 +671,27 @@ describe("drive and a scenario that throws before it returns its effect", () => 
   })
 })
 
-// What a driver reads of the run: the model of the current state, and the run's own dispatch.
-describe("drive's model and dispatch", () => {
+// What a driver reads of the run: the view model of the current state, and the run's own dispatch.
+describe("drive's view model and dispatch", () => {
   type Count = Readonly<{ count: number }>
   type Counted = "Up" | "Boom"
-  const counter: Program<{ state: Count; model: Count; message: Counted }> = {
+  const counter: Program<{ state: Count; viewModel: Count; message: Counted }> = {
     init: { state: { count: 0 } },
     update: (message) => ({ count }) => {
       if (message === "Boom") throw new Error("boom")
       return count < 1 ? { state: { count: count + 1 } } : reject
     },
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
 
-  test("model is the model of the current state, at once after a send", async () => {
+  test("viewModel is the view model of the current state, at once after a send", async () => {
     const counts = await Effect.runPromise(drive(
       counter,
       Effect.fnUntraced(function*(driver) {
-        const before = (yield* driver.model).count
+        const before = (yield* driver.viewModel).count
         yield* driver.send(() => Opt.some<Counted>("Up"))
-        return [before, (yield* driver.model).count]
+        return [before, (yield* driver.viewModel).count]
       })
     ))
     expect(counts).toEqual([0, 1])
@@ -700,19 +703,19 @@ describe("drive's model and dispatch", () => {
       Effect.fnUntraced(function*(driver) {
         yield* Effect.sync(() => driver.dispatch("Up"))
         yield* Effect.sync(() => driver.dispatch("Up"))
-        return (yield* driver.model).count
+        return (yield* driver.viewModel).count
       })
     ))
     expect(count).toBe(1)
   })
 
-  test("after a defect of the program, model fails with it", async () => {
+  test("after a defect of the program, viewModel fails with it", async () => {
     let read: Exit.Exit<Count> | undefined
     const exit = await Effect.runPromiseExit(drive(
       counter,
       Effect.fnUntraced(function*(driver) {
         yield* Effect.sync(() => driver.dispatch("Boom"))
-        read = yield* Effect.exit(driver.model)
+        read = yield* Effect.exit(driver.viewModel)
       })
     ))
     const failed = read !== undefined && Exit.isFailure(read) ? Cause.squash(read.cause) : undefined
@@ -722,16 +725,16 @@ describe("drive's model and dispatch", () => {
 })
 
 // Found by the review of the testing tools of November 2026. `drive` is told of a step in its listener, while the step
-// is still being applied, and wakes the waits there: a fiber waiting on a model goes on on that stack, so a `send` it
-// makes is a dispatch sent during the step, which returns before its message is applied.
+// is still being applied, and wakes the waits there: a fiber waiting on a view model goes on on that stack, so a `send`
+// it makes is a dispatch sent during the step, which returns before its message is applied.
 describe("drive's send, made by a wait that a step wakes", () => {
   type Row = Readonly<{ count: number; went: boolean }>
-  const row: Program<{ state: Row; model: Row; message: "Up" | "Go" }> = {
+  const row: Program<{ state: Row; viewModel: Row; message: "Up" | "Go" }> = {
     init: { state: { count: 0, went: false } },
     update: (message) => (state) =>
       message === "Up" ? { state: { ...state, count: state.count + 1 } } : { state: { ...state, went: true } },
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
 
   // The waiting fiber is forked at once, so that it waits before the scenario dispatches.
@@ -742,7 +745,7 @@ describe("drive's send, made by a wait that a step wakes", () => {
         const waiting = yield* Effect.forkChild(
           driver.waitFor(({ count }) => count === 1 ? Opt.some(count) : Opt.none()).pipe(
             Effect.andThen(driver.send(() => Opt.some<"Up" | "Go">("Go"))),
-            Effect.andThen(driver.model)
+            Effect.andThen(driver.viewModel)
           ),
           { startImmediately: true }
         )
@@ -762,7 +765,7 @@ describe("drive's send, made by a wait that a step wakes", () => {
         const waiting = yield* Effect.forkChild(
           driver.waitFor(({ count }) => count === 1 ? Opt.some(count) : Opt.none()).pipe(
             Effect.andThen(Effect.sync(() => driver.dispatch("Go"))),
-            Effect.andThen(driver.model)
+            Effect.andThen(driver.viewModel)
           ),
           { startImmediately: true }
         )
@@ -775,21 +778,21 @@ describe("drive's send, made by a wait that a step wakes", () => {
 })
 
 // Found by the review of the premises of step 20: `drive` wakes its waits once the call that made a state has returned
-// (`owe`), and each wait it wakes reads the model of the moment it runs. So a first wait woken by a state, which
+// (`owe`), and each wait it wakes reads the view model of the moment it runs. So a first wait woken by a state, which
 // sends at once, makes a later state before a second wait woken by the same state looks: the second never looks at the
-// model that woke it.
+// view model that woke it.
 describe("drive's waits, woken by one state, the first of which sends", () => {
   type Row = Readonly<{ count: number }>
-  const row: Program<{ state: Row; model: Row; message: "Up" }> = {
+  const row: Program<{ state: Row; viewModel: Row; message: "Up" }> = {
     init: { state: { count: 0 } },
     update: () => (state) => ({ state: { count: state.count + 1 } }),
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
 
   // Both waits are forked at once, so that both wait on the first state before the scenario dispatches: the one that
   // sends first, then the one that only waits.
-  test("a wait looks at the model of the state that woke it, though another wait woken by it sent first", async () => {
+  test("a wait looks at the view model of the state that woke it, though another wait woken by it sent first", async () => {
     const seen = await Effect.runPromise(drive(
       row,
       Effect.fnUntraced(function*(driver) {
@@ -810,8 +813,8 @@ describe("drive's waits, woken by one state, the first of which sends", () => {
     expect(seen).toEqual(Exit.succeed(1))
   })
 
-  // The one that sent waits anew, for any model, while the other has still to read the one that woke both.
-  test("a new wait begins at the current model, though another wait has still to read one made before it", async () => {
+  // The one that sent waits anew, for any view model, while the other has still to read the one that woke both.
+  test("a new wait begins at the current view model, though another wait has still to read one made before it", async () => {
     const seen = await Effect.runPromise(drive(
       row,
       Effect.fnUntraced(function*(driver) {
@@ -833,21 +836,21 @@ describe("drive's waits, woken by one state, the first of which sends", () => {
   })
 })
 
-// `drive` keeps the models a wait has still to read, so that it reads each in order: those that no wait will read
-// are let go, whether a wait ended by finding its model or by running out of patience.
-describe("drive's models, once no wait has still to read them", () => {
+// `drive` keeps the view models a wait has still to read, so that it reads each in order: those that no wait will read
+// are let go, whether a wait ended by finding its view model or by running out of patience.
+describe("drive's view models, once no wait has still to read them", () => {
   type Row = Readonly<{ count: number }>
 
   test("are let go: of two hundred states made after a wait that ran out of patience, a collection leaves a few at most", async () => {
     const drawn: Array<WeakRef<Row>> = []
-    const row: Program<{ state: Row; model: Row; message: "Up" }> = {
+    const row: Program<{ state: Row; viewModel: Row; message: "Up" }> = {
       init: { state: { count: 0 } },
       update: () => (state) => ({ state: { count: state.count + 1 } }),
       subscriptions: () => [],
-      makeModel: (state) => {
-        const model = { count: state.count }
-        drawn.push(new WeakRef(model))
-        return model
+      makeViewModel: (state) => {
+        const viewModel = { count: state.count }
+        drawn.push(new WeakRef(viewModel))
+        return viewModel
       }
     }
     const left = () => drawn.slice(0, -1).filter((ref) => ref.deref() !== undefined).length

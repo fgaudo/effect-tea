@@ -13,13 +13,13 @@ import {
   Limit,
   maxOf,
   type Message,
-  type Model,
   type Slider,
   Sound,
   type Span,
   type State,
   type Track,
   update,
+  type ViewModel,
   volume
 } from "./volume.ts"
 
@@ -81,7 +81,7 @@ const move = (clientX: number, buttons = 1): Message => ({ _tag: "Moved", pointe
 const release = (clientX: number): Message => ({ _tag: "Released", pointerId: 1, clientX })
 const end: Message = { _tag: "DragEnded", pointerId: 1 }
 
-// What a track's part of the model holds, each message filled with what its event reports, as the view fills it.
+// What a track's part of the view model holds, each message filled with what its event reports, as the view fills it.
 const heardOf = ({ hears }: Track, { buttons, clientX, left, pointerId, width }: Reported): ReadonlyArray<Message> => {
   switch (hears._tag) {
     case "Nothing":
@@ -97,9 +97,9 @@ const heardOf = ({ hears }: Track, { buttons, clientX, left, pointerId, width }:
   }
 }
 
-// What the model holds, filled: the messages of its tracks and of its buttons, in the order the view draws them, for
-// the test of the view below.
-const messagesOf = ({ sound, limit, media, ringer }: Model, at: Reported): ReadonlyArray<Message> => [
+// What the view model holds, filled: the messages of its tracks and of its buttons, in the order the view draws them,
+// for the test of the view below.
+const messagesOf = ({ sound, limit, media, ringer }: ViewModel, at: Reported): ReadonlyArray<Message> => [
   ...heardOf(media, at),
   sound._tag === "Muted" ? sound.unmute : sound.mute,
   ...heardOf(ringer, at),
@@ -187,7 +187,7 @@ describe("volume", () => {
     test("muting leaves the media's level as it is, and unmuting gives it back", () => {
       const muted = { ...start, sound: Sound.Muted() }
       expect(update({ _tag: "MuteClicked" })(start)).toEqual({ state: muted })
-      expect(volume.makeModel(muted).media).toEqual({ level: 0, max: 100, hears: Hears.Nothing() })
+      expect(volume.makeViewModel(muted).media).toEqual({ level: 0, max: 100, hears: Hears.Nothing() })
       expect(update({ _tag: "UnmuteClicked" })(muted)).toEqual({ state: start })
     })
 
@@ -234,10 +234,10 @@ describe("volume", () => {
     })
   })
 
-  // The model, for any state and whatever a pointer reports: every message it holds is accepted, each acts once when
-  // sent twice, and nothing `update` accepts is missing. What the tracks of a drag hear of another finger does nothing,
-  // nor does a move to where the pointer is.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  // The view model, for any state and whatever a pointer reports: every message it holds is accepted, each acts once
+  // when sent twice, and nothing `update` accepts is missing. What the tracks of a drag hear of another finger does
+  // nothing, nor does a move to where the pointer is.
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, reported, (before, at) => {
       // A tag at a time, so that a new message does not compile here until the test says what a user could ask with
       // it. Each message of a pointer is filled as the reader fills it.
@@ -258,7 +258,7 @@ describe("volume", () => {
           DragEnded: [{ _tag: "DragEnded", pointerId }]
         } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
       ).flat()
-      const held = messagesOf(volume.makeModel(before), at)
+      const held = messagesOf(volume.makeViewModel(before), at)
       const inert = (message: Message, { drag }: State) =>
         drag._tag === "Dragging"
         && (message._tag === "Moved" || message._tag === "Released" || message._tag === "DragEnded")
@@ -273,9 +273,9 @@ describe("volume", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, reported, (before, at) => {
-        const model = volume.makeModel(before)
+        const viewModel = volume.makeViewModel(before)
         const use = (control: HTMLElement) => {
           if (control instanceof HTMLButtonElement) return control.click()
           control.getBoundingClientRect = () => new DOMRect(at.left, 0, at.width, 10)
@@ -284,17 +284,17 @@ describe("volume", () => {
             control.dispatchEvent(new PointerEvent(type, { ...at, bubbles: true, button: 0 }))
           }
         }
-        expect(sentBy(view, model, use, ".track, button")).toEqual(messagesOf(model, at))
+        expect(sentBy(view, viewModel, use, ".track, button")).toEqual(messagesOf(viewModel, at))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(volume.makeModel(one), volume.makeModel(other))).toBe(true)
+      expect(Equal.equals(volume.makeViewModel(one), volume.makeViewModel(other))).toBe(true)
     }))
   })
 
@@ -302,34 +302,36 @@ describe("volume", () => {
   // across the page, moved, lowered by quiet hours under the drag, moved again and let go of.
   test("a user drags the ringer, and the slider ends where the pointer was let go of, within its bounds", async () => {
     const at = { pointerId: 1, left: 100, width: 200 }
-    const ringer = ({ ringer }: Model) => ringer.hears
+    const ringer = ({ ringer }: ViewModel) => ringer.hears
     const levels = await Effect.runPromise(
       drive(
         volume,
         Effect.fnUntraced(function*(driver) {
           const pressAt = (clientX: number) =>
-            driver.send((model) => {
-              const hears = ringer(model)
+            driver.send((viewModel) => {
+              const hears = ringer(viewModel)
               return hears._tag === "Press" ? Opt.some({ ...hears.press, ...at, clientX }) : Opt.none()
             })
           const moveTo = (clientX: number) =>
-            driver.send((model) => {
-              const hears = ringer(model)
+            driver.send((viewModel) => {
+              const hears = ringer(viewModel)
               return hears._tag === "Drag" ? Opt.some({ ...hears.move, pointerId: 1, clientX, buttons: 1 }) : Opt.none()
             })
-          const level = Effect.map(driver.model, (model) => model.ringer.level)
+          const level = Effect.map(driver.viewModel, (viewModel) => viewModel.ringer.level)
           yield* pressAt(120)
           const pressed = yield* level
           yield* moveTo(280)
           const loud = yield* level
-          yield* driver.send((model) => model.limit._tag === "Full" ? Opt.some(model.limit.quiet) : Opt.none())
+          yield* driver.send((viewModel) =>
+            viewModel.limit._tag === "Full" ? Opt.some(viewModel.limit.quiet) : Opt.none()
+          )
           yield* moveTo(290)
           const quiet = yield* level
-          yield* driver.send((model) => {
-            const hears = ringer(model)
+          yield* driver.send((viewModel) => {
+            const hears = ringer(viewModel)
             return hears._tag === "Drag" ? Opt.some({ ...hears.release, pointerId: 1, clientX: 144 }) : Opt.none()
           })
-          return [pressed, loud, quiet, yield* level, ringer(yield* driver.model)._tag]
+          return [pressed, loud, quiet, yield* level, ringer(yield* driver.viewModel)._tag]
         })
       )
     )

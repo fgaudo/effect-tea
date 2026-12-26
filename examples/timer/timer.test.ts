@@ -103,24 +103,24 @@ describe("timer", () => {
   })
   // #endregion subscriptions
 
-  // #region model
-  // For any state, the model holds only what `update` accepts, and all of it. "+" and "−" are meant to repeat.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  // #region view-model
+  // For any state, the view model holds only what `update` accepts, and all of it. "+" and "−" are meant to repeat.
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(update, {
         state: before,
-        held: timerMessages(timer.makeModel(before)),
+        held: timerMessages(timer.makeViewModel(before)),
         candidates: userMessages,
         repeatable: (message) => message._tag === "MoreClicked" || message._tag === "LessClicked"
       })).toEqual([])
     }))
   })
-  // #endregion model
+  // #endregion view-model
 
-  test("the model shows whole seconds, running or paused", () => {
+  test("the view model shows whole seconds, running or paused", () => {
     const shown = (phase: Phase) => {
-      const model = timer.makeModel({ ...setting, phase })
-      return model._tag === "Running" || model._tag === "Paused" ? model.secondsLeft : undefined
+      const viewModel = timer.makeViewModel({ ...setting, phase })
+      return viewModel._tag === "Running" || viewModel._tag === "Paused" ? viewModel.secondsLeft : undefined
     }
     expect([Phase.Running({ secondsLeft: 90.4 }), Phase.Paused({ secondsLeft: 90.4 })].map(shown)).toEqual([90, 90])
   })
@@ -132,12 +132,12 @@ describe("timer", () => {
     expect(after(1.6).state.phase._tag).toBe("Running")
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(timer.makeModel(one), timer.makeModel(other))).toBe(true)
+      expect(Equal.equals(timer.makeViewModel(one), timer.makeViewModel(other))).toBe(true)
     }))
   })
 
@@ -151,11 +151,11 @@ describe("timer", () => {
         { ...timer, init: { state: { minutes: 1, phase: Phase.Running({ secondsLeft: 1 }) } } },
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.hear((key) => key === "ticks", { _tag: "Ticked", seconds: 1 })
-          const finished = (yield* rehearsal.model)._tag
+          const finished = (yield* rehearsal.viewModel)._tag
           expect(rings).toBe(0)
           yield* rehearsal.run((command) => command._tag === "Ring")
-          yield* rehearsal.send((model) => model._tag === "Finished" ? Opt.some(model.reset) : Opt.none())
-          expect((yield* rehearsal.model)._tag).toBe("Setting")
+          yield* rehearsal.send((viewModel) => viewModel._tag === "Finished" ? Opt.some(viewModel.reset) : Opt.none())
+          expect((yield* rehearsal.viewModel)._tag).toBe("Setting")
           return finished
         })
       ).pipe(Effect.provideService(Bell, bell))

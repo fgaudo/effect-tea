@@ -21,7 +21,7 @@ export type Message = Data.TaggedEnum<{
   CancelClicked: object
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 
 /** What only its parent sends it: a press of the device's back button. */
@@ -57,19 +57,27 @@ export const external = (_: External) => (state: State) => ({
 /** What is typed, held without its text: the view fills the text that the element holds. */
 type Typing = Readonly<{ _tag: "DraftTyped" }>
 
-export type Model = Data.TaggedEnum<{
+export type ViewModel = Data.TaggedEnum<{
   Reading: { text: string; edit: Message }
   Editing: { draft: string; typed: Typing; save: Message; cancel: Message }
 }>
 
 export const note = program<
-  { state: State; model: Model; message: Message; event: Event; external: External; output: Output; flags: Flags }
+  {
+    state: State
+    viewModel: ViewModel
+    message: Message
+    event: Event
+    external: External
+    output: Output
+    flags: Flags
+  }
 >().make({
   init: ({ text }) => ({ state: State.Reading({ text }) }),
   update,
   external,
   output: (state) => ({ editing: state._tag === "Editing" }),
-  makeModel: (state) =>
+  makeViewModel: (state) =>
     state._tag === "Reading"
       ? { _tag: "Reading", text: state.text, edit: Message.EditClicked() }
       : {

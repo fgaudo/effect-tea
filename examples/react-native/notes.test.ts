@@ -9,7 +9,7 @@ import * as Opt from "effect/Option"
 import * as fc from "fast-check"
 import * as Note from "./note.ts"
 import { notesMessagesOf } from "./notes.test_reader.ts"
-import { type Message, type Model, notes, saved, type State } from "./notes.ts"
+import { type Message, notes, saved, type State, type ViewModel } from "./notes.ts"
 
 describe("notes", () => {
   const opened = (index: number) => ({ _tag: "NoteOpened", index }) as const
@@ -73,15 +73,15 @@ describe("notes", () => {
   test("a note opened again starts again, and a message of the earlier visit is rejected", () => {
     const { state } = applyAll(notes.update, [opened(0), edit, backPressed, backPressed, opened(0)], list)
     expect(pageOf(state)).toEqual(Opt.some(Note.State.Reading({ text: "Milk" })))
-    expect(notes.makeModel(state)).toMatchObject({ _tag: "Note", instance: 2 })
+    expect(notes.makeViewModel(state)).toMatchObject({ _tag: "Note", instance: 2 })
     expect(notes.update(edit)(state)).toBe(reject)
     expect(pageOf(applyAll(notes.update, [onPage({ _tag: "EditClicked" }, 2)], state).state)).toEqual(
       Opt.some(Note.State.Editing({ text: "Milk", draft: "Milk" }))
     )
   })
 
-  test("the model holds a press of back only while a note is open", () => {
-    expect([list, reading, editing].map((state) => "back" in notes.makeModel(state))).toEqual([false, true, true])
+  test("the view model holds a press of back only while a note is open", () => {
+    expect([list, reading, editing].map((state) => "back" in notes.makeViewModel(state))).toEqual([false, true, true])
   })
 
   test("rejects a press of back while no note is open", () => {
@@ -146,42 +146,44 @@ describe("notes", () => {
     ).flat()
 
   // What a user could ask in a state, a place past the list's end among them. The page's messages name the instance that
-  // the model gives, and none is there where the model shows no page, which has no number. What is typed is the text
-  // given, as in the reader.
-  const userMessages = (state: State, model: Model, text: string): ReadonlyArray<Message> =>
+  // the view model gives, and none is there where the view model shows no page, which has no number. What is typed is
+  // the text given, as in the reader.
+  const userMessages = (state: State, viewModel: ViewModel, text: string): ReadonlyArray<Message> =>
     Object.values(
       {
         NoteOpened: Arr.makeBy(state.own.notes.length + 1, opened),
         CloseClicked: [{ _tag: "CloseClicked" }],
         BackPressed: [backPressed],
-        Note: model._tag === "Note"
-          ? noteMessages(text).map((message) => ({ _tag: "Note", instance: model.instance, message }))
+        Note: viewModel._tag === "Note"
+          ? noteMessages(text).map((message) => ({ _tag: "Note", instance: viewModel.instance, message }))
           : []
       } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
     ).flat()
 
-  test("the model holds what update accepts, all of it, and each but back acts once when sent twice", async () => {
+  test("the view model holds what update accepts, all of it, and each but back acts once when sent twice", async () => {
     await fc.assert(fc.property(state, fc.string(), (before, typed) => {
-      const model = notes.makeModel(before)
+      const viewModel = notes.makeViewModel(before)
       // The text that the draft holds already changes nothing.
-      fc.pre(!(model._tag === "Note" && model.model._tag === "Editing" && model.model.draft === typed))
+      fc.pre(
+        !(viewModel._tag === "Note" && viewModel.viewModel._tag === "Editing" && viewModel.viewModel.draft === typed)
+      )
       expect(dispatchViolations(notes.update, {
         state: before,
-        // What the view sends, and the press of back, which `pressBack` sends from the model.
-        held: [...notesMessagesOf(model, typed), ...(model._tag === "Note" ? [model.back] : [])],
-        candidates: userMessages(before, model, typed),
-        // Each press is sent from the model of the state current at the press: a second one steps back again.
+        // What the view sends, and the press of back, which `pressBack` sends from the view model.
+        held: [...notesMessagesOf(viewModel, typed), ...(viewModel._tag === "Note" ? [viewModel.back] : [])],
+        candidates: userMessages(before, viewModel, typed),
+        // Each press is sent from the view model of the state current at the press: a second one steps back again.
         repeatable: (message) => message._tag === "BackPressed"
       })).toEqual([])
     }))
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(notes.makeModel(one), notes.makeModel(other))).toBe(true)
+      expect(Equal.equals(notes.makeViewModel(one), notes.makeViewModel(other))).toBe(true)
     }))
   })
 })

@@ -39,12 +39,12 @@ import {
   type InputOf,
   type KeyOf,
   type MessageOf,
-  type ModelOf,
   type OutputOf,
   type Program,
   startOf,
   type StateOf,
-  type SubscriptionServicesOf
+  type SubscriptionServicesOf,
+  type ViewModelOf
 } from "./program.ts"
 import { start, type Started } from "./run.ts"
 import { standalone } from "./standalone.ts"
@@ -92,7 +92,7 @@ type CounterEvent = Data.TaggedEnum<{ SavedAt: { count: number } }>
 
 type Counter = Readonly<{ count: number; text: string; saving: boolean }>
 
-type CounterModel = Readonly<{
+type CounterViewModel = Readonly<{
   count: number
   increment: CounterMessage
   decrement: Opt.Option<CounterMessage>
@@ -106,7 +106,7 @@ const cleared: External = { _tag: "Cleared" }
 
 const counter: Program<{
   state: Counter
-  model: CounterModel
+  viewModel: CounterViewModel
   message: CounterMessage
   command: CounterCommand
   event: CounterEvent
@@ -133,7 +133,7 @@ const counter: Program<{
   external: () => (state) => ({ state: { ...state, count: 0 } }),
   runCommand: () => Effect.succeedSome(CounterMessage.Saved()),
   subscriptions: () => [],
-  makeModel: (state) => ({
+  makeViewModel: (state) => ({
     count: state.count,
     increment: CounterMessage.Increment(),
     decrement: state.count > 0 ? Opt.some(CounterMessage.Decrement()) : Opt.none(),
@@ -152,12 +152,12 @@ type Ticks = Readonly<{ ticks: number }>
 
 const noTicks: Ticks = { ticks: 0 }
 
-const ticker: Program<{ state: Ticks; model: number; message: Tick; key: "ticks" }> = {
+const ticker: Program<{ state: Ticks; viewModel: number; message: Tick; key: "ticks" }> = {
   init: { state: noTicks },
   update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
   subscriptions: () => ["ticks" as const],
   listen: () => ticks,
-  makeModel: ({ ticks }) => ticks
+  makeViewModel: ({ ticks }) => ticks
 }
 
 // The parent's own state: whether the right counter is there, and how many saves it heard of.
@@ -179,7 +179,7 @@ const app = Parent.withChildren({
     Left: () => (state) => ({ state: { ...state, saves: state.saves + 1 } }),
     Right: () => (state) => ({ state: { ...state, saves: state.saves + 1 } })
   },
-  makeModel: (_, children) => ({
+  makeViewModel: (_, children) => ({
     left: children.Left(),
     maybeRight: children.Right(),
     reset: { _tag: "Reset" } as Reset
@@ -188,14 +188,14 @@ const app = Parent.withChildren({
 
 type AppState = StateOf<typeof app>
 
-type Model = ModelOf<typeof app>
+type ViewModel = ViewModelOf<typeof app>
 
 type AppMessage = MessageOf<typeof app>
 
 const withRight = stateOf(app, { right: true, saves: 0 })
 
-/** What a renderer draws of a state: its model, and the dispatch the view gets. */
-type Drawn = Readonly<{ model: Model; dispatch: Dispatch<AppMessage> }>
+/** What a renderer draws of a state: its view model, and the dispatch the view gets. */
+type Drawn = Readonly<{ viewModel: ViewModel; dispatch: Dispatch<AppMessage> }>
 
 /**
  * Starts `app` from `state`, draws the first state and each new one as a renderer does, and hands what it draws to
@@ -210,7 +210,7 @@ const script = (act: (drawn: Drawn, index: number) => boolean, state: AppState =
     // Done, it sends nothing more: under an engine that tells it again, sending would loop in one call, past any
     // timeout.
     if (finished) return
-    const drawn = { model: started.model(), dispatch: started.dispatch }
+    const drawn = { viewModel: started.viewModel(), dispatch: started.dispatch }
     seen.push(drawn)
     if (act(drawn, seen.length - 1)) {
       finished = true
@@ -246,7 +246,7 @@ const list = List.withChildren({
 }).make({
   init: { state: { ids: [] } },
   onEvent: { Rows: (id) => (state) => ({ state: { ids: state.ids.filter((other) => other !== id) } }) },
-  makeModel: (state, children) => state.ids.map((id) => ({ id, model: children.Rows(id) }))
+  makeViewModel: (state, children) => state.ids.map((id) => ({ id, viewModel: children.Rows(id) }))
 })
 
 type List = StateOf<typeof list>
@@ -262,18 +262,18 @@ const Nested = program<{ state: Readonly<{ ids: ReadonlyArray<string> }> }>()
 
 const lists = Nested.withChildren({ Lists: childById(list, { ids: (state) => state.ids }) }).make({
   init: { state: { ids: [] } },
-  makeModel: (state, children) => state.ids.map((id) => ({ id, rows: children.Lists(id) }))
+  makeViewModel: (state, children) => state.ids.map((id) => ({ id, rows: children.Lists(id) }))
 })
 
 describe("what a child's view sends", () => {
   test("one dispatch for the whole run, and the same dispatch for a child each time it is drawn", async () => {
     const exit = await script((drawn, index) => {
       if (index === 3) return true
-      left(drawn)(drawn.model.left.increment)
+      left(drawn)(drawn.viewModel.left.increment)
       return false
     })
     const seen = Exit.isSuccess(exit) ? exit.value : []
-    expect(seen.map((drawn) => drawn.model.left.count)).toEqual([0, 1, 2, 3])
+    expect(seen.map((drawn) => drawn.viewModel.left.count)).toEqual([0, 1, 2, 3])
     expect(new Set(seen.map((drawn) => drawn.dispatch)).size).toBe(1)
     expect(new Set(seen.map(left)).size).toBe(1)
   })
@@ -298,22 +298,22 @@ describe("what a child's view sends", () => {
     const at = stateOf(app, app.init.state.own, { Left: { ...counter.init.state, count: 1 } })
     const exit = await script((drawn, index) => {
       if (index > 0) return true
-      const decrement = Opt.getOrThrow(drawn.model.left.decrement)
+      const decrement = Opt.getOrThrow(drawn.viewModel.left.decrement)
       left(drawn)(decrement)
       left(drawn)(decrement)
       return false
     }, at)
-    expect(Exit.isSuccess(exit) && exit.value.map((drawn) => drawn.model.left.count)).toEqual([1, 0])
+    expect(Exit.isSuccess(exit) && exit.value.map((drawn) => drawn.viewModel.left.count)).toEqual([1, 0])
   })
 
   test("a message update rejects is ignored, and the run goes on", async () => {
     const exit = await script((drawn, index) => {
       if (index > 0) return true
-      left(drawn)(drawn.model.left.type("not a number"))
-      left(drawn)(drawn.model.left.increment)
+      left(drawn)(drawn.viewModel.left.type("not a number"))
+      left(drawn)(drawn.viewModel.left.increment)
       return false
     })
-    expect(Exit.isSuccess(exit) && exit.value.map((drawn) => drawn.model.left)).toEqual([
+    expect(Exit.isSuccess(exit) && exit.value.map((drawn) => drawn.viewModel.left)).toEqual([
       expect.objectContaining({ count: 0 }),
       expect.objectContaining({ count: 1 })
     ])
@@ -323,8 +323,8 @@ describe("what a child's view sends", () => {
 describe("compose", () => {
   test("in a run, a child's commands run and their messages reach it", async () => {
     const exit = await script((drawn, index) => {
-      if (index > 0) return drawn.model.left.count === 0 && Opt.isSome(drawn.model.left.save)
-      left(drawn)(Opt.getOrThrow(drawn.model.left.save))
+      if (index > 0) return drawn.viewModel.left.count === 0 && Opt.isSome(drawn.viewModel.left.save)
+      left(drawn)(Opt.getOrThrow(drawn.viewModel.left.save))
       return false
     })
     expect(Exit.isSuccess(exit)).toBe(true)
@@ -338,12 +338,12 @@ describe("compose", () => {
   // The very same state draws no new frame: a parent rebuilt around an unchanged child would draw one.
   test("a child's message that keeps its state keeps the parent's, its commands and events still going", () => {
     type Pinger = Readonly<{ pings: number }>
-    const pinger: Program<{ state: Pinger; model: number; message: "Ping"; command: "Pong"; event: "Pinged" }> = {
+    const pinger: Program<{ state: Pinger; viewModel: number; message: "Ping"; command: "Pong"; event: "Pinged" }> = {
       init: { state: { pings: 0 } },
       update: () => (state) => ({ state, commands: ["Pong"], events: ["Pinged"] }),
       runCommand: () => Effect.succeedNone,
       subscriptions: () => [],
-      makeModel: (state) => state.pings
+      makeViewModel: (state) => state.pings
     }
     type Pinged = Readonly<{ heard: number }>
     const Pings = program<{ state: Pinged }>()
@@ -351,7 +351,7 @@ describe("compose", () => {
       Pings.withChildren({ Pinger: child(pinger) }).make({
         init: { state: { heard: 0 } },
         onEvent: { Pinger: () => (state) => ({ state: onPinged(state) }) },
-        makeModel: (_, children) => children.Pinger()
+        makeViewModel: (_, children) => children.Pinger()
       })
     const before = pingers((state) => state).init.state
     const kept = accepted(pingers((state) => state).update({ _tag: "Pinger", message: "Ping" })(before))
@@ -368,7 +368,7 @@ describe("compose", () => {
     const quiet = Quiet.withChildren({ Left: child(counter) }).make({
       init: { state: { heard: 0 } },
       onEvent: { Left: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const saving = stateOf(quiet, { heard: 0 }, { Left: { ...counter.init.state, count: 2, saving: true } })
     const result = accepted(quiet.update({ _tag: "Left", message: CounterMessage.Saved() })(saving))
@@ -400,28 +400,28 @@ describe("compose", () => {
       init: { state: noTicks },
       update: () => (state) => ({ state: { ticks: state.ticks + 1 }, commands: [{ _tag: "constructor" }] }),
       runCommand: () => Effect.succeedSome({ _tag: "toString" } as Own),
-      makeModel: (_, children) => children.Ticker()
+      makeViewModel: (_, children) => children.Ticker()
     })
     expect(accepted(tested.update({ _tag: "toString" })(tested.init.state)).state.own.ticks).toBe(1)
     expect(Effect.runSync(tested.runCommand({ _tag: "constructor" }))).toEqual(Opt.some({ _tag: "toString" }))
   })
 
-  test("a child that the children object inherits is no child: it is not kept, and has no model and no subscriptions", () => {
+  test("a child that the children object inherits is no child: it is not kept, and has no view model and no subscriptions", () => {
     const Inherited = program<{ state: Ticks }>()
     const Ticker = child(ticker)
     const children: { Ticker: typeof Ticker } = Object.assign(Object.create({ Ghost: Ticker }), { Ticker })
-    let models: ReadonlyArray<string> = []
+    let viewModels: ReadonlyArray<string> = []
     const tested = Inherited.withChildren(children).make({
       init: { state: noTicks },
-      makeModel: (_, handed) => {
-        models = Object.keys(handed)
+      makeViewModel: (_, handed) => {
+        viewModels = Object.keys(handed)
         return handed.Ticker()
       }
     })
-    tested.makeModel(tested.init.state)
+    tested.makeViewModel(tested.init.state)
     expect(Object.keys(tested.init.state.children)).toEqual(["Ticker"])
     expect(tested.init.state.starts).toBe(1)
-    expect(models).toEqual(["Ticker"])
+    expect(viewModels).toEqual(["Ticker"])
     expect(tested.subscriptions(tested.init.state)).toEqual([{ _tag: "Ticker", instance: 1, key: "ticks" }])
   })
 
@@ -429,7 +429,7 @@ describe("compose", () => {
     const silent = program<{ state: Ticks; message: Tick }>().make({
       init: { state: noTicks },
       update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     expect((silent.subscriptions(noTicks)).length === 0).toBe(true)
     expect((silent.subscriptions({ ticks: 3 })).length === 0).toBe(true)
@@ -445,7 +445,7 @@ describe("compose", () => {
     const Maybe = program<{ state: Readonly<{ ticking: boolean }> }>()
     const maybe = Maybe.withChildren({ Ticker: childWhen(ticker, { there: (state) => state.ticking }) }).make({
       init: { state: { ticking: false } },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect((maybe.subscriptions(maybe.init.state)).length === 0).toBe(true)
     expect(maybe.subscriptions(stateOf(maybe, { ticking: true }))).toEqual([{
@@ -463,7 +463,7 @@ describe("compose", () => {
     }).make({
       init: { state: { ticking: true, listening: true } },
       update: (message) => (state) => ({ state: { ...state, listening: message === "Unmuted" } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const listed = [{ _tag: "Ticker", instance: 1, key: "ticks" }] as const
     expect(maybe.subscriptions(maybe.init.state)).toEqual(listed)
@@ -478,23 +478,23 @@ describe("compose", () => {
     expect(stateAt(unmuted.children.Ticker)).toEqual({ ticks: 1 })
   })
 
-  test("a child's model is kept while its state is the same object", () => {
-    const first = app.makeModel(withRight)
-    expect(app.makeModel({ ...withRight, own: { ...withRight.own, saves: 1 } }).left).toBe(first.left)
+  test("a child's view model is kept while its state is the same object", () => {
+    const first = app.makeViewModel(withRight)
+    expect(app.makeViewModel({ ...withRight, own: { ...withRight.own, saves: 1 } }).left).toBe(first.left)
     const bumped = accepted(app.update({ _tag: "Left", message: CounterMessage.Increment() })(withRight)).state
-    expect(app.makeModel(bumped).left).not.toBe(first.left)
-    expect(app.makeModel(bumped).maybeRight).toEqual(first.maybeRight)
+    expect(app.makeViewModel(bumped).left).not.toBe(first.left)
+    expect(app.makeViewModel(bumped).maybeRight).toEqual(first.maybeRight)
   })
 
-  test("children give their models: a value for a child always there, an Option for one sometimes there", () => {
-    expect(app.makeModel(app.init.state).maybeRight).toEqual(Opt.none())
-    expect(Opt.map(app.makeModel(withRight).maybeRight, (model) => model.count)).toEqual(Opt.some(0))
-    expectTypeOf<Model["left"]>().toEqualTypeOf<CounterModel>()
-    expectTypeOf<Model["maybeRight"]>().toEqualTypeOf<Opt.Option<CounterModel>>()
+  test("children give their view models: a value for a child always there, an Option for one sometimes there", () => {
+    expect(app.makeViewModel(app.init.state).maybeRight).toEqual(Opt.none())
+    expect(Opt.map(app.makeViewModel(withRight).maybeRight, (viewModel) => viewModel.count)).toEqual(Opt.some(0))
+    expectTypeOf<ViewModel["left"]>().toEqualTypeOf<CounterViewModel>()
+    expectTypeOf<ViewModel["maybeRight"]>().toEqualTypeOf<Opt.Option<CounterViewModel>>()
   })
 
   // Both start in the very same state object, the counter's `init`, as two instances.
-  test("a child's model is the same object while its instance keeps its state, through a step of another child too, and a child started again makes its own", () => {
+  test("a child's view model is the same object while its instance keeps its state, through a step of another child too, and a child started again makes its own", () => {
     type Shown = Readonly<{ right: boolean }>
     type Toggle = Readonly<{ _tag: "Toggle" }>
     const Shown = program<{ state: Shown; message: Toggle }>()
@@ -505,19 +505,19 @@ describe("compose", () => {
       init: { state: { right: true } },
       update: () => (state) => ({ state: { right: !state.right } }),
       onEvent: { Left: () => (state) => ({ state }), Right: () => (state) => ({ state }) },
-      makeModel: (_, children) => ({ left: children.Left(), right: children.Right() })
+      makeViewModel: (_, children) => ({ left: children.Left(), right: children.Right() })
     })
     const toggle: Toggle = { _tag: "Toggle" }
-    const first = toggling.makeModel(toggling.init.state)
+    const first = toggling.makeViewModel(toggling.init.state)
     const right = Opt.getOrThrow(first.right)
     expect(right).not.toBe(first.left)
     const bumped =
       accepted(toggling.update({ _tag: "Left", message: CounterMessage.Increment() })(toggling.init.state)).state
-    expect(Opt.getOrThrow(toggling.makeModel(bumped).right)).toBe(right)
-    expect(toggling.makeModel(bumped).left).not.toBe(first.left)
+    expect(Opt.getOrThrow(toggling.makeViewModel(bumped).right)).toBe(right)
+    expect(toggling.makeViewModel(bumped).left).not.toBe(first.left)
     const again = accepted(toggling.update(toggle)(accepted(toggling.update(toggle)(bumped)).state)).state
     expect(stateAt(again.children.Right)).toBe(stateAt(toggling.init.state.children.Right))
-    const restarted = Opt.getOrThrow(toggling.makeModel(again).right)
+    const restarted = Opt.getOrThrow(toggling.makeViewModel(again).right)
     expect(restarted).not.toBe(right)
     expect(restarted.count).toBe(right.count)
   })
@@ -529,7 +529,7 @@ describe("compose", () => {
     const toggling = Shown.withChildren({ Ticker: childWhen(ticker, { there: (state) => state.shown }) }).make({
       init: { state: { shown: true } },
       update: () => (state) => ({ state: { shown: !state.shown } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const first = toggling.subscriptions(toggling.init.state)
     const again = applyAll(toggling.update, ["Toggled", "Toggled"], toggling.init.state).state
@@ -545,20 +545,20 @@ describe("children by id", () => {
     expect(countsOf(result.state)).toEqual([0, 1])
   })
 
-  test("a child's model is kept while its state is the same object, when another child changes", () => {
+  test("a child's view model is kept while its state is the same object, when another child changes", () => {
     const state = rows(1, 2)
     const bumped = accepted(list.update({ _tag: "Rows", id: 1, message: CounterMessage.Increment() })(state)).state
-    expect(list.makeModel(bumped)[1]?.model).toBe(list.makeModel(state)[1]?.model)
-    expect(list.makeModel(bumped)[0]?.model).not.toBe(list.makeModel(state)[0]?.model)
+    expect(list.makeViewModel(bumped)[1]?.viewModel).toBe(list.makeViewModel(state)[1]?.viewModel)
+    expect(list.makeViewModel(bumped)[0]?.viewModel).not.toBe(list.makeViewModel(state)[0]?.viewModel)
   })
 
-  test("a child's makeModel is called once for each state of the child, however many times its model is read", () => {
+  test("a child's makeViewModel is called once for each state of the child, however many times its view model is read", () => {
     const Row = program<{ state: number; message: "Bumped" }>()
     let calls = 0
     const row = Row.make({
       init: { state: 0 },
       update: () => (count) => ({ state: count + 1 }),
-      makeModel: (count) => {
+      makeViewModel: (count) => {
         calls += 1
         return { count }
       }
@@ -566,27 +566,29 @@ describe("children by id", () => {
     const table = program<{ state: { readonly ids: ReadonlyArray<number> } }>()
       .withChildren({ Row: childById(row, { ids: (state) => state.ids }) }).make({
         init: { state: { ids: [1, 2] } },
-        makeModel: (state, children) => state.ids.map((id) => [children.Row(id), children.Row(id)])
+        makeViewModel: (state, children) => state.ids.map((id) => [children.Row(id), children.Row(id)])
       })
-    table.makeModel(table.init.state)
-    table.makeModel(table.init.state)
+    table.makeViewModel(table.init.state)
+    table.makeViewModel(table.init.state)
     expect(calls).toBe(2)
-    table.makeModel(accepted(table.update({ _tag: "Row", id: 2, message: "Bumped" })(table.init.state)).state)
+    table.makeViewModel(accepted(table.update({ _tag: "Row", id: 2, message: "Bumped" })(table.init.state)).state)
     expect(calls).toBe(3)
   })
 
-  test("a child's model is let go with its state", async () => {
+  test("a child's view model is let go with its state", async () => {
     const make = () =>
       Array.from({ length: 1_000 }, (_, id) => {
-        const model = list.makeModel(stateOf(list, { ids: [id] }, { Rows: [[id, { ...counter.init.state }]] }))[0]
-          ?.model
-        return new WeakRef(model ?? {})
+        const viewModel = list.makeViewModel(
+          stateOf(list, { ids: [id] }, { Rows: [[id, { ...counter.init.state }]] })
+        )[0]
+          ?.viewModel
+        return new WeakRef(viewModel ?? {})
       })
     const released = make()
-    const left = () => released.filter((model) => model.deref() !== undefined).length
+    const left = () => released.filter((viewModel) => viewModel.deref() !== undefined).length
     // A WeakRef keeps its target until the current job ends: a macrotask, unlike a microtask, ends it. A collection
-    // can still find a few models in register or stack slots left by JIT-compiled code, which JSC scans
-    // conservatively, for many jobs: of a thousand models, a cache that kept them would keep all.
+    // can still find a few view models in register or stack slots left by JIT-compiled code, which JSC scans
+    // conservatively, for many jobs: of a thousand view models, a cache that kept them would keep all.
     for (let collection = 0; collection < 10 && left() > 10; collection++) {
       await new Promise((resolve) => setTimeout(resolve, 0))
       collectGarbage()
@@ -596,10 +598,10 @@ describe("children by id", () => {
 
   heapTest(
     import.meta.url,
-    "the models of ids shown once each, under one shared state, do not pile up",
+    "the view models of ids shown once each, under one shared state, do not pile up",
     async () => {
       const before = await heapKept()
-      for (let id = 0; id < 50_000; id++) list.makeModel(rows(id))
+      for (let id = 0; id < 50_000; id++) list.makeViewModel(rows(id))
       expect(await heapKept() - before).toBeLessThan(5_000_000)
     },
     20_000
@@ -607,16 +609,16 @@ describe("children by id", () => {
 
   // Lists A and B, each with counter 1 in the counter's initial state. The first state and each new one are drawn, as a
   // renderer does; each of the first `draws` draws increments A's counter, or B's on draw `bumpingB`. Returns the
-  // models drawn, once the run has been interrupted.
+  // view models drawn, once the run has been interrupted.
   const nested = (draws: number, bumpingB?: number) =>
     Effect.suspend(() => {
-      const seen: Array<ReturnType<typeof lists.makeModel>> = []
+      const seen: Array<ReturnType<typeof lists.makeViewModel>> = []
       const state = stateOf(lists, { ids: ["A", "B"] }, { Lists: [["A", rows(1)], ["B", rows(1)]] })
       const { app, run } = start({ ...lists, init: { state } })
       const done = Deferred.makeUnsafe<void>()
       const draw = () => {
-        const model = app.model()
-        seen.push(model)
+        const viewModel = app.viewModel()
+        seen.push(viewModel)
         const index = seen.length - 1
         // Past `draws` too, as `script` stops: under an engine that tells it again, sending would loop in one call.
         if (index >= draws) {
@@ -624,7 +626,7 @@ describe("children by id", () => {
           return
         }
         const id = index === bumpingB ? "B" : "A"
-        const counter = model.find((list) => list.id === id)?.rows[0]?.model
+        const counter = viewModel.find((list) => list.id === id)?.rows[0]?.viewModel
         if (counter !== undefined) forwardTo(forwardTo(app.dispatch, "Lists", id), "Rows", 1)(counter.increment)
       }
       app.subscribe(draw)
@@ -632,23 +634,23 @@ describe("children by id", () => {
       return Effect.raceFirst(run, Deferred.await(done)).pipe(Effect.as(seen))
     })
 
-  test("in a run, a nested child that did not change keeps its model from one state to the next", async () => {
+  test("in a run, a nested child that did not change keeps its view model from one state to the next", async () => {
     const [first, second, third] = await Effect.runPromise(nested(2))
-    expect(second?.[1]?.rows[0]?.model).toBe(first?.[1]?.rows[0]?.model)
-    expect(third?.[1]?.rows[0]?.model).toBe(first?.[1]?.rows[0]?.model)
-    expect(second?.[0]?.rows[0]?.model).not.toBe(first?.[0]?.rows[0]?.model)
-    expect(third?.[0]?.rows[0]?.model.count).toBe(2)
+    expect(second?.[1]?.rows[0]?.viewModel).toBe(first?.[1]?.rows[0]?.viewModel)
+    expect(third?.[1]?.rows[0]?.viewModel).toBe(first?.[1]?.rows[0]?.viewModel)
+    expect(second?.[0]?.rows[0]?.viewModel).not.toBe(first?.[0]?.rows[0]?.viewModel)
+    expect(third?.[0]?.rows[0]?.viewModel.count).toBe(2)
   })
 
-  test("a message from a model kept from an earlier state is applied", async () => {
+  test("a message from a view model kept from an earlier state is applied", async () => {
     const seen = await Effect.runPromise(nested(2, 1))
-    expect(seen[1]?.[1]?.rows[0]?.model).toBe(seen[0]?.[1]?.rows[0]?.model)
-    expect(seen.map((model) => model[1]?.rows[0]?.model.count)).toEqual([0, 0, 1])
+    expect(seen[1]?.[1]?.rows[0]?.viewModel).toBe(seen[0]?.[1]?.rows[0]?.viewModel)
+    expect(seen.map((viewModel) => viewModel[1]?.rows[0]?.viewModel.count)).toEqual([0, 0, 1])
   })
 
   test("two runs of one program at once do not mix", async () => {
     const runs = await Effect.runPromise(Effect.all([nested(3), nested(3)], { concurrency: "unbounded" }))
-    expect(runs.map((seen) => seen.map((model) => model[0]?.rows[0]?.model.count))).toEqual([
+    expect(runs.map((seen) => seen.map((viewModel) => viewModel[0]?.rows[0]?.viewModel.count))).toEqual([
       [0, 1, 2, 3],
       [0, 1, 2, 3]
     ])
@@ -676,7 +678,7 @@ describe("children by id", () => {
     const tickerList = Tickers.withChildren({
       Clock: child(ticker),
       Tickers: childById(ticker, { ids: (state) => state.ids })
-    }).make({ init: { state: { ids: [7, 8] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [7, 8] } }, makeViewModel: () => null })
     expect(tickerList.subscriptions(tickerList.init.state).map(keyText).sort()).toEqual([
       keyText({ _tag: "Clock", instance: 1, key: "ticks" }),
       keyText({ _tag: "Tickers", id: 7, instance: 2, key: "ticks" }),
@@ -689,7 +691,7 @@ describe("children by id", () => {
     const Tickers = program<{ state: Listening }>()
     const some = Tickers.withChildren({
       Tickers: childById(ticker, { ids: (state) => state.ids, listening: (state) => state.listening })
-    }).make({ init: { state: { ids: [7, 8], listening: [7] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [7, 8], listening: [7] } }, makeViewModel: () => null })
     expect(some.subscriptions(some.init.state)).toEqual([{ _tag: "Tickers", id: 7, instance: 1, key: "ticks" }])
     expect(some.update({ _tag: "Tickers", id: 8, message: { _tag: "Tick" } })(some.init.state)).not.toBe(reject)
   })
@@ -699,24 +701,24 @@ describe("children by id", () => {
     const Tickers = program<{ state: Listening }>()
     const some = Tickers.withChildren({
       Tickers: childById(ticker, { ids: (state) => state.ids, listening: (state) => state.listening })
-    }).make({ init: { state: { ids: [7, 8], listening: [9, 8, 8] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [7, 8], listening: [9, 8, 8] } }, makeViewModel: () => null })
     // The run counts a key listed twice once (`core.test.ts`).
     expect(new Set(some.subscriptions(some.init.state).map(keyText))).toEqual(
       new Set([keyText({ _tag: "Tickers", id: 8, instance: 2, key: "ticks" })])
     )
   })
 
-  test("the model of a child at an id that is not there is a defect that names it and its id", () => {
+  test("the view model of a child at an id that is not there is a defect that names it and its id", () => {
     const asking = List.withChildren({ Rows: childById(counter, { ids: (state) => state.ids }) }).make({
       init: { state: { ids: [] } },
       onEvent: { Rows: () => (state) => ({ state }) },
-      makeModel: (_, children) => children.Rows(3)
+      makeViewModel: (_, children) => children.Rows(3)
     })
-    const error = thrown(() => asking.makeModel(stateOf(asking, { ids: [1, 2] })))
+    const error = thrown(() => asking.makeViewModel(stateOf(asking, { ids: [1, 2] })))
     expect(error).toBeInstanceOf(CompositionDefect)
     expect(error).toMatchObject({
       _tag: "CompositionDefect",
-      message: "The model of \"Rows\", which is not in this state",
+      message: "The view model of \"Rows\", which is not in this state",
       child: "Rows",
       id: 3
     })
@@ -734,7 +736,7 @@ describe("children by id", () => {
           return ["ticks" as const]
         }
       }, { ids: (state) => state.ids })
-    }).make({ init: { state: { ids: [] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [] } }, makeViewModel: () => null })
     return { counted, tickers }
   }
 
@@ -800,13 +802,13 @@ const labelled = program<{
   runCommand: () => Effect.succeedSome<RowMessage>({ _tag: "Loaded", value: 7 }),
   subscriptions: () => ["bumps" as const],
   listen: () => bumps,
-  makeModel: (state) => state
+  makeViewModel: (state) => state
 })
 
 // The same row, without flags: it starts with one label.
 const loader: Program<{
   state: RowState
-  model: RowState
+  viewModel: RowState
   message: RowMessage
   command: RowCommand
   event: RowEvent
@@ -884,7 +886,7 @@ const rowList = Rows.withChildren({
     }
   },
   runCommand: () => Effect.succeedNone,
-  makeModel: (state, children) => state.rows.map(({ id }) => children.Row(id))
+  makeViewModel: (state, children) => state.rows.map(({ id }) => children.Row(id))
 })
 
 type RowsState = StateOf<typeof rowList>
@@ -925,7 +927,7 @@ const single = Single.withChildren({
     }
   },
   onEvent: { One: () => (state) => ({ state }) },
-  makeModel: (_, children) => children.One()
+  makeViewModel: (_, children) => children.One()
 })
 
 const singleAfter = (...tags: ReadonlyArray<SingleMessage["_tag"]>) =>
@@ -978,8 +980,8 @@ describe("the instance of a child", () => {
     expect(countAt(row.state, 1)).toEqual(Opt.some(1))
   })
 
-  // A parent whose model holds the number of each child's instance, for its view: a child that is always there, one
-  // that is there while open, and rows by id.
+  // A parent whose view model holds the number of each child's instance, for its view: a child that is always there,
+  // one that is there while open, and rows by id.
   type Shown = Readonly<{ open: boolean; ids: ReadonlyArray<number> }>
   type ShownMessage = Readonly<{ _tag: "Toggled" }> | Readonly<{ _tag: "Listed"; ids: ReadonlyArray<number> }>
   const Shown = program<{ state: Shown; message: ShownMessage }>()
@@ -998,7 +1000,7 @@ describe("the instance of a child", () => {
       Maybe: () => (state) => ({ state }),
       Each: () => (state) => ({ state })
     },
-    makeModel: (state, children) => ({
+    makeViewModel: (state, children) => ({
       always: children.Always.instance(),
       maybe: children.Maybe.instance(),
       each: state.ids.map((id) => ({ id, instance: children.Each.instance(id) }))
@@ -1010,20 +1012,20 @@ describe("the instance of a child", () => {
   const shownAfter = (...messages: ReadonlyArray<ShownAll>) => applyAll(shown.update, messages, shown.init.state).state
   const bump: RowMessage = { _tag: "Bumped" }
 
-  test("makeModel reads the number of an instance as a model: a value, an Option for a child that may not be there, by id", () => {
-    expectTypeOf<ModelOf<typeof shown>>().toEqualTypeOf<{
+  test("makeViewModel reads the number of an instance as a view model: a value, an Option for a child that may not be there, by id", () => {
+    expectTypeOf<ViewModelOf<typeof shown>>().toEqualTypeOf<{
       always: number
       maybe: Opt.Option<number>
       each: Array<{ id: number; instance: number }>
     }>()
-    expect(shown.makeModel(shown.init.state)).toEqual({
+    expect(shown.makeViewModel(shown.init.state)).toEqual({
       always: 1,
       maybe: Opt.some(2),
       each: [{ id: 7, instance: 3 }]
     })
-    expect(shown.makeModel(shownAfter(toggled)).maybe).toEqual(Opt.none())
+    expect(shown.makeViewModel(shownAfter(toggled)).maybe).toEqual(Opt.none())
     // Each start is another instance, with the next number: of the child alone, then of the row at the id of before.
-    expect(shown.makeModel(shownAfter(toggled, toggled, listed(), listed(7, 8)))).toEqual({
+    expect(shown.makeViewModel(shownAfter(toggled, toggled, listed(), listed(7, 8)))).toEqual({
       always: 1,
       maybe: Opt.some(4),
       each: [{ id: 7, instance: 5 }, { id: 8, instance: 6 }]
@@ -1034,7 +1036,7 @@ describe("the instance of a child", () => {
     const sent: Array<ShownAll> = []
     const dispatch: Dispatch<ShownAll> = (message) => void sent.push(message)
     // The dispatches that a view makes as it draws the first state.
-    const drawn = shown.makeModel(shown.init.state)
+    const drawn = shown.makeViewModel(shown.init.state)
     const always = forwardTo(dispatch, { _tag: "Always", instance: drawn.always })
     const maybe = forwardTo(dispatch, { _tag: "Maybe", instance: Opt.getOrThrow(drawn.maybe) })
     const each = forwardTo(dispatch, { _tag: "Each", id: 7, instance: Opt.getOrThrow(Arr.head(drawn.each)).instance })
@@ -1060,7 +1062,7 @@ describe("the instance of a child", () => {
     // The same messages with no instance reach the instances there, and so do those of a view drawn for them.
     expect(shown.update({ _tag: "Maybe", message: bump })(again)).not.toBe(reject)
     expect(shown.update({ _tag: "Each", id: 7, message: bump })(again)).not.toBe(reject)
-    const redrawn = shown.makeModel(again)
+    const redrawn = shown.makeViewModel(again)
     sent.length = 0
     forwardTo(dispatch, { _tag: "Maybe", instance: Opt.getOrThrow(redrawn.maybe) })(bump)
     const bumped = accepted(shown.update(Opt.getOrThrow(Arr.head(sent)))(again)).state
@@ -1080,23 +1082,23 @@ describe("the instance of a child", () => {
     const leaf = program<{ state: Count; message: "Inc" }>().make({
       init: { state: { count: 0 } },
       update: () => (state) => ({ state: { count: state.count + 1 } }),
-      makeModel: (state) => state.count
+      makeViewModel: (state) => state.count
     })
     const middle = program<{ state: object }>().withChildren({ Leaf: child(leaf) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.Leaf.instance()
+      makeViewModel: (_, children) => children.Leaf.instance()
     })
     const top = program<{ state: Readonly<{ generation: number }>; message: "Restart" }>().withChildren({
       Mid: child(middle, { key: (state) => state.generation })
     }).make({
       init: { state: { generation: 0 } },
       update: () => (state) => ({ state: { generation: state.generation + 1 } }),
-      makeModel: (_, children) => ({ mid: children.Mid.instance(), leaf: children.Mid() })
+      makeViewModel: (_, children) => ({ mid: children.Mid.instance(), leaf: children.Mid() })
     })
-    const drawn = top.makeModel(top.init.state)
+    const drawn = top.makeViewModel(top.init.state)
     const restarted = accepted(top.update("Restart")(top.init.state)).state
     // The new middle parent's leaf is its first start, as the old one's was.
-    expect(top.makeModel(restarted).leaf).toBe(drawn.leaf)
+    expect(top.makeViewModel(restarted).leaf).toBe(drawn.leaf)
     const sent: Array<MessageOf<typeof top>> = []
     const dispatch: Dispatch<MessageOf<typeof top>> = (message) => void sent.push(message)
     forwardTo(forwardTo(dispatch, "Mid"), { _tag: "Leaf", instance: drawn.leaf })("Inc")
@@ -1109,12 +1111,12 @@ describe("the instance of a child", () => {
   test("in a run, a message of a view drawn for an instance that is gone is ignored", () => {
     const ignored: Array<ShownAll> = []
     const { app } = start(shown, { onIgnored: ({ message }) => void ignored.push(message) })
-    const maybe = forwardTo(app.dispatch, { _tag: "Maybe", instance: Opt.getOrThrow(app.model().maybe) })
+    const maybe = forwardTo(app.dispatch, { _tag: "Maybe", instance: Opt.getOrThrow(app.viewModel().maybe) })
     app.dispatch(toggled)
     app.dispatch(toggled)
     maybe(bump)
     expect(ignored).toEqual([{ _tag: "Maybe", instance: 2, message: bump }])
-    expect(app.model().maybe).toEqual(Opt.some(4))
+    expect(app.viewModel().maybe).toEqual(Opt.some(4))
   })
 
   test("the instance of a child at an id that is not there is a defect that names it and its id", () => {
@@ -1122,9 +1124,9 @@ describe("the instance of a child", () => {
     const peek = Peek.withChildren({ Row: childById(loader, { ids: () => [1] }) }).make({
       init: { state: {} },
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: (_, children) => children.Row.instance(9)
+      makeViewModel: (_, children) => children.Row.instance(9)
     })
-    const error = thrown(() => peek.makeModel(peek.init.state))
+    const error = thrown(() => peek.makeViewModel(peek.init.state))
     expect(error).toBeInstanceOf(CompositionDefect)
     expect(error).toMatchObject({ child: "Row", id: 9, message: "The instance of \"Row\", which is not in this state" })
   })
@@ -1154,12 +1156,12 @@ describe("the instance of a child", () => {
       update: () => () => ({ state: true }),
       subscriptions: (finished) => finished ? [] : ["download"],
       listen: () => Channel.end("Finished" as const),
-      makeModel: (finished) => finished
+      makeViewModel: (finished) => finished
     })
     const page = program<{ state: Readonly<{ ids: ReadonlyArray<number> }> }>().withChildren({
       Main: child(download),
       Row: childById(download, { ids: (state) => state.ids })
-    }).make({ init: { state: { ids: [7] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [7] } }, makeViewModel: () => null })
     const last = page.subscriptions(page.init.state).map((key) => Effect.runSync(Channel.runDrain(page.listen(key))))
     expect(last).toEqual([
       { _tag: "Main", instance: 1, message: "Finished" },
@@ -1191,7 +1193,7 @@ describe("the children that the library keeps", () => {
         "2": () => (state) => ({ state })
       },
       runCommand: () => Effect.succeedNone,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const load: RowCommand = { _tag: "Load", label: "one" }
     expect(started.init.commands).toEqual([
@@ -1218,7 +1220,7 @@ describe("the children that the library keeps", () => {
     }).make({
       init: { state: { rows: [], open: false, cells: [] } },
       update: () => () => ({ state: { rows: [5, 2], open: true, cells: [9] } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const { state } = applyAll(desk.update, ["Opened"], desk.init.state)
     expect({
@@ -1275,7 +1277,7 @@ describe("the children that the library keeps", () => {
     const seeded = program<{ state: Seeded; message: "Bumped"; flags: Readonly<{ seed: number }> }>().make({
       init: (flags) => ({ state: { seed: flags.seed, bumps: 0 } }),
       update: () => (state) => ({ state: { ...state, bumps: state.bumps + 1 } }),
-      makeModel: (state) => state.seed
+      makeViewModel: (state) => state.seed
     })
     type Seeds = Readonly<{ seed: number; turn: number }>
     const Seeds = program<{ state: Seeds; message: "Turned" | "Reseeded" }>()
@@ -1287,7 +1289,7 @@ describe("the children that the library keeps", () => {
         message === "Turned"
           ? { state: { ...state, turn: state.turn + 1 } }
           : { state: { ...state, seed: state.seed + 1 } },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const bumped = applyAll(seeds.update, [{ _tag: "Seeded", message: "Bumped" }], seeds.init.state).state
     const reseeded = applyAll(seeds.update, ["Reseeded"], bumped).state
@@ -1313,7 +1315,7 @@ describe("the children that the library keeps", () => {
     const restless = Restless.withChildren({ Ticker: child(ticker, { key: () => () => undefined }) }).make({
       init: { state: noTicks },
       update: () => (state) => ({ state: { ...state } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const ticked = applyAll(restless.update, [{ _tag: "Ticker", message: { _tag: "Tick" } }], restless.init.state).state
     const tickerOf = (state: StateOf<typeof restless>) =>
@@ -1355,7 +1357,7 @@ describe("the children that the library keeps", () => {
     const twiceAtStart = Twice.withChildren({ Row: childById(loader, { ids: (state) => state.ids }) }).make({
       init: (id) => ({ state: { ids: [id, id] } }),
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(() => twiceAtStart.init(1)).toThrow(twice)
     // A first step that is a value is taken as the parent is made.
@@ -1364,7 +1366,7 @@ describe("the children that the library keeps", () => {
       Once.withChildren({ Row: childById(loader, { ids: (state) => state.ids }) }).make({
         init: { state: { ids: [1, 1] } },
         onEvent: { Row: () => (state) => ({ state }) },
-        makeModel: () => null
+        makeViewModel: () => null
       })
     expect(makeTwice).toThrow(twice)
   })
@@ -1389,7 +1391,7 @@ describe("the children that the library keeps", () => {
         }
       },
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const bare: StateOf<typeof short> = { ...short.init.state, children: { Row: HashMap.empty() } }
     const noted = accepted(short.update("Noted")(bare)).state
@@ -1418,7 +1420,7 @@ describe("the children that the library keeps", () => {
       init: { state: { ids: new Set([1]), notes: 0 } },
       update: () => (state) => ({ state: { ...state, notes: state.notes + 1 } }),
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const bare: StateOf<typeof loose> = { ...loose.init.state, children: { Row: HashMap.empty() } }
     const noted = accepted(loose.update("Noted")(bare)).state
@@ -1433,7 +1435,7 @@ describe("the children that the library keeps", () => {
       init: { state: { ids: new Set([1]) } },
       update: () => (state) => ({ state: { ids: new Set(Arr.map([...state.ids], (id) => id + 1)) } }),
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const { state } = applyAll(loose.update, ["Renumbered"], loose.init.state)
     expect(Arr.map([1, 2], (id) => Opt.map(HashMap.get(state.children.Row, id), (kept) => kept.instance)))
@@ -1495,7 +1497,7 @@ describe("what a parent tells its children", () => {
         First: () => ({ turn }) => ({ state: { turn: turn + 1 } }),
         Second: () => (state) => ({ state })
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const { state, commands } = applyAll(pair.update, ["DismissedBoth"], pair.init.state)
     expect([state.children.First, state.children.Second].map(Opt.map(({ instance }) => instance)))
@@ -1529,7 +1531,7 @@ describe("what a parent reads of its children", () => {
       update: () => (state) => ({ state: { on: !state.on }, events: ["Flipped"] }),
       external: () => (state) => ({ state: { on: !state.on } }),
       output: (state) => state.on,
-      makeModel: (state) => (state.on ? "on" : "off")
+      makeViewModel: (state) => (state.on ? "on" : "off")
     })
   // A room that writes down what it reads of its lamps, and counts those that are on.
   type Room = Readonly<{ seen: ReadonlyArray<unknown>; lamps: ReadonlyArray<number>; desk: boolean }>
@@ -1563,8 +1565,8 @@ describe("what a parent reads of its children", () => {
     output: (state, children) =>
       [children.Ceiling.output(), ...Opt.toArray(children.Desk.output()), ...state.lamps.map(children.Wall.output)]
         .filter((on) => on).length,
-    makeModel: (state, children) => ({
-      ceiling: { model: children.Ceiling(), on: children.Ceiling.output() },
+    makeViewModel: (state, children) => ({
+      ceiling: { viewModel: children.Ceiling(), on: children.Ceiling.output() },
       desk: children.Desk.output(),
       wall: state.lamps.map((id) => children.Wall.output(id))
     })
@@ -1596,13 +1598,13 @@ describe("what a parent reads of its children", () => {
         return { state }
       },
       output: (state) => state.on,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const bell = program<{ state: object; message: "Pressed"; event: "Rang"; external: "Ring" }>().make({
       init: { state: {} },
       update: () => (state) => ({ state }),
       external: () => (state) => ({ state, events: ["Rang"] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     type Told = "Kept" | "KeptById" | "Restarted" | "AfterBell"
     const Desk = program<
@@ -1626,7 +1628,7 @@ describe("what a parent reads of its children", () => {
       },
       external: (_, children) => (state) => ({ state, tell: [{ _tag: "Lamp", message: children.Lamp.output() }] }),
       onEvent: { Bell: () => (state) => ({ state, tell: [{ _tag: "Lamp", message: flip }] }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const on = stateOf(desk, { key: 0, ids: [1] }, { Lamp: { on: true }, Lamps: [[1, { on: true }]] })
     expect(stateAt(accepted(desk.update("Kept")(on)).state.children.Lamp)).toEqual({ on: true })
@@ -1648,7 +1650,7 @@ describe("what a parent reads of its children", () => {
     const toggle = program<{ state: object; message: "Pressed"; event: "Told" | "Looked" }>().make({
       init: { state: {} },
       update: () => (state) => ({ state, events: ["Told", "Looked"] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const Hall = program<{ state: Readonly<{ seen: ReadonlyArray<boolean> }> }>()
     const hall = Hall.withChildren({ Lamp: child(lamp), Toggle: child(toggle) }).make({
@@ -1660,19 +1662,19 @@ describe("what a parent reads of its children", () => {
             ? { state, tell: [{ _tag: "Lamp", message: flip }] }
             : { state: { seen: [...state.seen, children.Lamp.output()] } }
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const { state } = accepted(hall.update({ _tag: "Toggle", message: "Pressed" })(hall.init.state))
     expect(state.own.seen).toEqual([true])
   })
 
-  test("an output is read as a model is: a value, an Option for a child that may not be there, by id", () => {
-    expect(room.makeModel(lit)).toEqual({
-      ceiling: { model: "on", on: true },
+  test("an output is read as a view model is: a value, an Option for a child that may not be there, by id", () => {
+    expect(room.makeViewModel(lit)).toEqual({
+      ceiling: { viewModel: "on", on: true },
       desk: Opt.some(false),
       wall: [false, true]
     })
-    expect(room.makeModel(room.init.state).desk).toEqual(Opt.none())
+    expect(room.makeViewModel(room.init.state).desk).toEqual(Opt.none())
     expect(room.output(lit)).toBe(2)
     expect(room.output(room.init.state)).toBe(0)
   })
@@ -1681,9 +1683,9 @@ describe("what a parent reads of its children", () => {
     const House = program<{ state: object }>()
     const house = House.withChildren({ Room: child(room) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.Room.output()
+      makeViewModel: (_, children) => children.Room.output()
     })
-    expect(house.makeModel(stateOf(house, {}, { Room: lit }))).toBe(2)
+    expect(house.makeViewModel(stateOf(house, {}, { Room: lit }))).toBe(2)
   })
 
   test("subscriptions reads the outputs of the children of the state it is given", () => {
@@ -1701,7 +1703,7 @@ describe("what a parent reads of its children", () => {
       ],
       listen: () => Channel.never,
       onEvent: { Ceiling: () => (state) => ({ state }), Wall: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(hall.subscriptions(hall.init.state)).toEqual(["Dark"])
     const lit = stateOf(hall, { lamps: [1, 2] }, { Ceiling: { on: true }, Wall: [[2, { on: true }]] })
@@ -1718,14 +1720,14 @@ describe("what a parent reads of its children", () => {
       init: { state: {} },
       update: (_, children) => (state) => (children.Wall.output(9) ? { state } : reject),
       onEvent: { Wall: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const error = thrown(() => peek.update("Peeked")(peek.init.state))
     expect(error).toBeInstanceOf(CompositionDefect)
     expect(error).toMatchObject({ child: "Wall", id: 9, message: "The output of \"Wall\", which is not in this state" })
   })
 
-  test("a parent reads only the outputs its children declare, and no model, outside makeModel", () => {
+  test("a parent reads only the outputs its children declare, and no view model, outside makeViewModel", () => {
     // Each function is given the own state alone, which has no `children`.
     type Own = Readonly<{ looks: number }>
     const Reading = program<{ state: Own; message: "Go"; external: "Went"; output: number; key: "Lit" }>()
@@ -1736,7 +1738,7 @@ describe("what a parent reads of its children", () => {
         expectTypeOf(state).toEqualTypeOf<Own>()
         // @ts-expect-error: the counter declares no output.
         void children.Counter
-        // @ts-expect-error: a child's model is for the view, and is read in `makeModel` alone.
+        // @ts-expect-error: a child's view model is for the view, and is read in `makeViewModel` alone.
         void children.Lamp()
         // @ts-expect-error: so is the number of its instance.
         void children.Lamp.instance
@@ -1773,14 +1775,14 @@ describe("what a parent reads of its children", () => {
         return children.Lamp.output() ? ["Lit"] : []
       },
       listen: () => Channel.never,
-      makeModel: (_, children) => {
+      makeViewModel: (_, children) => {
         // @ts-expect-error: the counter declares no output.
         void children.Counter.output
         expectTypeOf(children.Counter.instance).toEqualTypeOf<() => number>()
         return children.Lamp.output()
       }
     })
-    expectTypeOf<ModelOf<typeof reading>>().toEqualTypeOf<boolean>()
+    expectTypeOf<ViewModelOf<typeof reading>>().toEqualTypeOf<boolean>()
   })
 
   test("a parent's functions written apart from make are typed by what its children output and are told", () => {
@@ -1828,11 +1830,11 @@ describe("what a parent reads of its children", () => {
       output,
       subscriptions,
       listen: () => Channel.never,
-      // What `makeModel` is given has the outputs too.
-      makeModel: (state, children) => lit(state, children)
+      // What `makeViewModel` is given has the outputs too.
+      makeViewModel: (state, children) => lit(state, children)
     })
     const told = hall.external({ _tag: "Go" })(hall.init.state).state
-    expect(hall.makeModel(told)).toBe(2)
+    expect(hall.makeViewModel(told)).toBe(2)
     expect([hall.output(hall.init.state), hall.output(told)]).toEqual([0, 2])
     expect(hall.subscriptions(hall.init.state).includes("Lit")).toBe(false)
     expect(hall.subscriptions(told).includes("Lit")).toBe(true)
@@ -1856,18 +1858,18 @@ describe("what a parent reads of its children", () => {
     expectTypeOf<OutputOf<typeof room>>().toEqualTypeOf<number>()
     expectTypeOf<OutputOf<typeof counter>>().toEqualTypeOf<never>()
     // @ts-expect-error: an output named is given.
-    program<{ state: Lamp; output: boolean }>().make({ init: { state: { on: false } }, makeModel: () => null })
+    program<{ state: Lamp; output: boolean }>().make({ init: { state: { on: false } }, makeViewModel: () => null })
     program<{ state: Lamp }>().make({
       init: { state: { on: false } },
       // @ts-expect-error: an output not named is not given.
       output: (state) => state.on,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     program<{ state: Lamp; message: "Pressed" }>().make({
       init: { state: { on: false } },
       // @ts-expect-error: a program without children has no outputs to read.
       update: (_, children) => (state) => ({ state: children === undefined ? state : state }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     program<{ state: Lamp; external: Flip; output: boolean }>().make({
       init: { state: { on: false } },
@@ -1875,23 +1877,23 @@ describe("what a parent reads of its children", () => {
       external: (_, children) => (state) => ({ state: children === undefined ? state : state }),
       // @ts-expect-error: nor in its `output`.
       output: (state, children) => children === undefined && state.on,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     program<{ state: Lamp; key: "Lit" }>().make({
       init: { state: { on: false } },
       // @ts-expect-error: nor in its `subscriptions`.
       subscriptions: (state, children) => (children === undefined && state.on ? ["Lit"] : []),
       listen: () => Channel.never,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     program<{ state: Lamp }>().make({
       init: { state: { on: false } },
-      // @ts-expect-error: nor in its `makeModel`, which has no children's models either.
-      makeModel: (state, children) => (children === undefined ? state.on : state.on)
+      // @ts-expect-error: nor in its `makeViewModel`, which has no children's view models either.
+      makeViewModel: (state, children) => (children === undefined ? state.on : state.on)
     })
   })
 
-  test("what the model or the output of a child that may not be there throws, its parent's read throws as it is", () => {
+  test("what the view model or the output of a child that may not be there throws, its parent's read throws as it is", () => {
     const failure = new Error("burnt out")
     const broken = program<{ state: Lamp; message: "Pressed"; output: boolean }>().make({
       init: { state: { on: false } },
@@ -1899,7 +1901,7 @@ describe("what a parent reads of its children", () => {
       output: () => {
         throw failure
       },
-      makeModel: () => {
+      makeViewModel: () => {
         throw failure
       }
     })
@@ -1907,10 +1909,10 @@ describe("what a parent reads of its children", () => {
     const shelf = Shelf.withChildren({ Bulb: childWhen(broken, { there: (state) => state.lit }) }).make({
       init: { state: { lit: true } },
       update: (_, children) => () => ({ state: { lit: Opt.isSome(children.Bulb.output()) } }),
-      makeModel: (_, children) => children.Bulb()
+      makeViewModel: (_, children) => children.Bulb()
     })
     expect(thrown(() => shelf.update("Looked")(shelf.init.state))).toBe(failure)
-    expect(thrown(() => shelf.makeModel(shelf.init.state))).toBe(failure)
+    expect(thrown(() => shelf.makeViewModel(shelf.init.state))).toBe(failure)
   })
 })
 
@@ -1931,7 +1933,7 @@ describe("what a child reads of its parent", () => {
     init: (name) => ({ state: { name, loaded: false }, commands: [{ _tag: "Load", name }] }),
     update: () => (state) => ({ state: { ...state, loaded: true } }),
     runCommand: () => Effect.succeedSome("Loaded" as const),
-    makeModel: ({ loaded, name }, role) => ({ name, loaded, canEdit: role.name !== "guest" })
+    makeViewModel: ({ loaded, name }, role) => ({ name, loaded, canEdit: role.name !== "guest" })
   })
   // Its rows are there for an editor, and an admin has one more. Its own state says nothing of the role.
   let listings = 0
@@ -1950,7 +1952,7 @@ describe("what a child reads of its parent", () => {
     })
   }).make({
     init: () => ({ state: { rows: ["a"] } }),
-    makeModel: (state, children, role) => ({
+    makeViewModel: (state, children, role) => ({
       admin: children.Admin(),
       rows: role.name === "guest" ? [] : state.rows.map((row) => children.Row(row))
     })
@@ -1958,21 +1960,21 @@ describe("what a child reads of its parent", () => {
   // A level between, which hands the role down and does nothing else.
   const frame = program<{ state: null; input: Role }>()
     .withChildren({ Board: child(board, { input: (_, role) => role }) })
-    .make({ init: () => ({ state: null }), makeModel: (_, children) => children.Board() })
+    .make({ init: () => ({ state: null }), makeViewModel: (_, children) => children.Board() })
   type Own = Readonly<{ role: Role; opened: number }>
   const app = program<{ state: Own; message: Partial<Own> }>()
     .withChildren({ Frame: childWhen(frame, { there: ({ opened }) => opened > 0, input: (state) => state.role }) })
     .make({
       init: { state: { role: role("guest"), opened: 1 } },
       update: (change) => (state) => ({ state: { ...state, ...change } }),
-      makeModel: (_, children) => children.Frame()
+      makeViewModel: (_, children) => children.Frame()
     })
   type State = StateOf<typeof app>
   const step = (change: Partial<Own>, state: State) => accepted(app.update(change)(state))
   const loadsOf = (commands: ReadonlyArray<CommandOf<typeof app>> | undefined) =>
     (commands ?? []).map(({ command: { command: { command: { name } } } }) => name)
   const namesOf = (state: State) =>
-    Opt.map(app.makeModel(state), ({ admin, rows }) => [...Opt.toArray(admin), ...rows].map(({ name }) => name))
+    Opt.map(app.makeViewModel(state), ({ admin, rows }) => [...Opt.toArray(admin), ...rows].map(({ name }) => name))
 
   test("another value starts and drops the children of a parent that takes no step, two levels down", () => {
     expect([namesOf(app.init.state), loadsOf(app.init.commands)]).toEqual([Opt.some([]), []])
@@ -2000,20 +2002,20 @@ describe("what a child reads of its parent", () => {
     expect(loadsOf(step({ opened: 1, role: role("admin") }, closed).commands)).toEqual(["admin", "a"])
   })
 
-  test("an equal value, made anew, settles nothing, and leaves the very same children and model", () => {
+  test("an equal value, made anew, settles nothing, and leaves the very same children and view model", () => {
     const { state } = step({ role: role("editor") }, app.init.state)
-    const model = app.makeModel(state)
+    const viewModel = app.makeViewModel(state)
     listings = 0
     const again = step({ role: role("editor") }, state)
     expect([again.commands, listings]).toEqual([[], 0])
     expect(again.state.children).toBe(state.children)
-    expect(Opt.getOrThrow(app.makeModel(again.state))).toBe(Opt.getOrThrow(model))
+    expect(Opt.getOrThrow(app.makeViewModel(again.state))).toBe(Opt.getOrThrow(viewModel))
   })
 
-  test("a child's model is the very same object under another value that leaves it equal", () => {
+  test("a child's view model is the very same object under another value that leaves it equal", () => {
     const { state: editor } = step({ role: role("editor") }, app.init.state)
     const { state: admin } = step({ role: role("admin") }, editor)
-    const rowOf = (state: State) => Opt.getOrThrow(app.makeModel(state)).rows[0]
+    const rowOf = (state: State) => Opt.getOrThrow(app.makeViewModel(state)).rows[0]
     expect(rowOf(editor)).toEqual({ name: "a", loaded: false, canEdit: true })
     expect(rowOf(admin)).toBe(rowOf(editor))
   })
@@ -2032,7 +2034,7 @@ describe("what a child reads of its parent", () => {
     }
     const leaf = program<{ state: number; input: Counted; flags: number }>().make({
       init: (id) => ({ state: id }),
-      makeModel: (id) => id
+      makeViewModel: (id) => id
     })
     const list = program<{ state: ReadonlyArray<number>; message: number }>()
       .withChildren({
@@ -2047,16 +2049,16 @@ describe("what a child reads of its parent", () => {
       .make({
         init: { state: [] },
         update: (id) => (ids) => ({ state: [...ids, id] }),
-        makeModel: (ids, children) => ids.map((id) => children.Leaf(id))
+        makeViewModel: (ids, children) => ids.map((id) => children.Leaf(id))
       })
     // Each is first drawn under a value of its own.
     let state = list.init.state
     for (const id of [1, 2, 3, 4]) {
       state = accepted(list.update(id)(state)).state
-      expect(list.makeModel(state)).toHaveLength(id)
+      expect(list.makeViewModel(state)).toHaveLength(id)
     }
     asked = compared = 0
-    expect(list.makeModel(state)).toEqual([1, 2, 3, 4])
+    expect(list.makeViewModel(state)).toEqual([1, 2, 3, 4])
     expect({ asked, compared }).toEqual({ asked: 1, compared: 1 })
   })
 
@@ -2064,12 +2066,12 @@ describe("what a child reads of its parent", () => {
     type Pages = Readonly<{ page: Opt.Option<string>; tabs: ReadonlyArray<number>; theme: string }>
     const leaf = program<{ state: null; input: string }>().make({
       init: { state: null },
-      makeModel: (_, value) => value
+      makeViewModel: (_, value) => value
     })
     // A parent, which each other value settles.
     const page = program<{ state: null; input: string }>()
       .withChildren({ Leaf: child(leaf, { input: (_, value) => value }) })
-      .make({ init: () => ({ state: null }), makeModel: (_, children) => children.Leaf() })
+      .make({ init: () => ({ state: null }), makeViewModel: (_, children) => children.Leaf() })
     const shown = program<{ state: Pages; message: Partial<Pages> }>().withChildren({
       Page: childWhen(page, {
         there: (state) => Opt.isSome(state.page),
@@ -2082,7 +2084,7 @@ describe("what a child reads of its parent", () => {
     }).make({
       init: { state: { page: Opt.none(), tabs: [], theme: "light" } },
       update: (change) => (state) => ({ state: { ...state, ...change } }),
-      makeModel: ({ tabs }, { Page, Tab }) => ({ page: Page(), tabs: tabs.map((id) => Tab(id)) })
+      makeViewModel: ({ tabs }, { Page, Tab }) => ({ page: Page(), tabs: tabs.map((id) => Tab(id)) })
     })
     const changes: ReadonlyArray<Partial<Pages>> = [
       { theme: "dark" },
@@ -2094,12 +2096,12 @@ describe("what a child reads of its parent", () => {
       { page: Opt.some("b"), tabs: [1] }
     ]
     let state = shown.init.state
-    const models = changes.map((change) => {
+    const viewModels = changes.map((change) => {
       state = accepted(shown.update(change)(state)).state
       expect(shown.subscriptions(state)).toEqual([])
-      return shown.makeModel(state)
+      return shown.makeViewModel(state)
     })
-    expect(models).toEqual([
+    expect(viewModels).toEqual([
       { page: Opt.none(), tabs: [] },
       { page: Opt.some("a"), tabs: [] },
       { page: Opt.some("a"), tabs: ["dark"] },
@@ -2111,21 +2113,21 @@ describe("what a child reads of its parent", () => {
   })
 
   test("nor, where a value starts that child with no step of its parent's, of the value before", () => {
-    const leaf = program<{ state: null; input: string }>().make({ init: { state: null }, makeModel: (_, it) => it })
+    const leaf = program<{ state: null; input: string }>().make({ init: { state: null }, makeViewModel: (_, it) => it })
     const page = program<{ state: null; input: string }>()
       .withChildren({ Leaf: child(leaf, { input: (_, it) => it }) })
-      .make({ init: () => ({ state: null }), makeModel: (_, children) => children.Leaf() })
+      .make({ init: () => ({ state: null }), makeViewModel: (_, children) => children.Leaf() })
     const book = standalone(
       program<{ state: null; input: Opt.Option<string> }>().withChildren({
         Page: childWhen(page, {
           there: (_, open) => Opt.isSome(open),
           input: (_, open) => Opt.getOrElse(open, () => defect("the page reads only while it is there"))
         })
-      }).make({ init: () => ({ state: null }), makeModel: (_, children) => children.Page() })
+      }).make({ init: () => ({ state: null }), makeViewModel: (_, children) => children.Page() })
     )
     const { state } = book.init({ input: Opt.none() })
     const opened = book.external({ _tag: "InputChanged", input: Opt.some("a") })(state)
-    expect(book.makeModel(opened.state)).toEqual(Opt.some("a"))
+    expect(book.makeViewModel(opened.state)).toEqual(Opt.some("a"))
   })
 
   test("another value that lists the very same ids reconciles none of them", () => {
@@ -2140,19 +2142,19 @@ describe("what a child reads of its parent", () => {
       program<{ state: ReadonlySet<number>; input: string }>().withChildren({
         Row: childById(plain, { ids: (ids) => ids })
       })
-        .make({ init: () => ({ state: new Walked([1, 2]) }), makeModel: (_, __, it) => it })
+        .make({ init: () => ({ state: new Walked([1, 2]) }), makeViewModel: (_, __, it) => it })
     )
     const { state } = list.init({ input: "a" })
     walked = 0
     const changed = list.external({ _tag: "InputChanged", input: "b" })(state)
-    expect([walked, list.makeModel(changed.state)]).toEqual([0, "b"])
+    expect([walked, list.makeViewModel(changed.state)]).toEqual([0, "b"])
   })
 
   test("a step that gives another value settles the child before it tells it something", () => {
     const row = program<{ state: string; external: string }>().make({
       init: { state: "" },
       external: (said) => () => ({ state: said }),
-      makeModel: (said) => said
+      makeViewModel: (said) => said
     })
     // It tells a row that is there only for whoever may edit it.
     const rows = program<{ state: null; external: string; input: boolean }>()
@@ -2160,16 +2162,16 @@ describe("what a child reads of its parent", () => {
       .make({
         init: () => ({ state: null }),
         external: (message, _, canEdit) => (state) => ({ state, tell: canEdit ? [{ _tag: "Row", message }] : [] }),
-        makeModel: (_, children) => children.Row()
+        makeViewModel: (_, children) => children.Row()
       })
     const page = program<{ state: boolean; message: "Unlocked" }>()
       .withChildren({ Rows: child(rows, { input: (canEdit) => canEdit }) })
       .make({
         init: { state: false },
         update: () => () => ({ state: true, tell: [{ _tag: "Rows", message: "hello" }] }),
-        makeModel: (_, children) => children.Rows()
+        makeViewModel: (_, children) => children.Rows()
       })
-    expect(page.makeModel(accepted(page.update("Unlocked")(page.init.state)).state)).toEqual(Opt.some("hello"))
+    expect(page.makeViewModel(accepted(page.update("Unlocked")(page.init.state)).state)).toEqual(Opt.some("hello"))
   })
 
   test("a parent that a declaration starts from a state kept under another value is settled as it starts", () => {
@@ -2178,9 +2180,9 @@ describe("what a child reads of its parent", () => {
       .withChildren({ Board: child({ ...board, init: { state: kept } }, { input: (role) => role }) })
       .make({
         init: { state: role("admin") },
-        makeModel: (_, children) => children.Board()
+        makeViewModel: (_, children) => children.Board()
       })
-    expect(parent.makeModel(parent.init.state).rows).toHaveLength(1)
+    expect(parent.makeViewModel(parent.init.state).rows).toHaveLength(1)
     expect((parent.init.commands ?? []).map(({ command: { command } }) => command.name)).toEqual(["admin", "x"])
   })
 
@@ -2188,11 +2190,11 @@ describe("what a child reads of its parent", () => {
     // A second parameter with a default is none that the types refuse.
     const first = (name: string, isDraft = false) => ({ state: { name, isDraft } })
     const draft = program<{ state: Readonly<{ name: string; isDraft: boolean }>; input: Role; flags: string }>()
-      .make({ init: first, makeModel: (state) => state })
+      .make({ init: first, makeViewModel: (state) => state })
     const parent = program<{ state: null }>()
       .withChildren({ Draft: child(draft, { flags: () => "a", key: () => null, input: () => role("guest") }) })
-      .make({ init: { state: null }, makeModel: (_, children) => children.Draft() })
-    expect(parent.makeModel(parent.init.state)).toEqual({ name: "a", isDraft: false })
+      .make({ init: { state: null }, makeViewModel: (_, children) => children.Draft() })
+    expect(parent.makeViewModel(parent.init.state)).toEqual({ name: "a", isDraft: false })
   })
 
   test("stateOf settles a parent given in a state kept under another value", () => {
@@ -2209,7 +2211,7 @@ describe("what a child reads of its parent", () => {
     expectTypeOf<InputOf<typeof app>>().toEqualTypeOf<never>()
     expectTypeOf<MessageOf<typeof row>>().toEqualTypeOf<"Loaded">()
     expectTypeOf<StateOf<typeof row>>().toEqualTypeOf<Readonly<{ name: string; loaded: boolean }>>()
-    expectTypeOf<ModelOf<typeof row>>().toEqualTypeOf<{ name: string; loaded: boolean; canEdit: boolean }>()
+    expectTypeOf<ViewModelOf<typeof row>>().toEqualTypeOf<{ name: string; loaded: boolean; canEdit: boolean }>()
     expectTypeOf<FlagsOf<typeof row>>().toEqualTypeOf<string>()
     expectTypeOf<FlagsOf<typeof board>>().toEqualTypeOf<never>()
     const full = program<
@@ -2221,7 +2223,7 @@ describe("what a child reads of its parent", () => {
       output: (_, role) => role.name.length,
       subscriptions: (_, role) => role.name === "guest" ? [] : ["ticks"],
       listen: () => Channel.never,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expectTypeOf<EventOf<typeof full>>().toEqualTypeOf<"Up">()
     expectTypeOf<ExternalOf<typeof full>>().toEqualTypeOf<"Reset">()
@@ -2267,12 +2269,12 @@ describe("what a child reads of its parent", () => {
     const reads = program<{ state: Lists; input: Role }>().withChildren({ Plain: child(plain) })
     expect(() =>
       // @ts-expect-error: a parent that reads gives its `init` as a function.
-      reads.make({ init: { state: { role: role("guest"), ids: [] } }, makeModel: () => null })
+      reads.make({ init: { state: { role: role("guest"), ids: [] } }, makeViewModel: () => null })
     ).toBeDefined()
   })
 })
 
-const plain = program<{ state: null }>().make({ init: { state: null }, makeModel: () => null })
+const plain = program<{ state: null }>().make({ init: { state: null }, makeViewModel: () => null })
 
 describe("the very same objects", () => {
   test("a step that changes nothing leaves the very same state", () => {
@@ -2284,17 +2286,17 @@ describe("the very same objects", () => {
     const leaf = program<{ state: number; external: "Asked" }>().make({
       init: { state: 0 },
       external: () => (state) => ({ state }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const middle = program<{ state: object; external: "Asked" }>().withChildren({ Leaf: child(leaf) }).make({
       init: { state: {} },
       external: (message) => (state) => ({ state, tell: [{ _tag: "Leaf", message }] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const top = program<{ state: object; message: "Asked" }>().withChildren({ Middle: child(middle) }).make({
       init: { state: {} },
       update: (message) => (state) => ({ state, tell: [{ _tag: "Middle", message }] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(middle.external("Asked")(middle.init.state).state).toBe(middle.init.state)
     expect(accepted(top.update("Asked")(top.init.state)).state).toBe(top.init.state)
@@ -2305,8 +2307,8 @@ describe("the very same objects", () => {
     const { state } = applyAll(rowList.update, [{ _tag: "Row", id: 2, message: { _tag: "Bumped" } }], before)
     expect(state.own).toBe(before.own)
     expect(Opt.getOrThrow(HashMap.get(state.children.Row, 1))).toBe(Opt.getOrThrow(HashMap.get(before.children.Row, 1)))
-    expect(rowList.makeModel(state)[0]).toBe(rowList.makeModel(before)[0])
-    expect(rowList.makeModel(state)[1]).not.toBe(rowList.makeModel(before)[1])
+    expect(rowList.makeViewModel(state)[0]).toBe(rowList.makeViewModel(before)[0])
+    expect(rowList.makeViewModel(state)[1]).not.toBe(rowList.makeViewModel(before)[1])
   })
 })
 
@@ -2319,7 +2321,7 @@ describe("stateOf", () => {
     }).make({
       init: { state: { ids: [2, 1] } },
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(stateOf(started, started.init.state.own)).toEqual(started.init.state)
   })
@@ -2327,7 +2329,7 @@ describe("stateOf", () => {
   test("it puts each child in the state given, the others as they start, and numbers them from 1 as a start does", () => {
     const own: Rows = { rows: [{ id: 5, label: "e" }, { id: 6, label: "f" }], onLeft: "heard", quiet: false }
     const state = stateOf(rowList, own, { Row: [[6, { label: "f", count: 3 }]] })
-    expect(rowList.makeModel(state)).toEqual([{ label: "e", count: 0 }, { label: "f", count: 3 }])
+    expect(rowList.makeViewModel(state)).toEqual([{ label: "e", count: 0 }, { label: "f", count: 3 }])
     expect([instanceAt(state, 5), instanceAt(state, 6)]).toEqual([Opt.some(1), Opt.some(2)])
   })
 
@@ -2353,7 +2355,7 @@ describe("stateOf", () => {
       "stateOf: a state for \"One\", which the parent's state does not list"
     )
     // A program without children has no whole state: its state is its own.
-    const alone = program<{ state: Ticks }>().make({ init: { state: noTicks }, makeModel: () => null })
+    const alone = program<{ state: Ticks }>().make({ init: { state: noTicks }, makeViewModel: () => null })
     expect(() => stateOf(alone as never, noTicks)).toThrow("stateOf: a program without children")
   })
 
@@ -2361,7 +2363,7 @@ describe("stateOf", () => {
     const state = stateOf(lists, { ids: ["A"] }, {
       Lists: [["A", stateOf(list, { ids: [1] }, { Rows: [[1, { ...counter.init.state, count: 4 }]] })]]
     })
-    expect(lists.makeModel(state).map(({ rows }) => rows.map(({ model }) => model.count))).toEqual([[4]])
+    expect(lists.makeViewModel(state).map(({ rows }) => rows.map(({ viewModel }) => viewModel.count))).toEqual([[4]])
   })
 })
 
@@ -2374,7 +2376,7 @@ describe("what a parent can do with a child", () => {
     state.menu ? { state: { menu: false } } : { state, events: [{ _tag: "LeaveRequested" as const }] }
   const page: Program<{
     state: Page
-    model: null
+    viewModel: null
     message: BackPressed
     event: Readonly<{ _tag: "LeaveRequested" }>
     external: BackPressed
@@ -2383,7 +2385,7 @@ describe("what a parent can do with a child", () => {
     update: back,
     external: back,
     subscriptions: () => [],
-    makeModel: () => null
+    makeViewModel: () => null
   }
   type Pages = Readonly<{ page: boolean }>
   const Pages = program<{ state: Pages; message: BackPressed }>()
@@ -2391,7 +2393,7 @@ describe("what a parent can do with a child", () => {
     init: { state: { page: true } },
     update: (message) => (state) => ({ state, tell: [{ _tag: "Page", message }] }),
     onEvent: { Page: () => () => ({ state: { page: false } }) },
-    makeModel: () => null
+    makeViewModel: () => null
   })
   const pressed = (state: StateOf<typeof pages>) => accepted(pages.update({ _tag: "BackPressed" })(state)).state
 
@@ -2411,7 +2413,7 @@ describe("what a parent can do with a child", () => {
         Page: () => (state) => ({ state, tell: [{ _tag: "Left", message: cleared }] }),
         Left: () => (state) => ({ state })
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const at = stateOf(both, {}, { Page: { menu: false }, Left: { ...counter.init.state, count: 3 } })
     const result = accepted(both.update({ _tag: "Page", message: { _tag: "BackPressed" } })(at))
@@ -2434,7 +2436,7 @@ describe("what a parent can do with a child", () => {
       init: { state: { ids: [] } },
       update: () => (state) => ({ state, tell: [{ _tag: "Rows", id: 7, message: cleared }] }),
       onEvent: { Rows: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(thrown(() => telling.update({ _tag: "Reset" })(telling.init.state)))
       .toMatchObject({ _tag: "CompositionDefect", child: "Rows", id: 7, on: "Cleared" })
@@ -2442,13 +2444,13 @@ describe("what a parent can do with a child", () => {
       init: { state: noTicks },
       update: (_: Tick) => (state: Ticks) => ({ state, events: [{ _tag: "Beeped" }] }),
       subscriptions: () => [],
-      makeModel: ({ ticks }: Ticks) => ticks
+      makeViewModel: ({ ticks }: Ticks) => ticks
     }
     const Unheard = program<{ state: Ticks }>()
     // @ts-expect-error: the types ask for an `onEvent` already; this one runs without.
     const unheard = Unheard.withChildren({ Beeper: child(raising) }).make({
       init: { state: noTicks },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(thrown(() => unheard.update({ _tag: "Beeper", message: { _tag: "Tick" } })(unheard.init.state)))
       .toMatchObject({ _tag: "CompositionDefect", child: "Beeper", on: "Beeped" })
@@ -2460,24 +2462,24 @@ describe("what a parent can do with a child", () => {
       init: { state: noTicks, commands: [{ _tag: "Save" }] },
       update: () => (state: Ticks) => ({ state }),
       subscriptions: () => [],
-      makeModel: ({ ticks }: Ticks) => ticks
-    } as unknown as Program<{ state: Ticks; model: number; message: Tick; command: Readonly<{ _tag: "Save" }> }>
+      makeViewModel: ({ ticks }: Ticks) => ticks
+    } as unknown as Program<{ state: Ticks; viewModel: number; message: Tick; command: Readonly<{ _tag: "Save" }> }>
     const One = program<{ state: Ticks }>()
     const one = One.withChildren({
       Saving: child(saving)
-    }).make({ init: { state: noTicks }, makeModel: () => null })
+    }).make({ init: { state: noTicks }, makeViewModel: () => null })
     expect(one.init.commands).toEqual([{ _tag: "Saving", instance: 1, command: { _tag: "Save" } }])
     expect(thrown(() => one.runCommand(Opt.getOrThrow(Arr.head(one.init.commands ?? [])))))
       .toMatchObject({ _tag: "CompositionDefect", child: "Saving", on: "Save" })
     const when = One.withChildren({
       Saving: childWhen(saving, { there: () => true })
-    }).make({ init: { state: noTicks }, makeModel: () => null })
+    }).make({ init: { state: noTicks }, makeViewModel: () => null })
     expect(thrown(() => when.runCommand(Opt.getOrThrow(Arr.head(when.init.commands ?? [])))))
       .toMatchObject({ _tag: "CompositionDefect", child: "Saving", on: "Save" })
     const List = program<{ state: ListState }>()
     const list = List.withChildren({
       Rows: childById(saving, { ids: (state) => state.ids })
-    }).make({ init: { state: { ids: [0] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [0] } }, makeViewModel: () => null })
     expect(thrown(() => list.runCommand(Opt.getOrThrow(Arr.head(list.init.commands ?? [])))))
       .toMatchObject({ _tag: "CompositionDefect", child: "Rows", id: 0, on: "Save" })
   })
@@ -2487,12 +2489,12 @@ describe("what a parent can do with a child", () => {
       init: { state: noTicks },
       update: (_: Tick) => (state: Ticks) => ({ state }),
       subscriptions: () => ["ticks" as const],
-      makeModel: ({ ticks }: Ticks) => ticks
+      makeViewModel: ({ ticks }: Ticks) => ticks
     }
     const One = program<{ state: Ticks }>()
     const one = One.withChildren({
       Ticker: child(deaf)
-    }).make({ init: { state: noTicks }, makeModel: () => null })
+    }).make({ init: { state: noTicks }, makeViewModel: () => null })
     const keys = one.subscriptions(one.init.state)
     expect(keys).toEqual([{ _tag: "Ticker", instance: 1, key: "ticks" }])
     expect(thrown(() => one.listen(Opt.getOrThrow(Arr.head(keys))))).toMatchObject({
@@ -2501,7 +2503,7 @@ describe("what a parent can do with a child", () => {
     })
     const when = One.withChildren({
       Ticker: childWhen(deaf, { there: () => true })
-    }).make({ init: { state: noTicks }, makeModel: () => null })
+    }).make({ init: { state: noTicks }, makeViewModel: () => null })
     const whenKeys = when.subscriptions(when.init.state)
     expect(whenKeys).toEqual([{ _tag: "Ticker", instance: 1, key: "ticks" }])
     expect(thrown(() => when.listen(Opt.getOrThrow(Arr.head(whenKeys))))).toMatchObject({
@@ -2511,7 +2513,7 @@ describe("what a parent can do with a child", () => {
     const List = program<{ state: ListState }>()
     const list = List.withChildren({
       Rows: childById(deaf, { ids: (state) => state.ids })
-    }).make({ init: { state: { ids: [0] } }, makeModel: () => null })
+    }).make({ init: { state: { ids: [0] } }, makeViewModel: () => null })
     const rows: ReadonlyArray<unknown> = list.subscriptions(list.init.state)
     expect(rows).toEqual([{ _tag: "Rows", id: 0, instance: 1, key: "ticks" }])
     expect(thrown(() => list.listen(Opt.getOrThrow(Arr.head(rows)) as never))).toMatchObject({
@@ -2531,7 +2533,7 @@ describe("what a parent can do with a child", () => {
       update: () => (state) => ({ state }),
       subscriptions: () => Array.from<Clash>([{ _tag: "Ticker", instance: 1, key: "ticks" }]),
       listen: () => ticks,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // An own key of another name, or a plain string, is the parent's own.
     const own = program<{ state: Ticks; message: Tick; key: "ticks" | Readonly<{ _tag: "Clock" }> }>()
@@ -2540,7 +2542,7 @@ describe("what a parent can do with a child", () => {
       update: () => (state) => ({ state }),
       subscriptions: () => Array.from<"ticks" | Readonly<{ _tag: "Clock" }>>(["ticks", { _tag: "Clock" }]),
       listen: () => ticks,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(clashing).toBeDefined()
     expect(apart.subscriptions(apart.init.state).map(keyText).sort()).toEqual([
@@ -2619,7 +2621,7 @@ describe("steps that add up", () => {
       init: { state: { ids: [] } },
       update: () => (state) => ({ state, tell: state.ids.map((id) => ({ _tag: "Rows", id, message: cleared })) }),
       onEvent: { Rows: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const counted = (count: number) => ({ ...counter.init.state, count })
     const at = stateOf(clearing, { ids: [1, 2] }, { Rows: [[1, counted(4)], [2, counted(7)]] })
@@ -2640,7 +2642,7 @@ describe("steps that add up", () => {
   })
   const leaving: Program<{
     state: Readonly<{ left: boolean }>
-    model: null
+    viewModel: null
     message: Leave
     command: "Forget"
     event: Left
@@ -2651,7 +2653,7 @@ describe("steps that add up", () => {
     external: leave,
     runCommand: () => Effect.succeedNone,
     subscriptions: () => [],
-    makeModel: () => null
+    makeViewModel: () => null
   }
   const Home = program<{ state: object; event: Left; external: Leave }>()
   const home = Home.withChildren({ Page: child(leaving) }).make({
@@ -2659,7 +2661,7 @@ describe("steps that add up", () => {
     // A parent passes an external message on, from its own `external`.
     external: (message) => (state) => ({ state, tell: [{ _tag: "Page", message }] }),
     onEvent: { Page: (event) => (state) => ({ state, events: [event] }) },
-    makeModel: () => null
+    makeViewModel: () => null
   })
   type App = Readonly<{ heard: ReadonlyArray<number>; resets: number }>
   const App = program<{ state: App; message: Reset }>()
@@ -2671,7 +2673,7 @@ describe("steps that add up", () => {
         (state) => ({ state, tell: [{ _tag: "Home", message: { _tag: "Leave" } }] })
       ),
     onEvent: { Home: () => (state) => ({ state: { ...state, heard: [...state.heard, state.resets] } }) },
-    makeModel: () => null
+    makeViewModel: () => null
   })
   const pageOf = (state: StateOf<typeof grand>) => stateAt(stateAt(state.children.Home).children.Page)
 
@@ -2692,7 +2694,7 @@ describe("steps that add up", () => {
     const page = program<{ state: null; event: Step; external: Leave }>().make({
       init: { state: null },
       external: () => (state) => ({ state, events: ["one", "two"] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const middle = program<{ state: null; event: Step | "own" | "last"; external: Leave }>()
       .withChildren({ Page: child(page) })
@@ -2700,14 +2702,14 @@ describe("steps that add up", () => {
         init: { state: null },
         external: (message) => (state) => ({ state, events: ["own", "last"], tell: [{ _tag: "Page", message }] }),
         onEvent: { Page: (event) => (state) => ({ state, events: [event] }) },
-        makeModel: () => null
+        makeViewModel: () => null
       })
     const top = program<{ state: ReadonlyArray<string>; message: Leave }>().withChildren({ Middle: child(middle) })
       .make({
         init: { state: [] },
         update: (message) => (state) => ({ state, tell: [{ _tag: "Middle", message }] }),
         onEvent: { Middle: (event) => (state) => ({ state: [...state, event] }) },
-        makeModel: (state) => state
+        makeViewModel: (state) => state
       })
     expect(accepted(top.update({ _tag: "Leave" })(top.init.state)).state.own).toEqual(["own", "last", "one", "two"])
   })
@@ -2718,7 +2720,7 @@ describe("steps that add up", () => {
       init: { state: null },
       update: () => (state) => ({ state, events: ["one", "two"] }),
       external: () => (state) => ({ state, events: ["nudged"] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const middle = program<{ state: null; event: Said }>().withChildren({ Page: child(page) }).make({
       init: { state: null },
@@ -2729,12 +2731,12 @@ describe("steps that add up", () => {
           tell: event === "one" ? [{ _tag: "Page", message: "Nudge" }] : []
         })
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const top = program<{ state: ReadonlyArray<string> }>().withChildren({ Middle: child(middle) }).make({
       init: { state: [] },
       onEvent: { Middle: (event) => (state) => ({ state: [...state, event] }) },
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const left = { _tag: "Middle", message: { _tag: "Page", message: { _tag: "Leave" } } } as const
     expect(accepted(top.update(left)(top.init.state)).state.own).toEqual(["one", "nudged", "two"])
@@ -2746,7 +2748,7 @@ describe("steps that add up", () => {
     const row = program<{ state: null; event: Halted; external: Halted }>().make({
       init: { state: null },
       external: (message) => (state) => ({ state, events: [message] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // The list numbers its events itself, in the order in which its steps raise them.
     type Counted = Readonly<{ ids: ReadonlyArray<number>; raised: number }>
@@ -2761,7 +2763,7 @@ describe("steps that add up", () => {
         onEvent: {
           Row: () => (state) => ({ state: { ...state, raised: state.raised + 1 }, events: [state.raised + 1] })
         },
-        makeModel: () => null
+        makeViewModel: () => null
       })
     const top = program<{ state: ReadonlyArray<number>; message: Halted }>().withChildren({ List: child(list) }).make({
       init: { state: [] },
@@ -2772,7 +2774,7 @@ describe("steps that add up", () => {
           tell: event === 1 ? [{ _tag: "List", message: { _tag: "Locked" } }] : []
         })
       },
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     // The list raised 1 and 2 as its rows stopped, then 3 as it heard the lock, which the handler of 1 told it.
     expect(accepted(top.update({ _tag: "Halted" })(top.init.state)).state.own).toEqual([1, 3, 2])
@@ -2793,7 +2795,7 @@ describe("flags", () => {
   // A counter that starts from the count it is given, and saves it at once.
   const seeded: Program<{
     state: Counter
-    model: CounterModel
+    viewModel: CounterViewModel
     message: CounterMessage
     command: CounterCommand
     event: CounterEvent
@@ -2814,7 +2816,7 @@ describe("flags", () => {
     init: { state: { seed: Opt.none(), rows: [] } },
     update: ({ count }) => () => ({ state: { seed: Opt.some(count), rows: [[7, count + 1]] } }),
     onEvent: { Seeded: () => (state) => ({ state }), Rows: () => (state) => ({ state }) },
-    makeModel: () => null
+    makeViewModel: () => null
   })
 
   test("a child with flags starts from the flags its parent's state gives it, its commands lifted", () => {
@@ -2837,7 +2839,7 @@ describe("flags", () => {
     .make({
       init: (count) => ({ state: { count } }),
       onEvent: { Inner: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
 
   test("a parent with flags makes its first step from them, and its children start from its state", () => {
@@ -2853,7 +2855,7 @@ describe("flags", () => {
     const counted = program<{ state: Count; flags: number; output: number }>().make({
       init: (count) => ({ state: { count } }),
       output: (state) => state.count,
-      makeModel: (state) => state.count
+      makeViewModel: (state) => state.count
     })
     const Doubled = program<{ state: Count; message: Readonly<{ _tag: "Set"; count: number }> }>()
     const doubled = Doubled.withChildren({
@@ -2862,19 +2864,19 @@ describe("flags", () => {
       .make({
         init: { state: { count: 1 } },
         update: ({ count }) => () => ({ state: { count } }),
-        makeModel: (_, children) => ({
-          model: children.Inner(),
+        makeViewModel: (_, children) => ({
+          viewModel: children.Inner(),
           output: children.Inner.output(),
           instance: children.Inner.instance()
         })
       })
-    expectTypeOf(doubled.makeModel).returns.toEqualTypeOf<{ model: number; output: number; instance: number }>()
-    expect(doubled.makeModel(doubled.init.state)).toEqual({ model: 2, output: 2, instance: 1 })
+    expectTypeOf(doubled.makeViewModel).returns.toEqualTypeOf<{ viewModel: number; output: number; instance: number }>()
+    expect(doubled.makeViewModel(doubled.init.state)).toEqual({ viewModel: 2, output: 2, instance: 1 })
     const same = accepted(doubled.update({ _tag: "Set", count: 1 })(doubled.init.state)).state
     expect(Opt.getOrThrow(same.children.Inner)).toEqual({ instance: 1, key: 1, state: { count: 2 } })
     const other = accepted(doubled.update({ _tag: "Set", count: 3 })(same)).state
     expect(Opt.getOrThrow(other.children.Inner)).toEqual({ instance: 2, key: 3, state: { count: 6 } })
-    expect(doubled.makeModel(other)).toEqual({ model: 6, output: 6, instance: 2 })
+    expect(doubled.makeViewModel(other)).toEqual({ viewModel: 6, output: 6, instance: 2 })
   })
 
   test("a parent with flags is started from them by its own parent, alone and by id", () => {
@@ -2882,7 +2884,7 @@ describe("flags", () => {
     const top = Top.withChildren({
       Relay: child(relay, { flags: () => 1, key: () => undefined }),
       Rows: childById(relay, { flags: (): ReadonlyArray<readonly [number, number]> => [[9, 5]] })
-    }).make({ init: { state: {} }, makeModel: () => null })
+    }).make({ init: { state: {} }, makeViewModel: () => null })
     expect(stateAt(top.init.state.children.Relay).own).toEqual({ count: 1 })
     expect(Opt.map(HashMap.get(top.init.state.children.Rows, 9), (kept) => kept.state.own)).toEqual(
       Opt.some({ count: 5 })
@@ -2907,31 +2909,34 @@ describe("flags", () => {
       // @ts-expect-error: its first step depends on its flags.
       init: { state: { count: 0 } },
       onEvent: { Inner: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const Pair = program<{ state: Ticks }>()
     Pair.withChildren({ Ticker: child(ticker) }).make({
       // @ts-expect-error: it has no flags to start from.
       init: (ticks: number) => ({ state: { ticks } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
   test("a program without children starts from its first step, or from the function of its flags", () => {
     const { make } = program<{ state: Ticks }>()
-    const still = make({ init: { state: { ticks: 1 } }, makeModel: (state) => state.ticks })
+    const still = make({ init: { state: { ticks: 1 } }, makeViewModel: (state) => state.ticks })
     expect(still.init).toEqual({ state: { ticks: 1 } })
     const counted = program<{ state: Counter; flags: number }>().make({
       init: (count) => ({ state: { ...counter.init.state, count } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(counted.init(3)).toEqual({ state: { ...counter.init.state, count: 3 } })
-    // @ts-expect-error: its first step depends on its flags.
-    program<{ state: Counter; flags: number }>().make({ init: { state: counter.init.state }, makeModel: () => null })
+    program<{ state: Counter; flags: number }>().make({
+      // @ts-expect-error: its first step depends on its flags.
+      init: { state: counter.init.state },
+      makeViewModel: () => null
+    })
     // @ts-expect-error: it has no flags to start from.
-    make({ init: (ticks: number) => ({ state: { ticks } }), makeModel: () => null })
+    make({ init: (ticks: number) => ({ state: { ticks } }), makeViewModel: () => null })
     // @ts-expect-error: nor from nothing: a first step without flags is a value.
-    make({ init: () => ({ state: { ticks: 1 } }), makeModel: () => null })
+    make({ init: () => ({ state: { ticks: 1 } }), makeViewModel: () => null })
   })
 
   test("a child without flags is declared without them", () => {
@@ -3061,32 +3066,32 @@ describe("flags", () => {
     const { make, withChildren } = program<{ state: Ticks }>()
     const parent = withChildren({ Ticker: child(ticker) })
     const init = { state: noTicks }
-    const makeModel = (state: Ticks) => state.ticks
-    expect([make({ init, makeModel }), parent.make({ init, makeModel })]).toHaveLength(2)
+    const makeViewModel = (state: Ticks) => state.ticks
+    expect([make({ init, makeViewModel }), parent.make({ init, makeViewModel })]).toHaveLength(2)
     // @ts-expect-error: it names no messages.
-    expect(make({ init, update: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    expect(make({ init, update: () => (state: Ticks) => ({ state }), makeViewModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
-    expect(parent.make({ init, update: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    expect(parent.make({ init, update: () => (state: Ticks) => ({ state }), makeViewModel })).toBeDefined()
     // @ts-expect-error: no external messages.
-    expect(make({ init, external: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    expect(make({ init, external: () => (state: Ticks) => ({ state }), makeViewModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
-    expect(parent.make({ init, external: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    expect(parent.make({ init, external: () => (state: Ticks) => ({ state }), makeViewModel })).toBeDefined()
     // @ts-expect-error: no output.
-    expect(make({ init, output: (state: Ticks) => state.ticks, makeModel })).toBeDefined()
+    expect(make({ init, output: (state: Ticks) => state.ticks, makeViewModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
-    expect(parent.make({ init, output: (state: Ticks) => state.ticks, makeModel })).toBeDefined()
+    expect(parent.make({ init, output: (state: Ticks) => state.ticks, makeViewModel })).toBeDefined()
     // @ts-expect-error: no commands.
-    expect(make({ init, runCommand: () => Effect.never, makeModel })).toBeDefined()
+    expect(make({ init, runCommand: () => Effect.never, makeViewModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
-    expect(parent.make({ init, runCommand: () => Effect.never, makeModel })).toBeDefined()
+    expect(parent.make({ init, runCommand: () => Effect.never, makeViewModel })).toBeDefined()
     // @ts-expect-error: no keys.
-    expect(make({ init, subscriptions: (): ReadonlyArray<never> => [], makeModel })).toBeDefined()
+    expect(make({ init, subscriptions: (): ReadonlyArray<never> => [], makeViewModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
-    expect(parent.make({ init, subscriptions: (): ReadonlyArray<never> => [], makeModel })).toBeDefined()
+    expect(parent.make({ init, subscriptions: (): ReadonlyArray<never> => [], makeViewModel })).toBeDefined()
     // @ts-expect-error: nor what listens to them.
-    expect(make({ init, listen: () => ticks, makeModel })).toBeDefined()
+    expect(make({ init, listen: () => ticks, makeViewModel })).toBeDefined()
     // @ts-expect-error: as a parent too.
-    expect(parent.make({ init, listen: () => ticks, makeModel })).toBeDefined()
+    expect(parent.make({ init, listen: () => ticks, makeViewModel })).toBeDefined()
   })
 
   test("what a parent's children bring names none of its own pieces", () => {
@@ -3096,18 +3101,18 @@ describe("flags", () => {
       external: () => (state) => ({ state }),
       output: (state) => state.ticks,
       runCommand: () => Effect.never,
-      makeModel: (state) => state.ticks
+      makeViewModel: (state) => state.ticks
     })
     const parent = program<{ state: Ticks }>().withChildren({ Busy: child(busy) })
     const init = { state: noTicks }
-    const makeModel = (state: Ticks) => state.ticks
-    expect(parent.make({ init, makeModel })).toBeDefined()
+    const makeViewModel = (state: Ticks) => state.ticks
+    expect(parent.make({ init, makeViewModel })).toBeDefined()
     // @ts-expect-error: the child's commands are no commands of the parent.
-    expect(parent.make({ init, runCommand: () => Effect.never, makeModel })).toBeDefined()
+    expect(parent.make({ init, runCommand: () => Effect.never, makeViewModel })).toBeDefined()
     // @ts-expect-error: nor its external messages.
-    expect(parent.make({ init, external: () => (state: Ticks) => ({ state }), makeModel })).toBeDefined()
+    expect(parent.make({ init, external: () => (state: Ticks) => ({ state }), makeViewModel })).toBeDefined()
     // @ts-expect-error: nor its output.
-    expect(parent.make({ init, output: (state: Ticks) => state.ticks, makeModel })).toBeDefined()
+    expect(parent.make({ init, output: (state: Ticks) => state.ticks, makeViewModel })).toBeDefined()
   })
 
   test("the options of a child declared in the call of withChildren take the parent's state, without annotations", () => {
@@ -3223,7 +3228,7 @@ describe("a child started again while its command waits", () => {
           ? { state: { saving: false } }
           : defect("A save completed while nothing was saving"),
       runCommand: () => save,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
   type Shown = Readonly<{ open: boolean; generation: number }>
   type Toggle = Readonly<{ _tag: "Opened" }> | Readonly<{ _tag: "Closed" }> | Readonly<{ _tag: "Renewed" }>
@@ -3243,7 +3248,7 @@ describe("a child started again while its command waits", () => {
               return { state: { ...state, generation: state.generation + 1 } }
           }
         },
-        makeModel: (_, children) => children.Form()
+        makeViewModel: (_, children) => children.Form()
       })
   }
 
@@ -3273,27 +3278,27 @@ describe("a child started again while its command waits", () => {
     // end with it.
     const exit = yield* Effect.raceFirst(Effect.exit(Fiber.join(fiber)), Effect.as(Deferred.await(heard), "heard"))
     yield* Fiber.interrupt(fiber)
-    return { exit, ignored, model: app.model() }
+    return { exit, ignored, viewModel: app.viewModel() }
   })
 
   const late: MessageOf<ReturnType<typeof pageOf>> = { _tag: "Form", instance: 1, message: { _tag: "SaveSucceeded" } }
 
   test("closed, then opened again: the answer of the form before is rejected, and the run goes on", async () => {
-    const { exit, ignored, model } = await Effect.runPromise(probe([{ _tag: "Closed" }, { _tag: "Opened" }]))
+    const { exit, ignored, viewModel } = await Effect.runPromise(probe([{ _tag: "Closed" }, { _tag: "Opened" }]))
     expect(exit).toBe("heard")
     expect(ignored.map(({ message, origin }) => ({ message, origin }))).toEqual([
       { message: late, origin: { _tag: "Command" } }
     ])
-    expect(model).toEqual(Opt.some({ saving: false }))
+    expect(viewModel).toEqual(Opt.some({ saving: false }))
   })
 
   test("started again in one step, by its key: the answer of the form before is rejected", async () => {
-    const { exit, ignored, model } = await Effect.runPromise(probe([{ _tag: "Renewed" }]))
+    const { exit, ignored, viewModel } = await Effect.runPromise(probe([{ _tag: "Renewed" }]))
     expect(exit).toBe("heard")
     expect(ignored.map(({ message, origin }) => ({ message, origin }))).toEqual([
       { message: late, origin: { _tag: "Command" } }
     ])
-    expect(model).toEqual(Opt.some({ saving: false }))
+    expect(viewModel).toEqual(Opt.some({ saving: false }))
   })
 })
 
@@ -3303,19 +3308,19 @@ describe("a state that is any value", () => {
   const counting = program<{ state: number; message: Increment }>().make({
     init: { state: 0 },
     update: () => (count) => ({ state: count + 1 }),
-    makeModel: (count) => count
+    makeViewModel: (count) => count
   })
 
-  /** Runs a program started, sends `messages`, and gives the first model drawn that `done` holds of. */
-  const drawnUntil = <Model, Message>(
-    { app, run }: Started<Model, Message>,
+  /** Runs a program started, sends `messages`, and gives the first view model drawn that `done` holds of. */
+  const drawnUntil = <ViewModel, Message>(
+    { app, run }: Started<ViewModel, Message>,
     messages: ReadonlyArray<Message>,
-    done: (model: Model) => boolean
-  ): Promise<Model> => {
-    const found = Deferred.makeUnsafe<Model>()
+    done: (viewModel: ViewModel) => boolean
+  ): Promise<ViewModel> => {
+    const found = Deferred.makeUnsafe<ViewModel>()
     const draw = () => {
-      const model = app.model()
-      if (done(model)) Deferred.doneUnsafe(found, Exit.succeed(model))
+      const viewModel = app.viewModel()
+      if (done(viewModel)) Deferred.doneUnsafe(found, Exit.succeed(viewModel))
     }
     app.subscribe(draw)
     for (const message of messages) app.dispatch(message)
@@ -3330,22 +3335,22 @@ describe("a state that is any value", () => {
     const Holder = program<{ state: Readonly<{ label: string }> }>()
     const holding = Holder.withChildren({ Count: child(counting) }).make({
       init: { state: { label: "count" } },
-      makeModel: (state, children) => ({ label: state.label, count: children.Count() })
+      makeViewModel: (state, children) => ({ label: state.label, count: children.Count() })
     })
     const message = { _tag: "Count", message: "Increment" } as const
-    const model = await drawnUntil(start(holding), [message, message], ({ count }) => count === 2)
-    expect(model).toEqual({ label: "count", count: 2 })
+    const viewModel = await drawnUntil(start(holding), [message, message], ({ count }) => count === 2)
+    expect(viewModel).toEqual({ label: "count", count: 2 })
   })
 
   test("a program whose state is a number runs by id", async () => {
     const Holder = program<{ state: Readonly<{ ids: ReadonlyArray<number> }> }>()
     const holding = Holder.withChildren({ Counts: childById(counting, { ids: (state) => state.ids }) }).make({
       init: { state: { ids: [1, 2] } },
-      makeModel: (state, children) => state.ids.map((id) => children.Counts(id))
+      makeViewModel: (state, children) => state.ids.map((id) => children.Counts(id))
     })
     const message = { _tag: "Counts", id: 2, message: "Increment" } as const
-    const model = await drawnUntil(start(holding), [message, message], (counts) => counts[1] === 2)
-    expect(model).toEqual([0, 2])
+    const viewModel = await drawnUntil(start(holding), [message, message], (counts) => counts[1] === 2)
+    expect(viewModel).toEqual([0, 2])
   })
 
   test("a program's state is any value, however it is written", () => {
@@ -3353,10 +3358,10 @@ describe("a state that is any value", () => {
       init: { state: 0 },
       update: () => (count: number) => ({ state: count + 1 }),
       subscriptions: () => [],
-      makeModel: (count: number) => count
+      makeViewModel: (count: number) => count
     }
-    const typed: Program<{ state: number; model: number; message: Tick }> = written
-    const named = program<{ state: string }>().make({ init: { state: "" }, makeModel: (text) => text })
+    const typed: Program<{ state: number; viewModel: number; message: Tick }> = written
+    const named = program<{ state: string }>().make({ init: { state: "" }, makeViewModel: (text) => text })
     expect(child(written)).toBeDefined()
     expect(childById(written, { ids: (): ReadonlyArray<number> => [] })).toBeDefined()
     expect(() => start(written)).toBeDefined()
@@ -3371,32 +3376,32 @@ describe("a state that is any value", () => {
       init: { state: {} },
       update: () => (state: Empty) => ({ state }),
       subscriptions: () => [],
-      makeModel: () => null
+      makeViewModel: () => null
     }
-    const typed: Program<{ state: Empty; model: null; message: never }> = empty
+    const typed: Program<{ state: Empty; viewModel: null; message: never }> = empty
     expect(() => start(empty)).toBeDefined()
     expect(rehearse(empty, () => Effect.void)).toBeDefined()
     expect(drive(empty, () => Effect.void)).toBeDefined()
-    expect(program<{ state: Empty }>().make({ init: { state: {} }, makeModel: () => null })).toBeDefined()
+    expect(program<{ state: Empty }>().make({ init: { state: {} }, makeViewModel: () => null })).toBeDefined()
     const Hollow = program<{ state: Empty }>()
     const hollowChildren = { Ticker: child(ticker) }
-    expect(Hollow.withChildren(hollowChildren).make({ init: { state: {} }, makeModel: () => null })).toBeDefined()
+    expect(Hollow.withChildren(hollowChildren).make({ init: { state: {} }, makeViewModel: () => null })).toBeDefined()
     expect(child(empty)).toBeDefined()
     expect(childById(empty, { ids: (): ReadonlyArray<number> => [] })).toBeDefined()
     expect(typed).toBe(empty)
   })
 
   test("a state that is a type parameter compiles in make, whole or in a field of the state", () => {
-    const whole = <S>(state: S) => program<{ state: S }>().make({ init: { state }, makeModel: () => null })
+    const whole = <S>(state: S) => program<{ state: S }>().make({ init: { state }, makeViewModel: () => null })
     const widened = <S extends object>(state: S) =>
       program<{ state: S & Readonly<{ open: boolean }> }>().make({
         init: { state: { ...state, open: false } },
-        makeModel: () => null
+        makeViewModel: () => null
       })
     const held = <A>(items: ReadonlyArray<A>) =>
       program<{ state: Readonly<{ items: ReadonlyArray<A> }> }>().make({
         init: { state: { items } },
-        makeModel: () => null
+        makeViewModel: () => null
       })
     expect(whole(1).init).toEqual({ state: 1 })
     expect(widened({ id: 1 }).init).toEqual({ state: { id: 1, open: false } })
@@ -3411,7 +3416,7 @@ describe("what the types reject", () => {
     init: { state: noTicks },
     update: (message: Tick) => ({ ticks }: Ticks) => message._tag === "Tick" ? { state: { ticks: ticks + 1 } } : reject,
     subscriptions: () => [],
-    makeModel: ({ ticks }: Ticks) => ticks
+    makeViewModel: ({ ticks }: Ticks) => ticks
   }
 
   test("a step tells a child only its external messages, by its name, with its id for a child by id", () => {
@@ -3420,7 +3425,7 @@ describe("what the types reject", () => {
     const page = program<{ state: Page; external: BackPressed }>().make({
       init: { state: { menu: true } },
       external: () => () => ({ state: { menu: false } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const Telling = program<{ state: object; message: "Go" }>()
     const children = {
@@ -3445,7 +3450,7 @@ describe("what the types reject", () => {
         ]
       }),
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // Literals, with no `as const`: what each child takes types them.
     const telling = Telling.withChildren(children).make({
@@ -3455,7 +3460,7 @@ describe("what the types reject", () => {
         tell: [{ _tag: "Page", message: { _tag: "BackPressed" } }, { _tag: "Row", id: 1, message: { _tag: "Nudged" } }]
       }),
       onEvent: { Row: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expectTypeOf<Parameters<typeof telling.update>[0]>().toEqualTypeOf<MessageOf<typeof telling>>()
     expect(() => telling.update("Go")(telling.init.state)).toThrow("which is not in this state")
@@ -3463,14 +3468,14 @@ describe("what the types reject", () => {
 
   test("a child is typed as what its declaration makes: always there or not, and with the ids it has", () => {
     type Own = Readonly<{ on: boolean; ids: ReadonlyArray<number> }>
-    // @ts-expect-error: a child always there is not one that may not be, whose model would be an `Option`.
+    // @ts-expect-error: a child always there is not one that may not be, whose view model would be an `Option`.
     const widened: Child<Own, typeof ticker, "always" | "sometimes"> = child(ticker)
     // @ts-expect-error: nor is it one that may not be, alone.
     const sometimes: Child<Own, typeof ticker, "sometimes"> = child(ticker)
     const numbered = childById(ticker, { ids: (state: Own) => state.ids })
     // @ts-expect-error: nor are children by id typed with fewer ids than theirs, which their messages would carry.
     const narrowed: ChildById<Own, 1 | 2, typeof ticker> = numbered
-    // @ts-expect-error: nor is a child that may not be there one always there, whose model would be no `Option`.
+    // @ts-expect-error: nor is a child that may not be there one always there, whose view model would be no `Option`.
     const assumed: Child<Own, typeof ticker, "always"> = childWhen(ticker, { there: (state: Own) => state.on })
     // @ts-expect-error: nor with more ids than theirs, which a parent's functions would read them with.
     const widenedIds: ChildById<Own, number | string, typeof ticker> = numbered
@@ -3486,7 +3491,7 @@ describe("what the types reject", () => {
         // @ts-expect-error: `Tick` is the child's own business.
         tell: [{ _tag: "Plain", message: { _tag: "Tick" } }]
       }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // Past the types, by a cast: a CompositionDefect that names the child.
     expect(() => tested.update({ _tag: "Reset" })(tested.init.state)).toThrow(
@@ -3495,12 +3500,12 @@ describe("what the types reject", () => {
   })
 
   test("a parent's own command answers with the parent's own messages, never with a child's", () => {
-    const resettable: Program<{ state: Ticks; model: number; message: Tick; external: Reset }> = {
+    const resettable: Program<{ state: Ticks; viewModel: number; message: Tick; external: Reset }> = {
       init: { state: noTicks },
       update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
       external: () => () => ({ state: noTicks }),
       subscriptions: () => [],
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     }
     const { withChildren } = program<{ state: Ticks; command: "Load"; message: "Loaded" }>()
     const children = { Counter: child(resettable) }
@@ -3509,20 +3514,20 @@ describe("what the types reject", () => {
       update: () => (state) => ({ state, commands: ["Load"] }),
       // @ts-expect-error: `Tick` is the child's own business.
       runCommand: () => Effect.succeedSome({ _tag: "Counter" as const, message: { _tag: "Tick" as const } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     withChildren(children).make({
       init: { state: noTicks },
       update: () => (state) => ({ state, commands: ["Load"] }),
       // @ts-expect-error: `Reset` is no message of the child: the parent tells it in a step.
       runCommand: () => Effect.succeedSome({ _tag: "Counter" as const, message: { _tag: "Reset" as const } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const tested = withChildren(children).make({
       init: { state: noTicks },
       update: () => (state) => ({ state, tell: [{ _tag: "Counter", message: { _tag: "Reset" } }] }),
       runCommand: () => Effect.succeedSome("Loaded" as const),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(Effect.runSync(tested.runCommand("Load"))).toEqual(Opt.some("Loaded"))
     const at = stateOf(tested, noTicks, { Counter: { ticks: 3 } })
@@ -3530,12 +3535,12 @@ describe("what the types reject", () => {
   })
 
   test("a parent's own subscription sends the parent's own messages, never a child's", () => {
-    const resettable: Program<{ state: Ticks; model: number; message: Tick; external: Reset }> = {
+    const resettable: Program<{ state: Ticks; viewModel: number; message: Tick; external: Reset }> = {
       init: { state: noTicks },
       update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
       external: () => () => ({ state: noTicks }),
       subscriptions: () => [],
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     }
     const idle = <M>(): Subscription<M, never> => Channel.never
     const { withChildren } = program<{ state: Ticks; message: "Loaded"; key: "load" }>()
@@ -3546,7 +3551,7 @@ describe("what the types reject", () => {
       subscriptions: () => ["load" as const],
       // @ts-expect-error: `Tick` is the child's own business.
       listen: () => idle<Readonly<{ _tag: "Counter"; message: Tick }>>(),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     withChildren(children).make({
       init: { state: noTicks },
@@ -3554,14 +3559,14 @@ describe("what the types reject", () => {
       subscriptions: () => ["load" as const],
       // @ts-expect-error: `Reset` is no message of the child: the parent tells it in a step.
       listen: () => idle<Readonly<{ _tag: "Counter"; message: Reset }>>(),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const tested = withChildren(children).make({
       init: { state: noTicks },
       update: () => (state) => ({ state, tell: [{ _tag: "Counter", message: { _tag: "Reset" } }] }),
       subscriptions: () => ["load" as const],
       listen: () => idle<"Loaded">(),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(tested.subscriptions(tested.init.state)).toEqual(["load"])
   })
@@ -3572,7 +3577,7 @@ describe("what the types reject", () => {
     withChildren({ Plain: child(plain) }).make({
       init: { state: noTicks },
       update: () => (state) => ({ state }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
@@ -3582,7 +3587,7 @@ describe("what the types reject", () => {
     withChildren({ Plain: child(plain) }).make({
       init: { state: noTicks },
       runCommand: () => Effect.succeedNone,
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
@@ -3592,20 +3597,20 @@ describe("what the types reject", () => {
     program<{ state: Ticks; message: Tick; external: Reset }>().make({
       init: { state: noTicks },
       update,
-      makeModel: () => 0
+      makeViewModel: () => 0
     })
     program<{ state: Ticks; message: Tick }>().make({
       init: { state: noTicks },
       update,
       // @ts-expect-error: a program that names no external messages has no `external`.
       external: () => (state) => ({ state }),
-      makeModel: () => 0
+      makeViewModel: () => 0
     })
     program<{ state: Ticks; external: Reset }>().make({
       init: { state: noTicks },
       // @ts-expect-error: an external message applies in every state.
       external: () => () => reject,
-      makeModel: () => 0
+      makeViewModel: () => 0
     })
   })
 
@@ -3617,12 +3622,13 @@ describe("what the types reject", () => {
       external: (message: Tick | Reset) => ({ ticks }) => ({
         state: { ticks: message._tag === "Tick" ? ticks + 1 : 0 }
       }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     // @ts-expect-error: its parent could send it an `Other`, which its `external` does not take.
-    const widened: Program<{ state: Ticks; model: number; message: Tick; external: Tick | Reset | Other }> = resetting
-    const narrowed: Program<{ state: Ticks; model: number; message: Tick; external: Reset }> = resetting
-    const none: Program<{ state: Ticks; model: number; message: Tick }> = resetting
+    const widened: Program<{ state: Ticks; viewModel: number; message: Tick; external: Tick | Reset | Other }> =
+      resetting
+    const narrowed: Program<{ state: Ticks; viewModel: number; message: Tick; external: Reset }> = resetting
+    const none: Program<{ state: Ticks; viewModel: number; message: Tick }> = resetting
     expectTypeOf<ExternalOf<typeof narrowed>>().toEqualTypeOf<Reset>()
     expectTypeOf<ExternalOf<typeof none>>().toEqualTypeOf<never>()
     expectTypeOf<ExternalOf<typeof resetting>>().toEqualTypeOf<Tick | Reset>()
@@ -3630,24 +3636,24 @@ describe("what the types reject", () => {
   })
 
   test("a parent passes an external message on in its own external, and a grandparent reaches the child", () => {
-    const resettable: Program<{ state: Ticks; model: number; message: Tick; external: Reset }> = {
+    const resettable: Program<{ state: Ticks; viewModel: number; message: Tick; external: Reset }> = {
       init: { state: noTicks },
       update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
       external: () => () => ({ state: noTicks }),
       subscriptions: () => [],
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     }
     const Middle = program<{ state: object; external: Reset }>()
     const middle = Middle.withChildren({ Counter: child(resettable) }).make({
       init: { state: {} },
       external: (reset) => (state) => ({ state, tell: [{ _tag: "Counter", message: reset }] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const Top = program<{ state: object; message: Reset }>()
     const top = Top.withChildren({ Middle: child(middle) }).make({
       init: { state: {} },
       update: (reset) => (state) => ({ state, tell: [{ _tag: "Middle", message: reset }] }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const at = stateOf(top, {}, { Middle: stateOf(middle, {}, { Counter: { ticks: 2 } }) })
     expect(stateAt(stateAt(accepted(top.update({ _tag: "Reset" })(at)).state.children.Middle).children.Counter))
@@ -3659,26 +3665,26 @@ describe("what the types reject", () => {
 
   test("a function over programs passes its type parameter on to them", () => {
     // `make` refuses the `subscriptions` of a program that declares no key: the pieces are taken without it.
-    const counting = program<{ state: Ticks; model: number; message: Tick }>().make({
+    const counting = program<{ state: Ticks; viewModel: number; message: Tick }>().make({
       init: plain.init,
       update: plain.update,
-      makeModel: plain.makeModel
+      makeViewModel: plain.makeViewModel
     })
-    const same = <T extends { state: object; model: unknown; message: unknown }>(p: Program<T>) => p
+    const same = <T extends { state: object; viewModel: unknown; message: unknown }>(p: Program<T>) => p
     const maker = <T extends { state: object }>() => program<T>()
     expect(same(counting)).toBe(counting)
-    expect(maker<{ state: Ticks }>().make({ init: { state: noTicks }, makeModel: () => null }).init).toEqual({
+    expect(maker<{ state: Ticks }>().make({ init: { state: noTicks }, makeViewModel: () => null }).init).toEqual({
       state: noTicks
     })
   })
 
   // What a program's type does not name is read back as none, and what it names as `unknown` as anything.
   test("a child whose init is a function starts from flags, whatever their type", () => {
-    const unknowing: Program<{ state: Ticks; model: number; message: Tick; flags: unknown }> = {
+    const unknowing: Program<{ state: Ticks; viewModel: number; message: Tick; flags: unknown }> = {
       init: () => ({ state: noTicks }),
       update: () => (state) => ({ state }),
       subscriptions: () => [],
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     }
     // @ts-expect-error: its first state depends on its flags.
     expect(child(unknowing)).toBeDefined()
@@ -3690,15 +3696,15 @@ describe("what the types reject", () => {
   })
 
   test("a child whose events are of any type needs an onEvent", () => {
-    const telling: Program<{ state: Ticks; model: number; message: Tick; event: unknown }> = {
+    const telling: Program<{ state: Ticks; viewModel: number; message: Tick; event: unknown }> = {
       init: { state: noTicks },
       update: () => (state) => ({ state, events: [state.ticks] }),
       subscriptions: () => [],
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     }
     const { withChildren } = program<{ state: Ticks }>()
     // @ts-expect-error: its events would go unhandled.
-    withChildren({ Telling: child(telling) }).make({ init: { state: noTicks }, makeModel: () => null })
+    withChildren({ Telling: child(telling) }).make({ init: { state: noTicks }, makeViewModel: () => null })
   })
 
   test("an onEvent has a handler for each child that has events, and does not compile without one", () => {
@@ -3707,7 +3713,7 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       // @ts-expect-error: the events of `Right` would go unhandled.
       onEvent: { Left: () => (state) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
@@ -3717,31 +3723,31 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       // @ts-expect-error: `Quiet` raises no events, so the handler would never run.
       onEvent: { Quiet: () => (state: Ticks) => ({ state }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
   test("a first step lists no tell and raises no events, with or without children", () => {
-    const resettable: Program<{ state: Ticks; model: number; message: Tick; external: Reset }> = {
+    const resettable: Program<{ state: Ticks; viewModel: number; message: Tick; external: Reset }> = {
       init: { state: noTicks },
       update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
       external: () => () => ({ state: noTicks }),
       subscriptions: () => [],
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     }
     const { make, withChildren } = program<{ state: Ticks; event: "Up" }>()
     withChildren({ Counter: child(resettable) }).make({
       // @ts-expect-error: a child is given what it starts from by its flags, and reads the rest.
       init: { state: noTicks, tell: [{ _tag: "Counter", message: { _tag: "Reset" } }] },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     withChildren({ Counter: child(resettable) }).make({
       // @ts-expect-error: a program starts in no step of a parent, which would take its events.
       init: { state: noTicks, events: ["Up"] },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // @ts-expect-error: without children too.
-    make({ init: { state: noTicks, events: ["Up"] }, makeModel: () => null })
+    make({ init: { state: noTicks, events: ["Up"] }, makeViewModel: () => null })
   })
 
   test("a program's events are those its steps list, and none where none lists them", () => {
@@ -3753,7 +3759,7 @@ describe("what the types reject", () => {
           : state.ticks > 0 ?
           { state, events: ["One" as const] }
           : reject,
-      makeModel: ({ ticks }: Ticks) => ticks
+      makeViewModel: ({ ticks }: Ticks) => ticks
     }
     const read: ReadonlyArray<EventOf<typeof sometimes>> = ["One", "Many"]
     // @ts-expect-error: no step lists another event.
@@ -3761,19 +3767,19 @@ describe("what the types reject", () => {
     // @ts-expect-error: nor does any step of a program that lists none.
     // oxlint-disable-next-line typescript/no-duplicate-type-constituents, typescript/no-redundant-type-constituents -- both are `never`, which is what this checks
     const none: EventOf<typeof plain> | CommandOf<typeof plain> = "None"
-    const anything: [EventOf<Program<{ state: Ticks; model: null; message: Tick; event: unknown }>>] = [Symbol()]
+    const anything: [EventOf<Program<{ state: Ticks; viewModel: null; message: Tick; event: unknown }>>] = [Symbol()]
     expect([read, other, none, anything]).toHaveLength(4)
   })
 
   test("a program that names events and no messages has those events, for its parent too", () => {
     type Rang = Readonly<{ _tag: "Rang" }>
-    const bell = program<{ state: Ticks; event: Rang }>().make({ init: { state: noTicks }, makeModel: () => null })
+    const bell = program<{ state: Ticks; event: Rang }>().make({ init: { state: noTicks }, makeViewModel: () => null })
     const event: EventOf<typeof bell> = { _tag: "Rang" }
     const { withChildren } = program<{ state: Ticks }>()
     withChildren({ Bell: child(bell) }).make({
       init: { state: noTicks },
       onEvent: { Bell: (rang) => (state) => ({ state: { ticks: rang._tag.length + state.ticks } }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(event).toEqual({ _tag: "Rang" })
   })
@@ -3785,7 +3791,7 @@ describe("what the types reject", () => {
       init: { state: "Closed" },
       update: () => (state) => ({ state: state === "Open" ? "Closed" : "Open" }),
       runCommand: () => Effect.succeedNone,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const later = { ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }
     expectTypeOf<StateOf<typeof later>>().toEqualTypeOf<Door>()
@@ -3794,7 +3800,7 @@ describe("what the types reject", () => {
       Front: child({ ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }),
       Back: childWhen({ ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }, { there: () => true }),
       Side: childById({ ...door, init: { state: "Open", commands: [{ _tag: "Ring" }] } }, { ids: () => [7] })
-    }).make({ init: { state: noTicks }, makeModel: () => null })
+    }).make({ init: { state: noTicks }, makeViewModel: () => null })
     expectTypeOf<StateOf<typeof parent>["children"]>().toEqualTypeOf<
       Readonly<{
         Front: Opt.Option<Instance<Door>>
@@ -3820,32 +3826,32 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       // @ts-expect-error: it names no event.
       update: (_: Tick) => (state) => ({ state, events: [{ _tag: "Gone" } as Gone] }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     const leaving = program<{ state: Ticks; event: Gone; message: Tick }>().make({
       init: { state: noTicks },
       update: (_: Tick) => (state) => ({ state, events: [{ _tag: "Gone" } as Gone] }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     expect(leaving.update({ _tag: "Tick" })(noTicks)).toEqual({ state: noTicks, events: [{ _tag: "Gone" }] })
     const gone = {
       init: { state: noTicks },
       update: (_: Tick) => (state: Ticks) => ({ state, events: [{ _tag: "Gone" } as Gone] }),
       subscriptions: () => [],
-      makeModel: ({ ticks }: Ticks) => ticks
+      makeViewModel: ({ ticks }: Ticks) => ticks
     }
     const Silent = program<{ state: Ticks; event: Readonly<{ _tag: "Other" }> }>()
     Silent.withChildren({ Gone: child(gone) }).make({
       init: { state: noTicks },
       // @ts-expect-error: `Gone` is no event of this parent's.
       onEvent: { Gone: (event) => (state) => ({ state, events: [event] }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const Raising = program<{ state: Ticks; event: Gone }>()
     const raising = Raising.withChildren({ Gone: child(gone) }).make({
       init: { state: noTicks },
       onEvent: { Gone: (event) => (state) => ({ state, events: [event] }) },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expect(raising.update({ _tag: "Gone", message: { _tag: "Tick" } })(raising.init.state)).toEqual({
       state: raising.init.state,
@@ -3857,14 +3863,14 @@ describe("what the types reject", () => {
   test("commands of its own need a runCommand", () => {
     const { make, withChildren } = program<{ state: Ticks; command: Readonly<{ _tag: "Beep" }> }>()
     // @ts-expect-error: `Beep` would go uninterpreted.
-    withChildren({ Plain: child(plain) }).make({ init: { state: noTicks }, makeModel: () => null })
+    withChildren({ Plain: child(plain) }).make({ init: { state: noTicks }, makeViewModel: () => null })
     // @ts-expect-error: without children too.
-    make({ init: { state: noTicks, commands: [{ _tag: "Beep" }] }, makeModel: () => null })
+    make({ init: { state: noTicks, commands: [{ _tag: "Beep" }] }, makeViewModel: () => null })
     program<{ state: Ticks }>().make({
       init: { state: noTicks },
       // @ts-expect-error: a program that names no commands has none to run.
       runCommand: () => Effect.succeedNone,
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
@@ -3887,7 +3893,7 @@ describe("what the types reject", () => {
     const ringing: Program<
       {
         state: Ticks
-        model: null
+        viewModel: null
         message: Tick
         command: "Ring"
         commandServices: Gong
@@ -3900,7 +3906,7 @@ describe("what the types reject", () => {
       runCommand: () => Effect.map(Effect.service(Gong), tick),
       subscriptions: () => ["bell" as const],
       listen: () => Channel.unwrap(Effect.map(Effect.service(Bell), (bell) => bell.ticks)),
-      makeModel: () => null
+      makeViewModel: () => null
     }
     const { make } = program<{ state: Ticks; command: "Read" | "Load"; message: Tick }>()
     const Listening = program<
@@ -3923,7 +3929,7 @@ describe("what the types reject", () => {
             return fromTape
         }
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const commands: Exactly<CommandServicesOf<typeof app>, Clock | Disk | Gong> = true
     expect(commands).toBe(true)
@@ -3940,7 +3946,7 @@ describe("what the types reject", () => {
           onSome: (ticks) => ticks > 1 ? ["feed" as const] : []
         }),
       listen: () => fromFeed,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const quietCommands: Exactly<CommandServicesOf<typeof quiet>, never> = true
     expect(quietCommands).toBe(true)
@@ -3951,7 +3957,7 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       update: (_: Tick) => (state) => ({ state }),
       runCommand: () => Effect.succeedNone,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const none: Exactly<SubscriptionServicesOf<typeof silent>, never> = true
     expect(none).toBe(true)
@@ -3960,12 +3966,12 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       update: (_: Tick) => (state: Ticks) => ({ state }),
       subscriptions: () => [],
-      makeModel: () => null
+      makeViewModel: () => null
     }
     const Holder = program<{ state: Ticks }>()
     const holder = Holder.withChildren({ Literal: child(written) }).make({
       init: { state: noTicks },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     expectTypeOf<SubscriptionServicesOf<typeof written>>().toEqualTypeOf<never>()
     expectTypeOf<SubscriptionServicesOf<typeof holder>>().toEqualTypeOf<never>()
@@ -3974,7 +3980,7 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       update: (_: Tick) => (state) => ({ state }),
       runCommand: (): Execution<Tick, Clock | Disk> => fromClock,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const named: Exactly<CommandServicesOf<typeof annotated>, Clock | Disk> = true
     expect(named).toBe(true)
@@ -3986,7 +3992,11 @@ describe("what the types reject", () => {
     type Exactly<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
     const loose: any = Effect.succeedNone
     const Leaf = program<{ state: Ticks; message: Tick; command: "Read" }>()
-    const base = { init: { state: noTicks }, update: (_: Tick) => (state: Ticks) => ({ state }), makeModel: () => null }
+    const base = {
+      init: { state: noTicks },
+      update: (_: Tick) => (state: Ticks) => ({ state }),
+      makeViewModel: () => null
+    }
     const untyped = Leaf.make({ ...base, runCommand: () => loose })
     const unknowing = Leaf.make({ ...base, runCommand: () => Effect.succeedNone as Execution<Tick, unknown> })
     const unheard = program<{ state: Ticks; message: Tick; key: "loose" }>().make({
@@ -3996,11 +4006,12 @@ describe("what the types reject", () => {
     })
     // Services are read from `listen`, which a program has only with keys: without one, the services it names are
     // never read back.
-    const declared: Program<{ state: Ticks; model: null; message: Tick; subscriptionServices: unknown; key: "a" }> = {
-      ...base,
-      subscriptions: () => [],
-      listen: () => Channel.never
-    }
+    const declared: Program<{ state: Ticks; viewModel: null; message: Tick; subscriptionServices: unknown; key: "a" }> =
+      {
+        ...base,
+        subscriptions: () => [],
+        listen: () => Channel.never
+      }
     const commands: Exactly<CommandServicesOf<typeof untyped>, unknown> = true
     const unknownCommands: Exactly<CommandServicesOf<typeof unknowing>, unknown> = true
     const subscriptions: Exactly<SubscriptionServicesOf<typeof unheard>, unknown> = true
@@ -4009,7 +4020,7 @@ describe("what the types reject", () => {
     const Parent = program<{ state: object }>()
     const parent = Parent.withChildren({ Left: child(untyped), Right: child(unheard) }).make({
       init: { state: {} },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const parentCommands: Exactly<CommandServicesOf<typeof parent>, unknown> = true
     const parentSubscriptions: Exactly<SubscriptionServicesOf<typeof parent>, unknown> = true
@@ -4035,7 +4046,7 @@ describe("what the types reject", () => {
       update: (_: Tick) => (state) => ({ state }),
       // @ts-expect-error: `Tock` is no message of this parent's.
       runCommand: (command) => command === "Read" ? fromClock : tock,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     program<{ state: Ticks; command: "Read" | "Load"; message: Tick; key: "ticks" | "tocks" }>().make({
       init: { state: noTicks },
@@ -4045,58 +4056,58 @@ describe("what the types reject", () => {
       listen: (key) =>
         // @ts-expect-error: `Tock` is no message of this parent's.
         key === "ticks" ? Channel.never as Subscription<Tick, Clock> : Channel.never as Subscription<Tock, never>,
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
-  test("a model that is named is checked, one that is not is inferred, and own messages are those named", () => {
+  test("a view model that is named is checked, one that is not is inferred, and own messages are those named", () => {
     type Exactly<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
     type Reset = "Reset"
-    const Named = program<{ state: Ticks; model: number; message: Tick | Reset }>()
+    const Named = program<{ state: Ticks; viewModel: number; message: Tick | Reset }>()
     const named = Named.make({
       init: { state: noTicks },
       update: (message) => ({ ticks }) => ({ state: { ticks: message === "Reset" ? 0 : ticks + 1 } }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
-    const model: Exactly<ModelOf<typeof named>, number> = true
+    const viewModel: Exactly<ViewModelOf<typeof named>, number> = true
     const messages: Exactly<MessageOf<typeof named>, Tick | Reset> = true
     Named.make({
       init: { state: noTicks },
       // @ts-expect-error: it takes `Reset` too.
       update: (_: Tick) => (state) => ({ state }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     Named.make({
       init: { state: noTicks },
       update: () => (state) => ({ state }),
-      // @ts-expect-error: its model is a number.
-      makeModel: ({ ticks }) => String(ticks)
+      // @ts-expect-error: its view model is a number.
+      makeViewModel: ({ ticks }) => String(ticks)
     })
-    program<{ state: Ticks; model: never }>().make({
+    program<{ state: Ticks; viewModel: never }>().make({
       init: { state: noTicks },
-      // @ts-expect-error: a model named `never` is named all the same, and no model is one.
-      makeModel: ({ ticks }) => ticks
+      // @ts-expect-error: a view model named `never` is named all the same, and no view model is one.
+      makeViewModel: ({ ticks }) => ticks
     })
     const inferred = program<{ state: Ticks; message: Reset }>().make({
       init: { state: noTicks },
       update: () => (state) => ({ state }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
-    const inferredModel: Exactly<ModelOf<typeof inferred>, number> = true
+    const inferredViewModel: Exactly<ViewModelOf<typeof inferred>, number> = true
     const namedMessages: Exactly<MessageOf<typeof inferred>, Reset> = true
     // A parent's own messages are its own: its child's are added.
     const Parent = program<{ state: object; message: Reset }>()
     const parent = Parent.withChildren({ Clock: child(ticker) }).make({
       init: { state: {} },
       update: () => (state) => ({ state }),
-      makeModel: (_, children) => children.Clock()
+      makeViewModel: (_, children) => children.Clock()
     })
-    const parentModel: Exactly<ModelOf<typeof parent>, number> = true
+    const parentViewModel: Exactly<ViewModelOf<typeof parent>, number> = true
     const parentMessages: Exactly<
       MessageOf<typeof parent>,
       Reset | Readonly<{ _tag: "Clock"; message: Tick; instance?: number }>
     > = true
-    expect([model, messages, inferredModel, namedMessages, parentModel, parentMessages]).toEqual([
+    expect([viewModel, messages, inferredViewModel, namedMessages, parentViewModel, parentMessages]).toEqual([
       true,
       true,
       true,
@@ -4113,16 +4124,16 @@ describe("what the types reject", () => {
       runCommand: () => Effect.succeedNone,
       subscriptions: () => ["ticks" as const],
       listen: () => ticks,
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     expectTypeOf(counting).toEqualTypeOf<
-      Program<{ state: Ticks; model: number; message: Tick; command: "Save"; key: "ticks" }>
+      Program<{ state: Ticks; viewModel: number; message: Tick; command: "Save"; key: "ticks" }>
     >()
     const flagged = program<{ state: Ticks; flags: number }>().make({
       init: (ticks) => ({ state: { ticks } }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
-    expectTypeOf(flagged).toEqualTypeOf<Program<{ state: Ticks; model: null; message: never; flags: number }>>()
+    expectTypeOf(flagged).toEqualTypeOf<Program<{ state: Ticks; viewModel: null; message: never; flags: number }>>()
     const { withChildren } = program<{ state: ListState; key: "own" }>()
     const parent = withChildren({
       Clock: child(ticker),
@@ -4131,7 +4142,7 @@ describe("what the types reject", () => {
       init: { state: { ids: [] } },
       subscriptions: () => ["own" as const],
       listen: () => Channel.never,
-      makeModel: () => null
+      makeViewModel: () => null
     })
     type ParentState = Kept<
       ListState,
@@ -4145,7 +4156,7 @@ describe("what the types reject", () => {
       | Readonly<{ _tag: "Clock"; instance: number; key: "ticks" }>
       | (Readonly<{ _tag: "Tickers"; instance: number; key: "ticks" }> & Readonly<{ id: number }>)
     expectTypeOf(parent).toEqualTypeOf<
-      Program<{ state: ParentState; model: null; message: ParentMessage; key: ParentKey }>
+      Program<{ state: ParentState; viewModel: null; message: ParentMessage; key: ParentKey }>
     >()
     expectTypeOf<StateOf<typeof counting>>().toEqualTypeOf<Ticks>()
     expectTypeOf<StateOf<typeof flagged>>().toEqualTypeOf<Ticks>()
@@ -4165,8 +4176,8 @@ describe("what the types reject", () => {
     const typed: Update<Ticks, Tick> = () => (state) =>
       Opt.match(fewer(state), { onNone: () => reject, onSome: (ticks) => ({ state: { ticks: ticks - 1 } }) })
     // @ts-expect-error: its `reject` is widened to `symbol`, which is no step.
-    make({ init: { state: noTicks }, update: apart, makeModel: () => null })
-    const counting = make({ init: { state: noTicks }, update: typed, makeModel: () => null })
+    make({ init: { state: noTicks }, update: apart, makeViewModel: () => null })
+    const counting = make({ init: { state: noTicks }, update: typed, makeViewModel: () => null })
     expect(counting.update({ _tag: "Tick" })(noTicks)).toBe(reject)
   })
 
@@ -4176,10 +4187,10 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       // @ts-expect-error: it names no messages, so it has none to update on.
       update: (_: Tick) => (state) => ({ state }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // @ts-expect-error: it names messages, and nothing updates on them.
-    program<{ state: Ticks; message: Tick }>().make({ init: { state: noTicks }, makeModel: () => null })
+    program<{ state: Ticks; message: Tick }>().make({ init: { state: noTicks }, makeViewModel: () => null })
     // An update given by name, and a command that answers with fewer messages than it takes.
     const update: Update<Ticks, Tick | Reset, "Beep"> = (message) => ({ ticks }) =>
       message._tag === "Tick" ? { state: { ticks: ticks + 1 }, commands: ["Beep"] } : { state: noTicks }
@@ -4187,16 +4198,16 @@ describe("what the types reject", () => {
       init: { state: noTicks },
       update,
       runCommand: () => Effect.succeedSome<Tick>({ _tag: "Tick" }),
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     const byName: Exactly<MessageOf<typeof answered>, Tick | Reset> = true
     expect(byName).toBe(true)
   })
 
-  test("a program needs its init and its makeModel, however it is written", () => {
+  test("a program needs its init and its makeViewModel, however it is written", () => {
     const { make, withChildren } = program<{ state: Ticks }>()
     // @ts-expect-error: it has nothing to start from.
-    expect(make({ makeModel: () => null })).toBeDefined()
+    expect(make({ makeViewModel: () => null })).toBeDefined()
     // @ts-expect-error: it has nothing to draw.
     expect(make({ init: { state: noTicks } })).toBeDefined()
     // @ts-expect-error: nor has a parent.
@@ -4217,7 +4228,7 @@ describe("what the types reject", () => {
         // @ts-expect-error: a handler that does not apply answers `{ state }`.
         Left: () => () => reject
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     withChildren({ Rows: childById(counter, { ids: (): ReadonlyArray<number> => [] }) }).make({
       init: { state: noTicks },
@@ -4225,7 +4236,7 @@ describe("what the types reject", () => {
         // @ts-expect-error: for children by id too.
         Rows: () => () => reject
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
@@ -4236,34 +4247,34 @@ describe("what the types reject", () => {
       update,
       // @ts-expect-error: it names no keys, so it listens to nothing.
       subscriptions: () => ["ticks"],
-      makeModel: () => null
+      makeViewModel: () => null
     })
     program<{ state: Ticks; message: Tick }>().make({
       init: { state: noTicks },
       update,
       // @ts-expect-error: nor makes a subscription.
       listen: (): Subscription<Tick> => Channel.end({ _tag: "Tick" }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // @ts-expect-error: it names keys, and nothing lists them.
     program<{ state: Ticks; message: Tick; key: "ticks" }>().make({
       init: { state: noTicks },
       update,
       listen: (): Subscription<Tick> => Channel.end({ _tag: "Tick" }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // @ts-expect-error: nor makes their subscriptions.
     program<{ state: Ticks; message: Tick; key: "ticks" }>().make({
       init: { state: noTicks },
       update,
       subscriptions: () => ["ticks"],
-      makeModel: () => null
+      makeViewModel: () => null
     })
   })
 
   test("a parent's make takes exactly the pieces its types name, and its external never rejects", () => {
     const children = { Plain: child(plain) }
-    const own = { init: { state: noTicks }, makeModel: () => null }
+    const own = { init: { state: noTicks }, makeViewModel: () => null }
     program<{ state: Ticks }>().withChildren(children).make({
       ...own,
       // @ts-expect-error: it names no messages, so it has none to update on.
@@ -4335,9 +4346,9 @@ describe("what the types reject", () => {
       Rows: ChildById<Ticks, number, P>
     ) => [
       // @ts-expect-error: nor what the children need, such as an `onEvent` for their events.
-      withChildren({ Inner, Rows }).make({ init: { state: noTicks }, makeModel: () => null }),
+      withChildren({ Inner, Rows }).make({ init: { state: noTicks }, makeViewModel: () => null }),
       // @ts-expect-error: for a child that may not be there too.
-      withChildren({ Maybe }).make({ init: { state: noTicks }, makeModel: () => null })
+      withChildren({ Maybe }).make({ init: { state: noTicks }, makeViewModel: () => null })
     ]
     expect([wrapping, parentOf]).toHaveLength(2)
   })
@@ -4352,19 +4363,19 @@ describe("a child's subscriptions in a run", () => {
     const noted = Deferred.makeUnsafe<void>()
     type Bumps = Readonly<{ bumps: number }>
     const bumping: Program<
-      { state: Bumps; model: number; message: "Bump"; command: "Noted"; key: Readonly<{ name: string }> }
+      { state: Bumps; viewModel: number; message: "Bump"; command: "Noted"; key: Readonly<{ name: string }> }
     > = {
       init: { state: { bumps: 0 } },
       update: () => ({ bumps }) => ({ state: { bumps: bumps + 1 }, commands: bumps + 1 === 3 ? ["Noted"] : [] }),
       runCommand: () => Effect.as(Deferred.succeed(noted, undefined), Opt.none()),
       subscriptions: () => [{ name: "ticks" }],
       listen: () => Channel.fromEffectDone(Effect.sync(() => void (starts += 1)).pipe(Effect.andThen(Effect.never))),
-      makeModel: ({ bumps }) => bumps
+      makeViewModel: ({ bumps }) => bumps
     }
     const { withChildren } = program<{ state: object }>()
     const holder = withChildren({ Bumping: child(bumping) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.Bumping()
+      makeViewModel: (_, children) => children.Bumping()
     })
     const { app, run } = start(holder)
     const fiber = Effect.runFork(run)
@@ -4373,7 +4384,7 @@ describe("a child's subscriptions in a run", () => {
     app.dispatch({ _tag: "Bumping", message: "Bump" })
     await Effect.runPromise(Effect.raceFirst(Fiber.join(fiber), Deferred.await(noted)))
     await Effect.runPromise(Fiber.interrupt(fiber))
-    expect({ bumps: app.model(), starts }).toEqual({ bumps: 3, starts: 1 })
+    expect({ bumps: app.viewModel(), starts }).toEqual({ bumps: 3, starts: 1 })
   })
 
   // Each message carries its id made anew, a new array or object, and so does `listening` at each state: only `Equal`
@@ -4387,7 +4398,7 @@ describe("a child's subscriptions in a run", () => {
     const listening = Deferred.makeUnsafe<void>()
     const done = Deferred.makeUnsafe<void>()
     type Bumps = Readonly<{ bumps: number }>
-    const bumping: Program<{ state: Bumps; model: number; message: "Bump"; command: "Noted"; key: "ticks" }> = {
+    const bumping: Program<{ state: Bumps; viewModel: number; message: "Bump"; command: "Noted"; key: "ticks" }> = {
       init: { state: { bumps: 0 } },
       update: () => ({ bumps }) => ({ state: { bumps: bumps + 1 }, commands: bumps + 1 === 2 ? ["Noted"] : [] }),
       runCommand: () =>
@@ -4401,7 +4412,7 @@ describe("a child's subscriptions in a run", () => {
             Effect.andThen(Effect.never)
           )
         ),
-      makeModel: ({ bumps }) => bumps
+      makeViewModel: ({ bumps }) => bumps
     }
     type Pair = readonly [string, number]
     type Shelf = Readonly<{ shelf: string }>
@@ -4418,7 +4429,7 @@ describe("a child's subscriptions in a run", () => {
       })
     }).make({
       init: { state: { pairs: [["milk", 1]], shelves: [{ shelf: "top" }] } },
-      makeModel: (_, children) => [children.Pairs(["milk", 1]), children.Shelves({ shelf: "top" })]
+      makeViewModel: (_, children) => [children.Pairs(["milk", 1]), children.Shelves({ shelf: "top" })]
     })
     const { app, run } = start(store)
     const fiber = Effect.runFork(run)
@@ -4429,7 +4440,7 @@ describe("a child's subscriptions in a run", () => {
     }
     await Effect.runPromise(Effect.raceFirst(Fiber.join(fiber), Deferred.await(done)))
     await Effect.runPromise(Fiber.interrupt(fiber))
-    expect({ bumps: app.model(), starts }).toEqual({ bumps: [2, 2], starts: 2 })
+    expect({ bumps: app.viewModel(), starts }).toEqual({ bumps: [2, 2], starts: 2 })
   })
 })
 
@@ -4439,7 +4450,7 @@ describe("a chain of events and tells in one step", () => {
   const done = program<{ state: "Done"; external: "TurnGiven"; event: "TurnPassed" }>().make({
     init: { state: "Done" },
     external: () => (state) => ({ state, events: ["TurnPassed"] }),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const turns = program<{ state: Turns; message: "Started"; flags: number }>().withChildren({
     Row: childById(done, { ids: (state) => state.ids })
@@ -4452,7 +4463,7 @@ describe("a chain of events and tells in one step", () => {
         tell: id + 1 < state.ids.length ? [{ _tag: "Row", id: id + 1, message: "TurnGiven" }] : []
       })
     },
-    makeModel: (state) => state.passed
+    makeViewModel: (state) => state.passed
   })
 
   test("a turn passed from row to row reaches the last one, in one step", () => {
@@ -4472,17 +4483,17 @@ describe("the keys that a parent wraps, of children that start from the very sam
     update: () => (ticks) => ({ state: ticks + 1 }),
     subscriptions: () => ["ticks"],
     listen: () => Channel.never,
-    makeModel: (ticks) => ticks
+    makeViewModel: (ticks) => ticks
   })
   const table = program<{ state: ReadonlyArray<number> }>().withChildren({
     Row: childById(row, { ids: (state) => state })
-  }).make({ init: { state: [1, 2] }, makeModel: () => null })
+  }).make({ init: { state: [1, 2] }, makeViewModel: () => null })
   const Pages = program<{ state: ReadonlyArray<Id>; message: Turned }>()
   const pagesOf = (listening: (state: ReadonlyArray<Id>) => ReadonlyArray<Id>) =>
     Pages.withChildren({ Page: childById(table, { ids: (state) => state, listening }) }).make({
       init: { state: [] },
       update: ({ to }) => () => ({ state: to }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
   type Pages = ReturnType<typeof pagesOf>
   const turned = (pages: Pages, state: StateOf<Pages>, ...ids: ReadonlyArray<string>) =>
@@ -4512,7 +4523,7 @@ describe("the keys that a parent wraps, of children that start from the very sam
     const sides = program<{ state: Side; message: Side; flags: Side }>().withChildren({
       Left: childWhen(table, { there: (state) => state === "left" }),
       Right: childWhen(table, { there: (state) => state === "right" })
-    }).make({ init: (state) => ({ state }), update: (state) => () => ({ state }), makeModel: () => null })
+    }).make({ init: (state) => ({ state }), update: (state) => () => ({ state }), makeViewModel: () => null })
     const namesIn = (side: Side) =>
       sides.subscriptions(startOf(sides.init, side).state).map(({ _tag, instance }) => [_tag, instance])
     expect(namesIn("left")).toEqual([["Left", 1], ["Left", 1]])
@@ -4543,7 +4554,7 @@ describe("the keys that a parent wraps, of children that start from the very sam
       })
     const ids = opened()
     const left = () => ids.filter((id) => id.deref() !== undefined).length
-    // As for the models that are let go with their state, above.
+    // As for the view models that are let go with their state, above.
     for (let collection = 0; collection < 10 && left() > 10; collection++) {
       await new Promise((resolve) => setTimeout(resolve, 0))
       collectGarbage()
@@ -4567,14 +4578,14 @@ describe("what a message makes a parent do again for the children that it leaves
       update: () => (state) => ({ state: { seconds: state.seconds + 1 } }),
       subscriptions: () => ["ticks"],
       listen: () => Channel.never,
-      makeModel: (state) => state.seconds
+      makeViewModel: (state) => state.seconds
     })
     const list = program<{ state: Ids }>().withChildren({
       Stopwatch: childById(stopwatch, { ids: (state) => state.ids })
-    }).make({ init: { state: idsTo(rows) }, makeModel: (state) => state.ids.length })
+    }).make({ init: { state: idsTo(rows) }, makeViewModel: (state) => state.ids.length })
     const page = program<{ state: object }>().withChildren({ List: child(list) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.List()
+      makeViewModel: (_, children) => children.List()
     })
     return { list, page }
   }
@@ -4613,29 +4624,29 @@ describe("what a message makes a parent do again for the children that it leaves
           reads += 1
           return state.running
         },
-        makeModel: () => null
+        makeViewModel: () => null
       })
       const list = program<{ state: Ids; output: boolean }>().withChildren({
         Row: childById(row, { ids: (state) => state.ids })
       }).make({
         init: { state: idsTo(rows) },
         output: (state, children) => state.ids.some((id) => children.Row.output(id)),
-        makeModel: () => null
+        makeViewModel: () => null
       })
       const clock = program<{ state: Readonly<{ now: number }>; message: "Ticked" }>().make({
         init: { state: { now: 0 } },
         update: () => (state) => ({ state: { now: state.now + 1 } }),
-        makeModel: (state) => state.now
+        makeViewModel: (state) => state.now
       })
       const app = program<{ state: object }>().withChildren({ List: child(list), Clock: child(clock) }).make({
         init: { state: {} },
-        makeModel: (_, children) => ({ busy: children.List.output(), now: children.Clock() })
+        makeViewModel: (_, children) => ({ busy: children.List.output(), now: children.Clock() })
       })
       const { app: running } = start(app)
-      running.model()
+      running.viewModel()
       reads = 0
       running.dispatch({ _tag: "Clock", message: "Ticked" })
-      expect(running.model()).toEqual({ busy: false, now: 1 })
+      expect(running.viewModel()).toEqual({ busy: false, now: 1 })
       return reads
     }
     expect([10, 100].map(readsOf)).toEqual([0, 0])
@@ -4650,22 +4661,22 @@ describe("what a message makes a parent do again for the children that it leaves
         reads += 1
         return state
       },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const one = program<{ state: object; output: Said }>().withChildren({ Part: child(leaf) }).make({
       init: { state: {} },
       output: (_, { Part }) => ({ busy: Part.output().busy, count: Part.output().count }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const two = program<{ state: object; output: Said }>().withChildren({ Part: child(one) }).make({
       init: { state: {} },
       output: (_, { Part }) => ({ busy: Part.output().busy, count: Part.output().count }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const three = program<{ state: object; output: Said }>().withChildren({ Part: child(two) }).make({
       init: { state: {} },
       output: (_, { Part }) => ({ busy: Part.output().busy, count: Part.output().count }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const readsFor = (read: () => Said): number => {
       reads = 0

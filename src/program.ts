@@ -50,12 +50,12 @@ export const externalOf = <State, External, Command, Event>(
   (program as Partial<Readonly<{ external: Update<State, External, Command, Event> }>>).external
     ?? (absurd as Update<State, External, Command, Event>)
 
-/** The types of a program, by name: `state`, `model` and `message` always, the others only when it has them. */
+/** The types of a program, by name: `state`, `viewModel` and `message` always, the others only when it has them. */
 type ProgramTypes = Readonly<{
   /** Its state. */
   state: unknown
   /** What its view draws. */
-  model: unknown
+  viewModel: unknown
   /** The messages its `update` takes. */
   message: unknown
   /** What its `update` asks done, for `runCommand`. */
@@ -93,36 +93,36 @@ export type Field<T, K extends string> = T extends { readonly [P in K]: infer V 
 /**
  * A program, of the types `T` names.
  *
- * `init` says where the program starts. `update` says how each message changes the state. `makeModel` says what the
+ * `init` says where the program starts. `update` says how each message changes the state. `makeViewModel` says what the
  * view draws. `subscriptions` says what it listens to in each state, as keys, and `listen` makes the subscription of a
  * key. `runCommand` is there when the program has commands, `external` when its parent may send it messages, and
  * `output` when its parent may read a value of it. A program is made with `program`. `make` returns this type, and a
  * function that takes a program names this type.
  *
- * - The view is not part of it: `start` gives the renderer an `App`, `{ model, subscribe, dispatch, die }`.
+ * - The view is not part of it: `start` gives the renderer an `App`, `{ viewModel, subscribe, dispatch, die }`.
  * - `runCommand` is required exactly when the program has commands, `listen` exactly when it has keys, and `external`
  *   exactly when it has external messages.
- * - The run makes the model of a state with `makeModel(state)`. A test can call `makeModel` the same way, on any state,
- *   and `output(state)` for its output: no tool reads the output of a program that has no parent.
- * - A program that names an `input` reads a value of its parent: `update`, `external`, `makeModel`, `subscriptions` and
- *   `output` take it last. Such a program is started, or given to a testing tool, only as `standalone` makes it, and
- *   its first state is read from that: `standalone(p).init({ input }).state`.
+ * - The run makes the view model of a state with `makeViewModel(state)`. A test can call `makeViewModel` the same way,
+ *   on any state, and `output(state)` for its output: no tool reads the output of a program that has no parent.
+ * - A program that names an `input` reads a value of its parent: `update`, `external`, `makeViewModel`, `subscriptions`
+ *   and `output` take it last. Such a program is started, or given to a testing tool, only as `standalone` makes it,
+ *   and its first state is read from that: `standalone(p).init({ input }).state`.
  * - Every program has `subscriptions`: one that `make` makes without them listens to nothing. A test calls
  *   `subscriptions(state)` as the run does, on any state, and `listen(key)` for the subscription of a key.
- * - `update`, `external`, `makeModel`, `subscriptions` and `output` are pure, and so is an `init` that takes flags.
+ * - `update`, `external`, `makeViewModel`, `subscriptions` and `output` are pure, and so is an `init` that takes flags.
  *   No value given to the library, or taken from it, is mutated once made, nested objects included. The library
- *   reuses a child's model, and the keys of its subscriptions, while the child keeps the very same state: a child
+ *   reuses a child's view model, and the keys of its subscriptions, while the child keeps the very same state: a child
  *   started again makes its own.
  *
  * @example
  * ```ts
- * const counter = program<{ state: State; model: State; message: Message }>().make({
+ * const counter = program<{ state: State; viewModel: State; message: Message }>().make({
  *   init: { state: { count: 0 } },
  *   update: (message) => (state) => ({ state: { count: state.count + (message === 'Increment' ? 1 : -1) } }),
- *   makeModel: (state) => state,
+ *   makeViewModel: (state) => state,
  * })
  *
- * const started = (counter: Program<{ state: State; model: State; message: Message }>) => start(counter)
+ * const started = (counter: Program<{ state: State; viewModel: State; message: Message }>) => start(counter)
  * ```
  *
  * @see The guide, "Anatomy of a program".
@@ -131,7 +131,7 @@ export type Field<T, K extends string> = T extends { readonly [P in K]: infer V 
  */
 export type Program<T extends ProgramTypes> = Shape<
   Field<T, "state">,
-  Field<T, "model">,
+  Field<T, "viewModel">,
   Field<T, "message">,
   Field<T, "command">,
   Field<T, "commandServices">,
@@ -228,7 +228,7 @@ export type EventsOption<Event> = [Event] extends [never] ? object
 // program by `Program<{ … }>`, which gives these types by name.
 type Shape<
   State,
-  Model,
+  ViewModel,
   Message,
   Command,
   CommandServices,
@@ -244,7 +244,7 @@ type Shape<
     readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>
     readonly update: Update<State, Message, Command, Event, Input>
     readonly subscriptions: Subscriptions<State, Key, Input>
-    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model
+    readonly makeViewModel: (state: State, ...input: InputArgs<Input>) => ViewModel
   }
   // Inferred from `update` alone: an answer of `runCommand` or a message of `listen` names one message, which would
   // otherwise narrow the messages of a program inferred by the function that takes it.
@@ -273,7 +273,7 @@ export type AnyProgram = {
   readonly init: Step<any, any> | ((flags: any) => Step<any, any>)
   readonly update: any
   readonly subscriptions: any
-  readonly makeModel: any
+  readonly makeViewModel: any
 }
 
 /** The step a program's `init` starts with, given its flags when it has them. */
@@ -287,7 +287,7 @@ export const startOf = <State, Command>(
 // `StateOf` and `CommandOf` read the type that a function of the program takes, never what its `init` gives: a program
 // started elsewhere, `{ ...program, init }`, has another `init`, whose literals the compiler widens (`_tag: string`).
 /**
- * A program's state, read back from what its `makeModel` takes.
+ * A program's state, read back from what its `makeViewModel` takes.
  *
  * @example
  * ```ts
@@ -296,18 +296,18 @@ export const startOf = <State, Command>(
  *
  * @see The guide, "Anatomy of a program".
  */
-export type StateOf<P> = P extends { readonly makeModel: (state: infer S, input: any) => any } ? S : never
+export type StateOf<P> = P extends { readonly makeViewModel: (state: infer S, input: any) => any } ? S : never
 /**
- * A program's model, read back from what its `makeModel` returns.
+ * A program's view model, read back from what its `makeViewModel` returns.
  *
  * @example
  * ```ts
- * type Model = ModelOf<typeof app>
+ * type ViewModel = ViewModelOf<typeof app>
  * ```
  *
  * @see The guide, "Anatomy of a program".
  */
-export type ModelOf<P> = P extends { readonly makeModel: (state: any, input: any) => infer M } ? M : never
+export type ViewModelOf<P> = P extends { readonly makeViewModel: (state: any, input: any) => infer M } ? M : never
 /**
  * The messages a program's `update` takes.
  *
@@ -384,8 +384,8 @@ export type OutputOf<P> = P extends { readonly output: (state: any, input: any) 
  * @see The guide, "Anatomy of a program".
  * @see The guide, "Composition".
  */
-// From how many parameters `makeModel` takes: `infer` alone gives `unknown` for a parameter that is not there.
-export type InputOf<P> = P extends { readonly makeModel: (...args: infer A) => any }
+// From how many parameters `makeViewModel` takes: `infer` alone gives `unknown` for a parameter that is not there.
+export type InputOf<P> = P extends { readonly makeViewModel: (...args: infer A) => any }
   ? A extends readonly [any, infer I] ? I : never
   : never
 /** The events that a step of type `T` lists, for each step of a union: none in a step without the list. */

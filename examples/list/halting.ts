@@ -1,5 +1,5 @@
-// Halting the stopwatches that run, a concern of the list: its message, its step, and the part of the model that it
-// makes. Written apart from `make`, its functions name what they read of the stopwatches and what they tell them, by
+// Halting the stopwatches that run, a concern of the list: its message, its step, and the part of the view model that
+// it makes. Written apart from `make`, its functions name what they read of the stopwatches and what they tell them, by
 // the stopwatches that `list.ts` declares: `OutputsOf` and `TellOf`.
 import { type OutputsOf, reject, type TellOf, type Transition } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"

@@ -8,7 +8,7 @@ import * as Opt from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 import * as fc from "fast-check"
 import { inPage } from "../page.test_dom.ts"
-import { list, type Message, type Model, type State } from "./list.ts"
+import { list, type Message, type State, type ViewModel } from "./list.ts"
 import * as Stopwatch from "./stopwatch.ts"
 import { view } from "./view.tsx"
 
@@ -45,19 +45,21 @@ const stopwatches = (state: State) =>
     stopwatch: Opt.getOrThrow(Opt.map(HashMap.get(state.children.Stopwatch, id), (kept) => kept.state))
   }))
 
-// What a stopwatch's model holds, then the list's: its own messages, and each stopwatch's with its id, wrapped as
+// What a stopwatch's view model holds, then the list's: its own messages, and each stopwatch's with its id, wrapped as
 // the list receives them. In the order the view draws them, for the test of the view below.
-const stopwatchMessages = ({ controls }: Stopwatch.Model): ReadonlyArray<Stopwatch.Message> =>
+const stopwatchMessages = ({ controls }: Stopwatch.ViewModel): ReadonlyArray<Stopwatch.Message> =>
   Opt.match(controls, {
     onNone: () => [],
     onSome: ({ remove, watch }) => [watch._tag === "Running" ? watch.stop : watch.start, remove]
   })
 
-const messagesOf = (model: Model): ReadonlyArray<Message> => [
-  model.add,
-  model.lock._tag === "Locked" ? model.lock.unlock : model.lock.lock,
-  ...Opt.toArray(model.stopAll),
-  ...model.stopwatches.flatMap(({ id, model }) => stopwatchMessages(model).map((message) => to(id, message)))
+const messagesOf = (viewModel: ViewModel): ReadonlyArray<Message> => [
+  viewModel.add,
+  viewModel.lock._tag === "Locked" ? viewModel.lock.unlock : viewModel.lock.lock,
+  ...Opt.toArray(viewModel.stopAll),
+  ...viewModel.stopwatches.flatMap(({ id, viewModel }) =>
+    stopwatchMessages(viewModel).map((message) => to(id, message))
+  )
 ]
 
 // What a user could ask of a stopwatch, a tag at a time: not the ticks, which only its clock sends. A halt is no
@@ -122,7 +124,7 @@ describe("list", () => {
         to(1, { _tag: "Started" })
       ], list.init.state)
       expect(stopwatches(state).map((entry) => entry.stopwatch.seconds)).toEqual([3.4])
-      expect(list.makeModel(state).stopwatches.map(({ model }) => model.seconds)).toEqual([3])
+      expect(list.makeViewModel(state).stopwatches.map(({ viewModel }) => viewModel.seconds)).toEqual([3])
     })
 
     test("a stopwatch that asks to be removed is removed, and its late messages are rejected", () => {
@@ -153,21 +155,23 @@ describe("list", () => {
     test("stopping all is rejected where no stopwatch runs, and offered exactly where one does", () => {
       const { state: stopped } = applyAll(list.update, [added, added], list.init.state)
       expect(list.update(stoppedAll)(stopped)).toBe(reject)
-      expect(list.makeModel(stopped).stopAll).toEqual(Opt.none())
+      expect(list.makeViewModel(stopped).stopAll).toEqual(Opt.none())
       const { state: running } = applyAll(list.update, [to(2, { _tag: "Started" })], stopped)
-      expect(list.makeModel(running).stopAll).toEqual(Opt.some(stoppedAll))
+      expect(list.makeViewModel(running).stopAll).toEqual(Opt.some(stoppedAll))
     })
 
     // The lock is declared once, as the stopwatches' `input`, which each reads.
     test("locking locks every stopwatch, one added while locked too, and unlocking unlocks them", () => {
       const lockOf = (state: State) =>
-        list.makeModel(state).stopwatches.map(({ model }) => Opt.isNone(model.controls) ? "Locked" : "Unlocked")
+        list.makeViewModel(state).stopwatches.map(({ viewModel }) =>
+          Opt.isNone(viewModel.controls) ? "Locked" : "Unlocked"
+        )
       const { state: before } = applyAll(list.update, [added, added, to(1, { _tag: "Started" })], list.init.state)
       const { state: locking } = applyAll(list.update, [locked], before)
       expect(lockOf(locking)).toEqual(["Locked", "Locked"])
       const { state: late } = applyAll(list.update, [added], locking)
       expect(lockOf(late)).toEqual(["Locked", "Locked", "Locked"])
-      expect(list.makeModel(late).stopwatches.map(({ model }) => model.controls)).toEqual([
+      expect(list.makeViewModel(late).stopwatches.map(({ viewModel }) => viewModel.controls)).toEqual([
         Opt.none(),
         Opt.none(),
         Opt.none()
@@ -219,11 +223,11 @@ describe("list", () => {
     })
   })
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(list.update, {
         state: before,
-        held: messagesOf(list.makeModel(before)),
+        held: messagesOf(list.makeViewModel(before)),
         candidates: userMessages(before),
         repeatable: (message) => message._tag === "AddClicked"
       })).toEqual([])
@@ -235,20 +239,20 @@ describe("list", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = list.makeModel(before)
-        expect(sentBy(view, model)).toEqual(messagesOf(model))
+        const viewModel = list.makeViewModel(before)
+        expect(sentBy(view, viewModel)).toEqual(messagesOf(viewModel))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(list.makeModel(one), list.makeModel(other))).toBe(true)
+      expect(Equal.equals(list.makeViewModel(one), list.makeViewModel(other))).toBe(true)
     }))
   })
 
@@ -259,13 +263,13 @@ describe("list", () => {
     }))
   })
 
-  // What lets the view draw only the stopwatch that changed: the others keep the very same model.
-  test("a message to one stopwatch leaves the model of the others as it was", () => {
-    const model = list.makeModel
+  // What lets the view draw only the stopwatch that changed: the others keep the very same view model.
+  test("a message to one stopwatch leaves the view model of the others as it was", () => {
+    const viewModel = list.makeViewModel
     const { state: before } = applyAll(list.update, [added, added], list.init.state)
     const { state: after } = applyAll(list.update, [to(2, { _tag: "Started" })], before)
-    expect(model(after).stopwatches[0]?.model).toBe(model(before).stopwatches[0]?.model)
-    expect(model(after).stopwatches[1]?.model).not.toBe(model(before).stopwatches[1]?.model)
+    expect(viewModel(after).stopwatches[0]?.viewModel).toBe(viewModel(before).stopwatches[0]?.viewModel)
+    expect(viewModel(after).stopwatches[1]?.viewModel).not.toBe(viewModel(before).stopwatches[1]?.viewModel)
   })
 
   // As it runs, with a `TestClock`: a user adds a stopwatch and starts it, and time moves on.
@@ -274,19 +278,19 @@ describe("list", () => {
       drive(
         list,
         Effect.fnUntraced(function*(driver) {
-          yield* driver.send((model) => Opt.some(model.add))
+          yield* driver.send((viewModel) => Opt.some(viewModel.add))
           yield* driver.send(({ stopwatches: [first] }) =>
             first === undefined
               ? Opt.none()
               : Opt.flatMap(
-                first.model.controls,
+                first.viewModel.controls,
                 ({ watch }) => watch._tag === "Stopped" ? Opt.some(to(first.id, watch.start)) : Opt.none()
               )
           )
           // Time moves on until three seconds have been counted: the wait ends the loop.
           return yield* Effect.raceFirst(
             driver.waitFor(({ stopwatches: [first] }) =>
-              Opt.filter(Opt.fromNullishOr(first?.model.seconds), (seconds) => seconds >= 3)
+              Opt.filter(Opt.fromNullishOr(first?.viewModel.seconds), (seconds) => seconds >= 3)
             ),
             Effect.forever(TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow)))
           )

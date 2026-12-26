@@ -68,7 +68,7 @@ const leaf = program<{
   subscriptions: ({ gen, heard }, { value }) =>
     heard.length % 3 === 0 ? [] : [{ gen, odd: heard.length % 3 === 1, value }],
   listen: () => Channel.never,
-  makeModel: (state, { value }) => ({ state, value })
+  makeViewModel: (state, { value }) => ({ state, value })
 })
 
 /** What a parent starts from: its first value, and the children of its first state, each with its own flags. */
@@ -105,7 +105,7 @@ type Outputs = Readonly<{
   Row: Readonly<{ output: (id: RowId) => unknown }>
   Solo: Readonly<{ output: () => Opt.Option<unknown> }>
 }>
-type Models =
+type ViewModels =
   & Outputs
   & Readonly<{
     Row: ((id: RowId) => unknown) & Readonly<{ instance: (id: RowId) => number }>
@@ -209,7 +209,7 @@ const pieces = <Flags extends LeafFlags>() => ({
     { _tag: "Own", read: outputsOf(own, children, read) }
   ],
   listen: () => Channel.never,
-  makeModel: (own: Own<Flags>, children: Models, read: Value): unknown => ({
+  makeViewModel: (own: Own<Flags>, children: ViewModels, read: Value): unknown => ({
     own,
     read,
     rows: shown(own, read).map(([id]) => [children.Row(id), children.Row.instance(id)]),
@@ -261,7 +261,7 @@ type Modelled<Flags, Message, State> = Readonly<{
   settle: (read: Value, reached: Reached) => (state: State) => Played<State>
   output: (state: State, read: Value) => unknown
   keys: (state: State, read: Value) => ReadonlyArray<unknown>
-  model: (state: State, read: Value) => unknown
+  viewModel: (state: State, read: Value) => unknown
 }>
 
 const whole = <State>({ commands = [], events = [], state }: Step<State, unknown, Raised>): Played<State> => ({
@@ -280,7 +280,7 @@ const leafModel: Modelled<LeafFlags, LeafMessage, Leaf> = {
   settle: () => (state) => whole({ state }),
   output: leaf.output,
   keys: leaf.subscriptions,
-  model: leaf.makeModel
+  viewModel: leaf.makeViewModel
 }
 
 type Name = "Row" | "Solo"
@@ -336,13 +336,13 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
     },
     Solo: () => Opt.map(Opt.fromUndefinedOr(find(slots, "Solo", undefined)), read)
   })
-  const childrenOf = ({ own, slots }: Pick<Whole, "own" | "slots">, read: Value): Models => {
-    const models = readBy(slots, (slot) => child.model(slot.state, givenTo(slot.name, own, read)))
+  const childrenOf = ({ own, slots }: Pick<Whole, "own" | "slots">, read: Value): ViewModels => {
+    const viewModels = readBy(slots, (slot) => child.viewModel(slot.state, givenTo(slot.name, own, read)))
     const outputs = readBy(slots, (slot) => child.output(slot.state, givenTo(slot.name, own, read)))
     const instances = readBy(slots, (slot) => slot.instance) as { Row: () => number; Solo: () => Opt.Option<number> }
     return {
-      Row: Object.assign(models.Row, { output: outputs.Row, instance: instances.Row }),
-      Solo: Object.assign(models.Solo, { output: outputs.Solo, instance: instances.Solo })
+      Row: Object.assign(viewModels.Row, { output: outputs.Row, instance: instances.Row }),
+      Solo: Object.assign(viewModels.Solo, { output: outputs.Solo, instance: instances.Solo })
     }
   }
   // What one message does, from the whole state that it finds: `take` is a step of the parent's own code, to its end,
@@ -467,7 +467,7 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
           child.keys(slot.state, givenTo(slot.name, state.own, read)).map((key) => lift(slot, { key }))
         )
     ],
-    model: (state, read) => functions.makeModel(state.own, childrenOf(state, read), read)
+    viewModel: (state, read) => functions.makeViewModel(state.own, childrenOf(state, read), read)
   }
 }
 
@@ -539,7 +539,7 @@ const parentMessage = <Flags, Message>(
 type Outcome =
   | "Rejected"
   | Readonly<{
-    model: unknown
+    viewModel: unknown
     output: unknown
     keys: ReadonlyArray<unknown>
     commands: ReadonlyArray<unknown>
@@ -552,7 +552,7 @@ const unordered = (list: ReadonlyArray<unknown>) =>
     .map(([, item]) => item)
 
 type Reader<State> = Readonly<{
-  model: (state: State) => unknown
+  viewModel: (state: State) => unknown
   output: (state: State) => unknown
   keys: (state: State) => ReadonlyArray<unknown>
 }>
@@ -565,7 +565,7 @@ const outcomeOf = <State>(
   return {
     state,
     outcome: {
-      model: reader.model(state),
+      viewModel: reader.viewModel(state),
       output: reader.output(state),
       keys: unordered(reader.keys(state)),
       commands: unordered(commands),
@@ -586,7 +586,7 @@ type Sent<Message> =
 const agree = <Flags, Message, State, Command, Key, Kept>(
   composed: Program<{
     state: State
-    model: unknown
+    viewModel: unknown
     message: Message
     command: Command
     event: Raised
@@ -602,7 +602,7 @@ const agree = <Flags, Message, State, Command, Key, Kept>(
   reached: Reached = new Set()
 ) => {
   const reader: Reader<State> = {
-    model: composed.makeModel,
+    viewModel: composed.makeViewModel,
     output: composed.output,
     keys: composed.subscriptions
   }
@@ -612,7 +612,7 @@ const agree = <Flags, Message, State, Command, Key, Kept>(
     // Pure: called again, as a tool or a test may, it gives the same.
     expect(Equal.equals(outcomeOf(reader, act()).outcome, actual.outcome)).toBe(true)
     const { outcome, state: kept } = outcomeOf<Kept>({
-      model: (state) => modelled.model(state, read),
+      viewModel: (state) => modelled.viewModel(state, read),
       output: (state) => modelled.output(state, read),
       keys: (state) => modelled.keys(state, read)
     }, expected)

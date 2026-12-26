@@ -3,9 +3,7 @@
 The guide's "Guarantees" says what a user may rely on. This page says how the engine keeps it, and what a change must
 not undo. The tests of each check are those its mutation names in `tools/mutations/mutations.ts`, which the runner
 checks (`bun run guarantees` prints them by item of "What you can rely on"); a check with no mutation says here why.
-What the invariants rest on of Effect and of the JavaScript engine is in [`premises.md`](premises.md), and how a
-change is made in [`change-engine`](../.agents/skills/change-engine/SKILL.md). Why a dispatch applies its message at
-once is [`synchronous-dispatch.md`](records/synchronous-dispatch.md).
+What the invariants rest on of Effect and of the JavaScript engine is in [`premises.md`](premises.md).
 
 A change of the engine or of a testing tool reads this page whole. Two pages beside it are read by what a change
 touches:
@@ -42,11 +40,11 @@ touches:
     one stopped by a defect before its state is current raises none. One that throws is a defect in `'onEvent'`, and the
     others are still heard, as the other listeners are. The engine keeps no promise that `onEvent` returns.
 - **`reject` means one thing: the message does not apply in the state.** The run ignores every rejection, and whether
-  the view sends only what applies is for the tests. Never add a runtime check of the model against `update`, nor a way
-  for a model to ask `update` what it accepts: the two are derivations of the state that tests check against each
-  other, and a model that asked would make a wrong rejection a control that silently disappears. A `defect` is only for
-  a message the state and the engine together rule out: an example never dies on a message of its view, nor on an
-  event raised for one.
+  the view sends only what applies is for the tests. Never add a runtime check of the view model against `update`, nor a
+  way for a view model to ask `update` what it accepts: the two are derivations of the state that tests check against
+  each other, and a view model that asked would make a wrong rejection a control that silently disappears. A `defect` is
+  only for a message the state and the engine together rule out: an example never dies on a message of its view, nor on
+  an event raised for one.
 - **A parent and its children talk only through external messages, events and outputs**, so that `reject` means the
   same everywhere.
   - A child answers an external message in its `external`, which returns a step, never a rejection. A parent that
@@ -56,7 +54,7 @@ touches:
     ([`kept-children.md`](records/kept-children.md)). So only a child's own `update` and `external` change its state,
     and a parent reads only its `output`, a pure function of its state, of the children of the moment (`outputsOf`): of
     before the step in `update` and `external`, as the child's step and the handlers of its earlier events left them in
-    a handler of `onEvent`, of the state given in `makeModel`, `output` and `subscriptions`.
+    a handler of `onEvent`, of the state given in `makeViewModel`, `output` and `subscriptions`.
   - What a parent tells is data of its step, `tell`, given to the children once the step's state is reconciled, in
     order, each to its end (`ownStep`). An item bound to an instance that an earlier item dropped or started again is
     told nothing.
@@ -87,7 +85,7 @@ touches:
   - Each start has a number, counted in the state (`starts`), which the child's lifted commands, answers and keys
     carry. A message whose number is not that of the child there is rejected, so a child closed and opened again, or
     started again in one step, never gets the answer of the one before. A message of a view carries the number that
-    its dispatch was given (`forwardTo`), which `makeModel` reads from the instance (`children.X.instance`), and is
+    its dispatch was given (`forwardTo`), which `makeViewModel` reads from the instance (`children.X.instance`), and is
     rejected by that same check; one that carries none names the place alone.
   - Children by id whose `ids`, or `flags`, gives the same listing for the own states before and after are not
     reconciled: the very same object, or two arrays of the very same ids in one order, whatever their flags, which are
@@ -134,19 +132,20 @@ touches:
 - **Each command and each subscription has a scope of its own** (`scopedIn`; a command's closes before its answer is
   applied), in the run and in the tools that run them. Never let them acquire into the run's scope: what they hold
   would outlive them, and be released before their fibers are interrupted.
-- **A model is made only when it is read**: `app.model()` makes the model of the current state, kept in one slot
-  (`last` in `run.ts`), a model that failed included, so a second read of the same state gives the very same model, or
-  throws the very same defect, recorded once. It is made in a call of the engine (`enter`), so a defect recorded there
-  ends the run only once the slot holds it. The first listener of the engine, added before the handle is given,
-  empties the slot at each new state, so no read finds the model of the state before, and the slot needs no check of
-  the state it was made of. Never make a model in the thunk: a model nobody reads would cost every message.
+- **A view model is made only when it is read**: `app.viewModel()` makes the view model of the current state, kept in
+  one slot (`last` in `run.ts`), a view model that failed included, so a second read of the same state gives the very
+  same view model, or throws the very same defect, recorded once. It is made in a call of the engine (`enter`), so a
+  defect recorded there ends the run only once the slot holds it. The first listener of the engine, added before the
+  handle is given, empties the slot at each new state, so no read finds the view model of the state before, and the slot
+  needs no check of the state it was made of. Never make a view model in the thunk: a view model nobody reads would cost
+  every message.
   - A parent keeps its own state when a child's step leaves the child's as it is, so the very same state has the very
-    same model. The bridge to snabbdom draws no model that is the very one it drew last.
-  - The bridge to React reads the model in each notice, where `useSyncExternalStore` compares it, so a model is made for
-    every new state on the sender's stack: the guide leaves that unspecified.
-  - `rehearse` and `drive` read the model of each new state in a listener, and the first whatever the first keys did,
-    by one function (`readEach` in `run.ts`), so a defect of `makeModel` ends each as it ends the run, and a later
-    model's defect never cuts its step short.
+    same view model. The bridge to snabbdom draws no view model that is the very one it drew last.
+  - The bridge to React reads the view model in each notice, where `useSyncExternalStore` compares it, so a view model
+    is made for every new state on the sender's stack: the guide leaves that unspecified.
+  - `rehearse` and `drive` read the view model of each new state in a listener, and the first whatever the first keys
+    did, by one function (`readEach` in `run.ts`), so a defect of `makeViewModel` ends each as it ends the run, and a
+    later view model's defect never cuts its step short.
 - **`onApplied` and `onIgnored` are given no dispatch, and return nothing**: functions of whoever runs the program,
   called in the thunk as `update` is (`attempt` in `applyOne`), whose types refuse a value, an effect or a promise
   among them. They hear each accepted, or rejected, message in order, with where it came from, before the new state is
@@ -181,8 +180,8 @@ touches:
     it acquires in the scope the library gives it is released after.
   - Where the engine knows where a defect happened, it wraps each defect of the cause in a `ProgramDefect` that holds it
     as its `cause` and says where (`diesIn` in `shell.ts`); what a function throws in the thunk is wrapped alike
-    (`recordThrown`, over `Core.wrapDefects`), and so is what `makeModel` throws as the model is read (`modelOf` in
-    `run.ts`). Every site, a `diesIn`, a `scopedIn` or a `recordThrown`, in the
+    (`recordThrown`, over `Core.wrapDefects`), and so is what `makeViewModel` throws as the view model is read
+    (`viewModelOf` in `run.ts`). Every site, a `diesIn`, a `scopedIn` or a `recordThrown`, in the
     engine and in each tool, has a mutation that takes it out or gives it another site, and one that drops the key or
     the message it names: where is what a report groups defects by.
   - The run stops each fiber of the program with a mark of its own, made anew for each stop, which names the fiber it
@@ -214,10 +213,10 @@ touches:
     subscription's channel adds to it, `runSubscription`): so the defects are in the order they happened, and what a
     release dies of is wrapped apart. What a function of the program throws outside a fiber of the run (in the thunk, in
     the handle) is recorded at once, in the same register.
-  - `'render'` is the site of what a renderer meets: `makeModel` wherever the model is read, a listener, and what a
-    renderer gives `die`. A defect of `makeModel` is recorded where the model is read, once for each state, and the
-    sites of a step (`attempt`) and `die` take that very defect as it is, as they take the defect of an `init` that
-    threw. Once the run has ended, `die` throws back a defect the register lacks, checked after it records.
+  - `'render'` is the site of what a renderer meets: `makeViewModel` wherever the view model is read, a listener, and
+    what a renderer gives `die`. A defect of `makeViewModel` is recorded where the view model is read, once for each
+    state, and the sites of a step (`attempt`) and `die` take that very defect as it is, as they take the defect of an
+    `init` that threw. Once the run has ended, `die` throws back a defect the register lacks, checked after it records.
   - `scopedIn` closes the scope itself, so that what the release dies of is wrapped and recorded apart from what the
     effect died of, each defect as it is. What `scopedIn` ends with once the scope has closed joins the two, each
     defect and each interruption once (`Core.released`): the register reads it, and so does the call of a tool that
@@ -239,8 +238,8 @@ touches:
     only as the outermost call returns, and an end that comes during a step, as whoever runs the program stops it on the
     stack of a listener that completed what it waits for, is marked as that call returns (`end`, `owe`), in the engine's
     `run` and in its finalizer. It may begin on the stack of the dispatch, once it has applied, on that of a read of the
-    model outside a step, once the model's slot is written, and on that of `die` and of a fiber that dies, as each
-    records ("A step, and who may enter it").
+    view model outside a step, once the view model's slot is written, and on that of `die` and of a fiber that dies, as
+    each records ("A step, and who may enter it").
   - From the first defect on, the run applies no message: it calls no `update`, checked in the thunk before each
     message, with the end (the loop of `apply` in `engine.ts`), the only check. A defect in the thunk stops the step
     there: one of `update` changes nothing, and one of `onApplied` or of `subscriptions` leaves the state and its keys
@@ -250,7 +249,7 @@ touches:
     a job: it would leave a state whose commands never started, which `onApplied` heard of
     ([`single-owner.md`](records/single-owner.md)).
   - What an effect of the program does once started is its own until the end interrupts it, and so is what a renderer
-    reads: `model()` checks no register.
+    reads: `viewModel()` checks no register.
   - Never report a defect only through a `join` or a fiber that races: once nothing awaits it, it is lost, and
     `FiberSet` and `FiberMap` discard the exits of the fibers they interrupt as they close.
   - A program started is run once: the run's first operation is a region nothing interrupts, whose thunk reads and sets
@@ -262,10 +261,10 @@ touches:
     it.
   - `drive` starts the program by plain code (`startWith`), subscribes before its first read, forks its run, stops and
     awaits it however it ends, and begins its scenario once the jobs of the first state are done (`began`, told by a
-    job), unless the program has died. It reads each model in its listener (`readEach`), so a defect of `makeModel`
-    is the run's, and the scenario races only the end of the run. A scenario of `rehearse` goes on after a death: each
-    call of it then fails with the defects, by the check of the register in its thunk ("The testing tools behave like
-    the engine").
+    job), unless the program has died. It reads each view model in its listener (`readEach`), so a defect of
+    `makeViewModel` is the run's, and the scenario races only the end of the run. A scenario of `rehearse` goes on after
+    a death: each call of it then fails with the defects, by the check of the register in its thunk ("The testing tools
+    behave like the engine").
 
 ## A step, and who may enter it
 
@@ -273,9 +272,9 @@ A step is what one message comes to, once the engine is seen to still apply: the
 the option that hears it, the new state with its keys, the notice of each listener, and `onEvent` for each event
 (`applyOne` in `engine.ts`). The outermost call of `apply` does the step of its message, then that of each message sent
 meanwhile, and does in its `finally` what they owe: the offer of the jobs, the wake of a death, the mark of an end, the
-waits of `drive` (`owe`). A read that makes a model outside a step is an outermost call too, with no step: `enter`,
-which both go through, is the one place that sets `applying` and does what is owed. `makeModel` is pure, so nothing is
-sent there.
+waits of `drive` (`owe`). A read that makes a view model outside a step is an outermost call too, with no step: `enter`,
+which both go through, is the one place that sets `applying` and does what is owed. `makeViewModel` is pure, so nothing
+is sent there.
 
 A step calls code that is not the engine's: `update`, `external` and `subscriptions`, the options, `onEvent` among them,
 and the listeners. That code may call the engine back, and may wake a fiber that does, on the same stack, since a fiber
@@ -298,7 +297,7 @@ which `run` begins once: a run begun inside a step is a form that no page shows.
 
 Three entries act at once instead:
 
-- A read (`current`, `active`, `model()`) gives the state that is current then: the one of before the step in an
+- A read (`current`, `active`, `viewModel()`) gives the state that is current then: the one of before the step in an
   option, and the new one in a notice and in `onEvent`.
 - A listener stopped is told no more, of the notice under way either, and one added is told from the next (`tell`).
 - A defect recorded (a throw of the code that a step calls, `die`, a fiber that dies there) is in the register at once:
@@ -318,8 +317,8 @@ it. Each site that records so writes nothing after that the end, or whoever runs
 - An `init` that throws, and the first `subscriptions`, are recorded as the program is started, before a run waits.
 
 A tool that plays a program gives its scenario no way into a step: no tool takes an option that hears one, `onEvent` of
-`drive` only lists the event, and the one listener of a tool reads a model, and in `drive` owes the wake of its waits as
-the outermost call returns (`owe`). So a call that a wait makes acts there, as one made right after it.
+`drive` only lists the event, and the one listener of a tool reads a view model, and in `drive` owes the wake of its
+waits as the outermost call returns (`owe`). So a call that a wait makes acts there, as one made right after it.
 
 ### Who may act, and when
 
@@ -346,7 +345,7 @@ Four actors enter the engine, each at eight moments:
   wakes.
 - **In a wake of the `finally`**: on the stack of what the outermost call owes as it returns, its steps done (`owe`):
   what waits on `died` or on an end, and the waits of `drive`. A message sent there is the outermost call of its own. A
-  read that makes a model outside a step has the same `finally`. A defect that `die` or a fiber that dies records
+  read that makes a view model outside a step has the same `finally`. A defect that `die` or a fiber that dies records
   outside a step wakes at once, on the stack of what records it: the same moment, with no call to return, since neither
   writes anything after ("A step, and who may enter it").
 - **During the end**: from the mark of the end (`stopped`) until the run has ended. A rehearsal has no end of its own:
@@ -367,14 +366,14 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 
 ## What the engine keeps for itself
 
-- **What a parent makes of a child is kept by its instance**: its model, its lifted keys and its output (`keptByEntry`
-  in `compose.ts`), for as long as that object lives, since the functions of a program are pure. The instance is at one
-  place, and replaced with the child's state, so what is kept needs one check, that the value which the child reads is
-  equal to the one that it was made for, and the very same state keeps the very same model.
+- **What a parent makes of a child is kept by its instance**: its view model, its lifted keys and its output
+  (`keptByEntry` in `compose.ts`), for as long as that object lives, since the functions of a program are pure. The
+  instance is at one place, and replaced with the child's state, so what is kept needs one check, that the value which
+  the child reads is equal to the one that it was made for, and the very same state keeps the very same view model.
   - What is made under another value, and is equal to what was made before, gives the object of before, so that a
     renderer draws no child that the value leaves as it was. The value read last takes the place of an equal one: one
     made anew at each call is then compared once for all the children, since `Equal` keeps what it found of two objects.
-    So an instance holds the value that its model, its keys and its output were each last read under, one at most.
+    So an instance holds the value that its view model, its keys and its output were each last read under, one at most.
   - A key that is an object keeps, weakly, what its parent last wrapped it in (`wrapped`), so a message of one row makes
     one key anew at each level above its list. It is used only for the name, the id and the instance it was made for,
     since lists that start from one state share their rows' keys, and remake them in turn.
@@ -387,21 +386,21 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   collected, or by the dispatch that takes its place before that callback has run. Never hold them strongly: ids that
   are never reused, and the instances of a child that starts again, would pile up for as long as the run lasts.
 - **A run that goes on keeps nothing of the steps it has done**, but what waits. What lets go of each:
-  - A state is replaced by the next (`current` in `engine.ts`), and the model read last goes at the next state, read
-    again or not (`last` in `run.ts`). A message leaves `pending`, and a job `waiting` and then the queue. A command's
-    or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it nor of
-    what its scope released (`premises.md`). A listener stopped leaves `listeners`.
+  - A state is replaced by the next (`current` in `engine.ts`), and the view model read last goes at the next state,
+    read again or not (`last` in `run.ts`). A message leaves `pending`, and a job `waiting` and then the queue. A
+    command's or a subscription's fiber leaves its `FiberSet` or `FiberMap` as it ends, and Effect keeps nothing of it
+    nor of what its scope released (`premises.md`). A listener stopped leaves `listeners`.
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
     closure that lives as long as the run reads that step, nor its keys, since it would keep them for good: only the
     bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program, whose `init`, as the one under
     `madeKey`, may hold a first step that nothing else holds, nor one of `record`, which is told them as the program
     starts, and keeps of it the pieces, two states and the entries of its session, until a cut (`recorder/record.ts`). A
     session outlives its run while its defect is held, or no other has started.
-  - A bridge reads the model again at each new state while it draws: the bridge to snabbdom in the draw that each notice
-    asks for, which replaces the model and the tree of the draw before, and `Host` in each notice, for as long as its
-    run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event found, and
-    what they read, for as long as something holds the event (`heard` in `bridges/snabbdom.ts`). A bridge that is
-    stopped is no listener, and the run keeps nothing of it.
+  - A bridge reads the view model again at each new state while it draws: the bridge to snabbdom in the draw that each
+    notice asks for, which replaces the view model and the tree of the draw before, and `Host` in each notice, for as
+    long as its run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event
+    found, and what they read, for as long as something holds the event (`heard` in `bridges/snabbdom.ts`). A bridge
+    that is stopped is no listener, and the run keeps nothing of it.
   - The two tests of memory of a thousand rounds and more (`run.test.ts`), by collection and by the growth of the heap,
     hold what grows with the messages, those rejected too, and allow a few objects to stay. The ends of a run, what only
     the first step gives, what only a read replaces and the first and the last message, have a test each, by their own
@@ -446,21 +445,21 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
 
   A thunk writes first and offers or completes last. In the engine, what a step leaves to offer or to wake is owed, and
   done in one place, the `finally` of the outermost call (`enter`), once every step of the call is written and every
-  listener told, or the model read is kept (`owe`): the jobs offered, what waits on `died`, the mark of an end, and the
-  waits of `drive`. So the engine and the tools wake no fiber inside a step: one that a callback of the step wakes
+  listener told, or the view model read is kept (`owe`): the jobs offered, what waits on `died`, the mark of an end, and
+  the waits of `drive`. So the engine and the tools wake no fiber inside a step: one that a callback of the step wakes
   enters as "A step, and who may enter it" says. What records a defect outside every call of the engine writes nothing
   after it (the same section). The check of `owe`, its loop in the `finally`, and each entry that owes have a mutation,
   whose killers rest on a fiber resumed on the stack of whoever completes its `Deferred`, a premise of the tests alone.
-  A wait of `drive` reads each model in order, from a place of its own among the models `drive` read (`place` in
-  `drive.ts`), never only the latest; the models are kept from the oldest place a wait holds, and a wait lets go of its
-  place however it ends. That the effects of a step start only once its call has returned rests on the queue resuming
-  the fiber of effects in a task, which the guide leaves unspecified. So a subscription that an event asks for hears
-  nothing more of that event, which no test holds ([`rejected/engine.md`](rejected/engine.md), "A bound on how far the
-  effects lag behind the state"). A region nothing may interrupt holds no code of the program, but it is no exemption:
-  whoever runs the program may interrupt its fiber at any yield of the scheduler, before the region or where `restore`
-  makes it interruptible. One test sweeps that interruption over every yield of whoever runs the run, `drive` and
-  `rehearse`, on Effect's own scheduler, given a program that holds a command and a subscription from its first state,
-  and checks that each was never begun or is stopped, with no fiber left and nothing held as it ends
+  A wait of `drive` reads each view model in order, from a place of its own among the view models `drive` read (`place`
+  in `drive.ts`), never only the latest; the view models are kept from the oldest place a wait holds, and a wait lets go
+  of its place however it ends. That the effects of a step start only once its call has returned rests on the queue
+  resuming the fiber of effects in a task, which the guide leaves unspecified. So a subscription that an event asks for
+  hears nothing more of that event, which no test holds ([`rejected/engine.md`](rejected/engine.md), "A bound on how far
+  the effects lag behind the state"). A region nothing may interrupt holds no code of the program, but it is no
+  exemption: whoever runs the program may interrupt its fiber at any yield of the scheduler, before the region or where
+  `restore` makes it interruptible. One test sweeps that interruption over every yield of whoever runs the run, `drive`
+  and `rehearse`, on Effect's own scheduler, given a program that holds a command and a subscription from its first
+  state, and checks that each was never begun or is stopped, with no fiber left and nothing held as it ends
   (`contract.test.ts`, "the run and each tool, interrupted by whoever runs it at any yield of the scheduler"). It kills
   the mutation that takes out the region of `run` (`startWith` in `run.ts`), of `runFirst` in `testing/rehearse.ts`, by
   the row of `rehearse`, whose scenario runs a command, and of `drive`. The region that the scenario of `rehearse` is
@@ -477,12 +476,11 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     `subscribe` and `dispatch`, which a handle is made of (`partsOf` in `run.ts`), `send`, which applies a message as
     its source sends it, the parent among them, and returns what it came to, so that a tool knows the commands and the
     events of every step, `active`, the keys of the current state, and `enter`, the call in which the handle makes a
-    model. A store keeps no job, since nothing would do it.
+    view model. A store keeps no job, since nothing would do it.
   - `Engine.build` makes the engine over the same store (`assemble`), given the program's `runCommand` and `listen`,
     and adds the effects: `effects`, `died` and `run`, and two that `drive` is given through `startWith`:
     `after`, a job that only tells, done once every job before it is, and `owe`, what is done once no step is under
     way, where `drive` wakes its waits.
-  - They add no premise, and each has a test in `engine.test.ts` and a mutation.
 - **The testing tools behave like the engine** where it is deterministic, with the test as the scheduler ("Testing
   tools" in the guide), since a tool that plays a program applies its messages by the engine's thunk. `rehearse` plays
   on a store of the engine (`Engine.store`), with the register of the run: the step is the engine's, held by its tests
@@ -512,10 +510,10 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     a defect it calls nothing of the program, and fails with the defects. A call that applies a message gives it to the
     store's `send` in that thunk, lists what it came to as `send` returns, its commands pending from then on
     (`ledger.ts`), and ends with the defects where its step met one: a step that a defect stopped, and one that went on
-    whole past a defect of a later model, which `readEach` recorded in its listener. `hear` finds its key in the current
-    state in the same thunk, so it never gives the store a message whose start is gone. A tool names a value in its
-    errors by one function (`failure` in `testing/failure.ts`), which throws nothing: what a value throws as it is named
-    is a failure of the test, no defect, and the tool's error comes first, with what was thrown as its `cause`.
+    whole past a defect of a later view model, which `readEach` recorded in its listener. `hear` finds its key in the
+    current state in the same thunk, so it never gives the store a message whose start is gone. A tool names a value in
+    its errors by one function (`failure` in `testing/failure.ts`), which throws nothing: what a value throws as it is
+    named is a failure of the test, no defect, and the tool's error comes first, with what was thrown as its `cause`.
   - A `run` checks the register, takes the oldest pending command that its `select` matches (`Ledger.take`) and calls
     `runCommand`, in one thunk, in a region nothing interrupts but in the wait below (`runFirst` in
     `testing/rehearse.ts`). The effect then runs in a fiber of its own (`commandFiber`), which the call forks with

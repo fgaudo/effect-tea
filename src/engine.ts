@@ -217,8 +217,8 @@ export interface Store<State, Message, K = never, Command = unknown, Event = unk
   readonly active: () => Core.Active<K>
   /**
    * Calls `call` as a call of the engine, and returns what it returns: outside a step it is the outermost call, and a
-   * defect recorded in it wakes nobody before it has returned; in one it is part of the step. For the read of a model,
-   * which writes what it made and may record a defect. `call` sends no message.
+   * defect recorded in it wakes nobody before it has returned; in one it is part of the step. For the read of a view
+   * model, which writes what it made and may record a defect. `call` sends no message.
    */
   readonly enter: <A>(call: () => A) => A
 }
@@ -303,7 +303,8 @@ export type Config<State, Message, Command, K, Event = unknown> =
     deaths: Deaths
     /**
      * The defects that a function called in the thunk may throw and are recorded already, in `'render'` where they were
-     * thrown, and are taken as they are: those of a model, which `start` records where it is read. By default, none.
+     * thrown, and are taken as they are: those of a view model, which `start` records where it is read. By default,
+     * none.
      */
     rendered?: (defect: unknown) => boolean
     init: Core.Started<State, Command>
@@ -410,7 +411,7 @@ const assemble = <State, Message, Command, K, Event>(
   const stop = Effect.andThen(end, Effect.suspend(() => effects === undefined ? Effect.void : stopping(effects)))
   // A function of the program, called in the thunk: what it throws is recorded where it happened, and the step stops
   // there. It is never thrown to whoever sent the message, whose fiber would take it for its own. What a read of the
-  // model threw is recorded already, whichever function read it.
+  // view model threw is recorded already, whichever function read it.
   const attempt = <A>(
     where: DefectSite,
     f: () => A,

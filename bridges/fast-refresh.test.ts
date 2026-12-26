@@ -11,7 +11,7 @@ import { flushSync } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
 import * as Refresh from "react-refresh/runtime"
 import { afterEach, describe, expect, test } from "vitest"
-import { counter, type Message, type Model, type State } from "../examples/counter/counter.ts"
+import { counter, type Message, type State, type ViewModel } from "../examples/counter/counter.ts"
 import { view } from "../examples/counter/view-react.tsx"
 import { button, element, forked, scheduler, settle, stop } from "./bridge.test_suite.ts"
 import { Draw, type Fork, Host } from "./react.ts"
@@ -82,9 +82,11 @@ const edit = async () => {
 describe("Host, under Fast Refresh", () => {
   test("an edit that keeps the hooks of the component above it keeps the run, with the program of its first render, and draws the new view", async () => {
     runs.length = 0
-    await mount(version("One", "", () => createElement(Host<State, Model, Message>, { program: counter, fork, view })))
+    await mount(
+      version("One", "", () => createElement(Host<State, ViewModel, Message>, { program: counter, fork, view }))
+    )
     await click(2)
-    version("Two", "", () => createElement(Host<State, Model, Message>, { program: edited, fork, view }))
+    version("Two", "", () => createElement(Host<State, ViewModel, Message>, { program: edited, fork, view }))
     await edit()
     expect(shown()).toEqual(["Two", "2"])
     await click(1)
@@ -93,9 +95,11 @@ describe("Host, under Fast Refresh", () => {
 
   test("an edit that changes the hooks of the component above it remounts it: the run is interrupted, and the edited program starts from init", async () => {
     runs.length = 0
-    await mount(version("One", "", () => createElement(Host<State, Model, Message>, { program: counter, fork, view })))
+    await mount(
+      version("One", "", () => createElement(Host<State, ViewModel, Message>, { program: counter, fork, view }))
+    )
     await click(2)
-    version("Two", "useState{}", () => createElement(Host<State, Model, Message>, { program: edited, fork, view }))
+    version("Two", "useState{}", () => createElement(Host<State, ViewModel, Message>, { program: edited, fork, view }))
     await edit()
     expect(shown()).toEqual(["Two", "100"])
     await click(1)
@@ -108,7 +112,7 @@ describe("Draw, under Fast Refresh", () => {
     const { app, run } = start(counter)
     forked(run)
     const drawing = (heading: string, hooks: string) =>
-      version(heading, hooks, () => createElement(Draw<Model, Message>, { app, view }))
+      version(heading, hooks, () => createElement(Draw<ViewModel, Message>, { app, view }))
     await mount(drawing("One", ""))
     await click(2)
     drawing("Two", "useState{}")

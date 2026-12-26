@@ -208,7 +208,7 @@ describe("the instances of the children have the numbers of the part", () => {
       Row: (id) => (state) => ({ state: { ...state, ids: state.ids.filter((other) => other !== id) } }),
       Page: () => (state) => ({ state: { ...state, page: Opt.none() } })
     },
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const second = ["half a second", "half a second"] as const
   const send = (send: MessageOf<typeof board>): Act<MessageOf<typeof board>> => ({ send })
@@ -273,7 +273,7 @@ describe("the instances of the children have the numbers of the part", () => {
   test("a page of a child, whose view names its instance at that level alone", async () => {
     const site = program<{ state: object }>().withChildren({ Board: child(board) }).make({
       init: { state: {} },
-      makeModel: (_, children) => children.Board()
+      makeViewModel: (_, children) => children.Board()
     })
     const inBoard = (message: MessageOf<typeof board>) => ({ send: { _tag: "Board" as const, message } })
     const toggle = inBoard({ _tag: "Page", instance: 2, message: { _tag: "Toggled" } })
@@ -311,7 +311,7 @@ describe("the instances of the children have the numbers of the part", () => {
       init: { state: false },
       update: (message) => (deleted) =>
         deleted ? reject : message === "Deleted" ? { state: true } : defect("renamed is broken"),
-      makeModel: (deleted) => deleted
+      makeViewModel: (deleted) => deleted
     })
     type Own = Readonly<{ page: number }>
     const docs = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
@@ -319,7 +319,7 @@ describe("the instances of the children have the numbers of the part", () => {
     }).make({
       init: { state: { page: 1 } },
       update: ({ page }) => () => ({ state: { page } }),
-      makeModel: (_, children) => children.Doc()
+      makeViewModel: (_, children) => children.Doc()
     })
     const session = await sent(docs, [
       { _tag: "Opened", page: 2 },
@@ -339,7 +339,7 @@ describe("the instances of the children have the numbers of the part", () => {
       // The first one never answers.
       runCommand: () =>
         Effect.suspend(() => ++calls === 1 ? Effect.never : Effect.as(Effect.sleep(500), Opt.some("Loaded" as const))),
-      makeModel: (asked) => asked
+      makeViewModel: (asked) => asked
     })
     type Own = Readonly<{ page: number }>
     const shell = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
@@ -347,7 +347,7 @@ describe("the instances of the children have the numbers of the part", () => {
     }).make({
       init: { state: { page: 1 } },
       update: (message) => () => ({ state: { page: message.page } }),
-      makeModel: (_, children) => children.Page()
+      makeViewModel: (_, children) => children.Page()
     })
     const acts: ReadonlyArray<Act<MessageOf<typeof shell>>> = [
       { send: { _tag: "Opened", page: 2 } },
@@ -377,7 +377,7 @@ describe("an answer in a part", () => {
           ? defect("loaded is broken")
           : { state: number },
       runCommand: () => Effect.succeedNone,
-      makeModel: (number) => number
+      makeViewModel: (number) => number
     })
     type Own = Readonly<{ page: number }>
     const shell = program<{ state: Own; message: Readonly<{ _tag: "Opened"; page: number }> }>().withChildren({
@@ -385,7 +385,7 @@ describe("an answer in a part", () => {
     }).make({
       init: { state: { page: 1 } },
       update: (message) => () => ({ state: { page: message.page } }),
-      makeModel: (_, children) => children.Page()
+      makeViewModel: (_, children) => children.Page()
     })
     const opened = clicked({ _tag: "Opened", page: 2 })
     const answer = (step: number) => ({
@@ -418,7 +418,7 @@ describe("an answer in a part", () => {
         }
       },
       runCommand: () => Effect.succeedNone,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
   const loaded = (step: number) =>
     ({ message: "Loaded", origin: { _tag: "Command", step, at: 0, tags: "Load" }, outcome: "Applied" }) as const
@@ -487,7 +487,7 @@ test("the message of a subscription of a part is never of a key of other data", 
     update: (message) => (every) => message === "Faster" ? { state: every - 1 } : defect("ticked is broken"),
     subscriptions: (every) => [{ _tag: "Tick", every }],
     listen: () => Channel.never,
-    makeModel: (every) => every
+    makeViewModel: (every) => every
   })
   const ticked = { message: "Ticked", origin: { _tag: "Subscription", at: 0, tags: "Tick" }, outcome: "Died" } as const
   const session: Session<typeof clock> = { _tag: "FromStart", steps: [clicked("Faster"), ticked] }
@@ -503,7 +503,7 @@ describe("what a part is asked", () => {
         message === "Boom" ? state.includes("B") ? defect("boom") : reject : { state: [...state, message] },
       subscriptions: (state) => state.includes("B") && !state.includes("A") ? defect("B with no A") : [],
       listen: () => Channel.never,
-      makeModel: (state) => state.length
+      makeViewModel: (state) => state.length
     })
     expect(shrunk(ordered, await sent(ordered, ["A", "A", "B", "Boom"]), "boom")).toEqual(["A", "B", "Boom"])
   })
@@ -516,7 +516,7 @@ describe("what a part is asked", () => {
           if (message === "Up") return { state: count + 1 }
           throw what(count === 2 ? "two" : "other")
         },
-        makeModel: (count) => count
+        makeViewModel: (count) => count
       })
     const session = {
       _tag: "FromStart",
@@ -543,7 +543,7 @@ describe("what a part is asked", () => {
           : open === 0
           ? defect("closed twice")
           : { state: open - 1 },
-      makeModel: (open) => open
+      makeViewModel: (open) => open
     })
     const session = await sent(door, ["Opened", "Opened", "Closed", "Broke"])
     expect(shrunk(door, session, "broken")).toEqual(["Broke"])
@@ -563,7 +563,7 @@ describe("what a part is asked", () => {
           : state.includes("Locked") && !state.includes("KeyFound")
           ? defect("no key")
           : defect("broken"),
-      makeModel: (state) => state.length
+      makeViewModel: (state) => state.length
     })
     const session = await sent(locked, ["Started", "Locked", "KeyFound", "Broke"])
     expect(shrunk(locked, session, "broken")).toEqual(["Started", "Broke"])
@@ -599,7 +599,7 @@ test("a long part whose commands all change value as a step goes is found in a t
         : { state: { ...state, saved: state.saved + 1 } }
     },
     runCommand: () => Effect.succeedNone,
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const steps = Array.from({ length: most }, (_, click) =>
     [
@@ -630,7 +630,7 @@ test("a part whose steps go one after the other, from the last, is found in a ti
       },
       subscriptions: () => ["feed"],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const heard = { origin: { _tag: "Subscription", at: 0, tags: "feed" }, outcome: "Applied" } as const
     const steps = Array.from({ length: most }, (_, index) =>
@@ -654,7 +654,7 @@ test("a long session of which one step is needed is played a few times, and not 
       updates++
       return message === "Broke" ? defect("broken") : { state: count + 1 }
     },
-    makeModel: (count) => count
+    makeViewModel: (count) => count
   })
   const steps = [
     ...Array.from({ length: 10_000 }, () => clicked("Up")),
@@ -666,23 +666,23 @@ test("a long session of which one step is needed is played a few times, and not 
 })
 
 describe("a run that died elsewhere than in update", () => {
-  test("in a model that was read, and never in one that was not", () => {
+  test("in a view model that was read, and never in one that was not", () => {
     const door = program<{ state: string; message: "Opened" | "Closed" | "Broke" }>().make({
       init: { state: "Closed" },
       update: (message) => () => message === "Broke" ? defect("broken") : { state: message },
-      makeModel: (state) => state === "Opened" ? defect("no model of an open one") : state
+      makeViewModel: (state) => state === "Opened" ? defect("no view model of an open one") : state
     })
     const unread = [clicked("Opened"), clicked("Closed"), { ...clicked("Broke"), outcome: "Died" }] as const
     expect(shrunk(door, { _tag: "FromStart", steps: unread }, "broken")).toEqual(["Broke"])
     const read = [clicked("Closed"), clicked("Opened")]
-    expect(shrunk(door, { _tag: "FromStart", steps: read }, "no model of an open one")).toEqual(["Opened"])
+    expect(shrunk(door, { _tag: "FromStart", steps: read }, "no view model of an open one")).toEqual(["Opened"])
   })
 
   test("in its init: the session as it is", () => {
     const flagged = program<{ state: number; message: "Clicked"; flags: string }>().make({
       init: (text) => ({ state: text === "" ? defect("no text") : text.length }),
       update: () => (state) => ({ state }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const recorder = record(flagged)
     start(recorder.program, { flags: "" })
@@ -695,7 +695,7 @@ describe("a run that died elsewhere than in update", () => {
       init: { state: 0 },
       update: () => (state) => ({ state: state + 1, commands: ["Send"] }),
       runCommand: () => Effect.die("no network"),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     expect(shrink(sending, await sent(sending, ["Clicked"]))).toEqual(Opt.none())
     const save = { send: { _tag: "SaveClicked" as const } }

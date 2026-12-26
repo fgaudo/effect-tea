@@ -2,7 +2,7 @@
 // so it stops where the page is left. What a piece of work asks beyond itself, a student's page or a grade saved, the
 // course asks of the school: the event passes on, as it is. It reads the saves of the school, those of an
 // earlier visit among them.
-import { childById, defect, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
+import { childById, defect, type MessageOf, program, reject, type StateOf, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -30,7 +30,7 @@ export type OwnMessage = Data.TaggedEnum<{
   RetryClicked: object
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const OwnMessage = Data.taggedEnum<OwnMessage>()
 
 /** The load of the work of a course, listened to while the page waits for it. */
@@ -40,7 +40,7 @@ export type Key = Readonly<{ course: CourseId }>
 export type Shown = Data.TaggedEnum<{
   Loading: object
   Failed: { retry: OwnMessage }
-  Loaded: { submissions: ReadonlyArray<Readonly<{ student: StudentId; model: Work.Model }>> }
+  Loaded: { submissions: ReadonlyArray<Readonly<{ student: StudentId; viewModel: Work.ViewModel }>> }
 }>
 
 const Shown = Data.taggedEnum<Shown>()
@@ -88,13 +88,13 @@ export const course = program<
       }),
       Channel.fromEffectDone
     ),
-  makeModel: (state, children) => {
+  makeViewModel: (state, children) => {
     const { load } = state
     return {
       title: courses[state.course],
       work: load._tag === "Loaded"
         ? Shown.Loaded({
-          submissions: load.submissions.map(({ student }) => ({ student, model: children.Submission(student) }))
+          submissions: load.submissions.map(({ student }) => ({ student, viewModel: children.Submission(student) }))
         })
         : load._tag === "Failed"
         ? Shown.Failed({ retry: OwnMessage.RetryClicked() })
@@ -105,6 +105,6 @@ export const course = program<
 
 export type State = StateOf<typeof course>
 
-export type Model = ModelOf<typeof course>
+export type ViewModel = ViewModelOf<typeof course>
 
 export type Message = MessageOf<typeof course>

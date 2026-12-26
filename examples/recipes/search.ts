@@ -61,5 +61,5 @@ export const search = program<{ state: State; message: Message; key: Key }>().ma
   subscriptions: ({ results, text }) => results._tag === "Searching" ? [{ text }] : [],
   // #endregion program
   listen,
-  makeModel: ({ results, text }) => ({ text, results, typed: { _tag: "TextTyped" } as const })
+  makeViewModel: ({ results, text }) => ({ text, results, typed: { _tag: "TextTyped" } as const })
 })

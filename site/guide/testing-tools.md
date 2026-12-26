@@ -10,12 +10,12 @@ This page says which tool of `@fgaudo/effect-tea/testing` answers which question
 comment of each tool says what it does, what fails the test and what it ignores. [Testing](./testing.md) says how a
 program is tested with them.
 
-| Tool                 | Use it to test                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `applyAll`           | `update`'s rules: apply messages, check the state, commands and events                                              |
-| `dispatchViolations` | that the model holds what `update` accepts, all of it, that each control does something, and a double tap acts once |
-| `rehearse`           | a user's scenario without running the program, the test deciding when each message arrives                          |
-| `drive`              | a user's scenario on the running program, subscriptions included                                                    |
+| Tool                 | Use it to test                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `applyAll`           | `update`'s rules: apply messages, check the state, commands and events                                                   |
+| `dispatchViolations` | that the view model holds what `update` accepts, all of it, that each control does something, and a double tap acts once |
+| `rehearse`           | a user's scenario without running the program, the test deciding when each message arrives                               |
+| `drive`              | a user's scenario on the running program, subscriptions included                                                         |
 
 `applyAll` and `dispatchViolations` call `update` alone, and fail with its defect itself. `rehearse` does not call
 `start`: it calls the program's functions itself, in the order that the test decides, and is an effect that the test
@@ -40,15 +40,15 @@ ignored, as when the program runs. In `drive`, time is real, so every rejection 
 | `rehearse`                          | fails the test                       | ignored, in `ignored` | ignored, in `ignored`         |
 | `drive`, and the program as it runs | ignored                              | ignored               | ignored                       |
 
-Assert `ignored` where dropping one of those messages would be a bug. A tap on a model that the state has since moved
-past is a message applied to a later state: to test what it does there, use `applyAll`, or `update` itself.
+Assert `ignored` where dropping one of those messages would be a bug. A tap on a view model that the state has since
+moved past is a message applied to a later state: to test what it does there, use `applyAll`, or `update` itself.
 
 ### dispatchViolations
 
-`dispatchViolations` checks a model against `update` in one state, both ways. Each message the model holds must be
-accepted (`Rejected`), must do something (`Inert`), and must act once when sent twice (`ActsTwice`). Each candidate that
-`update` accepts must be among those held (`Missing`). To do nothing is to leave the state equal by `Equal`, with no
-commands and no events: so keep states data. What the test gives it says what is meant:
+`dispatchViolations` checks a view model against `update` in one state, both ways. Each message the view model holds
+must be accepted (`Rejected`), must do something (`Inert`), and must act once when sent twice (`ActsTwice`). Each
+candidate that `update` accepts must be among those held (`Missing`). To do nothing is to leave the state equal by
+`Equal`, with no commands and no events: so keep states data. What the test gives it says what is meant:
 
 - **`candidates`** are what a user could ask for: the program's fixed messages. Without them, only the messages held
   are checked.
@@ -63,10 +63,10 @@ commands and no events: so keep states data. What the test gives it says what is
 ### rehearse
 
 `rehearse` plays a user's scenario without running the program, and nothing reaches `update` by itself. It starts from
-the program's `init`, and the scenario acts through a rehearsal: `send` sends what the current model shows, `run` and
-`runAll` run the pending commands, `hear` applies a subscription's message, and `tell` an external one, as the program's
-parent does. `events` lists what the program raised. A message is applied at once, in the call that sends it, as in the
-run. So a test says what the user does while a save is under way, and when the save's answer arrives:
+the program's `init`, and the scenario acts through a rehearsal: `send` sends what the current view model shows, `run`
+and `runAll` run the pending commands, `hear` applies a subscription's message, and `tell` an external one, as the
+program's parent does. `events` lists what the program raised. A message is applied at once, in the call that sends it,
+as in the run. So a test says what the user does while a save is under way, and when the save's answer arrives:
 
 ```ts
 rehearse(
@@ -76,7 +76,7 @@ rehearse(
       editor._tag === "Saving" ? Opt.none() : Opt.some({ ...editor.typed, value: "Ada" })
     )
     yield* rehearsal.send(({ editor }) => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none())
-    expect((yield* rehearsal.model).editor._tag).toBe("Saving")
+    expect((yield* rehearsal.viewModel).editor._tag).toBe("Saving")
     yield* rehearsal.run((command) => command._tag === "Save")
   })
 )
@@ -93,21 +93,22 @@ rehearse(
 
 ### drive
 
-`drive` runs the program and plays a scenario on its models, subscriptions included. `send` waits for a model that
-shows the message and sends it, and `waitFor` waits for a model, the current one or a later one. A wait fails after
-`patience`, 2 seconds by default. `tell` and `events` are those of a rehearsal: so a program written for a parent, or
-for a component of React, is driven alone, as [`standalone`](./testing.md#a-program-that-reads-a-value) makes it where
-it reads a value.
+`drive` runs the program and plays a scenario on its view models, subscriptions included. `send` waits for a view model
+that shows the message and sends it, and `waitFor` waits for a view model, the current one or a later one. A wait fails
+after `patience`, 2 seconds by default. `tell` and `events` are those of a rehearsal: so a program written for a parent,
+or for a component of React, is driven alone, as [`standalone`](./testing.md#a-program-that-reads-a-value) makes it
+where it reads a value.
 
-- **Time is real.** A model may be past by the time its message arrives. So a rejected message is ignored, as in a run,
-  and a scenario checks what it expects to see.
-- **The state is ahead of its effects.** A step's commands start after it, so a scenario that ends once a model shows a
-  step may end the run before they start. To check what a command does, wait for a model that shows its answer.
+- **Time is real.** A view model may be past by the time its message arrives. So a rejected message is ignored, as in a
+  run, and a scenario checks what it expects to see.
+- **The state is ahead of its effects.** A step's commands start after it, so a scenario that ends once a view model
+  shows a step may end the run before they start. To check what a command does, wait for a view model that shows its
+  answer.
 
 ## Advice
 
-**Hold a command of `drive` with a service of the test's.** Its commands run as soon as they start, and a model shows
-neither that a command has started nor that a subscription has. A service written by the test that waits on a
+**Hold a command of `drive` with a service of the test's.** Its commands run as soon as they start, and a view model
+shows neither that a command has started nor that a subscription has. A service written by the test that waits on a
 `Deferred` holds a command until the scenario completes it, and one that completes a `Deferred` when it is called tells
 the scenario that it started. Where the order of the answers is what the test is about, `rehearse` says it with no
 service.

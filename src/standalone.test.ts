@@ -14,12 +14,12 @@ import {
   type ExternalOf,
   type FlagsOf,
   type MessageOf,
-  type ModelOf,
   program,
   reject,
   standalone,
   start,
-  type StateOf
+  type StateOf,
+  type ViewModelOf
 } from "./index.ts"
 import { applyAll, dispatchViolations, drive, rehearse, stateOf } from "./testing/index.ts"
 
@@ -55,7 +55,7 @@ const leaf = program<{
   output: ({ name }, role) => `${name} as ${role}`,
   subscriptions: ({ name }, role) => role === "admin" ? [name] : [],
   listen: () => Channel.never,
-  makeModel: ({ loaded, name, ticks }, role) => ({
+  makeViewModel: ({ loaded, name, ticks }, role) => ({
     name,
     loaded,
     ticks,
@@ -82,7 +82,7 @@ const board = program<{
   onEvent: {
     Row: () => (state) => ({ state: { ...state, promotions: state.promotions + 1 }, events: ["Promoted"] })
   },
-  makeModel: (state, children, role) => ({
+  makeViewModel: (state, children, role) => ({
     role,
     promotions: state.promotions,
     rows: role === "guest" ? [] : state.rows.map((row) => children.Row(row))
@@ -109,11 +109,11 @@ describe("a program that reads a value, standing alone", () => {
         heard.push(applied)
       }
     })
-    expect(app.model().rows).toEqual([])
+    expect(app.viewModel().rows).toEqual([])
     let drawn = 0
     app.subscribe(() => drawn++)
     tell(given("editor"))
-    expect(app.model().rows).toHaveLength(1)
+    expect(app.viewModel().rows).toHaveLength(1)
     tell(given("editor"))
     expect(drawn).toBe(1)
     app.dispatch(toRow("a", { _tag: "Asked" }))
@@ -125,7 +125,7 @@ describe("a program that reads a value, standing alone", () => {
     ])
     // The commands of a child that a value starts are run.
     const loaded = new Promise<void>((done) => {
-      app.subscribe(() => app.model().rows[0]?.loaded === true && done())
+      app.subscribe(() => app.viewModel().rows[0]?.loaded === true && done())
     })
     const stopped = new AbortController()
     void Effect.runPromise(run, { signal: stopped.signal }).catch(() => undefined)
@@ -148,12 +148,12 @@ describe("a program that reads a value, standing alone", () => {
       standalone(leaf),
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.runAll
-        const before = yield* rehearsal.model
+        const before = yield* rehearsal.viewModel
         yield* rehearsal.tell(given("admin"))
         yield* rehearsal.send(({ ask }) => ask)
         yield* rehearsal.hear((key) => key === "x", { _tag: "Ticked" })
         yield* rehearsal.tell("Reset")
-        return [before.role, (yield* rehearsal.model).ticks, yield* rehearsal.events]
+        return [before.role, (yield* rehearsal.viewModel).ticks, yield* rehearsal.events]
       }),
       { flags: { input: "guest", flags: "x" } }
     ))
@@ -166,16 +166,16 @@ describe("a program that reads a value, standing alone", () => {
       flags: { input: "editor" },
       onEvent: () => undefined
     })
-    expect(app.model().rows.map(({ name }) => name)).toEqual(["x"])
+    expect(app.viewModel().rows.map(({ name }) => name)).toEqual(["x"])
   })
 
   const role = fc.constantFrom<Role>("guest", "editor", "admin")
 
-  test("a test folds it, and finds what its model wrongly shows, with the value in its state", async () => {
+  test("a test folds it, and finds what its view model wrongly shows, with the value in its state", async () => {
     const { commands, state } = applyAll(alone.external, [given("admin"), given("guest"), given("editor")], {
       ...alone.init({ input: "guest" }).state
     })
-    expect(alone.makeModel(state).rows).toHaveLength(1)
+    expect(alone.makeViewModel(state).rows).toHaveLength(1)
     expect(commands).toHaveLength(2)
     const reader = standalone(leaf)
     // What leaves the program's state as it is leaves the whole one.
@@ -188,7 +188,7 @@ describe("a program that reads a value, standing alone", () => {
       expect(
         dispatchViolations(reader.update, {
           state,
-          held: Opt.toArray(reader.makeModel(state).ask),
+          held: Opt.toArray(reader.makeViewModel(state).ask),
           repeatable: () => true
         })
       ).toEqual([])
@@ -199,7 +199,7 @@ describe("a program that reads a value, standing alone", () => {
     const clashing = program<{ state: null; input: Role; external: Readonly<{ _tag: "InputChanged" }> }>().make({
       init: { state: null },
       external: () => (state) => ({ state }),
-      makeModel: () => null
+      makeViewModel: () => null
     })
     // @ts-expect-error: the name of the library's own external message.
     expect(() => standalone(clashing)).toBeDefined()
@@ -207,7 +207,7 @@ describe("a program that reads a value, standing alone", () => {
     expect(() => stateOf(board, { rows: [], promotions: 0 })).toBeDefined()
     expectTypeOf<FlagsOf<Alone>>().toEqualTypeOf<Readonly<{ input: Role }>>()
     expectTypeOf<EventOf<Alone>>().toEqualTypeOf<"Promoted">()
-    expectTypeOf<ModelOf<Alone>>().toEqualTypeOf<ModelOf<typeof board>>()
+    expectTypeOf<ViewModelOf<Alone>>().toEqualTypeOf<ViewModelOf<typeof board>>()
     expectTypeOf<StateOf<Alone>["input"]>().toEqualTypeOf<Role>()
     // @ts-expect-error: a program that reads nothing stands alone as it is.
     expect(() => standalone(alone)).toBeDefined()

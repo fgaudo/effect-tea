@@ -5,7 +5,7 @@ title: Testing
 # Testing
 
 This is the step the others were for. Most of a program is pure, so most of its tests need no runtime: no browser,
-and no clock to wait for. You will test the timer's `update` and its model, play a scenario, and then test a parent
+and no clock to wait for. You will test the timer's `update` and its view model, play a scenario, and then test a parent
 and what the user types, with the tools of `@fgaudo/effect-tea/testing`.
 
 The tests of the timer are in
@@ -40,14 +40,14 @@ timer does" is one line, checked for any state:
 
 {@includeCode ../../examples/timer/timer.test.ts#subscriptions}
 
-## The model
+## The view model
 
 Here is a bug no test of `update` can find: a button on screen that does nothing, or a button that should be there and
-is not. The run does not check that the model holds only what `update` accepts. A test does, for any state, in three
-parts.
+is not. The run does not check that the view model holds only what `update` accepts. A test does, for any state, in
+three parts.
 
-**First, a reader.** It is a function of the test's own, which returns the messages a model holds, a case of the model
-at a time ([`examples/timer/timer.test_reader.ts`][reader]):
+**First, a reader.** It is a function of the test's own, which returns the messages a view model holds, a case of the
+view model at a time ([`examples/timer/timer.test_reader.ts`][reader]):
 
 [reader]: ../../examples/timer/timer.test_reader.ts
 
@@ -60,23 +60,23 @@ at a time ([`examples/timer/timer.test_reader.ts`][reader]):
 
 **Third, `dispatchViolations`,** which is given both. It checks that:
 
-- each message the model holds is accepted;
+- each message the view model holds is accepted;
 - each one does something, unless it is held on purpose though it does nothing (`inert`);
 - each one acts once when sent twice, unless it is meant to repeat (`repeatable`), as "+" and "−" are;
-- each candidate that `update` accepts, and whose step would do something, is among those the model holds.
+- each candidate that `update` accepts, and whose step would do something, is among those the view model holds.
 
-That last check is what finds a reader that forgot a field of the model.
+That last check is what finds a reader that forgot a field of the view model.
 
-{@includeCode ../../examples/timer/timer.test.ts#model}
+{@includeCode ../../examples/timer/timer.test.ts#view-model}
 
-That the view draws what its model holds is not checked here. It is checked with the renderer's own tools (see
+That the view draws what its view model holds is not checked here. It is checked with the renderer's own tools (see
 [the view](../guide/testing.md#the-view)), as [the test of the list of timers](../../examples/timer/timers.test.ts)
 does. That is why the reader lists the messages in the order the view draws them.
 
 ## A scenario
 
 The tests so far look at one function at a time. `rehearse` plays a scenario: it acts on the program as a user does,
-through what the current model shows. But nothing runs by itself. The test says when each thing happens:
+through what the current view model shows. But nothing runs by itself. The test says when each thing happens:
 
 - when a subscription's message is heard: `hear`;
 - when a command runs: `run`. It runs through the program's `runCommand`, with the services the test provides.
@@ -88,14 +88,14 @@ moment.
 
 `rehearse` is strict, so that a scenario cannot pass by accident. It fails:
 
-- when the test sends what the model does not show, or what `update` rejects;
+- when the test sends what the view model does not show, or what `update` rejects;
 - when it runs or hears what is not there;
 - on a defect of the program, as the run dies of it;
 - at the end, when a command is still pending, since its answer would still arrive.
 
 ## A parent
 
-A parent is a program like any other: `timers.update`, `timers.makeModel` and `timers.init` are tested with the
+A parent is a program like any other: `timers.update`, `timers.makeViewModel` and `timers.init` are tested with the
 same tools.
 
 What changes is the wrapping. Its messages for a child are `{ _tag: 'Timer', id, message }`. Its commands and the keys
@@ -111,7 +111,7 @@ and check its own rules, each timer's state, and the keys of the timers that tic
 
 {@includeCode ../../examples/timer/timers.test.ts#update}
 
-`dispatchViolations` checks the parent's model the same way, with candidates for every timer, each wrapped with its
+`dispatchViolations` checks the parent's view model the same way, with candidates for every timer, each wrapped with its
 id. The parent's reader calls the timer's, and wraps what it returns as the parent receives it. That is why the
 timer's reader lies in a module of its own:
 
@@ -124,7 +124,7 @@ What the user types is a message, which `update` decides on as any other. The te
 
 {@includeCode ../../examples/timer/named.test.ts#update}
 
-The model holds the message without its text, and a test fills it as the view does. The named timer's reader takes
+The view model holds the message without its text, and a test fills it as the view does. The named timer's reader takes
 the text to fill, and returns what is typed first, then its timer's messages, wrapped:
 
 {@includeCode ../../examples/timer/named.test_reader.ts#reader}
@@ -134,12 +134,12 @@ message:
 
 {@includeCode ../../examples/timer/named.test.ts#candidates}
 
-The test fills a text other than the name that the model shows. Typing the name that the field already holds changes
-nothing, which `Inert` would find:
+The test fills a text other than the name that the view model shows. Typing the name that the field already holds
+changes nothing, which `Inert` would find:
 
 {@includeCode ../../examples/timer/named.test.ts#violations}
 
-In a scenario, `send` takes what is typed from the current model, filled as the view fills it, as it takes a click:
+In a scenario, `send` takes what is typed from the current view model, filled as the view fills it, as it takes a click:
 
 {@includeCode ../../examples/timer/named.test.ts#rehearse}
 

@@ -7,11 +7,11 @@ import {
   type Dispatch,
   forwardTo,
   type MessageOf,
-  type ModelOf,
   program,
   ProgramDefect,
   reject,
-  start
+  start,
+  type ViewModelOf
 } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
@@ -22,12 +22,16 @@ import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
 import { type DOMAPI, h, htmlDomApi, init, propsModule, thunk, type VNode } from "snabbdom"
-import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
+import {
+  counter,
+  type Message as CounterMessage,
+  type ViewModel as CounterViewModel
+} from "../examples/counter/counter.ts"
 import { view as counterView } from "../examples/counter/view-snabbdom.ts"
 import { form } from "../examples/form/form.ts"
 import { Storage } from "../examples/form/storage.ts"
 import { view as formView } from "../examples/form/view-snabbdom.ts"
-import { list, type Message as ListMessage, type Model as ListModel } from "../examples/list/list.ts"
+import { list, type Message as ListMessage, type ViewModel as ListViewModel } from "../examples/list/list.ts"
 import type * as Stopwatch from "../examples/list/stopwatch.ts"
 import {
   bridgeTests,
@@ -59,14 +63,14 @@ afterAll(() => GlobalRegistrator.unregister())
 
 afterEach(stop)
 
-// Never called: what the compiler refuses of a message the view fills, held by the model with `as const`.
+// Never called: what the compiler refuses of a message the view fills, held by the view model with `as const`.
 test("the types refuse a view that leaves out a field of what an element gives, or fills one with another type", () => {
-  const unfilled: View<ModelOf<typeof note>, MessageOf<typeof note>> = (model, dispatch) =>
+  const unfilled: View<ViewModelOf<typeof note>, MessageOf<typeof note>> = (viewModel, dispatch) =>
     // @ts-expect-error the value of what is typed is left out
-    h("input", field(model.note, () => dispatch({ ...model.typed })))
-  const misfilled: View<ModelOf<typeof note>, MessageOf<typeof note>> = (model, dispatch) =>
+    h("input", field(viewModel.note, () => dispatch({ ...viewModel.typed })))
+  const misfilled: View<ViewModelOf<typeof note>, MessageOf<typeof note>> = (viewModel, dispatch) =>
     // @ts-expect-error the value of what is typed is a string
-    h("input", field(model.note, (value) => dispatch({ ...model.typed, value: value.length })))
+    h("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value: value.length })))
   expect([unfilled, misfilled]).toHaveLength(2)
 })
 
@@ -131,7 +135,7 @@ describe("when the bridge to snabbdom draws", () => {
     button("+").click()
     stopDrawing()
     await drawn()
-    expect([app.model().count, element("output").textContent]).toEqual([1, "0"])
+    expect([app.viewModel().count, element("output").textContent]).toEqual([1, "0"])
   })
 
   test("once it is stopped, neither a new state nor an input in its root asks for a draw", async () => {
@@ -140,7 +144,7 @@ describe("when the bridge to snabbdom draws", () => {
     const { app, run } = start(counter)
     const stopDrawing = drawInto(root, {
       app,
-      view: (model) => h("input", { props: { value: String(model.count) } })
+      view: (viewModel) => h("input", { props: { value: String(viewModel.count) } })
     })
     forked(run)
     settle()
@@ -160,7 +164,7 @@ describe("when the bridge to snabbdom draws", () => {
       }
       return asked.count
     }
-    const send = () => app.dispatch(app.model().increment)
+    const send = () => app.dispatch(app.viewModel().increment)
     const input = () => void element("input").dispatchEvent(new Event("input", { bubbles: true }))
     const started = [countedAs(send), (await drawn(), countedAs(input))]
     await drawn()
@@ -169,9 +173,9 @@ describe("when the bridge to snabbdom draws", () => {
     expect({ started, stopped }).toEqual({ started: [1, 1], stopped: [0, 0] })
   })
 
-  // The lock of "What an element gives": the model holds no message, so the view draws no handler.
-  test("a checkbox that the state locks, drawn with no handler, shows the model again once it is clicked", async () => {
-    mount(drawInto, (model) => h("input", { props: { type: "checkbox", checked: model.done } }), start(sealed))
+  // The lock of "What an element gives": the view model holds no message, so the view draws no handler.
+  test("a checkbox that the state locks, drawn with no handler, shows the view model again once it is clicked", async () => {
+    mount(drawInto, (viewModel) => h("input", { props: { type: "checkbox", checked: viewModel.done } }), start(sealed))
     settle()
     const box = element<HTMLInputElement>("input")
     setChecked(box, true)
@@ -208,15 +212,15 @@ describe("when the bridge to snabbdom draws", () => {
       init: { state: { editing: false, left: 0 } },
       update: (message: "Edit" | "Left") => (held) =>
         message === "Edit" ? { state: { ...held, editing: true } } : { state: { ...held, left: held.left + 1 } },
-      makeModel: (held) => held
+      makeViewModel: (held) => held
     })
-    const editorView: View<Desk, "Edit" | "Left"> = (model, dispatch) =>
+    const editorView: View<Desk, "Edit" | "Left"> = (viewModel, dispatch) =>
       h("main", [
         h("input#name", { on: { blur: () => dispatch("Left") } }),
-        ...(model.editing
+        ...(viewModel.editing
           ? [h("input#detail", { hook: { insert: (vnode) => (vnode.elm as HTMLInputElement).focus() } })]
           : [h("button", { on: { click: () => dispatch("Edit") } }, "Edit")]),
-        h("output", String(model.left))
+        h("output", String(viewModel.left))
       ])
 
     // A patch inside the patch under way would patch a tree that no longer matches the page.
@@ -243,7 +247,7 @@ describe("when the bridge to snabbdom draws", () => {
 
     // The last hook a patch calls is an `insert` one: the span's, inserted after the input that the listener's
     // message was sent from, reads the screen as the patch ends.
-    test("leaves every part of the screen showing the model the patch drew, and the next draw shows the next whole", async () => {
+    test("leaves every part of the screen showing the view model the patch drew, and the next draw shows the next whole", async () => {
       document.body.innerHTML = "<div id=\"app\"></div>"
       const { app, run } = start(editor)
       const shown = () => [
@@ -253,24 +257,25 @@ describe("when the bridge to snabbdom draws", () => {
         element("output.again").textContent
       ]
       const ended: Array<Readonly<{ drawn: number; current: number; shown: ReadonlyArray<unknown> }>> = []
-      const partsView: View<Desk, "Edit" | "Left"> = (model, dispatch) =>
-        h("main", { props: { title: String(model.left) } }, [
-          h("output.left", String(model.left)),
+      const partsView: View<Desk, "Edit" | "Left"> = (viewModel, dispatch) =>
+        h("main", { props: { title: String(viewModel.left) } }, [
+          h("output.left", String(viewModel.left)),
           h("input#name", { on: { blur: () => dispatch("Left") } }),
-          ...(model.editing
+          ...(viewModel.editing
             ? [
               h("input#detail", {
-                props: { value: String(model.left) },
+                props: { value: String(viewModel.left) },
                 hook: { insert: (vnode) => (vnode.elm as HTMLInputElement).focus() }
               }),
               h("span", {
                 hook: {
-                  insert: () => void ended.push({ drawn: model.left, current: app.model().left, shown: shown() })
+                  insert: () =>
+                    void ended.push({ drawn: viewModel.left, current: app.viewModel().left, shown: shown() })
                 }
               })
             ]
             : [h("button", { on: { click: () => dispatch("Edit") } }, "Edit")]),
-          h("output.again", String(model.left))
+          h("output.again", String(viewModel.left))
         ])
       drawing(drawInto(element("#app"), { app, view: partsView }))
       forked(run)
@@ -320,15 +325,15 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     onApplied: ({ message }: { readonly message: unknown }) => void heard.push(message),
     onIgnored: ({ message }: { readonly message: unknown }) => void heard.push({ rejected: message })
   })
-  const boxOf = (model: ModelOf<typeof row>, dispatch: Dispatch<MessageOf<typeof row>>) =>
-    checkbox(model.done, (value) => dispatch({ ...model.doneChecked, value }))
+  const boxOf = (viewModel: ViewModelOf<typeof row>, dispatch: Dispatch<MessageOf<typeof row>>) =>
+    checkbox(viewModel.done, (value) => dispatch({ ...viewModel.doneChecked, value }))
   const rowView = (
-    inside: (model: ModelOf<typeof row>, dispatch: Dispatch<MessageOf<typeof row>>) => ReadonlyArray<VNode>
-  ): View<ModelOf<typeof row>, MessageOf<typeof row>> =>
-  (model, dispatch) =>
+    inside: (viewModel: ViewModelOf<typeof row>, dispatch: Dispatch<MessageOf<typeof row>>) => ReadonlyArray<VNode>
+  ): View<ViewModelOf<typeof row>, MessageOf<typeof row>> =>
+  (viewModel, dispatch) =>
     h("ul", [
-      h("li", { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } }, [
-        ...inside(model, dispatch)
+      h("li", { class: { chosen: viewModel.chosen }, on: { click: () => dispatch(viewModel.choose) } }, [
+        ...inside(viewModel, dispatch)
       ])
     ])
 
@@ -336,10 +341,10 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     mount(
       drawInto,
-      (model, dispatch) =>
-        model._tag === "Open"
-          ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [h("p", "The panel")])
-          : h("main", [h("button", { on: { click: () => dispatch(model.open) } }, "Open")]),
+      (viewModel, dispatch) =>
+        viewModel._tag === "Open"
+          ? h("main", { on: { click: () => dispatch(viewModel.dismiss) } }, [h("p", "The panel")])
+          : h("main", [h("button", { on: { click: () => dispatch(viewModel.open) } }, "Open")]),
       start(panel, options(heard))
     )
     settle()
@@ -354,10 +359,10 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     mount(
       drawInto,
-      (model, dispatch) =>
-        model._tag === "Open"
-          ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [
-            h("button", { on: { click: () => dispatch(model.dismiss) } }, "Close")
+      (viewModel, dispatch) =>
+        viewModel._tag === "Open"
+          ? h("main", { on: { click: () => dispatch(viewModel.dismiss) } }, [
+            h("button", { on: { click: () => dispatch(viewModel.dismiss) } }, "Close")
           ])
           : h("main", [h("p", "Closed")]),
       start({ ...panel, init: { state: "Open" } }, options(heard))
@@ -380,15 +385,15 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
         if (message === "Choose") return held.chosen ? reject : { state: { ...held, chosen: true } }
         return held.chosen ? { state: { ...held, chosen: false } } : reject
       },
-      makeModel: ({ chosen, there }) => ({ there, toggle: chosen ? "Unchoose" as const : "Choose" as const })
+      makeViewModel: ({ chosen, there }) => ({ there, toggle: chosen ? "Unchoose" as const : "Choose" as const })
     })
     mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h(
           "ul",
-          model.there
-            ? [h("li", { on: { click: () => dispatch(model.toggle) } }, [
+          viewModel.there
+            ? [h("li", { on: { click: () => dispatch(viewModel.toggle) } }, [
               h("button", { on: { click: () => dispatch(act) } }, act)
             ])]
             : []
@@ -423,13 +428,13 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
         message === "Touched"
           ? { state: { ...held, touched: held.touched + 1 } }
           : { state: { ...held, open: message === "OpenClicked" } },
-      makeModel: (held) => held
+      makeViewModel: (held) => held
     })
     const heard: Array<unknown> = []
     mount(
       drawInto,
-      (model, dispatch) =>
-        h("main", { on: model.open ? { click: () => dispatch("Dismissed") } : {} }, [
+      (viewModel, dispatch) =>
+        h("main", { on: viewModel.open ? { click: () => dispatch("Dismissed") } : {} }, [
           h("section", { on: { click: () => dispatch("Touched") } }, [
             h("button", { on: { click: () => dispatch("OpenClicked") } }, "Open")
           ])
@@ -447,28 +452,32 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
 
   test("leaves a checkbox as its click toggled it, in a row that hears the click before the checkbox reports it", () => {
     const heard: Array<unknown> = []
-    const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(row, options(heard)))
+    const { app } = mount(
+      drawInto,
+      rowView((viewModel, dispatch) => [boxOf(viewModel, dispatch)]),
+      start(row, options(heard))
+    )
     settle()
     const box = element<HTMLInputElement>("input")
     asBrowser((after) => {
       after(element("li"), "click")
       clickedByUser(box)
     })
-    expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+    expect({ heard, shown: [app.viewModel().done, box.checked] }).toEqual({
       heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
       shown: [true, true]
     })
   })
 
   test("leaves a checkbox that has yet to report with its change as its click toggled it, once it has sent its input", () => {
-    const { app } = mount(drawInto, (model, dispatch) => boxOf(model, dispatch), start(row))
+    const { app } = mount(drawInto, (viewModel, dispatch) => boxOf(viewModel, dispatch), start(row))
     settle()
     const box = element<HTMLInputElement>("input")
     asBrowser((after) => {
       after(element("#app"), "input")
       clickedByUser(box)
     })
-    expect([app.model().done, box.checked]).toEqual([true, true])
+    expect([app.viewModel().done, box.checked]).toEqual([true, true])
   })
 
   // Either event reports what the checkbox holds: a view may hear `input` alone.
@@ -476,12 +485,12 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     const { app } = mount(
       drawInto,
-      rowView((model, dispatch) => [
+      rowView((viewModel, dispatch) => [
         h("input", {
-          props: { type: "checkbox", checked: model.done },
+          props: { type: "checkbox", checked: viewModel.done },
           on: {
             input: (event: Event) =>
-              dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+              dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
           }
         })
       ]),
@@ -493,7 +502,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(element("li"), "click")
       clickedByUser(box)
     })
-    expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+    expect({ heard, shown: [app.viewModel().done, box.checked] }).toEqual({
       heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
       shown: [true, true]
     })
@@ -507,8 +516,8 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       const heard: Array<unknown> = []
       const { app } = mount(
         drawInto,
-        rowView((model, dispatch) =>
-          sizes.map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+        rowView((viewModel, dispatch) =>
+          sizes.map((size) => radio(size, viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value })))
         ),
         start(row, options(heard))
       )
@@ -518,7 +527,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
         after(element("li"), "click")
         clickedByUser(large!)
       })
-      expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+      expect({ heard, shown: [app.viewModel().size, small!.checked, large!.checked] }).toEqual({
         heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
         shown: ["large", false, true]
       })
@@ -531,8 +540,8 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     ({ sizes }) => {
       const { app } = mount(
         drawInto,
-        rowView((model, dispatch) =>
-          sizes.map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+        rowView((viewModel, dispatch) =>
+          sizes.map((size) => radio(size, viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value })))
         ),
         start(sealed)
       )
@@ -543,7 +552,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
         after(large!, "change")
         clickedByUser(large!)
       })
-      expect([app.model().size, small!.checked, large!.checked]).toEqual(["small", true, false])
+      expect([app.viewModel().size, small!.checked, large!.checked]).toEqual(["small", true, false])
     }
   )
 
@@ -551,9 +560,9 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   test("checks again the radio that a click unchecked, where the draw removes the radio clicked", () => {
     const { app } = mount(
       drawInto,
-      rowView((model, dispatch) =>
-        (model.chosen ? ["small"] : ["small", "large"]).map((size) =>
-          radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+      rowView((viewModel, dispatch) =>
+        (viewModel.chosen ? ["small"] : ["small", "large"]).map((size) =>
+          radio(size, viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value }))
         )
       ),
       start(row)
@@ -565,7 +574,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set?.call(large, true)
       large!.dispatchEvent(new Event("click", { bubbles: true }))
     })
-    expect([app.model().size, large!.isConnected, small!.checked]).toEqual(["small", false, true])
+    expect([app.viewModel().size, large!.isConnected, small!.checked]).toEqual(["small", false, true])
   })
 
   // The radio of the bag that the click's draw removes was checked by the program, and leaves no other to check again.
@@ -573,11 +582,11 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     const { app } = mount(
       drawInto,
-      rowView((model, dispatch) => [
+      rowView((viewModel, dispatch) => [
         ...["small", "large"].map((size) =>
-          radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+          radio(size, viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value }))
         ),
-        ...(model.chosen ? [] : ["paper", "cloth"]).map((bag) =>
+        ...(viewModel.chosen ? [] : ["paper", "cloth"]).map((bag) =>
           h("input", { props: { type: "radio", name: "bag", value: bag, checked: bag === "paper" } })
         )
       ]),
@@ -589,7 +598,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(element("li"), "click")
       clickedByUser(large!)
     })
-    expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+    expect({ heard, shown: [app.viewModel().size, small!.checked, large!.checked] }).toEqual({
       heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
       shown: ["large", false, true]
     })
@@ -599,8 +608,8 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   test("checks again the radio that a click unchecked, where the draw gives a locked radio its prop back", () => {
     mount(
       drawInto,
-      rowView((model, dispatch) => [
-        radio("small", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
+      rowView((viewModel, dispatch) => [
+        radio("small", viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value })),
         h("input", { props: { type: "radio", name: "size", value: "sold", checked: false } })
       ]),
       start(row)
@@ -623,16 +632,18 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
         update: (message) => (held) => ({
           state: message === "Clicked" ? { ...held, clicks: held.clicks + 1 } : { ...held, done: message }
         }),
-        makeModel: (held) => held
+        makeViewModel: (held) => held
       })
     mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h("ul", [
           h("li", { on: { click: () => dispatch("Clicked") } }, [
             h("input", {
-              props: { type: "checkbox", checked: model.done },
-              on: model.clicks < 2 ? {} : { change: (event) => dispatch((event.target as HTMLInputElement).checked) }
+              props: { type: "checkbox", checked: viewModel.done },
+              on: viewModel.clicks < 2
+                ? {}
+                : { change: (event) => dispatch((event.target as HTMLInputElement).checked) }
             })
           ])
         ]),
@@ -656,10 +667,10 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h(
           "main",
-          model._tag === "Open" ? [h("button", { on: { blur: () => dispatch(model.dismiss) } }, "Close")] : []
+          viewModel._tag === "Open" ? [h("button", { on: { blur: () => dispatch(viewModel.dismiss) } }, "Close")] : []
         ),
       start({ ...panel, init: { state: "Open" } }, options(heard))
     )
@@ -676,12 +687,12 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     const { app } = mount(
       drawInto,
-      rowView((model, dispatch) =>
+      rowView((viewModel, dispatch) =>
         ["small", "large", "medium"].map((size) =>
           radio(
             size,
-            model.chosen && model.size === "small" ? "medium" : model.size,
-            (value) => dispatch({ ...model.sizeChosen, value })
+            viewModel.chosen && viewModel.size === "small" ? "medium" : viewModel.size,
+            (value) => dispatch({ ...viewModel.sizeChosen, value })
           )
         )
       ),
@@ -693,23 +704,23 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(element("li"), "click")
       clickedByUser(sizes[1]!)
     })
-    expect({ heard, shown: [app.model().size, ...sizes.map(({ checked }) => checked)] }).toEqual({
+    expect({ heard, shown: [app.viewModel().size, ...sizes.map(({ checked }) => checked)] }).toEqual({
       heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
       shown: ["large", false, true, false]
     })
   })
 
-  // The lock of "What an element gives": the model holds no message, so the view draws no handler that reports, and
-  // no draw comes after the event for a checkbox held during it.
+  // The lock of "What an element gives": the view model holds no message, so the view draws no handler that reports,
+  // and no draw comes after the event for a checkbox held during it.
   test("gives a checkbox drawn with no handler that reports its prop back, in a row that hears its input", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h("ul", [
-          h("li", { on: { input: () => dispatch(model.choose) } }, [
+          h("li", { on: { input: () => dispatch(viewModel.choose) } }, [
             h("input", {
-              props: { type: "checkbox", checked: model.done },
-              on: { focus: () => dispatch(model.choose) }
+              props: { type: "checkbox", checked: viewModel.done },
+              on: { focus: () => dispatch(viewModel.choose) }
             })
           ])
         ]),
@@ -722,7 +733,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(element("#app"), "input")
       clickedByUser(box)
     })
-    expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
+    expect([app.viewModel().chosen, app.viewModel().done, box.checked]).toEqual([true, false, false])
   })
 
   // The draw between the two listeners gives the range a handler of the event under way, which hears the next one alone.
@@ -745,7 +756,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
           }
           return held._tag === "Editing" ? { state: { ...held, level: message.value } } : reject
         },
-        makeModel: ({ _tag, level }) =>
+        makeViewModel: ({ _tag, level }) =>
           _tag === "Applied"
             ? { _tag, level, edit: { _tag: "EditBegun" } as const }
             : { _tag, level, moved: { _tag: "LevelMoved" } as const }
@@ -753,18 +764,19 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       const heard: Array<unknown> = []
       const { app } = mount(
         drawInto,
-        (model, dispatch) =>
+        (viewModel, dispatch) =>
           h("form", {
             on: {
               mousedown: () => undefined,
-              ...(model._tag === "Applied" ? { input: () => dispatch(model.edit) } : {})
+              ...(viewModel._tag === "Applied" ? { input: () => dispatch(viewModel.edit) } : {})
             }
           }, [
             h("input", {
-              props: { type: "range", value: model.level },
-              on: model._tag === "Editing"
+              props: { type: "range", value: viewModel.level },
+              on: viewModel._tag === "Editing"
                 ? {
-                  input: (event: Event) => dispatch({ ...model.moved, value: (event.target as HTMLInputElement).value })
+                  input: (event: Event) =>
+                    dispatch({ ...viewModel.moved, value: (event.target as HTMLInputElement).value })
                 }
                 : {}
             })
@@ -780,7 +792,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
         element("#app").addEventListener("mousedown", () => type(range, "50"))
         range.dispatchEvent(new Event("mousedown", { bubbles: true }))
       })
-      expect({ heard, shown: [app.model().level, range.value] }).toEqual({
+      expect({ heard, shown: [app.viewModel().level, range.value] }).toEqual({
         heard: [{ _tag: "EditBegun" }],
         shown: ["0", "0"]
       })
@@ -792,14 +804,14 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   test("gives a range its prop back once its handler has heard an event sent inside the one under way, and the program rejected it", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h("ul", [
-          h("li", { on: { mousedown: () => dispatch(model.choose) } }, [
+          h("li", { on: { mousedown: () => dispatch(viewModel.choose) } }, [
             h("input", {
-              props: { type: "range", value: model.level },
+              props: { type: "range", value: viewModel.level },
               on: {
                 input: (event: Event) =>
-                  dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
+                  dispatch({ ...viewModel.levelMoved, value: (event.target as HTMLInputElement).value })
               }
             })
           ])
@@ -817,11 +829,11 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(range, "input")
       range.dispatchEvent(new Event("mousedown", { bubbles: true }))
     })
-    expect([app.model().level, range.value]).toEqual(["0", "0"])
+    expect([app.viewModel().level, range.value]).toEqual(["0", "0"])
   })
 
   test("gives a checkbox its prop back once its change has reported what was clicked, and the program rejected it", () => {
-    const { app } = mount(drawInto, rowView((model, dispatch) => [boxOf(model, dispatch)]), start(sealed))
+    const { app } = mount(drawInto, rowView((viewModel, dispatch) => [boxOf(viewModel, dispatch)]), start(sealed))
     settle()
     const box = element<HTMLInputElement>("input")
     asBrowser((after) => {
@@ -829,17 +841,17 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(box, "change")
       clickedByUser(box)
     })
-    expect([app.model().done, box.checked]).toEqual([false, false])
+    expect([app.viewModel().done, box.checked]).toEqual([false, false])
   })
 
   // A browser sends the `change` of a text field only as the user leaves it: the key would stay until then.
   test("gives a text field that reports with input and with change its prop back once its input is rejected", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) => {
+      (viewModel, dispatch) => {
         const typed = (event: Event) =>
-          dispatch({ ...model.noteTyped, value: (event.target as HTMLInputElement).value })
-        return h("input", { props: { value: model.note }, on: { input: typed, change: typed } })
+          dispatch({ ...viewModel.noteTyped, value: (event.target as HTMLInputElement).value })
+        return h("input", { props: { value: viewModel.note }, on: { input: typed, change: typed } })
       },
       start(sealed)
     )
@@ -849,19 +861,19 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(field, "input")
       type(field, "a key")
     })
-    expect(field.value).toBe(app.model().note)
+    expect(field.value).toBe(app.viewModel().note)
   })
 
   // Firefox sends the `change` of the range once the `mousedown` has ended: that event awaits it no more.
   test("gives a range that reports with input and with change its prop back once its input, sent inside the event under way, is rejected", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) => {
+      (viewModel, dispatch) => {
         const moved = (event: Event) =>
-          dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
+          dispatch({ ...viewModel.levelMoved, value: (event.target as HTMLInputElement).value })
         return h("ul", [
-          h("li", { on: { mousedown: () => dispatch(model.choose) } }, [
-            h("input", { props: { type: "range", value: model.level }, on: { input: moved, change: moved } })
+          h("li", { on: { mousedown: () => dispatch(viewModel.choose) } }, [
+            h("input", { props: { type: "range", value: viewModel.level }, on: { input: moved, change: moved } })
           ])
         ])
       },
@@ -878,18 +890,18 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(range, "input")
       range.dispatchEvent(new Event("mousedown", { bubbles: true }))
     })
-    expect([app.model().level, range.value]).toEqual(["0", "0"])
+    expect([app.viewModel().level, range.value]).toEqual(["0", "0"])
   })
 
   // A lock leaves the checkbox no handler that would hear its `change`.
   test("gives a checkbox its prop back where its form locks it as it hears the checkbox's input", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
-        h("form", { on: { input: () => dispatch(model.choose) } }, [
-          model.chosen
-            ? h("input", { props: { type: "checkbox", checked: model.done } })
-            : boxOf(model, dispatch)
+      (viewModel, dispatch) =>
+        h("form", { on: { input: () => dispatch(viewModel.choose) } }, [
+          viewModel.chosen
+            ? h("input", { props: { type: "checkbox", checked: viewModel.done } })
+            : boxOf(viewModel, dispatch)
         ]),
       start(row)
     )
@@ -900,20 +912,20 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(element("#app"), "input")
       clickedByUser(box)
     })
-    expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
+    expect([app.viewModel().chosen, app.viewModel().done, box.checked]).toEqual([true, false, false])
   })
 
   // The form's handler of `input` is not the checkbox's own, which hears its `change`.
   test("leaves a checkbox as its click toggled it until its change, in a form that hears its input first", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
-        h("form", { on: { input: () => dispatch(model.choose) } }, [
+      (viewModel, dispatch) =>
+        h("form", { on: { input: () => dispatch(viewModel.choose) } }, [
           h("input", {
-            props: { type: "checkbox", checked: model.done },
+            props: { type: "checkbox", checked: viewModel.done },
             on: {
               change: (event: Event) =>
-                dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+                dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
             }
           })
         ]),
@@ -925,7 +937,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(element("form"), "input")
       clickedByUser(box)
     })
-    expect([app.model().done, box.checked]).toEqual([true, true])
+    expect([app.viewModel().done, box.checked]).toEqual([true, true])
   })
 
   // As a field that a language's keyboard composes a word in, with a handler that waits for the word: a value given back
@@ -933,7 +945,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   test("gives an element whose handler has heard its input, and sent nothing, no prop back", () => {
     mount(
       drawInto,
-      (model) => h("input", { props: { value: model.note }, on: { input: () => undefined } }),
+      (viewModel) => h("input", { props: { value: viewModel.note }, on: { input: () => undefined } }),
       start(row)
     )
     settle()
@@ -949,13 +961,13 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
     const heard: Array<unknown> = []
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h("input", {
-          props: { type: "checkbox", checked: model.done },
+          props: { type: "checkbox", checked: viewModel.done },
           on: {
-            click: () => dispatch(model.choose),
+            click: () => dispatch(viewModel.choose),
             change: (event: Event) =>
-              dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+              dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
           }
         }),
       start(row, options(heard))
@@ -966,7 +978,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(box, "click")
       clickedByUser(box)
     })
-    expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+    expect({ heard, shown: [app.viewModel().done, box.checked] }).toEqual({
       heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
       shown: [true, true]
     })
@@ -976,12 +988,12 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
   test("gives a checkbox that reports with its click its prop back at once, where the program rejected it", () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h("input", {
-          props: { type: "checkbox", checked: model.done },
+          props: { type: "checkbox", checked: viewModel.done },
           on: {
             click: (event: Event) =>
-              dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+              dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
           }
         }),
       start(sealed)
@@ -992,7 +1004,7 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
       after(box, "click")
       clickedByUser(box)
     })
-    expect([app.model().done, box.checked]).toEqual([false, false])
+    expect([app.viewModel().done, box.checked]).toEqual([false, false])
   })
 })
 
@@ -1000,16 +1012,16 @@ describe("a draw in the middle of an event, between two of its listeners", () =>
 // and sends its `input` and its `change` in a later one. And one act may change two elements before it reports either, as
 // a text dragged from a field into another does in WebKit (`browser.test.ts`). So a draw may come before the report.
 describe("a draw that comes before a browser has reported what the user changed", () => {
-  type RowView = View<ModelOf<typeof row>, MessageOf<typeof row>>
-  const selectView = (drinksOf: (note: string) => ReadonlyArray<string>): RowView => (model, dispatch) =>
+  type RowView = View<ViewModelOf<typeof row>, MessageOf<typeof row>>
+  const selectView = (drinksOf: (note: string) => ReadonlyArray<string>): RowView => (viewModel, dispatch) =>
     h("main", [
       h("select", {
-        props: { value: model.drink },
+        props: { value: viewModel.drink },
         on: {
-          change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value })
+          change: (event) => dispatch({ ...viewModel.drinkChosen, value: (event.target as HTMLSelectElement).value })
         }
-      }, drinksOf(model.note).map((drink) => h("option", { props: { value: drink } }, drink))),
-      h("output", model.note)
+      }, drinksOf(viewModel.note).map((drink) => h("option", { props: { value: drink } }, drink))),
+      h("output", viewModel.note)
     ])
   const drinks = ["tea", "coffee"]
   // A message that no control sends, as an answer or a tick.
@@ -1028,16 +1040,16 @@ describe("a draw that comes before a browser has reported what the user changed"
     await noted(app, "two")
     select.dispatchEvent(new Event("input", { bubbles: true }))
     select.dispatchEvent(new Event("change", { bubbles: true }))
-    expect([app.model().drink, select.value]).toEqual(["coffee", "coffee"])
+    expect([app.viewModel().drink, select.value]).toEqual(["coffee", "coffee"])
   })
 
   test("leaves a field that one act changed with another, as the other reports, until it reports in its turn", async () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h("main", [
-          h("input#from", field(model.note, (value) => dispatch({ ...model.noteTyped, value }))),
-          h("input#into", field(model.level, (value) => dispatch({ ...model.levelMoved, value })))
+          h("input#from", field(viewModel.note, (value) => dispatch({ ...viewModel.noteTyped, value }))),
+          h("input#into", field(viewModel.level, (value) => dispatch({ ...viewModel.levelMoved, value })))
         ]),
       start(row)
     )
@@ -1052,7 +1064,12 @@ describe("a draw that comes before a browser has reported what the user changed"
       from.dispatchEvent(new Event("input", { bubbles: true }))
       into.dispatchEvent(new Event("input", { bubbles: true }))
     })
-    expect([app.model().note, app.model().level, from.value, into.value]).toEqual(["", "dragged", "", "dragged"])
+    expect([app.viewModel().note, app.viewModel().level, from.value, into.value]).toEqual([
+      "",
+      "dragged",
+      "",
+      "dragged"
+    ])
   })
 
   test("gives a select the other value that the program has set, though the select has yet to report the user's choice", async () => {
@@ -1076,14 +1093,14 @@ describe("a draw that comes before a browser has reported what the user changed"
   test("gives a select that hears input alone its prop back in the draw after its change", async () => {
     const { app } = mount(
       drawInto,
-      (model) =>
+      (viewModel) =>
         h("main", [
           h(
             "select",
-            { props: { value: model.drink }, on: { input: () => undefined } },
+            { props: { value: viewModel.drink }, on: { input: () => undefined } },
             drinks.map((drink) => h("option", { props: { value: drink } }, drink))
           ),
-          h("output", model.note)
+          h("output", viewModel.note)
         ]),
       start(row)
     )
@@ -1099,10 +1116,10 @@ describe("a draw that comes before a browser has reported what the user changed"
   test("leaves a text field as the user went on typing in it, after a report that sent nothing", async () => {
     const { app } = mount(
       drawInto,
-      (model) =>
+      (viewModel) =>
         h("main", [
-          h("input", { props: { value: model.level }, on: { change: () => undefined } }),
-          h("output", model.note)
+          h("input", { props: { value: viewModel.level }, on: { change: () => undefined } }),
+          h("output", viewModel.note)
         ]),
       start(row)
     )
@@ -1118,14 +1135,14 @@ describe("a draw that comes before a browser has reported what the user changed"
   test("leaves a select as the user changed it again, to the choice that a draw has taken back", async () => {
     const { app } = mount(
       drawInto,
-      (model) =>
+      (viewModel) =>
         h("main", [
           h(
             "select",
-            { props: { value: model.drink }, on: { change: () => undefined } },
+            { props: { value: viewModel.drink }, on: { change: () => undefined } },
             drinks.map((drink) => h("option", { props: { value: drink } }, drink))
           ),
-          h("output", model.note)
+          h("output", viewModel.note)
         ]),
       start(row)
     )
@@ -1143,14 +1160,14 @@ describe("a draw that comes before a browser has reported what the user changed"
   test("leaves the value of a checkbox to its attribute, which a draw changes", async () => {
     const { app } = mount(
       drawInto,
-      (model) =>
+      (viewModel) =>
         h("main", [
           h("input", {
-            props: { type: "checkbox", checked: model.done },
-            attrs: { value: `drink ${model.note}` },
+            props: { type: "checkbox", checked: viewModel.done },
+            attrs: { value: `drink ${viewModel.note}` },
             on: { change: () => undefined }
           }),
-          h("output", model.note)
+          h("output", viewModel.note)
         ]),
       start(row)
     )
@@ -1162,10 +1179,12 @@ describe("a draw that comes before a browser has reported what the user changed"
   test("checks the radio of the size that the program has set, and unchecks the other", async () => {
     const { app } = mount(
       drawInto,
-      (model, dispatch) =>
+      (viewModel, dispatch) =>
         h(
           "main",
-          ["small", "large"].map((size) => radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value })))
+          ["small", "large"].map((size) =>
+            radio(size, viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value }))
+          )
         ),
       start(row)
     )
@@ -1188,12 +1207,12 @@ describe("a draw that comes before a browser has reported what the user changed"
 
   // snabbdom draws a row with no key in the place of another, and gives its radios the names of the other's one by one: a
   // browser unchecks one of the two that have the same name meanwhile.
-  test("keeps the radios of rows with no key as the model has them, where a draw lists the rows in another order", async () => {
+  test("keeps the radios of rows with no key as the view model has them, where a draw lists the rows in another order", async () => {
     const { app } = mount(
       drawInto,
-      (model) =>
+      (viewModel) =>
         h("main", [
-          ...(model.note === "" ? ["first", "second"] : ["second", "first"]).map((name) =>
+          ...(viewModel.note === "" ? ["first", "second"] : ["second", "first"]).map((name) =>
             h(
               "p",
               ["small", "large"].map((size) =>
@@ -1204,7 +1223,7 @@ describe("a draw that comes before a browser has reported what the user changed"
               )
             )
           ),
-          h("output", model.note)
+          h("output", viewModel.note)
         ]),
       start(row)
     )
@@ -1232,7 +1251,7 @@ describe("a draw that comes before a browser has reported what the user changed"
     { listed: ["tea", "water", "coffee"], reported: "coffee" },
     { listed: ["tea", "water"], reported: "tea" }
   ])(
-    "a select that has yet to report, as a draw lists $listed, reports the drink chosen where it is listed, or the model's: $reported",
+    "a select that has yet to report, as a draw lists $listed, reports the drink chosen where it is listed, or the view model's: $reported",
     async ({ listed, reported }) => {
       const { app } = mount(drawInto, selectView((note) => note === "" ? drinks : listed), start(row))
       settle()
@@ -1242,7 +1261,7 @@ describe("a draw that comes before a browser has reported what the user changed"
       await noted(app, "one")
       select.dispatchEvent(new Event("input", { bubbles: true }))
       select.dispatchEvent(new Event("change", { bubbles: true }))
-      expect(app.model().drink).toBe(reported)
+      expect(app.viewModel().drink).toBe(reported)
     }
   )
 
@@ -1259,7 +1278,7 @@ describe("a draw that comes before a browser has reported what the user changed"
           message._tag === "SizeChosen"
             ? reject
             : { state: { ...held, bag: message._tag === "Chosen" ? "large" : message.value } },
-        makeModel: (held) => ({
+        makeViewModel: (held) => ({
           ...held,
           choose: { _tag: "Chosen" } as const,
           sizeChosen: { _tag: "SizeChosen" } as const,
@@ -1268,17 +1287,18 @@ describe("a draw that comes before a browser has reported what the user changed"
       })
       const { app } = mount(
         drawInto,
-        (model, dispatch) =>
+        (viewModel, dispatch) =>
           h("ul", [
-            h("li", { on: { click: () => dispatch(model.choose) } }, [
+            h("li", { on: { click: () => dispatch(viewModel.choose) } }, [
               ...["small", "large"].map((size) =>
-                radio(size, model.size, (value) => dispatch({ ...model.sizeChosen, value }))
+                radio(size, viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value }))
               ),
               ...["small", "large"].map((bag) =>
                 h("input", {
-                  props: { type: "radio", name: "bag", value: bag, checked: bag === model.bag },
+                  props: { type: "radio", name: "bag", value: bag, checked: bag === viewModel.bag },
                   on: {
-                    change: (event) => dispatch({ ...model.bagChosen, value: (event.target as HTMLInputElement).value })
+                    change: (event) =>
+                      dispatch({ ...viewModel.bagChosen, value: (event.target as HTMLInputElement).value })
                   }
                 })
               )
@@ -1293,7 +1313,7 @@ describe("a draw that comes before a browser has reported what the user changed"
         after(large!, "change")
         clickedByUser(large!)
       })
-      expect([app.model().size, small!.checked, large!.checked]).toEqual(["small", true, false])
+      expect([app.viewModel().size, small!.checked, large!.checked]).toEqual(["small", true, false])
     }
   )
 })
@@ -1323,7 +1343,7 @@ describe("what a draw after a handler throws", () => {
     }
   }
 
-  const ending = async (view: View<CounterModel, CounterMessage>, program: typeof counter = counter) => {
+  const ending = async (view: View<CounterViewModel, CounterMessage>, program: typeof counter = counter) => {
     document.body.innerHTML = "<div id=\"app\"></div>"
     const { app, run } = start(program)
     drawing(drawInto(element("#app"), { app, view }))
@@ -1341,22 +1361,22 @@ describe("what a draw after a handler throws", () => {
   }
 
   test("by the view, ends the run at once, in render, and the handler gets nothing", async () => {
-    const { exit, errors } = await ending((model, dispatch) => {
-      if (model.count === 1) throw new Error("A view that cannot draw")
-      return counterView(model, dispatch)
+    const { exit, errors } = await ending((viewModel, dispatch) => {
+      if (viewModel.count === 1) throw new Error("A view that cannot draw")
+      return counterView(viewModel, dispatch)
     })
     expect(errors).toEqual([])
     expect(sites(exit)).toEqual(["render"])
   })
 
-  // The run records a defect of `makeModel` where the model is read: `die` is given that very defect.
-  test("by makeModel, ends the run at once, with one defect, in render, and the handler gets nothing", async () => {
-    const thrown = new Error("A model that cannot be made")
+  // The run records a defect of `makeViewModel` where the view model is read: `die` is given that very defect.
+  test("by makeViewModel, ends the run at once, with one defect, in render, and the handler gets nothing", async () => {
+    const thrown = new Error("A view model that cannot be made")
     const fragile = {
       ...counter,
-      makeModel: (state: Parameters<typeof counter.makeModel>[0]) => {
+      makeViewModel: (state: Parameters<typeof counter.makeViewModel>[0]) => {
         if (state.count === 1) throw thrown
-        return counter.makeModel(state)
+        return counter.makeViewModel(state)
       }
     }
     const { exit, errors } = await ending(counterView, fragile)
@@ -1367,10 +1387,10 @@ describe("what a draw after a handler throws", () => {
   // The tree it drew last stays on screen: its handlers still call the bridge's dispatch, which asks for a draw.
   test("by the view, stops the bridge, which draws nothing more when a button on screen is clicked", async () => {
     const drawnWith: Array<number> = []
-    await ending((model, dispatch) => {
-      drawnWith.push(model.count)
-      if (model.count === 1) throw new Error("A view that cannot draw")
-      return counterView(model, dispatch)
+    await ending((viewModel, dispatch) => {
+      drawnWith.push(viewModel.count)
+      if (viewModel.count === 1) throw new Error("A view that cannot draw")
+      return counterView(viewModel, dispatch)
     })
     button("+").click()
     await drawn()
@@ -1384,9 +1404,9 @@ describe("what a draw after a handler throws", () => {
     const { app, run } = start(counter)
     drawing(drawInto(element("#app"), {
       app,
-      view: (model, dispatch) => {
-        if (model.count === 1) throw thrown
-        return counterView(model, dispatch)
+      view: (viewModel, dispatch) => {
+        if (viewModel.count === 1) throw thrown
+        return counterView(viewModel, dispatch)
       }
     }))
     const fiber = forked(run)
@@ -1426,13 +1446,13 @@ describe("what the first draw throws", () => {
     expect(sites(fiber.pollUnsafe())).toEqual(["render"])
   })
 
-  // The run records the defect where the first model was read, and `die` is given that very one.
-  test("by makeModel, ends the run with one defect, in render, and drawInto throws nothing", () => {
+  // The run records the defect where the first view model was read, and `die` is given that very one.
+  test("by makeViewModel, ends the run with one defect, in render, and drawInto throws nothing", () => {
     document.body.innerHTML = "<div id=\"app\"></div>"
-    const thrown = new Error("A first model that cannot be made")
+    const thrown = new Error("A first view model that cannot be made")
     const { app, run } = start({
       ...counter,
-      makeModel: () => {
+      makeViewModel: () => {
         throw thrown
       }
     })
@@ -1448,20 +1468,20 @@ describe("what the first draw throws", () => {
     ])
   })
 
-  // `model()` of a program whose `init` threw throws that very defect, and the first draw gives what it threw to `die`.
-  // Found by the review of the bridges before 0.8.0: `die` takes only a model's defect as it is, so the run dies of the
-  // defect of `init` and of a second one, in render, wrapping it.
+  // `viewModel()` of a program whose `init` threw throws that very defect, and the first draw gives what it threw to
+  // `die`. Found by the review of the bridges before 0.8.0: `die` takes only a view model's defect as it is, so the run
+  // dies of the defect of `init` and of a second one, in render, wrapping it.
   test("by an init that threw, ends the run with the one defect of init", () => {
     document.body.innerHTML = "<div id=\"app\"></div>"
     const thrown = new Error("An init that cannot start")
     const failing = program<
-      { state: Readonly<{ count: number }>; model: CounterModel; message: CounterMessage; flags: number }
+      { state: Readonly<{ count: number }>; viewModel: CounterViewModel; message: CounterMessage; flags: number }
     >().make({
       init: () => {
         throw thrown
       },
       update: counter.update,
-      makeModel: counter.makeModel
+      makeViewModel: counter.makeViewModel
     })
     const { app, run } = start(failing, { flags: 0 })
     drawing(drawInto(element("#app"), { app, view: counterView }))
@@ -1477,16 +1497,16 @@ describe("an element the bridge no longer gives its value back to", () => {
     init: { state: { controlled: true, text: "kept" } },
     update: (message: "Released" | "Removed") => (held) =>
       message === "Released" ? { state: { ...held, controlled: false } } : { state: { ...held, text: "" } },
-    makeModel: (held) => held
+    makeViewModel: (held) => held
   })
 
   test("drawn in the same place without a value, keeps what is typed into it through later draws", async () => {
-    mount(drawInto, (model: Shown, dispatch: Dispatch<"Released" | "Removed">) =>
+    mount(drawInto, (viewModel: Shown, dispatch: Dispatch<"Released" | "Removed">) =>
       h("main", [
-        model.controlled ? h("input", { props: { value: model.text } }) : h("input"),
+        viewModel.controlled ? h("input", { props: { value: viewModel.text } }) : h("input"),
         h("button", { on: { click: () => dispatch("Released") } }, "Release"),
         h("button", { on: { click: () => dispatch("Removed") } }, "Change"),
-        h("output", model.text)
+        h("output", viewModel.text)
       ]), start(shown))
     settle()
     const input = element<HTMLInputElement>("input")
@@ -1502,17 +1522,17 @@ describe("an element the bridge no longer gives its value back to", () => {
 
   // The style module keeps an element a patch removes on screen until its `remove` styles are done.
   test("removed, though the style module keeps it on screen as it fades, is left as it is through later draws", async () => {
-    mount(drawInto, (model: Shown, dispatch: Dispatch<"Released" | "Removed">) =>
+    mount(drawInto, (viewModel: Shown, dispatch: Dispatch<"Released" | "Removed">) =>
       h("main", [
-        ...(model.controlled
+        ...(viewModel.controlled
           ? [h("input", {
-            props: { value: model.text },
+            props: { value: viewModel.text },
             style: { opacity: "1", transition: "opacity 1s", remove: { opacity: "0" } }
           })]
           : []),
         h("button", { on: { click: () => dispatch("Released") } }, "Release"),
         h("button", { on: { click: () => dispatch("Removed") } }, "Change"),
-        h("output", model.text)
+        h("output", viewModel.text)
       ]), start(shown))
     settle()
     const input = element<HTMLInputElement>("input")
@@ -1529,18 +1549,18 @@ describe("an element the bridge no longer gives its value back to", () => {
 
 // The counter's output is marked while the count is odd, and named by its count while it is above zero.
 describe("what the bridge to snabbdom draws of a node", () => {
-  const markedView: View<CounterModel, CounterMessage> = (model, dispatch) =>
+  const markedView: View<CounterViewModel, CounterMessage> = (viewModel, dispatch) =>
     h("main", [
       h(
         "output",
-        model.count % 2 === 1
-          ? { class: { odd: true }, attrs: { "aria-label": "odd" }, dataset: { count: String(model.count) } }
-          : model.count > 0
-          ? { dataset: { count: String(model.count) } }
+        viewModel.count % 2 === 1
+          ? { class: { odd: true }, attrs: { "aria-label": "odd" }, dataset: { count: String(viewModel.count) } }
+          : viewModel.count > 0
+          ? { dataset: { count: String(viewModel.count) } }
           : {},
-        String(model.count)
+        String(viewModel.count)
       ),
-      h("button", { on: { click: () => dispatch(model.increment) } }, "+")
+      h("button", { on: { click: () => dispatch(viewModel.increment) } }, "+")
     ])
   const marks = () => {
     const output = element("output")
@@ -1568,12 +1588,12 @@ describe("a draw that lists the siblings of the element that holds the focus ane
   const rows = program<{ state: Rows; message: Rows }>().make({
     init: { state: ["a", "b", "c", "d"] },
     update: (listed) => () => ({ state: listed }),
-    makeModel: (listed) => listed
+    makeViewModel: (listed) => listed
   })
-  const rowsView: View<Rows, Rows> = (model) =>
+  const rowsView: View<Rows, Rows> = (viewModel) =>
     h(
       "ul",
-      model.map((id) =>
+      viewModel.map((id) =>
         h("li", { key: id, attrs: { id }, style: { transition: "opacity 1s", remove: { opacity: "0" } } }, [h("input")])
       )
     )
@@ -1621,9 +1641,9 @@ describe("a draw that lists the siblings of the element that holds the focus ane
 
   // With no key, snabbdom takes the first of two fields for the one that was alone, and the focus goes to it.
   test("keeps a field with a key, and its focus, where another field comes above it", async () => {
-    const formView: View<Rows, Rows> = (model) =>
+    const formView: View<Rows, Rows> = (viewModel) =>
       h("form", [
-        model.length > 0 ? null : h("label", { key: "company" }, [h("input")]),
+        viewModel.length > 0 ? null : h("label", { key: "company" }, [h("input")]),
         h("label", { key: "email" }, [h("input")]),
         h("button")
       ])
@@ -1639,11 +1659,11 @@ describe("a draw that lists the siblings of the element that holds the focus ane
 
   // With no key, snabbdom makes this field anew: it finds one so only from the siblings on one side of it.
   test("keeps a field with a key, and its focus, where the siblings on both sides of it change", async () => {
-    const formView: View<Rows, Rows> = (model) =>
+    const formView: View<Rows, Rows> = (viewModel) =>
       h("form", [
-        h(model.length > 0 ? "p.hint" : "p.error"),
+        h(viewModel.length > 0 ? "p.hint" : "p.error"),
         h("input", { key: "name" }),
-        h(model.length > 0 ? "button" : "p.locked")
+        h(viewModel.length > 0 ? "button" : "p.locked")
       ])
     const { app } = mount(drawInto, formView, start(rows))
     settle()
@@ -1672,13 +1692,13 @@ describe("a draw that lists the siblings of the element that holds the focus ane
   test.each(["nowhere", "r0", "r20", "r39"])(
     "asks for two layouts at most, however many rows it moves and however many fade in them: focus %s",
     async (focused) => {
-      const notedView: View<Rows, Rows> = (model) =>
+      const notedView: View<Rows, Rows> = (viewModel) =>
         h(
           "ul",
-          model.map((id, at) =>
+          viewModel.map((id, at) =>
             h("li", { key: id, attrs: { id } }, [
               h("input"),
-              ...(model[0] === "r0"
+              ...(viewModel[0] === "r0"
                 ? [h("p", { key: "note", style: { transition: "opacity 1s", remove: { opacity: "0" } } }, String(at))]
                 : [])
             ])
@@ -1701,20 +1721,20 @@ describe("a draw that lists the siblings of the element that holds the focus ane
 
 // A view of the program of `examples/list`, each stopwatch drawn by a thunk whose own element is its one button.
 // The list is never locked here, so each stopwatch has its controls.
-const stopwatchButton = (model: Stopwatch.Model, dispatch: Dispatch<Stopwatch.Message>): VNode => {
-  const { watch } = Opt.getOrThrow(model.controls)
+const stopwatchButton = (viewModel: Stopwatch.ViewModel, dispatch: Dispatch<Stopwatch.Message>): VNode => {
+  const { watch } = Opt.getOrThrow(viewModel.controls)
   return watch._tag === "Running"
     ? h("button", { on: { click: () => dispatch(watch.stop) } }, "Stop")
     : h("button", { on: { click: () => dispatch(watch.start) } }, "Start")
 }
 
-const listView: View<ListModel, ListMessage> = (model, dispatch) =>
+const listView: View<ListViewModel, ListMessage> = (viewModel, dispatch) =>
   h("main", [
-    h("button", { on: { click: () => dispatch(model.add) } }, "Add a stopwatch"),
+    h("button", { on: { click: () => dispatch(viewModel.add) } }, "Add a stopwatch"),
     h(
       "ul",
-      model.stopwatches.map(({ id, model }) =>
-        thunk("button", String(id), stopwatchButton, [model, forwardTo(dispatch, "Stopwatch", id)])
+      viewModel.stopwatches.map(({ id, viewModel }) =>
+        thunk("button", String(id), stopwatchButton, [viewModel, forwardTo(dispatch, "Stopwatch", id)])
       )
     )
   ])
@@ -1726,7 +1746,7 @@ describe("a thunk whose own element has a listener", () => {
     settle()
     button("Add a stopwatch").click()
     await drawn()
-    // The first stopwatch's thunk skips its view here: its model and its dispatch are the very same.
+    // The first stopwatch's thunk skips its view here: its view model and its dispatch are the very same.
     button("Add a stopwatch").click()
     await drawn()
     const [, first] = document.querySelectorAll("button")

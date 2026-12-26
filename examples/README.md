@@ -53,11 +53,11 @@ in `notes.test.ts`, run with those of the other examples.
 The library draws nothing. A view is drawn through a bridge, an entry of the package, with its renderer installed
 beside it (`snabbdom`, or `react` and `react-dom`). The bridges' sources are in [`bridges/`](../bridges):
 
-| Import                                | Source                                                  | What it is                                                            | You need it to                              |
-| ------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------- |
-| `@fgaudo/effect-tea/snabbdom`         | [`snabbdom.ts`](../bridges/snabbdom.ts)                 | The bridge to snabbdom: `View` and `drawInto`.                        | draw a program with snabbdom                |
-| `@fgaudo/effect-tea/snabbdom/testing` | [`snabbdom-testing.ts`](../bridges/snabbdom-testing.ts) | `messagesSentBy`: what a view sends for a model, found without a DOM. | test that a view draws what its model holds |
-| `@fgaudo/effect-tea/react`            | [`react.ts`](../bridges/react.ts)                       | The bridge to React: `View`, `Host` and `Draw`.                       | draw a program with React or React Native   |
+| Import                                | Source                                                  | What it is                                                                 | You need it to                                   |
+| ------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
+| `@fgaudo/effect-tea/snabbdom`         | [`snabbdom.ts`](../bridges/snabbdom.ts)                 | The bridge to snabbdom: `View` and `drawInto`.                             | draw a program with snabbdom                     |
+| `@fgaudo/effect-tea/snabbdom/testing` | [`snabbdom-testing.ts`](../bridges/snabbdom-testing.ts) | `messagesSentBy`: what a view sends for a view model, found without a DOM. | test that a view draws what its view model holds |
+| `@fgaudo/effect-tea/react`            | [`react.ts`](../bridges/react.ts)                       | The bridge to React: `View`, `Host` and `Draw`.                            | draw a program with React or React Native        |
 
 [`snabbdom-preload.ts`](../bridges/snabbdom-preload.ts) is what Bun loads before the tests of this repository, so that
 snabbdom loads without a DOM: a test of a snabbdom view without a DOM needs the same line.

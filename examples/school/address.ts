@@ -6,7 +6,7 @@ import type { App } from "@fgaudo/effect-tea"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import { addressOf, routeOf } from "./route.ts"
-import type { Message, Model } from "./school.ts"
+import type { Message, ViewModel } from "./school.ts"
 
 /** The address bar and its history, which `main.tsx` and the tests provide. */
 export type AddressBar = Readonly<{
@@ -20,9 +20,9 @@ export type AddressBar = Readonly<{
 
 // #region bind
 /** Keeps the bar at the address of the page shown, and the page at the address that back and forward go to. */
-export const bindAddress = (app: App<Model, Message>, bar: AddressBar): () => void => {
+export const bindAddress = (app: App<ViewModel, Message>, bar: AddressBar): () => void => {
   const unsubscribe = app.subscribe(() => {
-    const { address } = app.model()
+    const { address } = app.viewModel()
     // After a back the bar is there already. A page that no address names was popped, never linked.
     if (Opt.isSome(address) && !Equal.equals(address, addressOf(routeOf(bar.query())))) bar.push(address.value)
   })

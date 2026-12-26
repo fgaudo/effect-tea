@@ -31,7 +31,7 @@ const row = program<{
   init: (flags) => ({ state: flags }),
   update: () => (state) => ({ state, events: [{ _tag: "Stopped" }] }),
   external: () => (state) => ({ state, events: [{ _tag: "Stopped" }] }),
-  makeModel: (state) => state.label
+  makeViewModel: (state) => state.label
 })
 
 type Listed = Readonly<{ id: number; label: string; flags: Flags }>
@@ -55,7 +55,7 @@ const listOf = (flags: (state: Own) => Iterable<readonly [number, Flags]>) =>
       tell: state.rows.map(({ id }) => ({ _tag: "Row", id, message: { _tag: "Halted" } }))
     }),
     onEvent: { Row: () => (state) => ({ state: { ...state, stopped: state.stopped + 1 } }) },
-    makeModel: (state) => state.stopped
+    makeViewModel: (state) => state.stopped
   })
 
 const forms = [
@@ -80,7 +80,7 @@ const ownOf = (rows: number): Own => {
 const stopped = (list: List, state: StateOf<List>, message: MessageOf<List>): number => {
   const step = list.update(message)(state)
   if (step === reject) throw new Error("the list rejected a message")
-  return list.makeModel(step.state)
+  return list.makeViewModel(step.state)
 }
 
 // Milliseconds for one step that tells every row.

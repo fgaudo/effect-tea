@@ -6,7 +6,7 @@ import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
 import { inPage, over } from "../page.test_dom.ts"
-import { type Message, type Model, namedTimers, type State } from "./named-timers.ts"
+import { type Message, namedTimers, type State, type ViewModel } from "./named-timers.ts"
 import { namedMessages } from "./named.test_reader.ts"
 import * as Named from "./named.ts"
 import * as Timer from "./timer.ts"
@@ -14,19 +14,19 @@ import { namedTimersView } from "./view.tsx"
 
 const to = (id: number, message: Named.Message): Message => ({ _tag: "Timer", id, message })
 
-/** What the user types into the name of the timer `id`, which its model shows. */
-const typing = (model: Model, id: number, text: string): Message => {
-  const entry = model.timers.find((entry) => entry.id === id)
-  if (entry === undefined) throw new Error(`no timer ${id} in the model`)
-  return to(id, { ...entry.model.typed, value: text })
+/** What the user types into the name of the timer `id`, which its view model shows. */
+const typing = (viewModel: ViewModel, id: number, text: string): Message => {
+  const entry = viewModel.timers.find((entry) => entry.id === id)
+  if (entry === undefined) throw new Error(`no timer ${id} in the view model`)
+  return to(id, { ...entry.viewModel.typed, value: text })
 }
 
-// What the model holds, in the order the view draws it: the list's own messages, and each timer's with its id,
+// What the view model holds, in the order the view draws it: the list's own messages, and each timer's with its id,
 // wrapped as the list receives them, what is typed filled with the text that `texts` gives for the name shown.
-const messagesOf = (model: Model, texts: (name: string) => string): ReadonlyArray<Message> => [
-  model.add,
-  ...model.timers.flatMap(({ id, model, remove }) => [
-    ...namedMessages(model, texts(model.name)).map((message) => to(id, message)),
+const messagesOf = (viewModel: ViewModel, texts: (name: string) => string): ReadonlyArray<Message> => [
+  viewModel.add,
+  ...viewModel.timers.flatMap(({ id, viewModel, remove }) => [
+    ...namedMessages(viewModel, texts(viewModel.name)).map((message) => to(id, message)),
     remove
   ])
 ]
@@ -90,13 +90,13 @@ const namedCandidates = (text: string): ReadonlyArray<Named.Message> =>
 
 // What a user can ask of the list, a tag at a time: adding a timer, and removing or using each one, what is typed
 // into its name a text other than the one it shows.
-const candidatesOf = (model: Model): ReadonlyArray<Message> =>
+const candidatesOf = (viewModel: ViewModel): ReadonlyArray<Message> =>
   Object.values(
     {
       AddClicked: [{ _tag: "AddClicked" }],
-      RemoveClicked: model.timers.map(({ id }) => ({ _tag: "RemoveClicked", id })),
-      Timer: model.timers.flatMap(({ id, model }) =>
-        namedCandidates(over(model.name)).map((message) => ({ _tag: "Timer", id, message }))
+      RemoveClicked: viewModel.timers.map(({ id }) => ({ _tag: "RemoveClicked", id })),
+      Timer: viewModel.timers.flatMap(({ id, viewModel }) =>
+        namedCandidates(over(viewModel.name)).map((message) => ({ _tag: "Timer", id, message }))
       )
     } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
   ).flat()
@@ -104,7 +104,7 @@ const candidatesOf = (model: Model): ReadonlyArray<Message> =>
 describe("named timers", () => {
   test("each timer keeps its own name", () => {
     const added = applyAll(namedTimers.update, [{ _tag: "AddClicked" }], namedTimers.init.state).state
-    const drawn = namedTimers.makeModel(added)
+    const drawn = namedTimers.makeViewModel(added)
     const { state, commands } = applyAll(namedTimers.update, [
       typing(drawn, 1, "Tea"),
       typing(drawn, 2, "Pasta")
@@ -118,7 +118,7 @@ describe("named timers", () => {
   })
 
   test("a removed timer is gone, and a name typed into it is rejected", () => {
-    const drawn = namedTimers.makeModel(namedTimers.init.state)
+    const drawn = namedTimers.makeViewModel(namedTimers.init.state)
     const { state, commands } = applyAll(namedTimers.update, [{ _tag: "RemoveClicked", id: 1 }], namedTimers.init.state)
     expect(state.own).toEqual({ nextId: 2, ids: [] })
     expect(kept(state)).toEqual([])
@@ -126,13 +126,13 @@ describe("named timers", () => {
     expect(namedTimers.update(typing(drawn, 1, "Tea"))(state)).toBe(reject)
   })
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, (before) => {
-      const model = namedTimers.makeModel(before)
+      const viewModel = namedTimers.makeViewModel(before)
       expect(dispatchViolations(namedTimers.update, {
         state: before,
-        held: messagesOf(model, over),
-        candidates: candidatesOf(model),
+        held: messagesOf(viewModel, over),
+        candidates: candidatesOf(viewModel),
         repeatable: (message) =>
           message._tag === "AddClicked"
           || (message._tag === "Timer" && message.message._tag === "Timer"
@@ -162,21 +162,21 @@ describe("named timers", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = namedTimers.makeModel(before)
-        expect(sentBy(namedTimersView, model)).toEqual(messagesOf(model, over))
+        const viewModel = namedTimers.makeViewModel(before)
+        expect(sentBy(namedTimersView, viewModel)).toEqual(messagesOf(viewModel, over))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`. Each is built by `stateOf`, so that no child's model is kept
-  // from the other.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`. Each is built by `stateOf`, so that no child's view
+  // model is kept from the other.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(namedTimers.makeModel(one), namedTimers.makeModel(other))).toBe(true)
+      expect(Equal.equals(namedTimers.makeViewModel(one), namedTimers.makeViewModel(other))).toBe(true)
     }))
   })
 })

@@ -71,7 +71,7 @@ describe("a session as JSON", () => {
       .make({
         init: { state: "" },
         update: () => (state) => ({ state }),
-        makeModel: (state) => state
+        makeViewModel: (state) => state
       })
     // The optional field is deep in the message, where the types do not look.
     const lossy = sessionCodec(typed, {
@@ -106,9 +106,9 @@ describe("a session as JSON", () => {
     const about = program<{ state: Opened; message: "Read"; flags: Opened }>().make({
       init: (state) => ({ state }),
       update: () => (state) => ({ state }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
-    const banner = program<{ state: string }>().make({ init: { state: "hello" }, makeModel: (state) => state })
+    const banner = program<{ state: string }>().make({ init: { state: "hello" }, makeViewModel: (state) => state })
     type Own = Readonly<{ about: Opt.Option<Opened> }>
     const pages = program<{ state: Own; flags: Opened; external: Readonly<{ _tag: "Left" }> }>().withChildren({
       Banner: child(banner),
@@ -116,7 +116,7 @@ describe("a session as JSON", () => {
     }).make({
       init: (flags) => ({ state: { about: Opt.some(flags) } }),
       external: () => () => ({ state: { about: Opt.none() } }),
-      makeModel: (_, children) => children.Banner()
+      makeViewModel: (_, children) => children.Banner()
     })
     const pagesCodec = sessionCodec(pages, {
       external: Schema.TaggedStruct("Left", {}),
@@ -153,13 +153,13 @@ const part = program<
 >().make({
   init: ({ seed }) => ({ state: { seed, bumps: 0 } }),
   update: () => (state) => ({ state: { ...state, bumps: state.bumps + 1 } }),
-  makeModel: (state, isLocked) => ({ ...state, isLocked })
+  makeViewModel: (state, isLocked) => ({ ...state, isLocked })
 })
 const lamp = program<{ state: number; message: "Pressed"; command: "Warm" }>().make({
   init: { state: 0, commands: ["Warm"] },
   update: () => (state) => ({ state: state + 1 }),
   runCommand: () => Effect.succeedSome("Pressed" as const),
-  makeModel: (state) => state
+  makeViewModel: (state) => state
 })
 const Shelf = Schema.Struct({
   page: Schema.Option(Seed),
@@ -198,13 +198,13 @@ const shelf = program<{ state: Shelf; message: ShelfMessage; input: string }>().
         return { state: { ...state, locked: !state.locked } }
     }
   },
-  makeModel: (_, children) => children.Page()
+  makeViewModel: (_, children) => children.Page()
 })
 const shelves = program<{ state: Readonly<{ theme: string }> }>()
   .withChildren({ Shelf: child(shelf, { input: ({ theme }) => theme }) })
   .make({
     init: { state: { theme: "dark" } },
-    makeModel: (_, children) => children.Shelf()
+    makeViewModel: (_, children) => children.Shelf()
   })
 const partSchemas = { message: Schema.Literal("Bumped"), state: Part }
 const shelfSchemas = {
@@ -316,7 +316,7 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   const moving = program<{ state: Readonly<{ x: number; y?: number }>; message: Moved }>().make({
     init: { state: { x: 0 } },
     update: ({ _tag, ...state }) => () => ({ state }),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const x = Schema.Finite
   const y = Schema.optionalKey(Schema.Finite)
@@ -331,7 +331,7 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   const stopping = program<{ state: Readonly<{ x: number; y?: number }>; message: Moved | Stopped }>().make({
     init: moving.init,
     update: () => (state) => ({ state }),
-    makeModel: moving.makeModel
+    makeViewModel: moving.makeViewModel
   })
   const place = Schema.Struct({ x, y })
   sessionCodec(stopping, { message: Schema.TaggedUnion({ Moved: { x, y }, Stopped: {} }), state: place })
@@ -354,7 +354,7 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
     init: { state: false },
     update: () => (state) => ({ state }),
     external: ({ locked }) => () => ({ state: locked }),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const own = { message: Schema.Literal("Loaded"), state: Schema.Boolean }
   const lock = Schema.TaggedStruct("LockChanged", { locked: Schema.Boolean })
@@ -411,11 +411,11 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   type Side = "left" | "right"
   const door = program<{ state: Side; flags: Side }>().make({
     init: (state) => ({ state }),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   const hall = program<{ state: ReadonlyArray<Side> }>().withChildren({
     Door: childById(door, { flags: (sides: ReadonlyArray<Side>) => sides.map((side) => [side, side] as const) })
-  }).make({ init: { state: [] }, makeModel: (state) => state })
+  }).make({ init: { state: [] }, makeViewModel: (state) => state })
   const side = Schema.Literals(["left", "right"])
   const left = Schema.Literal("left")
   sessionCodec(door, { state: side, flags: side })

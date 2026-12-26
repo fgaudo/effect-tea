@@ -237,7 +237,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   {
     name: "the very same state is taken for a new one",
-    guarantees: ["A model is made only when it is read"],
+    guarantees: ["A view model is made only when it is read"],
     file: "src/core.ts",
     from: "const changed = !Object.is(result.state, current)",
     to: "const changed = true",
@@ -256,7 +256,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   {
     name: "the very same state is told by ===, which takes NaN for a new state",
-    guarantees: ["A model is made only when it is read"],
+    guarantees: ["A view model is made only when it is read"],
     file: "src/core.ts",
     from: "!Object.is(result.state, current)",
     to: "result.state !== current",
@@ -545,15 +545,15 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a child's model, its keys and its output are made anew for a state they were made for",
-    guarantees: ["A model is made only when it is read", "Subscriptions follow their keys"],
+    name: "a child's view model, its keys and its output are made anew for a state they were made for",
+    guarantees: ["A view model is made only when it is read", "Subscriptions follow their keys"],
     file: "src/compose.ts",
     from: "    if (found !== undefined && Equal.equals(found.input, input)) {\n",
     to: "    if (false) {\n",
     killedBy: [
       [
         "src/compose.test.ts",
-        "a child's makeModel is called once for each state of the child, however many times its model is read"
+        "a child's makeViewModel is called once for each state of the child, however many times its view model is read"
       ]
     ]
   },
@@ -653,7 +653,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a child that the children inherit is kept and gets a model",
+    name: "a child that the children inherit is kept and gets a view model",
     file: "src/compose.ts",
     from: "  Object.fromEntries(Object.entries(record).map(([name, value]) => [name, f(value, name)]))",
     to:
@@ -661,7 +661,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/compose.test.ts",
-        "a child that the children object inherits is no child: it is not kept, and has no model and no subscriptions"
+        "a child that the children object inherits is no child: it is not kept, and has no view model and no subscriptions"
       ]
     ]
   },
@@ -674,7 +674,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/compose.test.ts",
-        "a child that the children object inherits is no child: it is not kept, and has no model and no subscriptions"
+        "a child that the children object inherits is no child: it is not kept, and has no view model and no subscriptions"
       ]
     ]
   },
@@ -926,7 +926,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "",
     killedBy: [[
       "src/compose.test.ts",
-      "an equal value, made anew, settles nothing, and leaves the very same children and model"
+      "an equal value, made anew, settles nothing, and leaves the very same children and view model"
     ]]
   },
   {
@@ -936,7 +936,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "Opt.isSome(was) && was.value === now",
     killedBy: [[
       "src/compose.test.ts",
-      "an equal value, made anew, settles nothing, and leaves the very same children and model"
+      "an equal value, made anew, settles nothing, and leaves the very same children and view model"
     ]]
   },
   {
@@ -1016,7 +1016,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "again",
     killedBy: [[
       "src/compose.test.ts",
-      "a child's model is the very same object under another value that leaves it equal"
+      "a child's view model is the very same object under another value that leaves it equal"
     ]]
   },
   {
@@ -1056,7 +1056,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "{ input: whole.input, state: step.state }",
     killedBy: [[
       "src/standalone.test.ts",
-      "a test folds it, and finds what its model wrongly shows, with the value in its state"
+      "a test folds it, and finds what its view model wrongly shows, with the value in its state"
     ]]
   },
   {
@@ -1310,7 +1310,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   {
     name: "a step that changes nothing makes a new state",
-    guarantees: ["A model is made only when it is read"],
+    guarantees: ["A view model is made only when it is read"],
     file: "src/compose.ts",
     from: "    const same = Object.is(gathered.own, was.own) && gathered.children === was.children\n",
     to: "    const same = false\n",
@@ -1320,7 +1320,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   {
     name: "an external message that changes nothing makes a new state of the parent told",
-    guarantees: ["A model is made only when it is read"],
+    guarantees: ["A view model is made only when it is read"],
     file: "src/compose.ts",
     from: "        return close(gathered, state)\n      }\n    }),\n",
     to:
@@ -1334,7 +1334,7 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   {
     name: "a child's step that keeps its state replaces its instance",
-    guarantees: ["A model is made only when it is read"],
+    guarantees: ["A view model is made only when it is read"],
     file: "src/compose.ts",
     from: "    if (!Object.is(result.state, entry.state)) {\n",
     to: "    if (true) {\n",
@@ -1490,7 +1490,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/run.test.ts",
-        "by a handle whose init threw, takes the defect model() threw as it is, and the run dies of it alone"
+        "by a handle whose init threw, takes the defect viewModel() threw as it is, and the run dies of it alone"
       ],
       [
         "bridges/snabbdom.test.ts",
@@ -1511,7 +1511,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/run.test.ts",
-        "a model's defect a renderer gives to die once the run has ended is thrown back as it is"
+        "a view model's defect a renderer gives to die once the run has ended is thrown back as it is"
       ]
     ]
   },
@@ -1524,7 +1524,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "by makeModel, ends the run at once, with one defect, in render, and the handler gets nothing"
+        "by makeViewModel, ends the run at once, with one defect, in render, and the handler gets nothing"
       ]
     ]
   },
@@ -1574,60 +1574,61 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "Host throws to React the defect of a model after the first",
+    name: "Host throws to React the defect of a view model after the first",
     file: "bridges/react.ts",
     from: "    } catch {\n      // Recorded where it was read: the run dies of it.\n    }\n",
     to: "    } catch (thrown) {\n      throw thrown\n    }\n",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "a makeModel that throws reaches the nearest error boundary once the run has ended, and is reported once"
+        "a makeViewModel that throws reaches the nearest error boundary once the run has ended, and is reported once"
       ],
       [
         "bridges/react.test.ts",
-        "a makeModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew"
+        "a makeViewModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew"
       ]
     ]
   },
   {
-    name: "Host draws nothing for a first model that throws",
+    name: "Host draws nothing for a first view model that throws",
     file: "bridges/react.ts",
-    from: "  let last = app.model()\n",
-    to: "  let last = undefined as Model\n  try {\n    last = app.model()\n  } catch {}\n",
+    from: "  let last = app.viewModel()\n",
+    to: "  let last = undefined as ViewModel\n  try {\n    last = app.viewModel()\n  } catch {}\n",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "a first model that throws reaches the nearest error boundary, and the run never starts"
+        "a first view model that throws reaches the nearest error boundary, and the run never starts"
       ]
     ]
   },
   {
-    name: "Host reads the first model of a program only as React draws it",
+    name: "Host reads the first view model of a program only as React draws it",
     file: "bridges/react.ts",
-    from: "  let last = app.model()\n  const model = () => {\n    try {\n      last = app.model()\n    } catch {\n",
+    from:
+      "  let last = app.viewModel()\n  const viewModel = () => {\n    try {\n      last = app.viewModel()\n    } catch {\n",
     to:
-      "  let last: Model | undefined\n  const model = () => {\n    try {\n      last = app.model()\n    } catch (thrown) {\n"
+      "  let last: ViewModel | undefined\n  const viewModel = () => {\n    try {\n      last = app.viewModel()\n    } catch (thrown) {\n"
       + "      if (last === undefined) throw thrown\n",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once the run has ended"
+        "a makeViewModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once the run has ended"
       ]
     ]
   },
   {
-    name: "Host gives React the model as the program makes it",
+    name: "Host gives React the view model as the program makes it",
     file: "bridges/react.ts",
     from: "{ app: shown.drawn, view: props.view }",
     to: "{ app: shown.started.app, view: props.view }",
     killedBy: [
       [
         "bridges/react.test.ts",
-        "a makeModel that throws reaches the nearest error boundary once the run has ended, and is reported once"
+        "a makeViewModel that throws reaches the nearest error boundary once the run has ended, and is reported once"
       ],
       [
         "bridges/react.test.ts",
-        "a makeModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew"
+        "a makeViewModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew"
       ]
     ]
   },
@@ -1678,7 +1679,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "",
     killedBy: [
       ["src/testing/dispatch-violations.test.ts", "reports a message that changes the state again when sent twice"],
-      ["src/testing/dispatch-violations.test.ts", "reports what update accepts and the model does not hold"]
+      ["src/testing/dispatch-violations.test.ts", "reports what update accepts and the view model does not hold"]
     ]
   },
   {
@@ -1737,7 +1738,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "examples/volume/volume.test.ts",
-        "the model holds what update accepts, all of it, and each acts once when sent twice"
+        "the view model holds what update accepts, all of it, and each acts once when sent twice"
       ]
     ]
   },
@@ -1753,7 +1754,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "examples/pages/app.test.ts",
-        "the model holds what update accepts, all of it, and each acts once when sent twice"
+        "the view model holds what update accepts, all of it, and each acts once when sent twice"
       ]
     ]
   },
@@ -1770,14 +1771,14 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "dispatchViolations compares a candidate with what the model holds by reference",
+    name: "dispatchViolations compares a candidate with what the view model holds by reference",
     file: "src/testing/dispatch-violations.ts",
     from: "HashSet.has(shownSet, message)",
     to: "shown.includes(message)",
     killedBy: [
       [
         "src/testing/dispatch-violations.test.ts",
-        "ignores what update rejects, and what the model holds, compared by value"
+        "ignores what update rejects, and what the view model holds, compared by value"
       ]
     ]
   },
@@ -1827,7 +1828,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/run.test.ts", "a defect in a command ends the run, which dies with it and with where it happened"],
       [
         "src/run.test.ts",
-        "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
+        "a view model read outside any fiber is recorded in render, and the reader gets the defect recorded"
       ]
     ]
   },
@@ -1943,7 +1944,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/run.test.ts",
-        "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
+        "a view model read outside any fiber is recorded in render, and the reader gets the defect recorded"
       ]
     ]
   },
@@ -2121,7 +2122,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/engine.test.ts",
         "a listener is told of each new state, once it is current, never of the very same one, until it stops"
       ],
-      ["src/run.test.ts", "a listener is told of each new state, and a model read in it is of the latest state"]
+      ["src/run.test.ts", "a listener is told of each new state, and a view model read in it is of the latest state"]
     ]
   },
   {
@@ -2345,55 +2346,56 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a model is made again for the state it was made for",
-    guarantees: ["A model is made only when it is read"],
+    name: "a view model is made again for the state it was made for",
+    guarantees: ["A view model is made only when it is read"],
     file: "src/run.ts",
     from: "const read = last ?? engine.enter(",
     to: "const read = engine.enter(",
     killedBy: [
-      ["src/run.test.ts", "a model is made only when read, once for each state"],
+      ["src/run.test.ts", "a view model is made only when read, once for each state"],
       ["src/run.test.ts", "a second read of the same state throws the same defect, recorded once"]
     ]
   },
   {
-    name: "a new state keeps the model of the state before",
-    guarantees: ["A model is made only when it is read"],
+    name: "a new state keeps the view model of the state before",
+    guarantees: ["A view model is made only when it is read"],
     file: "src/run.ts",
     from: "    last = undefined\n",
     to: "",
     killedBy: [
-      ["src/run.test.ts", "a listener is told of each new state, and a model read in it is of the latest state"],
-      ["src/run.test.ts", "a state replaced and its model are let go of, though no model is read after it"]
+      ["src/run.test.ts", "a listener is told of each new state, and a view model read in it is of the latest state"],
+      ["src/run.test.ts", "a state replaced and its view model are let go of, though no view model is read after it"]
     ]
   },
   {
-    name: "a model's defect is not recorded where the model is read",
-    guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
+    name: "a view model's defect is not recorded where the view model is read",
+    guarantees: ["Nothing ends in silence", "A view model is made only when it is read"],
     file: "src/run.ts",
     from: "const defect = Engine.recordThrown(deaths, \"render\", thrown)",
     to: "const defect = thrown",
     killedBy: [
       [
         "src/run.test.ts",
-        "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
+        "a view model read outside any fiber is recorded in render, and the reader gets the defect recorded"
       ]
     ]
   },
   {
-    name: "a model is made outside a call of the engine, so that its defect ends the run before the read has kept it",
-    guarantees: ["A model is made only when it is read"],
+    name:
+      "a view model is made outside a call of the engine, so that its defect ends the run before the read has kept it",
+    guarantees: ["A view model is made only when it is read"],
     file: "src/run.ts",
-    from: "engine.enter(() => (last = modelOf(engine.current())))",
-    to: "(last = modelOf(engine.current()))",
+    from: "engine.enter(() => (last = viewModelOf(engine.current())))",
+    to: "(last = viewModelOf(engine.current()))",
     killedBy: [
       [
         "src/run.test.ts",
-        "a model that throws is made once, and is one defect, though whoever runs the program reads it as that defect ends the run"
+        "a view model that throws is made once, and is one defect, though whoever runs the program reads it as that defect ends the run"
       ]
     ]
   },
   {
-    name: "a model made in a notice ends the call of the step",
+    name: "a view model made in a notice ends the call of the step",
     guarantees: ["One message at a time, in the order they were sent"],
     file: "src/engine.ts",
     from: "    if (applying) return call()\n",
@@ -2401,37 +2403,37 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/run.test.ts",
-        "a listener that makes the model is still in the step: what it sends next waits until the others are told"
+        "a listener that makes the view model is still in the step: what it sends next waits until the others are told"
       ]
     ]
   },
   {
-    name: "a model's defect is recorded in another site than render",
-    guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
+    name: "a view model's defect is recorded in another site than render",
+    guarantees: ["Nothing ends in silence", "A view model is made only when it is read"],
     file: "src/run.ts",
     from: "const defect = Engine.recordThrown(deaths, \"render\", thrown)",
     to: "const defect = Engine.recordThrown(deaths, \"update\", thrown)",
     killedBy: [
       [
         "src/run.test.ts",
-        "a model read outside any fiber is recorded in render, and the reader gets the defect recorded"
+        "a view model read outside any fiber is recorded in render, and the reader gets the defect recorded"
       ],
-      ["src/run.test.ts", "a model read before the run starts is one defect, in render, and the run dies of it"],
+      ["src/run.test.ts", "a view model read before the run starts is one defect, in render, and the run dies of it"],
       ["src/testing/contract.test.ts", "rehearse fails in render, as the run dies"],
       [
         "src/testing/contract.test.ts",
-        "rehearse fails, as the run dies, in render, on a makeModel that throws on a later state"
+        "rehearse fails, as the run dies, in render, on a makeViewModel that throws on a later state"
       ]
     ]
   },
   {
-    name: "die wraps again the defect a model recorded",
+    name: "die wraps again the defect a view model recorded",
     guarantees: ["Nothing ends in silence"],
     file: "src/run.ts",
     from: "Engine.recordThrown(deaths, \"render\", thrown, undefined, isThrown)",
     to: "Engine.recordThrown(deaths, \"render\", thrown)",
     killedBy: [
-      ["src/run.test.ts", "a model's defect a renderer gives to die is one defect, in render"]
+      ["src/run.test.ts", "a view model's defect a renderer gives to die is one defect, in render"]
     ]
   },
   {
@@ -2448,13 +2450,13 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a site of the thunk wraps again the defect a model recorded",
-    guarantees: ["Nothing ends in silence", "A model is made only when it is read"],
+    name: "a site of the thunk wraps again the defect a view model recorded",
+    guarantees: ["Nothing ends in silence", "A view model is made only when it is read"],
     file: "src/run.ts",
     from: "    rendered: isThrown,\n",
     to: "",
     killedBy: [
-      ["src/run.test.ts", "a listener that reads a model that throws, and throws it, is one defect, in render"],
+      ["src/run.test.ts", "a listener that reads a view model that throws, and throws it, is one defect, in render"],
       ["src/start.test.ts", "in onEvent, is one defect, in render"],
       ["src/start.test.ts", "in onApplied, is one defect, in render"],
       ["src/start.test.ts", "in onIgnored, is one defect, in render"]
@@ -2469,24 +2471,24 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/start.test.ts",
-        "in init: the handle is made, model() throws the defect in init, nothing is applied, and run dies of it"
+        "in init: the handle is made, viewModel() throws the defect in init, nothing is applied, and run dies of it"
       ],
       ["src/testing/contract.test.ts", "rehearse fails, as the run dies, in init, on an init that throws on its flags"]
     ]
   },
   {
-    name: "a testing tool reads no first model",
+    name: "a testing tool reads no first view model",
     file: "src/run.ts",
-    from: "return { first: Opt.some(app.model()), unsubscribe }",
+    from: "return { first: Opt.some(app.viewModel()), unsubscribe }",
     to: "return { first: Opt.none(), unsubscribe }",
     killedBy: [
       [
         "src/testing/contract.test.ts",
-        "the run dies in subscriptions, then in render, on a first state whose model is a defect too, read"
+        "the run dies in subscriptions, then in render, on a first state whose view model is a defect too, read"
       ],
       [
         "src/testing/contract.test.ts",
-        "rehearse fails in subscriptions, then in render, as the run dies, on a first state whose model is a defect too"
+        "rehearse fails in subscriptions, then in render, as the run dies, on a first state whose view model is a defect too"
       ]
     ]
   },
@@ -2619,7 +2621,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/run.test.ts",
-        "model() is the model of the current state, at once after a dispatch, and a rejected message leaves it"
+        "viewModel() is the view model of the current state, at once after a dispatch, and a rejected message leaves it"
       ],
       [
         "src/run.test.ts",
@@ -3135,7 +3137,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/contract.test.ts",
-        "rehearse fails in subscriptions, then in render, as the run dies, on a first state whose model is a defect too"
+        "rehearse fails in subscriptions, then in render, as the run dies, on a first state whose view model is a defect too"
       ],
       [
         "src/testing/contract.test.ts",
@@ -3205,16 +3207,16 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "src/testing/rehearse.test.ts",
-        "after a defect, send, run, runAll, hear and model fail with it, and state, pending, events and ignored stay readable"
+        "after a defect, send, run, runAll, hear and viewModel fail with it, and state, pending, events and ignored stay readable"
       ],
       ["src/testing/rehearse.test.ts", "run calls no runCommand once a command has died"]
     ]
   },
   {
-    name: "rehearse reads the model after the first defect",
+    name: "rehearse reads the view model after the first defect",
     file: "src/testing/rehearse.ts",
-    from: "model: call(() => Effect.succeed(app.model())),",
-    to: "model: Effect.sync(() => app.model()),",
+    from: "viewModel: call(() => Effect.succeed(app.viewModel())),",
+    to: "viewModel: Effect.sync(() => app.viewModel()),",
     killedBy: [
       [
         "src/testing/rehearse.test.ts",
@@ -3358,11 +3360,11 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/contract.test.ts",
-        "rehearse applies the message whose model dies, as the run does, and its call and what is asked after fail with the defect"
+        "rehearse applies the message whose view model dies, as the run does, and its call and what is asked after fail with the defect"
       ],
       [
         "src/testing/rehearse.test.ts",
-        "a hear that applies a message whose model throws fails with the defect, and so does the rehearsal"
+        "a hear that applies a message whose view model throws fails with the defect, and so does the rehearsal"
       ]
     ]
   },
@@ -3422,7 +3424,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/testing/rehearse.test.ts", "run calls no runCommand once a command has died"],
       [
         "src/testing/rehearse.test.ts",
-        "a run answered by a message whose model throws fails with the defect, and so does the rehearsal"
+        "a run answered by a message whose view model throws fails with the defect, and so does the rehearsal"
       ]
     ]
   },
@@ -3439,34 +3441,34 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "a wait of drive reads the latest model alone",
+    name: "a wait of drive reads the latest view model alone",
     file: "src/testing/drive.ts",
-    from: "const model = models[held.at - oldest] as Model",
-    to: "const model = models[models.length - 1] as Model",
+    from: "const viewModel = viewModels[held.at - oldest] as ViewModel",
+    to: "const viewModel = viewModels[viewModels.length - 1] as ViewModel",
     killedBy: [
       [
         "src/testing/drive.test.ts",
-        "a wait looks at the model of the state that woke it, though another wait woken by it sent first"
+        "a wait looks at the view model of the state that woke it, though another wait woken by it sent first"
       ]
     ]
   },
   {
-    name: "a wait of drive begins at the oldest model kept",
+    name: "a wait of drive begins at the oldest view model kept",
     file: "src/testing/drive.ts",
-    from: "const held = { at: oldest + models.length - 1 }",
+    from: "const held = { at: oldest + viewModels.length - 1 }",
     to: "const held = { at: oldest }",
     killedBy: [
       [
         "src/testing/drive.test.ts",
-        "a new wait begins at the current model, though another wait has still to read one made before it"
+        "a new wait begins at the current view model, though another wait has still to read one made before it"
       ]
     ]
   },
   {
-    name: "drive keeps every model it reads",
+    name: "drive keeps every view model it reads",
     file: "src/testing/drive.ts",
-    from: "    models.push(model)\n    trim()\n",
-    to: "    models.push(model)\n",
+    from: "    viewModels.push(viewModel)\n    trim()\n",
+    to: "    viewModels.push(viewModel)\n",
     killedBy: [
       [
         "src/testing/drive.test.ts",
@@ -3495,17 +3497,17 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["src/testing/drive.test.ts", "a defect of the program fails the scenario"],
       [
         "src/testing/drive.test.ts",
-        "a subscription of init that dies fails a scenario waiting for a model, before its patience"
+        "a subscription of init that dies fails a scenario waiting for a view model, before its patience"
       ]
     ]
   },
   {
-    name: "drive reads a model after the first defect",
+    name: "drive reads a view model after the first defect",
     file: "src/testing/drive.ts",
     from: "Arr.isReadonlyArrayNonEmpty(dies)",
     to: "false",
     killedBy: [
-      ["src/testing/drive.test.ts", "after a defect of the program, model fails with it"]
+      ["src/testing/drive.test.ts", "after a defect of the program, viewModel fails with it"]
     ]
   },
   {
@@ -3545,7 +3547,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/testing/drive.test.ts",
-        "a wait matches a model read before a defect of a later model, and drive ends with the defect first all the same"
+        "a wait matches a view model read before a defect of a later view model, and drive ends with the defect first all the same"
       ]
     ]
   },
@@ -3576,7 +3578,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "bridges/snabbdom.test.ts",
-        "once frozen, a key in the textarea and a click on the checkbox are rejected, and both show the model again"
+        "once frozen, a key in the textarea and a click on the checkbox are rejected, and both show the view model again"
       ]
     ]
   },
@@ -3590,9 +3592,9 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the snabbdom bridge patches again the model it drew last",
+    name: "the snabbdom bridge patches again the view model it drew last",
     file: "bridges/snabbdom.ts",
-    from: "if (Opt.isNone(last) || last.value !== model) {",
+    from: "if (Opt.isNone(last) || last.value !== viewModel) {",
     to: "if (true) {",
     killedBy: [
       ["bridges/snabbdom.test.ts", "a rejected click draws no tree again, and the element keeps what was typed"],
@@ -3614,7 +3616,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ],
       [
         "bridges/snabbdom.test.ts",
-        "once frozen, a key in the textarea and a click on the checkbox are rejected, and both show the model again"
+        "once frozen, a key in the textarea and a click on the checkbox are rejected, and both show the view model again"
       ]
     ]
   },
@@ -3863,14 +3865,15 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the snabbdom bridge keeps an option that a patch has chosen in the place of the user's, or of the model's",
+    name:
+      "the snabbdom bridge keeps an option that a patch has chosen in the place of the user's, or of the view model's",
     file: "bridges/snabbdom.ts",
     from: "value: props.value === undefined ? undefined : value",
     to: "value: undefined",
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "a select that has yet to report, as a draw lists [ \"tea\", \"water\", \"coffee\" ], reports the drink chosen where it is listed, or the model's: coffee"
+        "a select that has yet to report, as a draw lists [ \"tea\", \"water\", \"coffee\" ], reports the drink chosen where it is listed, or the view model's: coffee"
       ],
       [
         "bridges/snabbdom.test.ts",
@@ -3902,7 +3905,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "a select that has yet to report, as a draw lists [ \"tea\", \"water\" ], reports the drink chosen where it is listed, or the model's: tea"
+        "a select that has yet to report, as a draw lists [ \"tea\", \"water\" ], reports the drink chosen where it is listed, or the view model's: tea"
       ]
     ]
   },
@@ -4015,7 +4018,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       ["bridges/snabbdom.test.ts", "by the view, ends the run at once, in render, and the handler gets nothing"],
       [
         "bridges/snabbdom.test.ts",
-        "by makeModel, ends the run at once, with one defect, in render, and the handler gets nothing"
+        "by makeViewModel, ends the run at once, with one defect, in render, and the handler gets nothing"
       ],
       ["bridges/snabbdom.test.ts", "by the view, ends the run, in render, and drawInto throws nothing"]
     ]
@@ -4050,7 +4053,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "bridges/snabbdom.test.ts",
-        "a checkbox that the state locks, drawn with no handler, shows the model again once it is clicked"
+        "a checkbox that the state locks, drawn with no handler, shows the view model again once it is clicked"
       ]
     ]
   },
@@ -4139,10 +4142,10 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]
   },
   {
-    name: "the React bridge reads the model without subscribing",
+    name: "the React bridge reads the view model without subscribing",
     file: "bridges/react.ts",
-    from: "view(useSyncExternalStore(app.subscribe, app.model, app.model), app.dispatch)",
-    to: "view(app.model(), app.dispatch)",
+    from: "view(useSyncExternalStore(app.subscribe, app.viewModel, app.viewModel), app.dispatch)",
+    to: "view(app.viewModel(), app.dispatch)",
     killedBy: [
       ["bridges/react.test.ts", "a click on a drawn button reaches the program, and is drawn once the handler returns"]
     ]
@@ -4607,7 +4610,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "bridges/snabbdom-testing.test.ts",
-        "finds what controlled elements send, each filled with the value its model holds"
+        "finds what controlled elements send, each filled with the value its view model holds"
       ]
     ]
   },
@@ -4619,7 +4622,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "bridges/snabbdom-testing.test.ts",
-        "finds what controlled elements send, each filled with the value its model holds"
+        "finds what controlled elements send, each filled with the value its view model holds"
       ]
     ]
   },
@@ -4974,18 +4977,18 @@ export const mutations: ReadonlyArray<Mutation> = [
     ]]
   },
   {
-    name: "a replay makes no model of the last state",
+    name: "a replay makes no view model of the last state",
     file: "src/recorder/replay.ts",
-    from: "    program.makeModel(state)\n",
+    from: "    program.makeViewModel(state)\n",
     to: "",
-    killedBy: [["src/recorder/replay.test.ts", "the model of the last state alone, which `alike` does not say"]]
+    killedBy: [["src/recorder/replay.test.ts", "the view model of the last state alone, which `alike` does not say"]]
   },
   {
-    name: "a replay makes the model of each state",
+    name: "a replay makes the view model of each state",
     file: "src/recorder/replay.ts",
     from: "      state = result.state\n",
-    to: "      state = result.state\n      program.makeModel(state)\n",
-    killedBy: [["src/recorder/replay.test.ts", "the model of the last state alone, which `alike` does not say"]]
+    to: "      state = result.state\n      program.makeViewModel(state)\n",
+    killedBy: [["src/recorder/replay.test.ts", "the view model of the last state alone, which `alike` does not say"]]
   },
   {
     name: "a replay is alike though it ended before the session",

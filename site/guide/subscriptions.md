@@ -121,7 +121,7 @@ hear it in its own call:
   (see [what both bridges do](./bridges.md#what-both-do)). So the handlers of the moves are there before
   the first move, and the click that opens the menu does not close it.
 - In code bound to the `App`, where no element does, as a device's back button, or a key pressed anywhere on the page.
-  The code that starts the program reads `app.model()`, and sends with `app.dispatch`, which applies the message at
+  The code that starts the program reads `app.viewModel()`, and sends with `app.dispatch`, which applies the message at
   once. An event that the view has heard first finds the state that the view's handler made. Where the platform must
   follow the state, a listener of `app.subscribe` tells it each new one.
 

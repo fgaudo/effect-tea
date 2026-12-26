@@ -1,5 +1,5 @@
 // The panel of one customer, whose crash is reported with the session of its run, whatever panel React has started since.
-import { defect, type ModelOf, program, ProgramDefect } from "@fgaudo/effect-tea"
+import { defect, program, ProgramDefect, type ViewModelOf } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import { record, type Session } from "@fgaudo/effect-tea/recorder"
 import * as Cause from "effect/Cause"
@@ -27,10 +27,10 @@ export const panel = program<{ state: string; message: Message; command: Command
       : { state: message.value },
   runCommand: ({ name }) =>
     Effect.flatMap(Effect.service(Store), (store) => store.save(name)).pipe(Effect.as(Opt.none())),
-  makeModel: (name) => ({ name, typed: { _tag: "NameTyped" }, save: { _tag: "SaveClicked" } }) as const
+  makeViewModel: (name) => ({ name, typed: { _tag: "NameTyped" }, save: { _tag: "SaveClicked" } }) as const
 })
 
-const view: View<ModelOf<typeof panel>, Message> = ({ name, save, typed }, dispatch) => (
+const view: View<ViewModelOf<typeof panel>, Message> = ({ name, save, typed }, dispatch) => (
   <>
     <input value={name} onChange={(event) => dispatch({ ...typed, value: event.target.value })} />
     <button onClick={() => dispatch(save)}>Save</button>

@@ -7,7 +7,7 @@ import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
 import * as fc from "fast-check"
 import { inPage, over } from "../page.test_dom.ts"
-import { Command, Draft, form, type Message, type Model, type State, update } from "./form.ts"
+import { Command, Draft, form, type Message, type State, update, type ViewModel } from "./form.ts"
 import { Storage, StorageError } from "./storage.ts"
 import { view as reactView } from "./view-react.tsx"
 import { view } from "./view-snabbdom.ts"
@@ -38,9 +38,9 @@ const state: fc.Arbitrary<State> = fc.record({
 /** An editing draft with this name, and no failure. */
 const editing = (name: string): State => ({ ...empty, draft: Draft.Editing({ name, failed: Opt.none() }) })
 
-// What the model holds, in the order the view draws it: what is typed, filled with the text given, where the model shows
-// an editor, then Save.
-const messagesOf = ({ editor }: Model, text: string): ReadonlyArray<Message> =>
+// What the view model holds, in the order the view draws it: what is typed, filled with the text given, where the view
+// model shows an editor, then Save.
+const messagesOf = ({ editor }: ViewModel, text: string): ReadonlyArray<Message> =>
   editor._tag === "Saving" ? [] : [
     { ...editor.typed, value: text },
     ...(editor._tag === "Named" ? [editor.save] : [])
@@ -48,7 +48,7 @@ const messagesOf = ({ editor }: Model, text: string): ReadonlyArray<Message> =>
 
 // What a user could ask of the form, a tag at a time, so that a new message does not compile here until the test
 // says what a user could ask with it: the save's answers are its command's. What is typed is the text given, in every
-// state, so that a field that takes it where the model shows no editor is missing.
+// state, so that a field that takes it where the view model shows no editor is missing.
 const candidatesOf = (text: string): ReadonlyArray<Message> =>
   Object.values(
     {
@@ -59,9 +59,9 @@ const candidatesOf = (text: string): ReadonlyArray<Message> =>
     } satisfies { [Tag in Message["_tag"]]: ReadonlyArray<Extract<Message, { _tag: Tag }>> }
   ).flat()
 
-/** What the user types, where the model shows an editor, as the view sends it. */
-const typing = (model: Model, text: string): Opt.Option<Message> =>
-  model.editor._tag === "Saving" ? Opt.none() : Opt.some({ ...model.editor.typed, value: text })
+/** What the user types, where the view model shows an editor, as the view sends it. */
+const typing = (viewModel: ViewModel, text: string): Opt.Option<Message> =>
+  viewModel.editor._tag === "Saving" ? Opt.none() : Opt.some({ ...viewModel.editor.typed, value: text })
 
 const working = Storage.of({ save: () => Effect.void })
 const failing = Storage.of({ save: (name) => Effect.fail(new StorageError({ cause: name })) })
@@ -115,59 +115,60 @@ describe("form", () => {
     })
 
     test("has nothing to type into while saving", () => {
-      expect(form.makeModel({ ...empty, draft: Draft.Saving({ name: "Ada" }) }).editor._tag).toBe("Saving")
+      expect(form.makeViewModel({ ...empty, draft: Draft.Saving({ name: "Ada" }) }).editor._tag).toBe("Saving")
     })
   })
 
-  // The model, for any state: every message it holds is accepted, a double click saves once, and nothing `update`
-  // accepts is missing. What is typed is filled with a text drawn, other than the one the model shows: the same text
-  // would change nothing.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  // The view model, for any state: every message it holds is accepted, a double click saves once, and nothing `update`
+  // accepts is missing. What is typed is filled with a text drawn, other than the one the view model shows: the same
+  // text would change nothing.
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, text, (before, typed) => {
-      const model = form.makeModel(before)
-      fc.pre(typed !== model.name)
+      const viewModel = form.makeViewModel(before)
+      fc.pre(typed !== viewModel.name)
       expect(dispatchViolations(update, {
         state: before,
-        held: messagesOf(model, typed),
+        held: messagesOf(viewModel, typed),
         candidates: candidatesOf(typed)
       })).toEqual([])
     }))
   })
 
-  // The view draws what its model holds, each control once: `messagesSentBy` finds what it sends without a DOM, and the
-  // test compares it with the reader. The field is drawn with the name the model holds, and sends the text it holds.
-  test("the view sends what its model holds", async () => {
+  // The view draws what its view model holds, each control once: `messagesSentBy` finds what it sends without a DOM,
+  // and the test compares it with the reader. The field is drawn with the name the view model holds, and sends the text
+  // it holds.
+  test("the view sends what its view model holds", async () => {
     await fc.assert(fc.property(state, text, (before, typed) => {
-      const model = form.makeModel(before)
-      expect(messagesSentBy<Model, Message>(view, model)).toEqual(messagesOf(model, model.name))
-      expect(messagesSentBy<Model, Message>(view, model, () => ({ element: { value: typed } })))
-        .toEqual(messagesOf(model, typed))
+      const viewModel = form.makeViewModel(before)
+      expect(messagesSentBy<ViewModel, Message>(view, viewModel)).toEqual(messagesOf(viewModel, viewModel.name))
+      expect(messagesSentBy<ViewModel, Message>(view, viewModel, () => ({ element: { value: typed } })))
+        .toEqual(messagesOf(viewModel, typed))
     }))
   })
 
   describe("the view in React", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = form.makeModel(before)
-        expect(sentBy(reactView, model)).toEqual(messagesOf(model, over(model.name)))
+        const viewModel = form.makeViewModel(before)
+        expect(sentBy(reactView, viewModel)).toEqual(messagesOf(viewModel, over(viewModel.name)))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(form.makeModel(one), form.makeModel(other))).toBe(true)
+      expect(Equal.equals(form.makeViewModel(one), form.makeViewModel(other))).toBe(true)
     }))
   })
 
   // `update` and the commands, with the storage provided: what each outcome leaves.
   describe("saving", () => {
-    const save = ({ editor }: Model) => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
+    const save = ({ editor }: ViewModel) => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
 
     // A name typed and saved, and the save answered: the state it leaves, and what `update` ignored.
     const saved = (storage: typeof Storage.Service) =>
@@ -175,7 +176,7 @@ describe("form", () => {
         rehearse(
           form,
           Effect.fnUntraced(function*(rehearsal) {
-            yield* rehearsal.send((model) => typing(model, " Ada "))
+            yield* rehearsal.send((viewModel) => typing(viewModel, " Ada "))
             yield* rehearsal.send(save)
             yield* rehearsal.runAll
             return { state: yield* rehearsal.state, ignored: yield* rehearsal.ignored }
@@ -201,11 +202,11 @@ describe("form", () => {
         rehearse(
           form,
           Effect.fnUntraced(function*(rehearsal) {
-            yield* rehearsal.send((model) => typing(model, " Ada "))
+            yield* rehearsal.send((viewModel) => typing(viewModel, " Ada "))
             yield* rehearsal.send(save)
-            const whileSaving = (yield* rehearsal.model).editor._tag
+            const whileSaving = (yield* rehearsal.viewModel).editor._tag
             yield* rehearsal.run((command) => command._tag === "Save")
-            const afterFailure = yield* rehearsal.model
+            const afterFailure = yield* rehearsal.viewModel
             yield* rehearsal.send(save)
             yield* rehearsal.runAll
             return { whileSaving, afterFailure }
@@ -224,11 +225,13 @@ describe("form", () => {
       drive(
         form,
         Effect.fnUntraced(function*(driver) {
-          yield* driver.send((model) => typing(model, "Ada"))
+          yield* driver.send((viewModel) => typing(viewModel, "Ada"))
           yield* driver.send(({ name, editor }) =>
             name === "Ada" && editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
           )
-          return yield* driver.waitFor((model) => model.saved.length > 0 ? Opt.some(model.saved) : Opt.none())
+          return yield* driver.waitFor((viewModel) =>
+            viewModel.saved.length > 0 ? Opt.some(viewModel.saved) : Opt.none()
+          )
         })
       ).pipe(Effect.provideService(Storage, working))
     )

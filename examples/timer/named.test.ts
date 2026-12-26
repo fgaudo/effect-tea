@@ -8,7 +8,7 @@ import * as fc from "fast-check"
 import { createElement } from "react"
 import { inPage, over } from "../page.test_dom.ts"
 import { namedMessages } from "./named.test_reader.ts"
-import { type Message, type Model, named, type State } from "./named.ts"
+import { type Message, named, type State, type ViewModel } from "./named.ts"
 import * as Timer from "./timer.ts"
 import { NamedView } from "./view.tsx"
 
@@ -61,14 +61,14 @@ describe("named", () => {
   // #endregion update
 
   // #region violations
-  // What is typed is filled with a text other than the name the model shows: the same text would change nothing.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  // What is typed is filled with a text other than the name the view model shows: the same text would change nothing.
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, (before) => {
-      const model = named.makeModel(before)
+      const viewModel = named.makeViewModel(before)
       expect(dispatchViolations(named.update, {
         state: before,
-        held: namedMessages(model, `${model.name}1`),
-        candidates: candidatesOf(`${model.name}1`),
+        held: namedMessages(viewModel, `${viewModel.name}1`),
+        candidates: candidatesOf(`${viewModel.name}1`),
         repeatable: (message) =>
           message._tag === "Timer"
           && (message.message._tag === "MoreClicked" || message.message._tag === "LessClicked")
@@ -91,28 +91,28 @@ describe("named", () => {
   // they sent with what the reader returns.
   describe("the view", () => {
     const sentBy = inPage()
-    const view: View<Model, Message> = (model, dispatch) => createElement(NamedView, { model, dispatch })
+    const view: View<ViewModel, Message> = (viewModel, dispatch) => createElement(NamedView, { viewModel, dispatch })
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = named.makeModel(before)
-        expect(sentBy(view, model)).toEqual(namedMessages(model, over(model.name)))
+        const viewModel = named.makeViewModel(before)
+        expect(sentBy(view, viewModel)).toEqual(namedMessages(viewModel, over(viewModel.name)))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`. Each is built by `stateOf`, so that no child's model is kept
-  // from the other.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`. Each is built by `stateOf`, so that no child's view
+  // model is kept from the other.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(named.makeModel(one), named.makeModel(other))).toBe(true)
+      expect(Equal.equals(named.makeViewModel(one), named.makeViewModel(other))).toBe(true)
     }))
   })
 
   // #region rehearse
-  // What is typed is sent from the model, filled as the view fills it, and so is the click on "Start".
+  // What is typed is sent from the view model, filled as the view fills it, and so is the click on "Start".
   test("a user names a timer, then starts it", async () => {
     const started = await Effect.runPromise(
       rehearse(
@@ -122,7 +122,7 @@ describe("named", () => {
           yield* rehearsal.send(({ timer }): Opt.Option<Message> =>
             timer._tag === "Setting" ? Opt.some({ _tag: "Timer", message: timer.start }) : Opt.none()
           )
-          return yield* rehearsal.model
+          return yield* rehearsal.viewModel
         })
       )
     )

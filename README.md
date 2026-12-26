@@ -41,8 +41,8 @@ test("a second tap while saving does nothing", () => {
 ```
 
 Nothing ran, and nothing was mocked. The first tap moved the form to "saving". It also decided a command, which is a
-value the test compares. Once the screen shows the saving state, the model holds no save to send. But a second tap can
-still arrive before that. The second tap makes no sense while the form is saving. So `update` rejects it, and the
+value the test compares. Once the screen shows the saving state, the view model holds no save to send. But a second tap
+can still arrive before that. The second tap makes no sense while the form is saving. So `update` rejects it, and the
 running program ignores it. The rule lives in `update` alone: the view has no `isSaving` flag to remember.
 
 ## Why
@@ -55,25 +55,25 @@ The Elm architecture keeps the state in one place and changes it only through me
 - **Effects are data you can assert.** Elm's `Cmd` is opaque: a test cannot see what `update` decided. Here a command
   is a value of your own type. `runCommand` turns it into an Effect, and a test asserts it by value.
 - **A test checks the screen against the rules.** For any state a test generates, the testing tools check two things:
-  that each control the model holds is accepted and does something, and that the model leaves out only what the test
-  says it withholds. So no button does nothing, and none is missing.
+  that each control the view model holds is accepted and does something, and that the view model leaves out only what
+  the test says it withholds. So no button does nothing, and none is missing.
 - **A bug is loud.** A message that cannot arrive is a bug. `update` throws `defect` on it, and the run dies instead of
   hiding the bug. The app around the run decides what the user sees next: a crash screen, or the program started
   again (see [running](https://fgaudo.github.io/effect-tea/documents/Guide.Running.html)).
 - **Composition is declared, not wired.** A parent says, from its own state, when each child is there and what it
-  starts from. The library keeps the children, and routes their messages, commands, subscriptions and models.
-- **Any renderer.** The library draws nothing, and a view is a function of its model. The examples draw the same
+  starts from. The library keeps the children, and routes their messages, commands, subscriptions and view models.
+- **Any renderer.** The library draws nothing, and a view is a function of its view model. The examples draw the same
   programs with React and with [snabbdom](https://github.com/snabbdom/snabbdom).
 
 ## How it works
 
 You keep one **state**. A pure **`update`** changes it in response to messages. Effects never run inside `update`:
-they are described as data (**commands**), or listened to (**subscriptions**). The view draws a **model**, which is
-made from the state, and sends the messages the model holds. The guide draws the loop in
+they are described as data (**commands**), or listened to (**subscriptions**). The view draws a **view model**, which is
+made from the state, and sends the messages the view model holds. The guide draws the loop in
 [anatomy of a program](https://fgaudo.github.io/effect-tea/documents/Guide.Anatomy_of_a_program.html).
 
-Coming from Elm? Elm's `Model` is the **state** here. The **model** is what the view reads: what to show, and the
-message each control sends. The guide maps the rest, for Elm and for React, in
+Coming from Elm? Its `Model` is the **state** here, and it has no view model. The guide maps the rest, for Elm and
+for React, in
 [coming from Elm or React](https://fgaudo.github.io/effect-tea/documents/Guide.Coming_from_Elm_or_React.html),
 and lists its words in a [glossary](https://fgaudo.github.io/effect-tea/documents/Guide.Glossary.html).
 
@@ -88,15 +88,16 @@ It fits when:
 It probably does not when:
 
 - you want the state your screens decide by in your components. Here it is the program's, and a view draws it from its
-  model ([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html)). What the platform keeps by itself, such
-  as a hover, the focus, a scroll or an animation, is fine, and so is, with React, what the application's components
-  keep beside the program;
+  view model ([view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html)). What the platform keeps by itself,
+  such as a hover, the focus, a scroll or an animation, is fine, and so is, with React, what the application's
+  components keep beside the program;
 - the part to write is one panel, whose facts are mostly those of the page around it. A component with hooks then says
   the same in half the lines, as a trial found;
-- you need more of a renderer than the package's bridges give. The bridges to snabbdom and to React draw the model, send
-  messages from any event of a native element, and draw native controlled elements: a text field, a select, a checkbox.
-  What they leave out is in [bridges](https://fgaudo.github.io/effect-tea/documents/Guide.Bridges.html), and is left to
-  a bridge of your own ([writing a bridge](https://fgaudo.github.io/effect-tea/documents/Guide.Writing_a_bridge.html));
+- you need more of a renderer than the package's bridges give. The bridges to snabbdom and to React draw the view model,
+  send messages from any event of a native element, and draw native controlled elements: a text field, a select, a
+  checkbox. What they leave out is in [bridges](https://fgaudo.github.io/effect-tea/documents/Guide.Bridges.html), and
+  is left to a bridge of your own
+  ([writing a bridge](https://fgaudo.github.io/effect-tea/documents/Guide.Writing_a_bridge.html));
 - you are not on Effect 4.
 
 It is at version 0.x, so the API still changes. [`CHANGELOG.md`](CHANGELOG.md) says how to upgrade over each breaking
@@ -131,10 +132,10 @@ beside `react-native` in its negative lookahead, so that Babel transforms them, 
 ## Quick start
 
 A counter that cannot go below zero, in one file you can run as it is. There is no screen yet: the "renderer" here
-only logs each model, and clicks "increment" until the count reaches 3. `start` starts the program by plain code, and
-gives `app`, the handle the renderer reads, and `run`, the effect that runs the program's effects. This one has no
-effects, and is run all the same, as every program is. A click is applied when `dispatch` returns, so the next model
-can be read at once.
+only logs each view model, and clicks "increment" until the count reaches 3. `start` starts the program by plain code,
+and gives `app`, the handle the renderer reads, and `run`, the effect that runs the program's effects. This one has no
+effects, and is run all the same, as every program is. A click is applied when `dispatch` returns, so the next view
+model can be read at once.
 
 ```ts
 import { program, reject, start, type Update } from "@fgaudo/effect-tea"
@@ -144,7 +145,7 @@ type State = Readonly<{ count: number }>
 
 type Message = "Increment" | "Decrement"
 
-// The rule, asked by `update` and by `makeModel` alike.
+// The rule, asked by `update` and by `makeViewModel` alike.
 const canDecrement = ({ count }: State) => count > 0
 
 const update: Update<State, Message> = (message) => (state) => {
@@ -153,8 +154,8 @@ const update: Update<State, Message> = (message) => (state) => {
   return { state: { count: state.count - 1 } }
 }
 
-// At zero there is no `decrement`: the model's shape says so.
-type Model =
+// At zero there is no `decrement`: the view model's shape says so.
+type ViewModel =
   | Readonly<{ _tag: "AtZero"; count: number; increment: Message }>
   | Readonly<{
     _tag: "Counting"
@@ -163,10 +164,10 @@ type Model =
     decrement: Message
   }>
 
-const counter = program<{ state: State; model: Model; message: Message }>().make({
+const counter = program<{ state: State; viewModel: ViewModel; message: Message }>().make({
   init: { state: { count: 0 } },
   update,
-  makeModel: (state) =>
+  makeViewModel: (state) =>
     canDecrement(state)
       ? {
         _tag: "Counting",
@@ -179,27 +180,27 @@ const counter = program<{ state: State; model: Model; message: Message }>().make
 
 const { app, run } = start(counter)
 Effect.runPromise(run) // rejects if the program dies of a bug
-for (let model = app.model(); model.count < 3; model = app.model()) {
-  console.log(model.count)
-  app.dispatch(model.increment)
+for (let viewModel = app.viewModel(); viewModel.count < 3; viewModel = app.viewModel()) {
+  console.log(viewModel.count)
+  app.dispatch(viewModel.increment)
 }
-console.log(app.model().count) // logs 0, 1, 2, 3
+console.log(app.viewModel().count) // logs 0, 1, 2, 3
 ```
 
 ### With a view
 
-The same program on a screen, in React ([`examples/counter`](examples/counter)). The view gets the model,
-draws it, and sends the messages the model holds. It decides nothing: at zero the model has no `decrement`, so there
-is nothing to send.
+The same program on a screen, in React ([`examples/counter`](examples/counter)). The view gets the view model,
+draws it, and sends the messages the view model holds. It decides nothing: at zero the view model has no `decrement`, so
+there is nothing to send.
 
 ```tsx
-const view: View<Model, Message> = (model, dispatch) => (
+const view: View<ViewModel, Message> = (viewModel, dispatch) => (
   <main className="counter">
-    {model._tag === "Counting"
-      ? <button type="button" onClick={() => dispatch(model.decrement)}>−</button>
+    {viewModel._tag === "Counting"
+      ? <button type="button" onClick={() => dispatch(viewModel.decrement)}>−</button>
       : <button type="button" disabled>−</button>}
-    <output>{model.count}</output>
-    <button type="button" onClick={() => dispatch(model.increment)}>+</button>
+    <output>{viewModel.count}</output>
+    <button type="button" onClick={() => dispatch(viewModel.increment)}>+</button>
   </main>
 )
 
@@ -214,23 +215,23 @@ program with snabbdom.
 ### With its tests
 
 The tests need neither the view nor a runtime ([`examples/counter`](examples/counter)). The second one checks, for
-any count, that every message the model holds is accepted, and that nothing `update` accepts is missing from it:
+any count, that every message the view model holds is accepted, and that nothing `update` accepts is missing from it:
 
 ```ts
 test("rejects going below zero", () => {
   expect(update("Decrement")({ count: 0 })).toBe(reject)
 })
 
-// What the model holds: the messages of its controls, a case at a time.
-const messagesOf = (model: Model): ReadonlyArray<Message> =>
-  model._tag === "Counting" ? [model.decrement, model.increment] : [model.increment]
+// What the view model holds: the messages of its controls, a case at a time.
+const messagesOf = (viewModel: ViewModel): ReadonlyArray<Message> =>
+  viewModel._tag === "Counting" ? [viewModel.decrement, viewModel.increment] : [viewModel.increment]
 
-test("the model holds what update accepts, all of it", async () => {
+test("the view model holds what update accepts, all of it", async () => {
   await fc.assert(fc.property(fc.nat(1_000), (count) => {
     const state = { count }
     expect(dispatchViolations(update, {
       state,
-      held: messagesOf(counter.makeModel(state)),
+      held: messagesOf(counter.makeViewModel(state)),
       candidates: ["Increment", "Decrement"],
       repeatable: () => true
     })).toEqual([])
@@ -257,19 +258,19 @@ programs that the guide shows, is drawn with React, and two of them, `counter` a
 `@fgaudo/effect-tea/react`, whose sources are in [`bridges/`](bridges). [`examples/README.md`](examples/README.md) says
 where to start.
 
-| Example                                 | What it is                                  | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Try it                                                          |
-| --------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| [`counter`](examples/counter)           | the quick start, with a view                | The smallest program, tested with `applyAll`, `dispatchViolations` and `drive`. One run, drawn by snabbdom and by React, one under the other. A click in either is drawn by both                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | [live](https://fgaudo.github.io/effect-tea/examples/counter/)   |
-| [`form`](examples/form)                 | a form that saves a name                    | What is typed, a message that the model holds without its text, rejected by the shape of the state while it saves. A save through a service, its failure as a message, and a saving state that only the save's answer leaves. Tested with `rehearse`, and drawn by both renderers, each as a controlled `<input>`. Its run is recorded: a crash is reported with its session, without what was typed, and such a session becomes a test                                                                                                                                                                                                                                                                                                                                                                                                     | [live](https://fgaudo.github.io/effect-tea/examples/form/)      |
-| [`volume`](examples/volume)             | two sliders, side by side                   | Sliders the program draws itself, because their bounds narrow. The press and the moves of a drag are messages held without the pointer and its point, which the view fills from the event and the track. The track captures the pointer that presses it, so no move is lost, and a second finger does not disturb the drag. Tested with `drive`, with `dispatchViolations` and the view given what the track and the pointer report, and with the bridge in a DOM                                                                                                                                                                                                                                                                                                                                                                           | [live](https://fgaudo.github.io/effect-tea/examples/volume/)    |
-| [`bounce`](examples/bounce)             | a ball that bounces to rest                 | An animation moved by equal steps of the state. A subscription sends a step for each `dt` of the screen's refreshes, then the part of the next step, which the state keeps to draw between two steps. Tested with `applyAll`, `dispatchViolations` and `drive`, and with `record` and `shrink` for a crash past the limit of a session                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | [live](https://fgaudo.github.io/effect-tea/examples/bounce/)    |
-| [`pages`](examples/pages)               | a clock and an About page                   | Two pages under a parent, kept by the library, with `withChildren`, `forwardTo`, events and `listening`. A page there while its flags are, declared with `childWhen`. Tested with `rehearse`, `stateOf` and `drive`, and with `record`: the schemas of each page make those of a session of the app                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | [live](https://fgaudo.github.io/effect-tea/examples/pages/)     |
-| [`school`](examples/school)             | a school's grades, a page at each address   | The route as the state: the address the page is opened at is its flags, and the address bar is bound to the `App`, which pushes the address of a link and hears back and forward in the call of each. A page that loads what it shows is a child, there while the route names it, its load a subscription that stops as the page is left, and a piece of work a child of its course, by its student. A link two levels down reaches the program by an event that each level passes on, and so does a grade to save: the program saves it, since a save outlives its page, and the pages read how it goes. Real links, which the view leaves to the browser when they open a tab. Tested with fast-check, `applyAll`, `stateOf`, `dispatchViolations` and `drive`                                                                            | [live](https://fgaudo.github.io/effect-tea/examples/school/)    |
-| [`list`](examples/list)                 | stopwatches by id, with a lock              | Children by id with `childById`, each listening to the clock only while it runs, and an `output` that says whether each runs. The list halts them with the `tell` of a step, in a module of its own typed with `OutputsOf` and `TellOf`. Its lock is the `input` of the stopwatches, given once from its state, which each reads, one added while locked too. A test with a `TestClock`                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [live](https://fgaudo.github.io/effect-tea/examples/list/)      |
-| [`stocktake`](examples/stocktake)       | the count of an aisle                       | What is typed into each count, a message with the item's id, which `update` stores while the counts are open. A load and a scanner as subscriptions whose end is a message, tested apart through `listen`. The model of an item is kept while its line is the same, so a key draws one item. Tested with `rehearse` and `drive`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | [live](https://fgaudo.github.io/effect-tea/examples/stocktake/) |
-| [`timer`](examples/timer)               | the tutorial's application                  | Named timers by id. Each name is typed, a message that the view fills, each timer ticks only while it runs, and the bell is a command. Tested with `rehearse`: `hear`, and what is typed with `send`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | [live](https://fgaudo.github.io/effect-tea/examples/timer/)     |
-| [`recipes`](examples/recipes)           | the code of the guide's "Recipes"           | A small program for each need: a search that waits for the last key, a notice that goes by itself, a star shown before its answer, the pages of a list, a menu that Escape closes under `Host`, notes that go on after a crash, a payment that starts once it is saved, a seat whose late answer is given up, as is one held when its part leaves the page, which knows what the part holds, the panel of a customer that the application saves, and one whose crash is reported with its session. Tested with `applyAll`, `dispatchViolations`, `rehearse` and `drive`, with a `TestClock`, and in a DOM                                                                                                                                                                                                                                   | none: the guide shows the code                                  |
-| [`react-native`](examples/react-native) | `counter`, `form` and notes on React Native | The views of `counter` and `form`, drawn with `Host` by `Pressable`, `Text` and a controlled `TextInput`: the programs and their tests do not change. A list of notes, whose page is a child there by its state and started again at each visit, read once with `Opt.all` of its instance, its model and its output; a dispatch that names the instance, and the number as the page's key; started by the application with `start` and drawn with `Draw`; and the device's back button, answered by a listener over the `App`, which sends the press that the current model holds, and refuses it where the model holds none. The notes are tested with `applyAll`, and with `dispatchViolations` and `stateOf` on states drawn by fast-check, and the views with React Native's testing library under jest, by `bun run test:react-native` | none: it runs on a device                                       |
+| Example                                 | What it is                                  | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Try it                                                          |
+| --------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| [`counter`](examples/counter)           | the quick start, with a view                | The smallest program, tested with `applyAll`, `dispatchViolations` and `drive`. One run, drawn by snabbdom and by React, one under the other. A click in either is drawn by both                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | [live](https://fgaudo.github.io/effect-tea/examples/counter/)   |
+| [`form`](examples/form)                 | a form that saves a name                    | What is typed, a message that the view model holds without its text, rejected by the shape of the state while it saves. A save through a service, its failure as a message, and a saving state that only the save's answer leaves. Tested with `rehearse`, and drawn by both renderers, each as a controlled `<input>`. Its run is recorded: a crash is reported with its session, without what was typed, and such a session becomes a test                                                                                                                                                                                                                                                                                                                                                                                                               | [live](https://fgaudo.github.io/effect-tea/examples/form/)      |
+| [`volume`](examples/volume)             | two sliders, side by side                   | Sliders the program draws itself, because their bounds narrow. The press and the moves of a drag are messages held without the pointer and its point, which the view fills from the event and the track. The track captures the pointer that presses it, so no move is lost, and a second finger does not disturb the drag. Tested with `drive`, with `dispatchViolations` and the view given what the track and the pointer report, and with the bridge in a DOM                                                                                                                                                                                                                                                                                                                                                                                          | [live](https://fgaudo.github.io/effect-tea/examples/volume/)    |
+| [`bounce`](examples/bounce)             | a ball that bounces to rest                 | An animation moved by equal steps of the state. A subscription sends a step for each `dt` of the screen's refreshes, then the part of the next step, which the state keeps to draw between two steps. Tested with `applyAll`, `dispatchViolations` and `drive`, and with `record` and `shrink` for a crash past the limit of a session                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [live](https://fgaudo.github.io/effect-tea/examples/bounce/)    |
+| [`pages`](examples/pages)               | a clock and an About page                   | Two pages under a parent, kept by the library, with `withChildren`, `forwardTo`, events and `listening`. A page there while its flags are, declared with `childWhen`. Tested with `rehearse`, `stateOf` and `drive`, and with `record`: the schemas of each page make those of a session of the app                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | [live](https://fgaudo.github.io/effect-tea/examples/pages/)     |
+| [`school`](examples/school)             | a school's grades, a page at each address   | The route as the state: the address the page is opened at is its flags, and the address bar is bound to the `App`, which pushes the address of a link and hears back and forward in the call of each. A page that loads what it shows is a child, there while the route names it, its load a subscription that stops as the page is left, and a piece of work a child of its course, by its student. A link two levels down reaches the program by an event that each level passes on, and so does a grade to save: the program saves it, since a save outlives its page, and the pages read how it goes. Real links, which the view leaves to the browser when they open a tab. Tested with fast-check, `applyAll`, `stateOf`, `dispatchViolations` and `drive`                                                                                           | [live](https://fgaudo.github.io/effect-tea/examples/school/)    |
+| [`list`](examples/list)                 | stopwatches by id, with a lock              | Children by id with `childById`, each listening to the clock only while it runs, and an `output` that says whether each runs. The list halts them with the `tell` of a step, in a module of its own typed with `OutputsOf` and `TellOf`. Its lock is the `input` of the stopwatches, given once from its state, which each reads, one added while locked too. A test with a `TestClock`                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | [live](https://fgaudo.github.io/effect-tea/examples/list/)      |
+| [`stocktake`](examples/stocktake)       | the count of an aisle                       | What is typed into each count, a message with the item's id, which `update` stores while the counts are open. A load and a scanner as subscriptions whose end is a message, tested apart through `listen`. The view model of an item is kept while its line is the same, so a key draws one item. Tested with `rehearse` and `drive`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | [live](https://fgaudo.github.io/effect-tea/examples/stocktake/) |
+| [`timer`](examples/timer)               | the tutorial's application                  | Named timers by id. Each name is typed, a message that the view fills, each timer ticks only while it runs, and the bell is a command. Tested with `rehearse`: `hear`, and what is typed with `send`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | [live](https://fgaudo.github.io/effect-tea/examples/timer/)     |
+| [`recipes`](examples/recipes)           | the code of the guide's "Recipes"           | A small program for each need: a search that waits for the last key, a notice that goes by itself, a star shown before its answer, the pages of a list, a menu that Escape closes under `Host`, notes that go on after a crash, a payment that starts once it is saved, a seat whose late answer is given up, as is one held when its part leaves the page, which knows what the part holds, the panel of a customer that the application saves, and one whose crash is reported with its session. Tested with `applyAll`, `dispatchViolations`, `rehearse` and `drive`, with a `TestClock`, and in a DOM                                                                                                                                                                                                                                                  | none: the guide shows the code                                  |
+| [`react-native`](examples/react-native) | `counter`, `form` and notes on React Native | The views of `counter` and `form`, drawn with `Host` by `Pressable`, `Text` and a controlled `TextInput`: the programs and their tests do not change. A list of notes, whose page is a child there by its state and started again at each visit, read once with `Opt.all` of its instance, its view model and its output; a dispatch that names the instance, and the number as the page's key; started by the application with `start` and drawn with `Draw`; and the device's back button, answered by a listener over the `App`, which sends the press that the current view model holds, and refuses it where the view model holds none. The notes are tested with `applyAll`, and with `dispatchViolations` and `stateOf` on states drawn by fast-check, and the views with React Native's testing library under jest, by `bun run test:react-native` | none: it runs on a device                                       |
 
 ## Documentation
 
@@ -280,7 +281,7 @@ where to start.
   - the pieces of a program:
     [anatomy](https://fgaudo.github.io/effect-tea/documents/Guide.Anatomy_of_a_program.html),
     [update](https://fgaudo.github.io/effect-tea/documents/Guide.Update.html),
-    [model](https://fgaudo.github.io/effect-tea/documents/Guide.Model.html),
+    [view model](https://fgaudo.github.io/effect-tea/documents/Guide.View_model.html),
     [view](https://fgaudo.github.io/effect-tea/documents/Guide.View.html);
   - its effects:
     [commands](https://fgaudo.github.io/effect-tea/documents/Guide.Commands.html),

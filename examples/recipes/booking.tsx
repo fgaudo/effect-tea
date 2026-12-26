@@ -1,5 +1,5 @@
 // The reservation as a part of an application in React, whose seat is given up as the part leaves the page.
-import type { MessageOf, ModelOf } from "@fgaudo/effect-tea"
+import type { MessageOf, ViewModelOf } from "@fgaudo/effect-tea"
 import { Host, type View } from "@fgaudo/effect-tea/react"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -41,13 +41,13 @@ export const seatsOf = (client: Client): Layer.Layer<Seats> =>
   )
 // #endregion seats
 
-export const view: View<ModelOf<typeof reservation>, MessageOf<typeof reservation>> = (model, dispatch) => {
-  switch (model._tag) {
+export const view: View<ViewModelOf<typeof reservation>, MessageOf<typeof reservation>> = (viewModel, dispatch) => {
+  switch (viewModel._tag) {
     case "None":
       return (
         <p>
-          {model.failed && "No seat was reserved. "}
-          <button onClick={() => dispatch(model.reserve)}>Reserve a seat</button>
+          {viewModel.failed && "No seat was reserved. "}
+          <button onClick={() => dispatch(viewModel.reserve)}>Reserve a seat</button>
         </p>
       )
     case "Reserving":
@@ -55,7 +55,7 @@ export const view: View<ModelOf<typeof reservation>, MessageOf<typeof reservatio
     case "Reserved":
       return (
         <p>
-          Seat {model.id} <button onClick={() => dispatch(model.giveUp)}>Give up</button>
+          Seat {viewModel.id} <button onClick={() => dispatch(viewModel.giveUp)}>Give up</button>
         </p>
       )
   }

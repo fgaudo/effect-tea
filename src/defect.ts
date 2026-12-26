@@ -10,8 +10,8 @@ import * as Data from "effect/Data"
  * - `'subscriptions'` includes `listening`, a child's `subscriptions`, and an output read in `subscriptions`.
  * - `'subscription'` is a subscription, and `listen` as it makes one, a child's too. The key is in `key`.
  * - `'command'` is a command, and `runCommand` as it makes the command's effect.
- * - `'render'` is `makeModel`, a child's too, wherever the model is read, an output read in `makeModel`, a listener of
- *   the `App`, and what a renderer gives `die`.
+ * - `'render'` is `makeViewModel`, a child's too, wherever the view model is read, an output read in `makeViewModel`, a
+ *   listener of the `App`, and what a renderer gives `die`.
  * - The `input` of a declaration is in the place where the child is given it: any of the first three, or `'render'`.
  * - An option's name means that option.
  * - A defect in a log that the program writes is in the place it logs from.
@@ -43,7 +43,7 @@ const described: Readonly<Record<DefectSite, string>> = {
   onApplied: "onApplied",
   onIgnored: "onIgnored",
   onEvent: "onEvent",
-  render: "makeModel or the renderer"
+  render: "makeViewModel or the renderer"
 }
 
 type Fields = Readonly<{
@@ -119,8 +119,8 @@ type CompositionFields = Readonly<{
  *
  * - a step of a parent tells a child that is not there once the step is taken;
  * - children by id whose `ids` or `flags` list an id twice;
- * - the model, the output or the number of the instance of a child by id is read at an id that the parent's state does
- *   not list;
+ * - the view model, the output or the number of the instance of a child by id is read at an id that the parent's state
+ *   does not list;
  * - a handler of `onEvent` that runs as the parent starts raises an event of the parent's own, which `stateOf` throws
  *   too.
  *
@@ -176,7 +176,7 @@ export class InvariantDefect extends Data.TaggedError("InvariantDefect")<
  * The twin of `reject`, for a message that cannot arrive: throws an `InvariantDefect` with `reason`.
  *
  * The run dies, as with any other defect. `defect` is an expression, for a branch of a ternary or a `Match`. Use it in
- * the synchronous functions of a program: `init`, `update`, `external`, `onEvent`, `makeModel`, `output`,
+ * the synchronous functions of a program: `init`, `update`, `external`, `onEvent`, `makeViewModel`, `output`,
  * `subscriptions`, and those of a child's declaration, as `there` or `ids`. Inside an Effect, use `Effect.die`.
  *
  * @param reason - Which rule of the program was broken.

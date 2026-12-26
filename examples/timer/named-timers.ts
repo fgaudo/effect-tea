@@ -1,6 +1,6 @@
 // The application the tutorial's fourth step ends with: the list of the third step, each timer now a named one. Only
 // the child changed: adding one and removing one are the list's own messages, as before.
-import { childById, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
+import { childById, type MessageOf, program, reject, type StateOf, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Named from "./named.ts"
 
@@ -27,11 +27,11 @@ export const namedTimers = program<{ state: Own; message: AddClicked | RemoveCli
           : reject
     }
   },
-  makeModel: (state, children) => ({
+  makeViewModel: (state, children) => ({
     add: { _tag: "AddClicked" } as AddClicked,
     timers: Arr.map(state.ids, (id) => ({
       id,
-      model: children.Timer(id),
+      viewModel: children.Timer(id),
       remove: { _tag: "RemoveClicked", id } as RemoveClicked
     }))
   })
@@ -39,7 +39,7 @@ export const namedTimers = program<{ state: Own; message: AddClicked | RemoveCli
 
 export type State = StateOf<typeof namedTimers>
 
-export type Model = ModelOf<typeof namedTimers>
+export type ViewModel = ViewModelOf<typeof namedTimers>
 
 /** The list's messages, made by the library: its own, and `{ _tag: 'Timer', id, message }`. */
 export type Message = MessageOf<typeof namedTimers>

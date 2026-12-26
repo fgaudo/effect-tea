@@ -33,9 +33,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   program started anew in development. _Reopen if_ a first effect must start in the task of `Host`'s effect, or React
   says when StrictMode runs a cleanup.
 - **`Host` starting its program anew before `<Activity>` shows it again**, so that the frame that shows it draws the new
-  run's first model. Reasoned, 27 November 2026. Shown again, `Host` draws the ended run's last model until React
-  renders the program that its effect starts anew. A program begun in the cleanup that hides `Host` would rest on a
-  premise of when React renders a hidden tree, and one begun in a layout effect is a second place where `Host` begins
+  run's first view model. Reasoned, 27 November 2026. Shown again, `Host` draws the ended run's last view model until
+  React renders the program that its effect starts anew. A program begun in the cleanup that hides `Host` would rest on
+  a premise of when React renders a hidden tree, and one begun in a layout effect is a second place where `Host` begins
   its program. _Reopen if_ a user reports a click lost, or the last state shown again, as `<Activity>` shows `Host`, or
   a test of that frame fails. (In full: `98c9168`.)
 - **`Draw` subscribing to the program by itself in a layout effect**, until `useSyncExternalStore` does, so that the
@@ -67,11 +67,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   has a moment to tell starts the program, and draws it with `Draw`. _Reopen if_ a user's application needs it.
 - **A prop of `Host` that hears the program's `output`**. A trial asked for it on 24 December 2026: its program compared
   its states, to raise an event for each change. Spiked (branch `spike/output-in-the-view`): a component of the view
-  that gives the page what the model holds, in a layout effect, passes the trial's tests with no such event, where the
-  page keeps a state. "Recipes" shows it. A prop would promise when the first value is heard, which values are the same,
-  and what is heard at its end. The cost: where a page suspends on the value, under a `<Suspense>` around the part too,
-  hiding the part takes the value back, again and again, until React throws. _Reopen if_ users meet it, or a page must
-  know what React has not drawn.
+  that gives the page what the view model holds, in a layout effect, passes the trial's tests with no such event, where
+  the page keeps a state. "Recipes" shows it. A prop would promise when the first value is heard, which values are the
+  same, and what is heard at its end. The cost: where a page suspends on the value, under a `<Suspense>` around the part
+  too, hiding the part takes the value back, again and again, until React throws. _Reopen if_ users meet it, or a page
+  must know what React has not drawn.
 - **A death of `Host`'s run told once**, thrown to the nearest error boundary or given to `reportError`, never both. So
   it was until step 157, 23 December 2026, by a mark of what React had done with a render, and each mark lost a death,
   by a test of `bridges/react.test.ts`:
@@ -91,16 +91,16 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   leaves its program unmarked, and is a user's error. _Reopen if_ a history finds a hole in what `Host` keeps.
 - **A `Host` that sets no state while React renders**, so that React does not warn, in development, that it "cannot
   update a component while rendering a different component". A lead, 23 December 2026: the first command of a program
-  that `<Activity>` starts anew answers before React has drawn it, its model throws, and the first read of it, in the
-  render of `Draw`, ends the run on that stack. It is reported once and thrown once. A wait before `Host` sets it would
-  delay the page of error in every program. _Reopen if_ React does more than warn, or a user meets it.
-- **`Host` giving React the model as the program makes it**, with no last model kept, so that a `makeModel` that throws
-  is thrown as `Draw` renders, as for a program that the application starts. Written and dropped in step 157, 23
-  December 2026, once each death was reported: `<Activity>` keeps the program of a `Host` that it hides, and a program
-  that died of its model is drawn as `Host` is shown again, before the effect starts it anew. `Draw` threw there the
-  defect of a run that had ended, and the program never started again ("a makeModel that throws as Activity hides
-  Host", `bridges/react.test.ts`). _Reopen if_ `Host` starts its program anew before `<Activity>` shows it, which the
-  entry above weighs.
+  that `<Activity>` starts anew answers before React has drawn it, its view model throws, and the first read of it, in
+  the render of `Draw`, ends the run on that stack. It is reported once and thrown once. A wait before `Host` sets it
+  would delay the page of error in every program. _Reopen if_ React does more than warn, or a user meets it.
+- **`Host` giving React the view model as the program makes it**, with no last view model kept, so that a
+  `makeViewModel` that throws is thrown as `Draw` renders, as for a program that the application starts. Written and
+  dropped in step 157, 23 December 2026, once each death was reported: `<Activity>` keeps the program of a `Host` that
+  it hides, and a program that died of its view model is drawn as `Host` is shown again, before the effect starts it
+  anew. `Draw` threw there the defect of a run that had ended, and the program never started again ("a makeViewModel
+  that throws as Activity hides Host", `bridges/react.test.ts`). _Reopen if_ `Host` starts its program anew before
+  `<Activity>` shows it, which the entry above weighs.
 - **A view of the library's own, as data over snabbdom.** Rejected by the owner on 23 November 2026
   ([`adoption.md`](../records/adoption.md), "A wider form";
   [`architecture-review.md`](../records/architecture-review.md), "Smaller points"): what it was for is done otherwise (a
@@ -124,8 +124,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   gives `Host`. _Reopen if_ a user's crash reports miss a dead run that `fork` cannot give them.
 - **A premise on what a `TextInput` of React Native shows.** Decided against in step 82, 25 November 2026
   ([`react-native.md`](../records/react-native.md), 2): no test without a device reaches the native view, and a premise
-  has a test that fails without it. What it shows until the native view takes the model's value is left out. _Reopen
-  if_ a test can run React Native's own renderer with no device.
+  has a test that fails without it. What it shows until the native view takes the view model's value is left out.
+  _Reopen if_ a test can run React Native's own renderer with no device.
 - **A draw of the bridge to snabbdom after the event, in a task of its own**, so that none comes between two listeners
   of an event. Rejected in step 148, 22 December 2026. A browser may handle the next event before that task: a key is
   then typed over a value that the program has replaced, which the draw in a microtask rules out ("Bridges", "What both
@@ -193,7 +193,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   spike ([`react-view-tests.md`](../records/react-view-tests.md)). A walk that calls no component misses in silence what
   a component sends by a function it was given. A render by `test-renderer` finds what the view wrote with React DOM
   alone: on React Native a host element holds what `Pressable` made of `onPress`. A view of snabbdom returns its whole
-  tree as data, and React alone calls a component. A test draws `view(model, record)` with its renderer's testing
+  tree as data, and React alone calls a component. A test draws `view(viewModel, record)` with its renderer's testing
   library instead, or in a DOM, where it uses every button, field and link of the page (`examples/page.test_dom.ts`).
   _Reopen if_ React gives a stable way to read the props of the components it has rendered, or keeps a renderer of
   tests of its own. (In full: `98c9168`.)

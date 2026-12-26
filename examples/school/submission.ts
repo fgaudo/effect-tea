@@ -3,7 +3,7 @@
 // and its grade saved, since the save goes on once this page is left. It reads the saves, as its course does, and derives
 // its grade: from its save while that is under way, then from what is typed since, from how its save ended, and from what
 // the load gave.
-import { type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
+import { type MessageOf, program, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Data from "effect/Data"
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
@@ -46,7 +46,7 @@ export type Own = Data.TaggedEnum<{
   SaveClicked: object
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Own = Data.taggedEnum<Own>()
 
 /** A grade to save. */
@@ -55,7 +55,7 @@ export type Graded = Readonly<{ _tag: "Graded"; course: CourseId; student: Stude
 /** The student's page asked for, or the grade saved. */
 export type Event = Opened | Graded
 
-/** The score of a text: a whole number from 0 to 100. `update` and `makeModel` both ask this. */
+/** The score of a text: a whole number from 0 to 100. `update` and `makeViewModel` both ask this. */
 export const scoreOf = (text: string): Opt.Option<number> =>
   /^\d{1,3}$/.test(text) && Number(text) <= 100 ? Opt.some(Number(text)) : Opt.none()
 
@@ -67,7 +67,7 @@ const gradingAfter = ({ score, status }: Save): Grading =>
     ? Grading.Saving({ text: String(score) })
     : Grading.Editing({ text: String(score), last: Opt.some(status) })
 
-/** The grade of a state, where the saves are these: `update` and `makeModel` both ask this. */
+/** The grade of a state, where the saves are these: `update` and `makeViewModel` both ask this. */
 export const gradingOf = (state: State, saves: Saves): Grading => {
   const save = saveOf(saves, state)
   if (Opt.isSome(save) && save.value.status === "Saving") return gradingAfter(save.value)
@@ -130,7 +130,7 @@ export const submission = program<
       }
     }
   },
-  makeModel: (state, saves) => {
+  makeViewModel: (state, saves) => {
     const grading = gradingOf(state, saves)
     return {
       student: linkTo(studentOf(state), students[state.student]) satisfies Link,
@@ -140,6 +140,6 @@ export const submission = program<
   }
 })
 
-export type Model = ModelOf<typeof submission>
+export type ViewModel = ViewModelOf<typeof submission>
 
 export type Message = MessageOf<typeof submission>

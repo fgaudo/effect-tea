@@ -33,6 +33,12 @@ rules and the advice that change how to write a program: nothing there changes w
   each render, and required where the program names one. Its `options` hear the program as `standalone` makes it.
   Upgrade: `tell={{ _tag: 'RoleChanged', canEdit }}` becomes `input={{ canEdit }}`, and the program loses the external
   message and the field that kept it. For a moment, `start` the program, tell it, and draw it with `Draw`.
+- **Breaking**: what a view reads is called the view model, no longer the model: `makeModel` is `makeViewModel`,
+  `ModelOf` is `ViewModelOf`, and `model`, as a program names it and an `App`, a `Rehearsal` and a `Driver` give it, is
+  `viewModel`.
+  Upgrade: rename each. The compiler does not find two: `model` in `program<{ … }>`, which it takes for a type not
+  named, so the view model is inferred and no longer checked; and `makeModel` in a program spread anew, as
+  `{ ...program, makeModel }`, which is left unused. Search for both.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 
 ### Guide

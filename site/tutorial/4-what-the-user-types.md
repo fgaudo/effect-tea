@@ -5,7 +5,7 @@ title: What the user types
 # What the user types
 
 Each timer gets a name that the user types, such as "Tea" or "Pasta". You will learn how a program receives what the
-user types: as a message, which the model holds without the text, and which the view fills.
+user types: as a message, which the view model holds without the text, and which the view fills.
 
 Once more the timer of step 2 stays as it is. A named timer is a program of its own, which holds the timer as a child,
 beside the name.
@@ -17,8 +17,8 @@ The code is [`examples/timer/named.ts`](../../examples/timer/named.ts).
 A click is something that happened, and `update` decides what it means. What the user types is too: a message,
 `NameTyped`, with the text that the field holds. `update` decides what it does, and here it stores the text.
 
-The model holds the message without the text, as it holds the message of a click: `{ _tag: 'NameTyped' } as const`.
-The view fills the text that the element holds, and sends the message. So the view still sends only what its model
+The view model holds the message without the text, as it holds the message of a click: `{ _tag: 'NameTyped' } as const`.
+The view fills the text that the element holds, and sends the message. So the view still sends only what its view model
 holds, and builds no message of its own.
 
 A text is the first case. The mark of a checkbox, the offset of a scroll and a measured size are messages that the view
@@ -42,12 +42,12 @@ What the named timer gets from the declaration:
 - **Its messages:** `NameTyped`, its own, and the timer's, as `{ _tag: 'Timer', message }`.
 - **Its `update`:** it stores the text as it is typed, whatever it is. The name of a named timer can always be typed
   into, so `update` never rejects it.
-- **Its model:** the name, the message of what is typed without its text, and the timer's model.
+- **Its view model:** the name, the message of what is typed without its text, and the timer's view model.
 
 ## The view
 
-The view draws the name as a native `<input>`, a controlled element: its `value` is the name its model holds, and its
-`onChange` sends the message that the model holds, filled with what the element holds.
+The view draws the name as a native `<input>`, a controlled element: its `value` is the name its view model holds, and
+its `onChange` sends the message that the view model holds, filled with what the element holds.
 
 A message is applied in its own event. So when the handler returns, the name holds what was typed, and the bridge
 draws it before the next event. The element keeps its focus while the program changes what it shows, and its caret where
@@ -62,7 +62,7 @@ The list of
 the one of step 3, with `Named.named` in place of `Timer.timer`. Nothing else changes:
 
 - what is typed into a timer's name reaches it as its clicks do, `{ _tag: 'Timer', id, message }`;
-- a keystroke in the name of a timer already removed, from a model drawn before, is rejected as a click is;
+- a keystroke in the name of a timer already removed, from a view model drawn before, is rejected as a click is;
 - its view, `namedTimersView`, draws each timer with `NamedView`.
 
 The name belongs to the named timer: the list never reads it. A value that the parent reads is different. It belongs

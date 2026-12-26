@@ -17,7 +17,6 @@ import {
   type Kept,
   type KeyOf,
   type MessageOf,
-  type ModelOf,
   type OutputsOf,
   type Program,
   program,
@@ -28,7 +27,8 @@ import {
   type SubscriptionServicesOf,
   type TellOf,
   type Transition,
-  type Update
+  type Update,
+  type ViewModelOf
 } from "@fgaudo/effect-tea"
 import * as Library from "@fgaudo/effect-tea"
 import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
@@ -60,7 +60,7 @@ const counterUpdate: Update<CounterState, CounterMessage, never, Full> = () => (
 
 export const counter = program<{
   state: CounterState
-  model: CounterState
+  viewModel: CounterState
   message: CounterMessage
   event: Full
   external: Reset
@@ -68,15 +68,15 @@ export const counter = program<{
   init: { state: { count: 0 } },
   update: counterUpdate,
   external: () => () => ({ state: { count: 0 } }),
-  makeModel: (state) => state
+  makeViewModel: (state) => state
 })
 
 // A child with flags, which starts from them.
 type Greeting = Readonly<{ since: number }>
 
-export const greeter = program<{ state: Greeting; model: number; flags: number }>().make({
+export const greeter = program<{ state: Greeting; viewModel: number; flags: number }>().make({
   init: (since) => ({ state: { since } }),
-  makeModel: (state) => state.since
+  makeViewModel: (state) => state.since
 })
 
 // `fulls` is a field of this state alone: `smoke.ts` counts it in the declarations, to see how often they spell it out.
@@ -92,11 +92,13 @@ type ResetAll = Readonly<{ _tag: "ResetAll" }>
 export const { make, withChildren } = program<{ state: State; message: ResetAll }>()
 
 // A child that names no external message, which `nodenext` checks without `exactOptionalPropertyTypes`.
-export const quiet = program<{ state: CounterState; model: CounterState; message: Readonly<{ _tag: "Increment" }> }>()
+export const quiet = program<
+  { state: CounterState; viewModel: CounterState; message: Readonly<{ _tag: "Increment" }> }
+>()
   .make({
     init: { state: { count: 0 } },
     update: () => ({ count }) => ({ state: { count: count + 1 } }),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 
 // Exported, as a package that publishes a program would: its declarations name what `child`, `childWhen` and
@@ -179,9 +181,9 @@ export const app = withChildren(children).make({
     Main: () => (state) => ({ state: { ...state, fulls: state.fulls + 1, opened: Opt.some(state.fulls + 1) } }),
     Row: () => (state) => ({ state: { ...state, fulls: state.fulls + 1 } })
   },
-  makeModel: (state, children) => ({
+  makeViewModel: (state, children) => ({
     main: children.Main(),
-    rows: Arr.map(state.ids, (id) => ({ id, model: children.Row(id) })),
+    rows: Arr.map(state.ids, (id) => ({ id, viewModel: children.Row(id) })),
     keyed: children.Keyed(),
     shown: children.Shown(),
     greeter: children.Greeter(),
@@ -194,7 +196,7 @@ type Message = MessageOf<typeof app>
 
 // `onEvent` is required exactly when a child has events.
 // @ts-expect-error
-withChildren(children).make({ init: { state: first }, update: () => (state) => ({ state }), makeModel: () => null })
+withChildren(children).make({ init: { state: first }, update: () => (state) => ({ state }), makeViewModel: () => null })
 
 const handled = {
   Main: () => (state: State) => ({ state }),
@@ -207,7 +209,7 @@ withChildren(children).make({
   onEvent: handled,
   // @ts-expect-error
   update: () => (state) => ({ state, tell: [{ _tag: "Main", message: { _tag: "Increment" } }] }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 withChildren(children).make({
@@ -215,7 +217,7 @@ withChildren(children).make({
   onEvent: handled,
   // @ts-expect-error
   update: () => (state) => ({ state, tell: [{ _tag: "Absent", message: { _tag: "Reset" } }] }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 withChildren(children).make({
@@ -223,7 +225,7 @@ withChildren(children).make({
   onEvent: handled,
   // @ts-expect-error
   update: () => (state) => ({ state, tell: [{ _tag: "Keyed", message: { _tag: "Reset" } }] }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // A program that reads a value of its parent, a parent that reads one and hands it down, and that one standing alone.
@@ -232,7 +234,7 @@ export type Lock = Readonly<{ _tag: "Locked" }> | Readonly<{ _tag: "Unlocked" }>
 export const door = program<{ state: Readonly<{ open: boolean }>; message: "Pushed"; input: Lock }>().make({
   init: { state: { open: false } },
   update: (_, lock) => (state) => lock._tag === "Locked" ? reject : { state: { open: !state.open } },
-  makeModel: (state, lock) => ({ open: state.open, isLocked: lock._tag === "Locked" })
+  makeViewModel: (state, lock) => ({ open: state.open, isLocked: lock._tag === "Locked" })
 })
 
 const hallOf = program<{ state: Readonly<{ ids: ReadonlyArray<number> }>; input: Lock }>()
@@ -242,7 +244,7 @@ export const hall = hallOf.withChildren({
   Door: childById(door, { ids: (state, lock) => lock._tag === "Locked" ? [] : state.ids, input: (_, lock) => lock })
 }).make({
   init: () => ({ state: { ids: [1, 2] } }),
-  makeModel: (state, children, lock) => lock._tag === "Locked" ? [] : state.ids.map((id) => children.Door(id))
+  makeViewModel: (state, children, lock) => lock._tag === "Locked" ? [] : state.ids.map((id) => children.Door(id))
 })
 
 export const hallAlone = standalone(hall)
@@ -267,7 +269,7 @@ export const relay = relaying.withChildren({ Inner: child(counter) }).make({
     tell: [{ _tag: "Inner", message: reset }]
   }),
   onEvent: { Inner: (full) => (state) => ({ state, events: [full] }) },
-  makeModel: (_, children) => children.Inner()
+  makeViewModel: (_, children) => children.Inner()
 })
 
 // A parent of parents, which tells its child, a parent, what that child passes on.
@@ -277,17 +279,17 @@ export const outer = outerOf.withChildren({ Relay: child(relay) }).make({
   init: { state: { heard: 0 } },
   update: () => (state) => ({ state, tell: [{ _tag: "Relay", message: { _tag: "Reset" } }] }),
   onEvent: { Relay: () => (state) => ({ state: { heard: state.heard + 1 } }) },
-  makeModel: (state, children) => ({ heard: state.heard, inner: children.Relay() })
+  makeViewModel: (state, children) => ({ heard: state.heard, inner: children.Relay() })
 })
 
-// A child's output, which its parent reads in its steps and its model, and a parent's own output made of it.
+// A child's output, which its parent reads in its steps and its view model, and a parent's own output made of it.
 type Lamp = Readonly<{ on: boolean }>
 
-export const lamp = program<{ state: Lamp; model: boolean; message: "Pressed"; output: boolean }>().make({
+export const lamp = program<{ state: Lamp; viewModel: boolean; message: "Pressed"; output: boolean }>().make({
   init: { state: { on: false } },
   update: () => (state) => ({ state: { on: !state.on } }),
   output: (state) => state.on,
-  makeModel: (state) => state.on
+  makeViewModel: (state) => state.on
 })
 
 type Lighting = Readonly<{ ids: ReadonlyArray<number>; lit: number }>
@@ -314,20 +316,20 @@ export const lamps = lighting.withChildren(lit).make({
   update: relight,
   onEvent: { Main: () => (state) => ({ state }) },
   output: (state, children) => Arr.filter(state.ids, children.Lamp.output).length,
-  makeModel: (state, children) =>
+  makeViewModel: (state, children) =>
     Arr.map(state.ids, (id) => ({
       id,
       instance: children.Lamp.instance(id),
-      model: children.Lamp(id),
+      viewModel: children.Lamp(id),
       on: children.Lamp.output(id)
     }))
 })
 
-// A view's dispatch names the instance that its model holds, with the id of a child by id, and only there.
-export const pressing = (dispatch: Dispatch<MessageOf<typeof lamps>>, model: ModelOf<typeof lamps>) =>
-  Arr.map(model, ({ id, instance }) => forwardTo(dispatch, { _tag: "Lamp", id, instance }))
+// A view's dispatch names the instance that its view model holds, with the id of a child by id, and only there.
+export const pressing = (dispatch: Dispatch<MessageOf<typeof lamps>>, viewModel: ViewModelOf<typeof lamps>) =>
+  Arr.map(viewModel, ({ id, instance }) => forwardTo(dispatch, { _tag: "Lamp", id, instance }))
 const toLamps: Dispatch<MessageOf<typeof lamps>> = () => {}
-const pressed: ReadonlyArray<Dispatch<"Pressed">> = pressing(toLamps, lamps.makeModel(lamps.init.state))
+const pressed: ReadonlyArray<Dispatch<"Pressed">> = pressing(toLamps, lamps.makeViewModel(lamps.init.state))
 void pressed
 // @ts-expect-error
 forwardTo(toLamps, { _tag: "Lamp", instance: 1 })("Pressed")
@@ -340,7 +342,7 @@ const watched = watching.withChildren({ Lamp: childById(lamp, { ids: (state) => 
   init: { state: { ids: [1] } },
   subscriptions: (state, children) => (Arr.some(state.ids, children.Lamp.output) ? [] : ["dark"]),
   listen: () => Channel.never,
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // A parent reads only the output of a child that declares one.
@@ -350,7 +352,7 @@ lighting.withChildren({ Main: child(counter) }).make({
   update: (_, children) => (state) => ({ state: { ...state, lit: children.Main.output() } }),
   onEvent: { Main: () => (state) => ({ state }) },
   output: (state) => state.lit,
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // A parent's own command answers with the parent's own messages, never with a child's: an external message is none.
@@ -364,7 +366,7 @@ loading.withChildren(loadingChildren).make({
   update: () => (state) => ({ state, commands: ["Load" as const] }),
   // @ts-expect-error
   runCommand: () => Effect.succeedSome({ _tag: "Main" as const, message: { _tag: "Increment" as const } }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 loading.withChildren(loadingChildren).make({
@@ -373,7 +375,7 @@ loading.withChildren(loadingChildren).make({
   update: () => (state) => ({ state, commands: ["Load" as const] }),
   // @ts-expect-error
   runCommand: () => Effect.succeedSome({ _tag: "Main" as const, message: { _tag: "Reset" as const } }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 loading.withChildren(loadingChildren).make({
@@ -381,7 +383,7 @@ loading.withChildren(loadingChildren).make({
   onEvent: { Main: () => (state) => ({ state }) },
   update: () => (state) => ({ state, tell: [{ _tag: "Main", message: { _tag: "Reset" } }] }),
   runCommand: () => Effect.succeedSome<ResetAll>({ _tag: "ResetAll" }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // A program's services are those its `runCommand` needs, and those its `listen` needs, with no annotation.
@@ -406,7 +408,7 @@ export const served = listening.make({
         Channel.flattenArray,
         Channel.mapDone((): ResetAll => ({ _tag: "ResetAll" }))
       ))),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 export const keyed: [KeyOf<typeof served>] extends ["resets"] ? ["resets"] extends [KeyOf<typeof served>] ? true
@@ -420,7 +422,7 @@ listening.make({
   update: () => (state) => ({ state }),
   runCommand: () => Effect.succeedNone,
   subscriptions: () => ["resets"],
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // One that names none lists none.
@@ -430,7 +432,7 @@ loading.make({
   runCommand: () => Effect.succeedNone,
   // @ts-expect-error
   subscriptions: () => ["resets"],
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // An own key that takes a child's name does not compile, as an own command that takes it does not.
@@ -441,11 +443,11 @@ program<{ state: State; message: ResetAll; key: Readonly<{ _tag: "Main" }> }>().
   onEvent: handled,
   subscriptions: () => [{ _tag: "Main" }],
   listen: () => Channel.never,
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // A copy spells its type out.
-export const copied = { ...served, makeModel: () => 0 }
+export const copied = { ...served, makeViewModel: () => 0 }
 
 type Ran = CommandServicesOf<typeof served>
 
@@ -479,7 +481,7 @@ program<{ state: State }>().make({
   init: { state: first },
   // @ts-expect-error
   update: () => (state: State) => ({ state }),
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // An own message that takes a child's name does not compile.
@@ -488,17 +490,17 @@ program<{ state: State; message: Readonly<{ _tag: "Main" }> }>().withChildren(ch
   init: { state: first },
   update: () => (state) => ({ state }),
   onEvent: handled,
-  makeModel: () => null
+  makeViewModel: () => null
 })
 
 // A program may be typed with fewer external messages than it takes, never with more.
-export const sealed: Program<{ state: CounterState; model: CounterState; message: CounterMessage; event: Full }> =
+export const sealed: Program<{ state: CounterState; viewModel: CounterState; message: CounterMessage; event: Full }> =
   counter
 
 // @ts-expect-error
 const opened: Program<{
   state: CounterState
-  model: CounterState
+  viewModel: CounterState
   message: CounterMessage
   event: Full
   external: CounterMessage
@@ -510,7 +512,7 @@ const steady = {
   init: { state: { count: 0 } },
   update: (_: "Pressed") => (state: CounterState) => ({ state }),
   subscriptions: () => [],
-  makeModel: () => null
+  makeViewModel: () => null
 }
 export const steadyStarted = start({ ...steady, external: (_: Reset) => () => ({ state: { count: 0 } }) })
 steadyStarted.tell({ _tag: "Reset" })
@@ -545,37 +547,37 @@ export const where = Match.type<unknown>().pipe(
 export const numbered = program<{ state: number; message: "Increment" }>().make({
   init: { state: 0 },
   update: () => (count) => ({ state: count + 1 }),
-  makeModel: (count) => count
+  makeViewModel: (count) => count
 })
 const counters = program<{ state: Readonly<{ ids: ReadonlyArray<number> }> }>()
 export const numberedParent = counters.withChildren({
   Count: child(numbered),
   Counts: childById(numbered, { ids: (state) => state.ids })
-}).make({ init: { state: { ids: [] } }, makeModel: (_, children) => children.Count() })
+}).make({ init: { state: { ids: [] } }, makeViewModel: (_, children) => children.Count() })
 
-export const fieldless = program<{ state: {} }>().make({ init: { state: {} }, makeModel: () => null })
+export const fieldless = program<{ state: {} }>().make({ init: { state: {} }, makeViewModel: () => null })
 
-export const generic = <S>(state: S) => program<{ state: S }>().make({ init: { state }, makeModel: () => null })
+export const generic = <S>(state: S) => program<{ state: S }>().make({ init: { state }, makeViewModel: () => null })
 
 // A function over any program: its signature names the types, its body makes the parent of a program of erased types.
 type DialogOwn = Readonly<{ open: boolean }>
-type DialogModel<M> = Readonly<{ open: boolean; content: M }>
+type DialogViewModel<M> = Readonly<{ open: boolean; content: M }>
 type Toggle = Readonly<{ _tag: "Opened" }> | Readonly<{ _tag: "Closed" }>
 type InDialog<Msg> = Toggle | Readonly<{ _tag: "Content"; message: Msg; instance?: number }>
 
 export function inDialog<S, M, Msg>(
-  content: Program<{ state: S; model: M; message: Msg }>
+  content: Program<{ state: S; viewModel: M; message: Msg }>
 ): Program<{
   state: Kept<DialogOwn, { readonly Content: Opt.Option<Instance<S>> }>
-  model: DialogModel<M>
+  viewModel: DialogViewModel<M>
   message: InDialog<Msg>
 }>
-export function inDialog(content: Program<{ state: unknown; model: unknown; message: unknown }>) {
+export function inDialog(content: Program<{ state: unknown; viewModel: unknown; message: unknown }>) {
   const dialog = program<{ state: DialogOwn; message: Toggle }>()
   return dialog.withChildren({ Content: child(content) }).make({
     init: { state: { open: false } },
     update: (message) => () => ({ state: { open: message._tag === "Opened" } }),
-    makeModel: (state, children) => ({ open: state.open, content: children.Content() })
+    makeViewModel: (state, children) => ({ open: state.open, content: children.Content() })
   })
 }
 
@@ -594,10 +596,10 @@ const countOf = (kept: Opt.Option<Instance<CounterState>>) => Opt.getOrThrow(kep
 
 const folded = applyAll(app.update, [increment(), increment(), increment(), increment(1)], app.init.state)
 assert(countOf(folded.state.children.Main) === 3 && folded.state.own.fulls === 1, "applyAll routes to the children")
-const foldedModel = app.makeModel(folded.state)
-assert(foldedModel.rows[0]?.model.count === 1, "makeModel reads the children by id")
+const foldedViewModel = app.makeViewModel(folded.state)
+assert(foldedViewModel.rows[0]?.viewModel.count === 1, "makeViewModel reads the children by id")
 assert(
-  Opt.getOrThrow(foldedModel.greeter) === 1 && Opt.isSome(foldedModel.shown) && foldedModel.started === 1,
+  Opt.getOrThrow(foldedViewModel.greeter) === 1 && Opt.isSome(foldedViewModel.shown) && foldedViewModel.started === 1,
   "a child is there where its state says"
 )
 
@@ -607,9 +609,10 @@ const placed = stateOf(app, { ...first, ids: [1, 2] }, {
   Keyed: { count: 3 },
   Row: [[2, { count: 1 }]]
 })
-const placedModel = app.makeModel(placed)
+const placedViewModel = app.makeViewModel(placed)
 assert(
-  placedModel.main.count === 2 && placedModel.keyed.count === 3 && placedModel.rows[1]?.model.count === 1,
+  placedViewModel.main.count === 2 && placedViewModel.keyed.count === 3 &&
+    placedViewModel.rows[1]?.viewModel.count === 1,
   "stateOf puts the children in place"
 )
 // @ts-expect-error
@@ -619,7 +622,7 @@ const lampsLit = stateOf(lamps, { ids: [1, 2], lit: 0 }, { Lamp: [[2, { on: true
 const read = lamps.update({ _tag: "ResetAll" })(lampsLit)
 assert(
   read !== reject && read.state.own.lit === 1 && lamps.output(lampsLit) === 1 &&
-    lamps.makeModel(lampsLit)[1]?.on === true,
+    lamps.makeViewModel(lampsLit)[1]?.on === true,
   "a parent reads its children's outputs"
 )
 const pressedLamp = watched.update({ _tag: "Lamp", id: 1, message: "Pressed" })(watched.init.state)
@@ -630,9 +633,9 @@ assert(
 )
 
 const hallStarted = start(hallAlone, { flags: { input: { _tag: "Locked" } } })
-assert(hallStarted.app.model().length === 0, "a parent starts the children that it lists under its first value")
+assert(hallStarted.app.viewModel().length === 0, "a parent starts the children that it lists under its first value")
 hallStarted.tell({ _tag: "InputChanged", input: { _tag: "Unlocked" } })
-assert(hallStarted.app.model().length === 2, "another value starts the children that it lists")
+assert(hallStarted.app.viewModel().length === 2, "another value starts the children that it lists")
 
 const relayed = applyAll(outer.update, [{ _tag: "ResetAll" }], outer.init.state)
 assert(relayed.state.own.heard === 0, "a parent of parents tells its child, which tells its own")
@@ -709,11 +712,11 @@ const main = Effect.gen(function*() {
     heard.push(message)
   }
   const { app: handle, run } = start(app, { onApplied: hear, onIgnored: hear })
-  counts.push(handle.model().main.count)
-  handle.subscribe(() => void counts.push(handle.model().main.count))
+  counts.push(handle.viewModel().main.count)
+  handle.subscribe(() => void counts.push(handle.viewModel().main.count))
   for (const count of [1, 2, 3]) {
     handle.dispatch(increment())
-    assert(handle.model().main.count === count, "a program started applies a message before it returns, unrun")
+    assert(handle.viewModel().main.count === count, "a program started applies a message before it returns, unrun")
   }
   assert(counts.join() === "0,1,2,3", `a listener is told of every new state: ${counts.join()}`)
   assert(heard.length === 3, `onApplied hears every accepted message: ${heard.length}`)
@@ -744,7 +747,7 @@ const main = Effect.gen(function*() {
   const kept = JSON.stringify(Schema.encodeSync(hallCodec)(Opt.getOrThrow(recordedHall.latest())))
   const { state: hallState } = replay(hallAlone, Schema.decodeUnknownSync(hallCodec)(JSON.parse(kept)))
   assert(
-    JSON.stringify(hallAlone.makeModel(Opt.getOrThrow(hallState))) === JSON.stringify(opened.model()),
+    JSON.stringify(hallAlone.makeViewModel(Opt.getOrThrow(hallState))) === JSON.stringify(opened.viewModel()),
     `a session of a program that reads is played again from its JSON: ${kept}`
   )
 })

@@ -10,13 +10,13 @@ import { VNode } from 'snabbdom';
 type Dispatch<Message> = (message: Message) => void;
 
 // @public
-export const messagesSentBy: <Model, Message>(view: View<Model, Message>, model: Model, reports?: (node: VNode, type: string) => {
+export const messagesSentBy: <ViewModel, Message>(view: View<ViewModel, Message>, viewModel: ViewModel, reports?: (node: VNode, type: string) => {
     readonly element?: object;
     readonly event?: object;
 }) => ReadonlyArray<Message>;
 
 // @public
-type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => VNode;
+type View<ViewModel, Message> = (viewModel: ViewModel, dispatch: Dispatch<Message>) => VNode;
 
 // (No @packageDocumentation comment for this package)
 

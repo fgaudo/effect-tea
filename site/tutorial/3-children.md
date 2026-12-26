@@ -47,11 +47,11 @@ What the parent gets from the declaration:
   `instance` names the start of the timer that asked (see
   [what the library derives](../guide/composition.md#what-the-library-derives)).
 - **Its subscriptions:** each running timer's `'ticks'`, under `{ _tag: 'Timer', id, instance, key: 'ticks' }`.
-- **Its children's models:** `children.Timer(id)` in `makeModel`. It is the same object while the timer keeps the very
-  same state. A timer started again is another instance, with a model of its own.
+- **Its children's view models:** `children.Timer(id)` in `makeViewModel`. It is the same object while the timer keeps
+  the very same state. A timer started again is another instance, with a view model of its own.
 
-A timer that is not there takes no message. So a click on a removed timer, from a model drawn before, is rejected: the
-rule of step 1, with nothing more to write.
+A timer that is not there takes no message. So a click on a removed timer, from a view model drawn before, is rejected:
+the rule of step 1, with nothing more to write.
 
 Notice what the parent does not do: it is given no timer's state. It only adds and removes (see
 [splitting a program](../guide/structuring-a-program.md#splitting-a-program)).
@@ -62,7 +62,7 @@ Each timer is drawn by `TimerView`, the view of step 2, with a dispatch of its o
 it wraps the timer's messages as the parent receives them.
 
 That dispatch is the same function in every draw. So React's `memo`, which `TimerView` is made with, draws again only
-the timer whose model changed, and ten timers ticking do not redraw each other (see
+the timer whose view model changed, and ten timers ticking do not redraw each other (see
 [children's views](../guide/composition.md#childrens-views)):
 
 {@includeCode ../../examples/timer/view.tsx#timers}

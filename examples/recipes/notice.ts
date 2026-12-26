@@ -39,7 +39,7 @@ export const copying = program<{ state: State; message: Message; key: Key }>().m
   subscriptions: ({ notice }) => Opt.toArray(notice).map(({ id }) => ({ notice: id })),
   listen: () => Channel.fromEffectDone(Effect.as(Effect.sleep("3 seconds"), Message.NoticeEnded())),
   // #endregion program
-  makeModel: ({ notice }) => ({
+  makeViewModel: ({ notice }) => ({
     copy: Message.CopyClicked(),
     notice: Opt.map(notice, ({ id, text }) => ({ text, close: Message.CloseClicked({ id }) }))
   })

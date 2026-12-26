@@ -81,8 +81,8 @@ describe("forwardTo", () => {
     const { sent, dispatch } = recording()
     forwardTo(dispatch, { _tag: "Clock", instance: 2 })("Tick")
     forwardTo(dispatch, { _tag: "Row", id: 7, instance: 3 })("Inc")
-    // An instance held in a model, with the model beside it.
-    const held = { _tag: "Row", id: ["milk", 1], instance: 4, model: "a row" } as const
+    // An instance held in a view model, with the view model beside it.
+    const held = { _tag: "Row", id: ["milk", 1], instance: 4, viewModel: "a row" } as const
     forwardTo(dispatch, held)("Inc")
     expect(sent).toEqual([
       { _tag: "Clock", instance: 2, message: "Tick" },

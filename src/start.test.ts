@@ -20,7 +20,7 @@ type Loads = Readonly<{ loaded: number; asked: number }>
 type LoadMessage = "Loaded" | "More"
 
 const loader = (log: Array<string>, answer: Deferred.Deferred<void>, started: () => void = () => undefined) => {
-  const program: Program<{ state: Loads; model: Loads; message: LoadMessage; command: "Load"; key: "held" }> = {
+  const program: Program<{ state: Loads; viewModel: Loads; message: LoadMessage; command: "Load"; key: "held" }> = {
     init: { state: { loaded: 0, asked: 1 }, commands: ["Load"] },
     update: (message) => (state) =>
       message === "Loaded"
@@ -46,7 +46,7 @@ const loader = (log: Array<string>, answer: Deferred.Deferred<void>, started: ()
           () => Effect.sync(() => log.push("subscription released"))
         ).pipe(Effect.as(Channel.never))
       ),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
   return program
 }
@@ -84,10 +84,10 @@ const interrupted = <A, E>(fiber: Fiber.Fiber<A, E>) =>
 const aWhile = () => Effect.runPromise(Effect.sleep("20 millis"))
 
 describe("a program started", () => {
-  test("is made by plain code: its first model is read at once, and nothing of init starts", async () => {
+  test("is made by plain code: its first view model is read at once, and nothing of init starts", async () => {
     const log: Array<string> = []
     const { app } = start(loader(log, Deferred.makeUnsafe<void>()))
-    expect(app.model()).toEqual({ loaded: 0, asked: 1 })
+    expect(app.viewModel()).toEqual({ loaded: 0, asked: 1 })
     await aWhile()
     expect(log).toEqual([])
   })
@@ -100,9 +100,9 @@ describe("a program started", () => {
       onApplied: ({ message }) => void log.push(`applied ${message}`)
     })
     const told: Array<number> = []
-    app.subscribe(() => told.push(app.model().asked))
+    app.subscribe(() => told.push(app.viewModel().asked))
     app.dispatch("More")
-    expect(app.model().asked).toBe(2)
+    expect(app.viewModel().asked).toBe(2)
     expect(told).toEqual([2])
     await aWhile()
     expect(log).toEqual(["applied More"])
@@ -112,7 +112,7 @@ describe("a program started", () => {
     expect(log).toEqual(["applied More", "subscription started", "command started", "command started"])
     Deferred.doneUnsafe(answer, Exit.void)
     await Effect.runPromise(Effect.yieldNow)
-    expect(app.model().loaded).toBe(2)
+    expect(app.viewModel().loaded).toBe(2)
     await interrupted(fiber)
   })
 
@@ -125,9 +125,9 @@ describe("a program started", () => {
     const exit = await interrupted(fiber)
     expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
     expect(log).toEqual(["subscription started", "command started", "command interrupted", "subscription released"])
-    const before = app.model()
+    const before = app.viewModel()
     app.dispatch("More")
-    expect(app.model()).toBe(before)
+    expect(app.viewModel()).toBe(before)
   })
 
   // A key that a message sent before the run took away is stopped by the fiber of effects, in the job of that message,
@@ -139,7 +139,7 @@ describe("a program started", () => {
       const log: Array<string> = []
       const releasing = Deferred.makeUnsafe<void>()
       const started = Deferred.makeUnsafe<void>()
-      const dropping: Program<{ state: boolean; model: boolean; message: "Drop"; command: "Hold"; key: "held" }> = {
+      const dropping: Program<{ state: boolean; viewModel: boolean; message: "Drop"; command: "Hold"; key: "held" }> = {
         init: { state: true },
         update: () => () => ({ state: false, commands: ["Hold"] }),
         runCommand: () =>
@@ -165,7 +165,7 @@ describe("a program started", () => {
                 )
             ).pipe(Effect.as(Channel.never))
           ),
-        makeModel: (state) => state
+        makeViewModel: (state) => state
       }
       const { app, run } = start(dropping)
       app.dispatch("Drop")
@@ -193,7 +193,7 @@ describe("a program started", () => {
       "raw: Error: A program that was started is run once: start it again to run it again"
     ])
     app.dispatch("More")
-    expect(app.model().asked).toBe(2)
+    expect(app.viewModel().asked).toBe(2)
     await begun.all()
     expect(log).toEqual(["subscription started", "command started", "command started"])
     await interrupted(first)
@@ -224,7 +224,7 @@ describe("a program started", () => {
     const log: Array<string> = []
     const started = Deferred.makeUnsafe<void>()
     let read = (): Listening => ({ listening: false })
-    const listening: Program<{ state: Listening; model: Listening; message: "Listen"; key: "k" }> = {
+    const listening: Program<{ state: Listening; viewModel: Listening; message: "Listen"; key: "k" }> = {
       init: { state: { listening: false } },
       update: () => () => ({ state: { listening: true } }),
       subscriptions: (state) => state.listening ? ["k" as const] : [],
@@ -234,10 +234,10 @@ describe("a program started", () => {
           Deferred.doneUnsafe(started, Exit.void)
           return Channel.never
         })),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const { app, run } = start(listening, { onApplied: () => void log.push("applied") })
-    read = app.model
+    read = app.viewModel
     app.subscribe(() => log.push("told"))
     const fiber = Effect.runFork(run)
     app.dispatch("Listen")
@@ -247,25 +247,25 @@ describe("a program started", () => {
   })
 
   test("dies of a command's defect, in command, and applies nothing after", async () => {
-    type Boom = Program<{ state: Readonly<{ n: number }>; model: number; message: "Up"; command: "Boom" }>
+    type Boom = Program<{ state: Readonly<{ n: number }>; viewModel: number; message: "Up"; command: "Boom" }>
     const boom: Boom = {
       init: { state: { n: 0 }, commands: ["Boom"] },
       update: () => (state) => ({ state: { n: state.n + 1 } }),
       runCommand: () => Effect.die("boom"),
       subscriptions: () => [],
-      makeModel: ({ n }) => n
+      makeViewModel: ({ n }) => n
     }
     const { app, run } = start(boom)
     app.dispatch("Up")
-    expect(app.model()).toBe(1)
+    expect(app.viewModel()).toBe(1)
     const exit = await ended(Effect.runFork(run))
     expect(wheres(exit)).toEqual(["command: boom"])
     app.dispatch("Up")
-    expect(app.model()).toBe(1)
+    expect(app.viewModel()).toBe(1)
   })
 
   test("never run, reports no defect: nothing is thrown to the sender, nothing is applied after it, and run dies of it once it runs", async () => {
-    type Fragile = Program<{ state: Readonly<{ n: number }>; model: number; message: "Up" | "Break" }>
+    type Fragile = Program<{ state: Readonly<{ n: number }>; viewModel: number; message: "Up" | "Break" }>
     const fragile: Fragile = {
       init: { state: { n: 0 } },
       update: (message) => (state) => {
@@ -273,7 +273,7 @@ describe("a program started", () => {
         return { state: { n: state.n + 1 } }
       },
       subscriptions: () => [],
-      makeModel: ({ n }) => n
+      makeViewModel: ({ n }) => n
     }
     const { app, run } = start(fragile)
     let told = 0
@@ -281,13 +281,15 @@ describe("a program started", () => {
     app.dispatch("Up")
     expect(() => app.dispatch("Break")).not.toThrow()
     app.dispatch("Up")
-    expect([app.model(), told]).toEqual([1, 1])
+    expect([app.viewModel(), told]).toEqual([1, 1])
     const exit = await Effect.runPromiseExit(run)
     expect(wheres(exit)).toEqual(["update: Error: broke"])
   })
 
   test("whose run is interrupted before it begins, is as one never run: it applies messages, starts nothing, and reports no defect", async () => {
-    type Noting = Program<{ state: Readonly<{ n: number }>; model: number; message: "Up" | "Break"; command: "Note" }>
+    type Noting = Program<
+      { state: Readonly<{ n: number }>; viewModel: number; message: "Up" | "Break"; command: "Note" }
+    >
     const log: Array<string> = []
     const noting: Noting = {
       init: { state: { n: 0 }, commands: ["Note"] },
@@ -297,7 +299,7 @@ describe("a program started", () => {
       },
       runCommand: () => Effect.as(Effect.sync(() => log.push("command started")), Opt.none()),
       subscriptions: () => [],
-      makeModel: ({ n }) => n
+      makeViewModel: ({ n }) => n
     }
     const { app, run } = start(noting)
     // Forked to start in a later task, and interrupted in this one: none of `run` has run.
@@ -312,14 +314,14 @@ describe("a program started", () => {
     app.dispatch("Up")
     expect({
       interrupted: Exit.isFailure(interruptedBefore) && Cause.hasInterruptsOnly(interruptedBefore.cause),
-      model: app.model(),
+      viewModel: app.viewModel(),
       log
-    }).toEqual({ interrupted: true, model: 1, log: [] })
+    }).toEqual({ interrupted: true, viewModel: 1, log: [] })
   })
 })
 
 describe("a program whose start throws", () => {
-  type Flagged = Program<{ state: Readonly<{ n: number }>; model: number; message: "Up"; flags: number }>
+  type Flagged = Program<{ state: Readonly<{ n: number }>; viewModel: number; message: "Up"; flags: number }>
 
   const flagged: Flagged = {
     init: (flags) => {
@@ -331,14 +333,14 @@ describe("a program whose start throws", () => {
       if (n === 13) throw new Error("unlucky")
       return []
     },
-    makeModel: ({ n }) => n
+    makeViewModel: ({ n }) => n
   }
 
-  test("in init: the handle is made, model() throws the defect in init, nothing is applied, and run dies of it", async () => {
+  test("in init: the handle is made, viewModel() throws the defect in init, nothing is applied, and run dies of it", async () => {
     const { app, run } = start(flagged, { flags: -1 })
     let thrown: unknown
     try {
-      app.model()
+      app.viewModel()
     } catch (defect) {
       thrown = defect
     }
@@ -358,27 +360,27 @@ describe("a program whose start throws", () => {
     ).toBe(thrown)
   })
 
-  test("in subscriptions, on the first state: the model is read, nothing is applied, and run dies of it", async () => {
+  test("in subscriptions, on the first state: the view model is read, nothing is applied, and run dies of it", async () => {
     const { app, run } = start(flagged, { flags: 13 })
-    expect(app.model()).toBe(13)
+    expect(app.viewModel()).toBe(13)
     app.dispatch("Up")
-    expect(app.model()).toBe(13)
+    expect(app.viewModel()).toBe(13)
     const exit = await Effect.runPromiseExit(run)
     expect(wheres(exit)).toEqual(["subscriptions: Error: unlucky"])
   })
 
   type Leaf = Readonly<{ on: boolean }>
 
-  const leaf: Program<{ state: Leaf; model: null; message: "Flip" }> = {
+  const leaf: Program<{ state: Leaf; viewModel: null; message: "Flip" }> = {
     init: { state: { on: false } },
     update: () => (state) => ({ state: { on: !state.on } }),
     subscriptions: () => [],
-    makeModel: () => null
+    makeViewModel: () => null
   }
 
   const seeded = program<{ state: Leaf; flags: boolean }>().make({
     init: (on) => on ? defect("no child starts") : { state: { on } },
-    makeModel: () => null
+    makeViewModel: () => null
   })
 
   const Unflagged = program<{ state: Readonly<{ on: boolean }> }>()
@@ -392,7 +394,7 @@ describe("a program whose start throws", () => {
       () =>
         Unflagged.withChildren({ Leaf: childWhen(leaf, { there: () => defect("no child starts") }) }).make({
           init: { state: { on: true } },
-          makeModel: () => null
+          makeViewModel: () => null
         })
     ],
     [
@@ -401,7 +403,7 @@ describe("a program whose start throws", () => {
         Unflagged.withChildren({ Leaf: childWhen(seeded, { flags: () => Opt.some(true), key: () => undefined }) }).make(
           {
             init: { state: { on: true } },
-            makeModel: () => null
+            makeViewModel: () => null
           }
         )
     ]
@@ -416,16 +418,16 @@ describe("a program whose start throws", () => {
     expect(thrown instanceof InvariantDefect ? thrown.reason : thrown).toBe("no child starts")
   })
 
-  test("in the init of a parent with a child and flags: the handle is made, model() throws the defect, and run dies of it", async () => {
+  test("in the init of a parent with a child and flags: the handle is made, viewModel() throws the defect, and run dies of it", async () => {
     const Parent = program<{ state: Readonly<{ flags: number }>; flags: number }>()
     const made = Parent.withChildren({ Leaf: child(leaf) }).make({
       init: (flags) => flags < 0 ? defect("no parent starts") : { state: { flags } },
-      makeModel: () => null
+      makeViewModel: () => null
     })
     const { app, run } = start(made, { flags: -1 })
     let thrown: unknown
     try {
-      app.model()
+      app.viewModel()
     } catch (caught) {
       thrown = caught
     }
@@ -465,7 +467,7 @@ const tally = (log: Array<string> = []) =>
       commands: ["Save"]
     }),
     runCommand: () => Effect.sync(() => (log.push("command"), Opt.none())),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 
 describe("whoever starts a program, its parent", () => {
@@ -473,7 +475,7 @@ describe("whoever starts a program, its parent", () => {
     const log: Array<string> = []
     const { app } = start(tally(), {
       onEvent: (event) => {
-        log.push(`${event} at ${app.model().count}`)
+        log.push(`${event} at ${app.viewModel().count}`)
       },
       onApplied: ({ message }) => void log.push(`applied ${JSON.stringify(message)}`)
     })
@@ -494,12 +496,12 @@ describe("whoever starts a program, its parent", () => {
     const log: Array<string> = []
     const heard: Array<unknown> = []
     const { app, run, tell } = start(tally(log), {
-      onEvent: (event) => void log.push(`${event}, at ${app.model().canCount}`),
+      onEvent: (event) => void log.push(`${event}, at ${app.viewModel().canCount}`),
       onApplied: (applied) => void heard.push(applied)
     })
     app.subscribe(() => log.push("listener"))
     tell({ _tag: "Role", canCount: false })
-    expect(app.model()).toEqual({ count: 0, canCount: false })
+    expect(app.viewModel()).toEqual({ count: 0, canCount: false })
     expect(heard).toEqual([{
       message: { _tag: "Role", canCount: false },
       origin: { _tag: "Parent" },
@@ -524,7 +526,7 @@ describe("whoever starts a program, its parent", () => {
         if (event !== "first") return
         tell({ _tag: "Role", canCount: false })
         app.dispatch("Stay")
-        log.push(`still ${app.model().canCount}`)
+        log.push(`still ${app.viewModel().canCount}`)
       }
     })
     app.dispatch("Go")
@@ -544,7 +546,7 @@ describe("whoever starts a program, its parent", () => {
     tell({ _tag: "Role", canCount: false })
     expect(heard).toEqual(["first", "second"])
     // The state of the step was current before its events were heard.
-    expect(app.model()).toEqual({ count: 1, canCount: true })
+    expect(app.viewModel()).toEqual({ count: 1, canCount: true })
     expect(wheres(await ended(Effect.runFork(run)))).toEqual(["onEvent: Error: the application's"])
   })
 
@@ -576,7 +578,7 @@ describe("whoever starts a program, its parent", () => {
     app.dispatch("Stay")
     await Promise.allSettled(saves)
     app.dispatch("Go")
-    expect(app.model().count).toBe(1)
+    expect(app.viewModel().count).toBe(1)
     const exit = await interrupted(fiber)
     expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
   })
@@ -592,7 +594,7 @@ describe("whoever starts a program, its parent", () => {
     app.dispatch("Go")
     tell({ _tag: "Role", canCount: false })
     expect(heard).toEqual(["first", "second", "told false"])
-    expect(app.model()).toEqual({ count: 1, canCount: false })
+    expect(app.viewModel()).toEqual({ count: 1, canCount: false })
   })
 
   test("hears a message ignored before the next is applied, in the order sent", () => {
@@ -618,7 +620,7 @@ describe("whoever starts a program, its parent", () => {
         throw new Error("no start")
       },
       external: (state) => () => (calls++, { state }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const { run, tell } = start(failing, { flags: 1 })
     tell(2)
@@ -630,7 +632,7 @@ describe("whoever starts a program, its parent", () => {
     const plain = program<{ state: number; message: "Go" }>().make({
       init: { state: 0 },
       update: () => (state) => ({ state }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const close = (event: string): void => void event
     const later = async (event: string) => {
@@ -657,37 +659,37 @@ describe("whoever starts a program, its parent", () => {
   })
 })
 
-// The handle records what `makeModel` throws where the model is read, and throws it to the reader, which may let it out
-// into the step. For a listener, see `run.test.ts`, "a listener that reads a model that throws, and throws it, is one
-// defect, in render".
-describe("a model that throws, read as whoever starts the program hears a step", () => {
+// The handle records what `makeViewModel` throws where the view model is read, and throws it to the reader, which may
+// let it out into the step. For a listener, see `run.test.ts`, "a listener that reads a view model that throws, and
+// throws it, is one defect, in render".
+describe("a view model that throws, read as whoever starts the program hears a step", () => {
   const breaking = program<{ state: number; message: "Go" | "Refused"; event: "Counted" }>().make({
     init: { state: 0 },
     update: (message) => (count) => message === "Refused" ? reject : { state: count + 1, events: ["Counted"] },
-    makeModel: (count) => {
-      if (count === 1) throw new Error("the model")
+    makeViewModel: (count) => {
+      if (count === 1) throw new Error("the view model")
       return count
     }
   })
 
   test("in onEvent, is one defect, in render", async () => {
-    const { app, run } = start(breaking, { onEvent: () => void app.model() })
+    const { app, run } = start(breaking, { onEvent: () => void app.viewModel() })
     app.dispatch("Go")
-    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the model"])
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the view model"])
   })
 
   test("in onApplied, is one defect, in render", async () => {
-    const { app, run } = start(breaking, { onEvent: () => undefined, onApplied: () => void app.model() })
+    const { app, run } = start(breaking, { onEvent: () => undefined, onApplied: () => void app.viewModel() })
     app.dispatch("Go")
     app.dispatch("Go")
-    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the model"])
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the view model"])
   })
 
   test("in onIgnored, is one defect, in render", async () => {
-    const { app, run } = start(breaking, { onEvent: () => undefined, onIgnored: () => void app.model() })
+    const { app, run } = start(breaking, { onEvent: () => undefined, onIgnored: () => void app.viewModel() })
     app.dispatch("Go")
     app.dispatch("Refused")
-    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the model"])
+    expect(wheres(await ended(Effect.runFork(run)))).toEqual(["render: Error: the view model"])
   })
 })
 
@@ -747,11 +749,11 @@ describe("the end of a run", () => {
     // The listener told first sends one more `More` in the step of the first, before whoever runs is told.
     const { app, exit } = stoppedByAListener({
       before: (app) => {
-        if (app.model().asked === 2) app.dispatch("More")
+        if (app.viewModel().asked === 2) app.dispatch("More")
       }
     })
     await exit
-    expect(app.model().asked).toBe(3)
+    expect(app.viewModel().asked).toBe(3)
   })
 
   // The end goes on where the call of the step returns, on its stack: it interrupts the command there, which sends as it
@@ -772,7 +774,7 @@ describe("the end of a run", () => {
     const sent: Array<number> = []
     send = () => {
       app.dispatch("More")
-      sent.push(app.model().asked)
+      sent.push(app.viewModel().asked)
     }
     const seen = Deferred.makeUnsafe<void>()
     Effect.runFork(Effect.andThen(Deferred.await(seen), Fiber.interrupt(fiber)))
@@ -802,14 +804,14 @@ describe("the end of a run", () => {
   // thrown outside every site of the program, once the defect of `update` is recorded.
   test("what the thunk throws outside every site is recorded as it is, after the defect it was saying, never thrown to the sender, and ends the run", async () => {
     type Tagged = { readonly _tag: string }
-    const program: Program<{ state: Readonly<{ n: number }>; model: number; message: Tagged }> = {
+    const program: Program<{ state: Readonly<{ n: number }>; viewModel: number; message: Tagged }> = {
       init: { state: { n: 0 } },
       update: (message) => (state) => {
         if (message._tag === "Up") return { state: { n: state.n + 1 } }
         throw new Error("update threw")
       },
       subscriptions: () => [],
-      makeModel: ({ n }) => n
+      makeViewModel: ({ n }) => n
     }
     let reads = 0
     const twice: Tagged = {
@@ -822,7 +824,7 @@ describe("the end of a run", () => {
     const fiber = Effect.runFork(run)
     app.dispatch(twice)
     app.dispatch({ _tag: "Up" })
-    expect(app.model()).toBe(0)
+    expect(app.viewModel()).toBe(0)
     expect(wheres(await ended(fiber))).toEqual(["update: Error: update threw", "raw: Error: tag threw"])
   })
 })

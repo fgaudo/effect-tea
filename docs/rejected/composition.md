@@ -16,11 +16,11 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
   differ. One form would save some twenty lines of 480, and `Kept`, which is exported, would say
   `HashMap<undefined, Instance>` where an `Option` says that the child is there or not (value 2). _Reopen if_ a bug is
   found in one body that the other does not have. (In full: `98c9168`.)
-- **A child's model kept by its state where the state is an object, and made anew, or kept by value, where it is
+- **A child's view model kept by its state where the state is an object, and made anew, or kept by value, where it is
   not.** Reasoned, 24 November 2026, in step 61 ([`decisions-weighed.md`](../records/decisions-weighed.md)), beside the
-  model kept by the child's instance: a model made anew at each read is no model that a renderer can skip, so a state
-  that is a number would keep less than the guide promises, and nothing lets go of a cache by value. _Reopen if_ a
-  parent comes to keep a child with no object of the library's own for it.
+  view model kept by the child's instance: a view model made anew at each read is no view model that a renderer can
+  skip, so a state that is a number would keep less than the guide promises, and nothing lets go of a cache by value.
+  _Reopen if_ a parent comes to keep a child with no object of the library's own for it.
 - **The last listing of children by id kept in the state**, for the shortcut of the reconciliation. Measured on 22
   November 2026, and again in step 156, 22 December (`tools/bench/children.ts`), since `state.rows.map(…)`, the one form
   of `flags` that the guide shows, makes its list anew at each call. Taken instead: the two lists are read item by item
@@ -46,7 +46,7 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
 - **Every message of a child's view bound to its instance**, so that `forwardTo` always takes the number, and the rule
   of ids that are never reused goes. Reasoned, 26 November 2026, in step 92
   ([`instance-in-view.md`](../records/instance-in-view.md)): it is the form of a command's answer (value 4), and one way
-  to send (value 3). But every parent would hold a number for each child in its model, and every test would name
+  to send (value 3). But every parent would hold a number for each child in its view model, and every test would name
   instances where it means the child that is there. And it would not close the case that only a key of the renderer
   closes, a tap that runs a handler of the latest draw. The number is given where the view may be older than the state.
   _Reopen if_ a message that names no instance reaches a child started again in an application whose renderer draws each

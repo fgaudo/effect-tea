@@ -40,8 +40,8 @@ const destructured = /\bconst \{ make\b[^}]*\}: (\w+\.)?ProgramMaker</
 // How often the consumer's state is spelled out, by a field of its own: once for each place a declaration holds it,
 // 12 with each supported TypeScript: the alias `State`; `children` five times, once for each child whose options read
 // it (`Main` reads none, and is a child of an `unknown` state, which every parent takes); `app` twice, in
-// its own state, inside `Kept`, and in its model, which has the field too; `served` once; `copied`, which spells out
-// its program, three times. An equality, not a bound: an export added to `consumer.ts`
+// its own state, inside `Kept`, and in its view model, which has the field too; `served` once; `copied`, which spells
+// out its program, three times. An equality, not a bound: an export added to `consumer.ts`
 // changes it, and its count is read from the declarations and explained here, never raised to pass. A type of the
 // library that repeats the state inside each of its own multiplies it (80 when `make` was spelled out, 25 when `Child`
 // and `Step` were, 16 with a `DeclareChild<State>`).
@@ -93,8 +93,8 @@ const problemsOf = (declared: string) => {
     problems.push(`consumer.d.ts spells out the state ${spelled} times, not ${expectedSpellings}`)
   }
   // A program is named `Program<…>` wherever the library holds one, as `Child<…>` does: spelled out, it shows its
-  // `makeModel`. Only `copied`, a copy, spells itself out.
-  const programs = declared.match(/\bmakeModel: /g)?.length ?? 0
+  // `makeViewModel`. Only `copied`, a copy, spells itself out.
+  const programs = declared.match(/\bmakeViewModel: /g)?.length ?? 0
   if (programs > 1) problems.push(`consumer.d.ts spells out a program ${programs} times, more than once`)
   // A program `make` returns names the types it has, not the others as `never`.
   const nevers = declared.match(/^\s+(command|commandServices|subscriptionServices|event|external|flags): never;$/gm)

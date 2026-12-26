@@ -24,11 +24,11 @@ import {
   Key,
   type Loop,
   type Message,
-  type Model,
   Screen,
   started,
   type State,
-  update
+  update,
+  type ViewModel
 } from "./bounce.ts"
 import { view } from "./view.tsx"
 
@@ -85,10 +85,10 @@ const flight = (from: State): ReadonlyArray<State> => {
   return states
 }
 
-// What the model holds: the throw, the one control the view draws. The steps and their parts are a subscription's.
-const messagesOf = (model: Model): ReadonlyArray<Message> => [model.throw]
+// What the view model holds: the throw, the one control the view draws. The steps and their parts are a subscription's.
+const messagesOf = (viewModel: ViewModel): ReadonlyArray<Message> => [viewModel.throw]
 
-// What a key sends, as `messagesOf` says what the model holds.
+// What a key sends, as `messagesOf` says what the view model holds.
 // A key at a time: a new key does not compile here until the test says what it sends.
 const heardFrom = (key: Key): ReadonlyArray<Message> => {
   switch (key._tag) {
@@ -177,10 +177,10 @@ describe("bounce", () => {
     })
   })
 
-  // The model, for any state: the throw is accepted, it acts once when sent twice, and nothing `update` accepts is
+  // The view model, for any state: the throw is accepted, it acts once when sent twice, and nothing `update` accepts is
   // missing, but the steps and their parts, which no control sends. A throw does nothing where the ball goes up to the
   // top already, as it starts and until the step after a throw: the button stays, rather than flicker for a frame.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     // A tag at a time, so that a new message does not compile here until the test says what a user could ask with
     // it: the steps and their parts are the subscription's.
     const candidates: ReadonlyArray<Message> = Object.values(
@@ -193,7 +193,7 @@ describe("bounce", () => {
     await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(update, {
         state: before,
-        held: messagesOf(bounce.makeModel(before)),
+        held: messagesOf(bounce.makeViewModel(before)),
         candidates,
         inert: (message, at) =>
           message._tag === "ThrowClicked" && at.ball._tag === "Flying" && at.ball.velocity === toTheTop(at.height)
@@ -201,12 +201,12 @@ describe("bounce", () => {
     }))
   })
 
-  test("the model draws a flying ball by the part of the next step, and a resting one where it is", () => {
+  test("the view model draws a flying ball by the part of the next step, and a resting one where it is", () => {
     const flyingAt = { dt, height: 50, ball: Ball.Flying({ velocity: 0, previous: 40, alpha: 0.25 }) }
-    expect(bounce.makeModel(flyingAt).height).toBe(42.5)
-    expect(bounce.makeModel(at(flyingAt, 0)).height).toBe(40)
-    expect(bounce.makeModel(at(flyingAt, 1)).height).toBe(50)
-    expect(bounce.makeModel({ dt, height: 0, ball: Ball.Resting() }).height).toBe(0)
+    expect(bounce.makeViewModel(flyingAt).height).toBe(42.5)
+    expect(bounce.makeViewModel(at(flyingAt, 0)).height).toBe(40)
+    expect(bounce.makeViewModel(at(flyingAt, 1)).height).toBe(50)
+    expect(bounce.makeViewModel({ dt, height: 0, ball: Ball.Resting() }).height).toBe(0)
   })
 
   // The view, drawn with React in a DOM: the test uses its one control, and compares what it sent with what the reader
@@ -214,20 +214,20 @@ describe("bounce", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = bounce.makeModel(before)
-        expect(sentBy(view, model)).toEqual(messagesOf(model))
+        const viewModel = bounce.makeViewModel(before)
+        expect(sentBy(view, viewModel)).toEqual(messagesOf(viewModel))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(bounce.makeModel(one), bounce.makeModel(other))).toBe(true)
+      expect(Equal.equals(bounce.makeViewModel(one), bounce.makeViewModel(other))).toBe(true)
     }))
   })
 
@@ -292,16 +292,16 @@ describe("bounce", () => {
     })
     const instants = Arr.makeBy(2 * flight(dropped).length, (i) => i * dt)
     const frames = Stream.concat(Stream.fromIterable(instants), Stream.never)
-    // The run is interrupted once `update` has seen the throw, sent as the button of the model of the resting ball,
-    // and awaited: its exit holds a defect that it met as it stopped, which `Effect.raceFirst(run, …)` would drop.
-    // Bounded only for a run that never gets there, which fails the test.
+    // The run is interrupted once `update` has seen the throw, sent as the button of the view model of the resting
+    // ball, and awaited: its exit holds a defect that it met as it stopped, which `Effect.raceFirst(run, …)` would
+    // drop. Bounded only for a run that never gets there, which fails the test.
     const exit = await Effect.runPromise(
       Effect.gen(function*() {
         const fiber = yield* Effect.forkChild(run)
         yield* Effect.raceFirst(
           Fiber.await(fiber),
           Deferred.await(rested).pipe(
-            Effect.andThen(Effect.sync(() => app.dispatch(app.model().throw))),
+            Effect.andThen(Effect.sync(() => app.dispatch(app.viewModel().throw))),
             Effect.andThen(Deferred.await(threw))
           )
         )
@@ -336,7 +336,9 @@ describe("bounce", () => {
   // of a longer run begins at a state. Here a bug takes a throw at a ball just thrown for a message that cannot arrive,
   // and a user who has thrown the ball for a hundred seconds clicks twice.
   test("a crash past the limit of a session is shrunk to its two throws, and dies on the program with the bug alone", async () => {
-    const buggy: typeof bounce = program<{ state: State; model: Model; message: Message; flags: Flags; key: Key }>()
+    const buggy: typeof bounce = program<
+      { state: State; viewModel: ViewModel; message: Message; flags: Flags; key: Key }
+    >()
       .make({
         init: bounce.init,
         update: (message) => (state) =>
@@ -346,7 +348,7 @@ describe("bounce", () => {
             : update(message)(state),
         subscriptions: bounce.subscriptions,
         listen: bounce.listen,
-        makeModel: bounce.makeModel
+        makeViewModel: bounce.makeViewModel
       })
     const codec = sessionCodec(bounce, {
       message: Schema.TaggedUnion({ ThrowClicked: {}, Stepped: {}, Advanced: { alpha: Schema.Finite } }),
@@ -367,8 +369,8 @@ describe("bounce", () => {
     let frame = 0
     const frames = Stream.fromEffectRepeat(Effect.sync(() => {
       frame += 1
-      if (frame % 60 === 0) app.dispatch(app.model().throw)
-      if (frame === 6000) app.dispatch(app.model().throw)
+      if (frame % 60 === 0) app.dispatch(app.viewModel().throw)
+      if (frame === 6000) app.dispatch(app.viewModel().throw)
       return frame * dt
     }))
     const exit = await Effect.runPromiseExit(Effect.provideService(run, Screen, Screen.of({ frames })))

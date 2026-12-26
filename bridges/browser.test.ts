@@ -9,11 +9,11 @@
 import {
   type App,
   type MessageOf,
-  type ModelOf,
   program as programOf,
   reject,
   start,
-  type Started
+  type Started,
+  type ViewModelOf
 } from "@fgaudo/effect-tea"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -54,13 +54,13 @@ afterEach(stop)
 /** What a bridge gives these tests: how it draws a program started, and the views of their programs. */
 type Bridge<Node> = Readonly<{
   drawInto: DrawInto<Node>
-  form: View<Node, ModelOf<typeof form>, MessageOf<typeof form>>
+  form: View<Node, ViewModelOf<typeof form>, MessageOf<typeof form>>
   /** The note's controlled `<input>`, whose `maxLength` is `limit` when it is given. */
-  note: (limit?: number) => View<Node, ModelOf<typeof note>, MessageOf<typeof note>>
+  note: (limit?: number) => View<Node, ViewModelOf<typeof note>, MessageOf<typeof note>>
   /** The counter's count, and a button whose handler increments twice, awaits `resumed`, then increments again. */
-  counter: (resumed: Promise<void>) => View<Node, ModelOf<typeof counter>, MessageOf<typeof counter>>
+  counter: (resumed: Promise<void>) => View<Node, ViewModelOf<typeof counter>, MessageOf<typeof counter>>
   /** The same button in both states, with a handler only while open. */
-  lock: View<Node, ModelOf<typeof lock>, MessageOf<typeof lock>>
+  lock: View<Node, ViewModelOf<typeof lock>, MessageOf<typeof lock>>
 }>
 
 // A handler that sends twice, awaits, and sends once more.
@@ -74,66 +74,68 @@ const awaiting = async (resumed: Promise<void>, send: () => void) => {
 const snabbdom: Bridge<VNode> = {
   drawInto: drawWithSnabbdom,
   form: formWithSnabbdom,
-  note: (limit) => (model, dispatch) =>
+  note: (limit) => (viewModel, dispatch) =>
     h("main", [
       h("input", {
-        props: limit === undefined ? { value: model.note } : { value: model.note, maxLength: limit },
-        on: { input: (event: Event) => dispatch({ ...model.typed, value: (event.target as HTMLInputElement).value }) }
+        props: limit === undefined ? { value: viewModel.note } : { value: viewModel.note, maxLength: limit },
+        on: {
+          input: (event: Event) => dispatch({ ...viewModel.typed, value: (event.target as HTMLInputElement).value })
+        }
       })
     ]),
-  counter: (resumed) => (model, dispatch) =>
+  counter: (resumed) => (viewModel, dispatch) =>
     h("main", [
-      h("output", String(model.count)),
-      h("button", { on: { click: () => awaiting(resumed, () => dispatch(model.increment)) } }, "Add")
+      h("output", String(viewModel.count)),
+      h("button", { on: { click: () => awaiting(resumed, () => dispatch(viewModel.increment)) } }, "Add")
     ]),
-  lock: (model, dispatch) =>
+  lock: (viewModel, dispatch) =>
     h("main", [
-      model._tag === "Open"
-        ? h("button", { on: { click: () => dispatch(model.lock) } }, "Lock")
+      viewModel._tag === "Open"
+        ? h("button", { on: { click: () => dispatch(viewModel.lock) } }, "Lock")
         : h("button", "Lock")
     ])
 }
 
 // `Draw` in a React root of its own, which the bridge's stop unmounts.
-const drawWithReact: DrawInto<ReactNode> = <Model, Message>(
+const drawWithReact: DrawInto<ReactNode> = <ViewModel, Message>(
   root: HTMLElement,
-  { app, view }: { readonly app: App<Model, Message>; readonly view: View<ReactNode, Model, Message> }
+  { app, view }: { readonly app: App<ViewModel, Message>; readonly view: View<ReactNode, ViewModel, Message> }
 ) => {
   const reactRoot = createRoot(root)
-  flushSync(() => reactRoot.render(createElement(Draw<Model, Message>, { app, view })))
+  flushSync(() => reactRoot.render(createElement(Draw<ViewModel, Message>, { app, view })))
   return () => reactRoot.unmount()
 }
 
 const react: Bridge<ReactNode> = {
   drawInto: drawWithReact,
   form: formWithReact,
-  note: (limit) => (model, dispatch) =>
+  note: (limit) => (viewModel, dispatch) =>
     createElement(
       "main",
       null,
       createElement("input", {
-        value: model.note,
+        value: viewModel.note,
         maxLength: limit,
-        onChange: (event: { target: { value: string } }) => dispatch({ ...model.typed, value: event.target.value })
+        onChange: (event: { target: { value: string } }) => dispatch({ ...viewModel.typed, value: event.target.value })
       })
     ),
-  counter: (resumed) => (model, dispatch) =>
+  counter: (resumed) => (viewModel, dispatch) =>
     createElement(
       "main",
       null,
-      createElement("output", null, String(model.count)),
+      createElement("output", null, String(viewModel.count)),
       createElement("button", {
         type: "button",
-        onClick: () => awaiting(resumed, () => dispatch(model.increment))
+        onClick: () => awaiting(resumed, () => dispatch(viewModel.increment))
       }, "Add")
     ),
-  lock: (model, dispatch) =>
+  lock: (viewModel, dispatch) =>
     createElement(
       "main",
       null,
       createElement(
         "button",
-        model._tag === "Open" ? { type: "button", onClick: () => dispatch(model.lock) } : { type: "button" },
+        viewModel._tag === "Open" ? { type: "button", onClick: () => dispatch(viewModel.lock) } : { type: "button" },
         "Lock"
       )
     )
@@ -190,7 +192,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
         input.focus()
         // Vitest types the session as an empty interface, for a provider to fill.
         const ime = cdp() as { send: (method: string, params: object) => Promise<unknown> }
-        const shown = () => [app.model().note, input.value]
+        const shown = () => [app.viewModel().note, input.value]
         await ime.send("Input.imeSetComposition", { text: "か", selectionStart: 1, selectionEnd: 1 })
         await task()
         expect(shown()).toEqual(["か", "か"])
@@ -247,7 +249,7 @@ const browserTests = <Node>(name: string, bridge: Bridge<Node>) =>
       const input = element<HTMLInputElement>("input")
       await userEvent.type(input, "abcd")
       await task()
-      expect([app.model().note, input.value]).toEqual(["abc", "abc"])
+      expect([app.viewModel().note, input.value]).toEqual(["abc", "abc"])
     })
 
     // An alarm of what the guide leaves unspecified ("Bridges", "What is left out", an event that the
@@ -287,7 +289,7 @@ describe("an input event that the program's own code dispatches in the task of a
     await task()
     app.dispatch("Cleared")
     input.dispatchEvent(new Event("input", { bubbles: true }))
-    const stored = app.model().note
+    const stored = app.viewModel().note
     await task()
     return [stored, input.value]
   }
@@ -309,17 +311,17 @@ describe("an input event that the program's own code dispatches in the task of a
 type RowViews<Node> = Readonly<{
   drawInto: DrawInto<Node>
   /** A row that a click chooses, and in it a checkbox, in a label where `labelled`. */
-  box: (labelled: boolean) => View<Node, ModelOf<typeof row>, MessageOf<typeof row>>
+  box: (labelled: boolean) => View<Node, ViewModelOf<typeof row>, MessageOf<typeof row>>
   /** A row that a click chooses, and in it the radios of the sizes. */
-  radios: View<Node, ModelOf<typeof row>, MessageOf<typeof row>>
+  radios: View<Node, ViewModelOf<typeof row>, MessageOf<typeof row>>
   /** A form whose `input` chooses the row, and in it a select of the drinks; and whether the renderer keeps what the
    * user chooses until the select reports it. */
-  select: Readonly<{ view: View<Node, ModelOf<typeof row>, MessageOf<typeof row>>; keeps: () => boolean }>
+  select: Readonly<{ view: View<Node, ViewModelOf<typeof row>, MessageOf<typeof row>>; keeps: () => boolean }>
   /** A panel that a click on its button opens, and a click anywhere on the page then closes. */
-  panel: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
+  panel: View<Node, ViewModelOf<typeof panel>, MessageOf<typeof panel>>
   /** A panel drawn open, that a click on its button closes, as a click anywhere on the page does. */
-  closing: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
-  toggling: View<Node, ModelOf<typeof panel>, MessageOf<typeof panel>>
+  closing: View<Node, ViewModelOf<typeof panel>, MessageOf<typeof panel>>
+  toggling: View<Node, ViewModelOf<typeof panel>, MessageOf<typeof panel>>
 }>
 
 const sizes = ["small", "large"]
@@ -327,144 +329,146 @@ const drinks = ["tea", "coffee", "water"]
 
 const snabbdomRows: RowViews<VNode> = {
   drawInto: drawWithSnabbdom,
-  box: (labelled) => (model, dispatch) => {
+  box: (labelled) => (viewModel, dispatch) => {
     const box = h("input", {
-      props: { type: "checkbox", checked: model.done },
-      on: { change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked }) }
+      props: { type: "checkbox", checked: viewModel.done },
+      on: {
+        change: (event) => dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
+      }
     })
     return h("ul", [
-      h("li", { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } }, [
+      h("li", { class: { chosen: viewModel.chosen }, on: { click: () => dispatch(viewModel.choose) } }, [
         labelled ? h("label", [box, "Done"]) : box
       ])
     ])
   },
-  radios: (model, dispatch) =>
+  radios: (viewModel, dispatch) =>
     h("ul", [
       h(
         "li",
-        { class: { chosen: model.chosen }, on: { click: () => dispatch(model.choose) } },
+        { class: { chosen: viewModel.chosen }, on: { click: () => dispatch(viewModel.choose) } },
         sizes.map((size) =>
           h("input", {
-            props: { type: "radio", name: "size", value: size, checked: model.size === size },
+            props: { type: "radio", name: "size", value: size, checked: viewModel.size === size },
             on: {
-              change: (event) => dispatch({ ...model.sizeChosen, value: (event.target as HTMLInputElement).value })
+              change: (event) => dispatch({ ...viewModel.sizeChosen, value: (event.target as HTMLInputElement).value })
             }
           })
         )
       )
     ]),
   select: {
-    view: (model, dispatch) =>
-      h("form", { on: { input: () => dispatch(model.choose) } }, [
+    view: (viewModel, dispatch) =>
+      h("form", { on: { input: () => dispatch(viewModel.choose) } }, [
         h("select", {
-          props: { value: model.drink },
+          props: { value: viewModel.drink },
           on: {
-            change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value })
+            change: (event) => dispatch({ ...viewModel.drinkChosen, value: (event.target as HTMLSelectElement).value })
           }
         }, drinks.map((drink) => h("option", { props: { value: drink } }, drink)))
       ]),
     keeps: () => true
   },
-  panel: (model, dispatch) =>
-    model._tag === "Open"
-      ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [h("p", "The panel")])
-      : h("main", [h("button", { on: { click: () => dispatch(model.open) } }, "Open")]),
-  closing: (model, dispatch) =>
-    model._tag === "Open"
-      ? h("main", { on: { click: () => dispatch(model.dismiss) } }, [
-        h("button", { on: { click: () => dispatch(model.dismiss) } }, "Close")
+  panel: (viewModel, dispatch) =>
+    viewModel._tag === "Open"
+      ? h("main", { on: { click: () => dispatch(viewModel.dismiss) } }, [h("p", "The panel")])
+      : h("main", [h("button", { on: { click: () => dispatch(viewModel.open) } }, "Open")]),
+  closing: (viewModel, dispatch) =>
+    viewModel._tag === "Open"
+      ? h("main", { on: { click: () => dispatch(viewModel.dismiss) } }, [
+        h("button", { on: { click: () => dispatch(viewModel.dismiss) } }, "Close")
       ])
       : h("main", [h("p", "Closed")]),
-  toggling: (model, dispatch) => {
-    const click = () => dispatch(model._tag === "Open" ? model.dismiss : model.open)
-    return h("main", { on: { click } }, [h("button", { on: { click } }, model._tag)])
+  toggling: (viewModel, dispatch) => {
+    const click = () => dispatch(viewModel._tag === "Open" ? viewModel.dismiss : viewModel.open)
+    return h("main", { on: { click } }, [h("button", { on: { click } }, viewModel._tag)])
   }
 }
 
 const reactRows: RowViews<ReactNode> = {
   drawInto: drawWithReact,
-  box: (labelled) => (model, dispatch) => {
+  box: (labelled) => (viewModel, dispatch) => {
     const box = createElement("input", {
       type: "checkbox",
-      checked: model.done,
+      checked: viewModel.done,
       onChange: (event: { target: { checked: boolean } }) =>
-        dispatch({ ...model.doneChecked, value: event.target.checked })
+        dispatch({ ...viewModel.doneChecked, value: event.target.checked })
     })
     return createElement(
       "ul",
       null,
       createElement(
         "li",
-        { className: model.chosen ? "chosen" : "", onClick: () => dispatch(model.choose) },
+        { className: viewModel.chosen ? "chosen" : "", onClick: () => dispatch(viewModel.choose) },
         labelled ? createElement("label", null, box, "Done") : box
       )
     )
   },
-  radios: (model, dispatch) =>
+  radios: (viewModel, dispatch) =>
     createElement(
       "ul",
       null,
       createElement(
         "li",
-        { className: model.chosen ? "chosen" : "", onClick: () => dispatch(model.choose) },
+        { className: viewModel.chosen ? "chosen" : "", onClick: () => dispatch(viewModel.choose) },
         sizes.map((size) =>
           createElement("input", {
             key: size,
             type: "radio",
             name: "size",
             value: size,
-            checked: model.size === size,
+            checked: viewModel.size === size,
             onChange: (event: { target: { value: string } }) =>
-              dispatch({ ...model.sizeChosen, value: event.target.value })
+              dispatch({ ...viewModel.sizeChosen, value: event.target.value })
           })
         )
       )
     ),
   select: {
-    view: (model, dispatch) =>
+    view: (viewModel, dispatch) =>
       createElement(
         "form",
-        { onInput: () => dispatch(model.choose) },
+        { onInput: () => dispatch(viewModel.choose) },
         createElement(
           "select",
           {
-            value: model.drink,
+            value: viewModel.drink,
             onChange: (event: { target: { value: string } }) =>
-              dispatch({ ...model.drinkChosen, value: event.target.value })
+              dispatch({ ...viewModel.drinkChosen, value: event.target.value })
           },
           drinks.map((drink) => createElement("option", { key: drink, value: drink }, drink))
         )
       ),
     keeps: () => server.browser === "firefox"
   },
-  panel: (model, dispatch) =>
-    model._tag === "Open"
-      ? createElement("main", { onClick: () => dispatch(model.dismiss) }, createElement("p", null, "The panel"))
+  panel: (viewModel, dispatch) =>
+    viewModel._tag === "Open"
+      ? createElement("main", { onClick: () => dispatch(viewModel.dismiss) }, createElement("p", null, "The panel"))
       : createElement(
         "main",
         null,
-        createElement("button", { type: "button", onClick: () => dispatch(model.open) }, "Open")
+        createElement("button", { type: "button", onClick: () => dispatch(viewModel.open) }, "Open")
       ),
-  closing: (model, dispatch) =>
-    model._tag === "Open"
+  closing: (viewModel, dispatch) =>
+    viewModel._tag === "Open"
       ? createElement(
         "main",
-        { onClick: () => dispatch(model.dismiss) },
-        createElement("button", { type: "button", onClick: () => dispatch(model.dismiss) }, "Close")
+        { onClick: () => dispatch(viewModel.dismiss) },
+        createElement("button", { type: "button", onClick: () => dispatch(viewModel.dismiss) }, "Close")
       )
       : createElement("main", null, createElement("p", null, "Closed")),
-  toggling: (model, dispatch) => {
-    const onClick = () => dispatch(model._tag === "Open" ? model.dismiss : model.open)
-    return createElement("main", { onClick }, createElement("button", { type: "button", onClick }, model._tag))
+  toggling: (viewModel, dispatch) => {
+    const onClick = () => dispatch(viewModel._tag === "Open" ? viewModel.dismiss : viewModel.open)
+    return createElement("main", { onClick }, createElement("button", { type: "button", onClick }, viewModel._tag))
   }
 }
 
 const rowTests = <Node>(name: string, views: RowViews<Node>) =>
   describe(`${name}, in the middle of an act of the user`, () => {
     // What the program applied, and what it rejected, in the order it was sent.
-    const drawnRow = <Model, Message>(
-      view: View<Node, Model, Message>,
-      started: (heard: Array<unknown>) => Started<Model, Message>
+    const drawnRow = <ViewModel, Message>(
+      view: View<Node, ViewModel, Message>,
+      started: (heard: Array<unknown>) => Started<ViewModel, Message>
     ) => {
       const heard: Array<unknown> = []
       const { app } = mount(views.drawInto, view, started(heard))
@@ -488,10 +492,10 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
       const box = element<HTMLInputElement>("input")
       await userEvent.click(box)
       await task()
-      const first = [app.model().done, box.checked]
+      const first = [app.viewModel().done, box.checked]
       await userEvent.click(box)
       await task()
-      expect({ heard, first, second: [app.model().done, box.checked] }).toEqual({
+      expect({ heard, first, second: [app.viewModel().done, box.checked] }).toEqual({
         heard: [
           { _tag: "Chosen" },
           { _tag: "DoneChecked", value: true },
@@ -508,7 +512,7 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
       await task()
       await userEvent.click(element("label"), { position: { x: 40, y: 5 } })
       await task()
-      expect({ heard, shown: [app.model().done, element<HTMLInputElement>("input").checked] }).toEqual({
+      expect({ heard, shown: [app.viewModel().done, element<HTMLInputElement>("input").checked] }).toEqual({
         heard: [{ _tag: "Chosen" }, { rejected: { _tag: "Chosen" } }, { _tag: "DoneChecked", value: true }],
         shown: [true, true]
       })
@@ -521,7 +525,7 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
       box.focus()
       await userEvent.keyboard(" ")
       await task()
-      expect({ heard, shown: [app.model().done, box.checked] }).toEqual({
+      expect({ heard, shown: [app.viewModel().done, box.checked] }).toEqual({
         heard: [{ _tag: "Chosen" }, { _tag: "DoneChecked", value: true }],
         shown: [true, true]
       })
@@ -533,14 +537,14 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
       const [small, large] = [...document.querySelectorAll<HTMLInputElement>("input")]
       await userEvent.click(large!)
       await task()
-      expect({ heard, shown: [app.model().size, small!.checked, large!.checked] }).toEqual({
+      expect({ heard, shown: [app.viewModel().size, small!.checked, large!.checked] }).toEqual({
         heard: [{ _tag: "Chosen" }, { _tag: "SizeChosen", value: "large" }],
         shown: ["large", false, true]
       })
     })
 
     test.each([false, true])(
-      "a checkbox that the program rejects, in such a row, shows the model again (in a label: %s)",
+      "a checkbox that the program rejects, in such a row, shows the view model again (in a label: %s)",
       async (labelled) => {
         const { app, heard } = drawnRow(
           views.box(labelled),
@@ -550,7 +554,7 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
         const box = element<HTMLInputElement>("input")
         await userEvent.click(labelled ? element("label") : box, labelled ? { position: { x: 40, y: 5 } } : {})
         await task()
-        expect({ heard: heard.at(-1), shown: [app.model().done, box.checked] }).toEqual({
+        expect({ heard: heard.at(-1), shown: [app.viewModel().done, box.checked] }).toEqual({
           heard: { _tag: "DoneChecked", value: true },
           shown: [false, false]
         })
@@ -569,7 +573,7 @@ const rowTests = <Node>(name: string, views: RowViews<Node>) =>
       await userEvent.keyboard("{ArrowDown}")
       await task()
       const chosen = views.select.keeps() ? "coffee" : "tea"
-      expect({ heard, shown: [app.model().drink, select.value] }).toEqual({
+      expect({ heard, shown: [app.viewModel().drink, select.value] }).toEqual({
         heard: [{ _tag: "Chosen" }, { _tag: "DrinkChosen", value: chosen }],
         shown: [chosen, chosen]
       })
@@ -607,7 +611,7 @@ rowTests("snabbdom", snabbdomRows)
 rowTests("React", reactRows)
 
 // The media's slider, with snabbdom, as the view of the example draws it with React.
-const volumeWithSnabbdom: View<VNode, ModelOf<typeof volume>, MessageOf<typeof volume>> = (
+const volumeWithSnabbdom: View<VNode, ViewModelOf<typeof volume>, MessageOf<typeof volume>> = (
   { media: { hears, level } },
   dispatch
 ) =>
@@ -640,7 +644,7 @@ const volumeWithSnabbdom: View<VNode, ModelOf<typeof volume>, MessageOf<typeof v
 const dragTests = <Node>(
   name: string,
   { drawInto }: Bridge<Node>,
-  view: View<Node, ModelOf<typeof volume>, MessageOf<typeof volume>>
+  view: View<Node, ViewModelOf<typeof volume>, MessageOf<typeof volume>>
 ) =>
   // The bridge draws the handlers of the drag before the browser sends the first move, and the track, which has
   // captured the mouse, hears it off the track too: the slider is where the mouse is as the page hears the release,
@@ -664,7 +668,7 @@ const dragTests = <Node>(
     const aside = element<HTMLElement>("#aside")
     for (const each of [track, aside]) Object.assign(each.style, { width: "200px", height: "40px" })
     const levels: Array<number> = []
-    const level = () => void levels.push(app.model().media.level)
+    const level = () => void levels.push(app.viewModel().media.level)
     const heard = new AbortController()
     onTestFinished(() => heard.abort())
     document.addEventListener("pointerdown", level, { signal: heard.signal })
@@ -679,7 +683,7 @@ const dragTests = <Node>(
         targetPosition: { x: to, y: 30 }
       })
       await end
-      expect([...levels, app.model().media.level, app.model().media.hears._tag])
+      expect([...levels, app.viewModel().media.level, app.viewModel().media.hears._tag])
         .toEqual([from / 2, to / 2, to / 2, "Press"])
     }
   })
@@ -724,18 +728,18 @@ test(`React by itself ${server.browser === "firefox" ? "keeps" : "loses"} what t
 // stored or rejected: what the rule of fixes asks for the moment between two listeners of an event
 // (`docs/invariants.md`, "Who may act, and when"). A browser orders the events of an act, sends one inside another or
 // after it, and none for a control that a listener set back: each differs from one browser to another.
-type RowModel = ModelOf<typeof row>
+type RowViewModel = ViewModelOf<typeof row>
 type Control = Readonly<{
   name: string
   /** The tag of the message that reports it. */
   reports: MessageOf<typeof row>["_tag"]
-  draw: (model: RowModel, dispatch: (message: MessageOf<typeof row>) => void) => ReadonlyArray<VNode>
+  draw: (viewModel: RowViewModel, dispatch: (message: MessageOf<typeof row>) => void) => ReadonlyArray<VNode>
   /** The user's act, and the events of it that the row may hear. */
   act: () => Promise<void>
   heardBy: ReadonlyArray<string>
-  /** What the control shows, and what the model holds for it. */
+  /** What the control shows, and what the view model holds for it. */
   shown: () => unknown
-  held: (model: Readonly<Record<string, unknown>>) => unknown
+  held: (viewModel: Readonly<Record<string, unknown>>) => unknown
 }>
 
 const inputs = () => [...document.querySelectorAll<HTMLInputElement>("input")]
@@ -749,116 +753,125 @@ const controlsInARow: ReadonlyArray<Control> = [
   {
     name: "a checkbox that a click checks",
     reports: "DoneChecked",
-    draw: (model, dispatch) => [
+    draw: (viewModel, dispatch) => [
       h("input", {
-        props: { type: "checkbox", checked: model.done },
-        on: { change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked }) }
-      })
-    ],
-    act: () => userEvent.click(element("input")),
-    heardBy: pressed,
-    shown: () => element<HTMLInputElement>("input").checked,
-    held: (model) => model["done"]
-  },
-  {
-    name: "a checkbox whose own click sends too, that a click checks",
-    reports: "DoneChecked",
-    draw: (model, dispatch) => [
-      h("input", {
-        props: { type: "checkbox", checked: model.done },
+        props: { type: "checkbox", checked: viewModel.done },
         on: {
-          click: () => dispatch(model.choose),
-          change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked })
+          change: (event) => dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
         }
       })
     ],
     act: () => userEvent.click(element("input")),
     heardBy: pressed,
     shown: () => element<HTMLInputElement>("input").checked,
-    held: (model) => model["done"]
+    held: (viewModel) => viewModel["done"]
+  },
+  {
+    name: "a checkbox whose own click sends too, that a click checks",
+    reports: "DoneChecked",
+    draw: (viewModel, dispatch) => [
+      h("input", {
+        props: { type: "checkbox", checked: viewModel.done },
+        on: {
+          click: () => dispatch(viewModel.choose),
+          change: (event) => dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
+        }
+      })
+    ],
+    act: () => userEvent.click(element("input")),
+    heardBy: pressed,
+    shown: () => element<HTMLInputElement>("input").checked,
+    held: (viewModel) => viewModel["done"]
   },
   {
     name: "a checkbox that the space key checks",
     reports: "DoneChecked",
-    draw: (model, dispatch) => [
+    draw: (viewModel, dispatch) => [
       h("input", {
-        props: { type: "checkbox", checked: model.done },
-        on: { change: (event) => dispatch({ ...model.doneChecked, value: (event.target as HTMLInputElement).checked }) }
+        props: { type: "checkbox", checked: viewModel.done },
+        on: {
+          change: (event) => dispatch({ ...viewModel.doneChecked, value: (event.target as HTMLInputElement).checked })
+        }
       })
     ],
     act: keyed(" "),
     heardBy: ["keydown", "keyup", "click"],
     shown: () => element<HTMLInputElement>("input").checked,
-    held: (model) => model["done"]
+    held: (viewModel) => viewModel["done"]
   },
   {
     name: "a radio that a click checks",
     reports: "SizeChosen",
-    draw: (model, dispatch) =>
+    draw: (viewModel, dispatch) =>
       sizes.map((size) =>
         h("input", {
-          props: { type: "radio", name: "size", value: size, checked: model.size === size },
-          on: { change: (event) => dispatch({ ...model.sizeChosen, value: (event.target as HTMLInputElement).value }) }
+          props: { type: "radio", name: "size", value: size, checked: viewModel.size === size },
+          on: {
+            change: (event) => dispatch({ ...viewModel.sizeChosen, value: (event.target as HTMLInputElement).value })
+          }
         })
       ),
     act: () => userEvent.click(inputs()[1]!),
     heardBy: pressed,
     shown: () => inputs().find((input) => input.checked)?.value,
-    held: (model) => model["size"]
+    held: (viewModel) => viewModel["size"]
   },
   {
     name: "a range that a click moves",
     reports: "LevelMoved",
-    draw: (model, dispatch) => [
+    draw: (viewModel, dispatch) => [
       h("input", {
-        props: { type: "range", value: model.level },
-        on: { input: (event) => dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value }) }
+        props: { type: "range", value: viewModel.level },
+        on: { input: (event) => dispatch({ ...viewModel.levelMoved, value: (event.target as HTMLInputElement).value }) }
       })
     ],
     act: () => userEvent.click(element("input")),
     heardBy: pressed,
     shown: () => element<HTMLInputElement>("input").value,
-    held: (model) => model["level"]
+    held: (viewModel) => viewModel["level"]
   },
   {
     name: "a range that reports with both its events, that a click moves",
     reports: "LevelMoved",
-    draw: (model, dispatch) => {
-      const moved = (event: Event) => dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
-      return [h("input", { props: { type: "range", value: model.level }, on: { input: moved, change: moved } })]
+    draw: (viewModel, dispatch) => {
+      const moved = (event: Event) =>
+        dispatch({ ...viewModel.levelMoved, value: (event.target as HTMLInputElement).value })
+      return [h("input", { props: { type: "range", value: viewModel.level }, on: { input: moved, change: moved } })]
     },
     act: () => userEvent.click(element("input")),
     heardBy: pressed,
     shown: () => element<HTMLInputElement>("input").value,
-    held: (model) => model["level"]
+    held: (viewModel) => viewModel["level"]
   },
   {
     name: "a select that a key changes",
     reports: "DrinkChosen",
-    draw: (model, dispatch) => [
+    draw: (viewModel, dispatch) => [
       h("select", {
-        props: { value: model.drink },
-        on: { change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
+        props: { value: viewModel.drink },
+        on: {
+          change: (event) => dispatch({ ...viewModel.drinkChosen, value: (event.target as HTMLSelectElement).value })
+        }
       }, drinks.map((drink) => h("option", { props: { value: drink } }, drink)))
     ],
     act: keyed("{ArrowDown}"),
     heardBy: ["keydown", "keyup", "input"],
     shown: () => element<HTMLSelectElement>("select").value,
-    held: (model) => model["drink"]
+    held: (viewModel) => viewModel["drink"]
   },
   {
     name: "a text field that a key types into",
     reports: "NoteTyped",
-    draw: (model, dispatch) => [
+    draw: (viewModel, dispatch) => [
       h("input", {
-        props: { value: model.note },
-        on: { input: (event) => dispatch({ ...model.noteTyped, value: (event.target as HTMLInputElement).value }) }
+        props: { value: viewModel.note },
+        on: { input: (event) => dispatch({ ...viewModel.noteTyped, value: (event.target as HTMLInputElement).value }) }
       })
     ],
     act: keyed("a"),
     heardBy: ["keydown", "keyup", "input"],
     shown: () => element<HTMLInputElement>("input").value,
-    held: (model) => model["note"]
+    held: (viewModel) => viewModel["note"]
   }
 ]
 
@@ -869,8 +882,8 @@ type RowDrawn = Readonly<{
   draw: (
     control: Control,
     type: string | undefined,
-    started: Started<RowModel, MessageOf<typeof row>>
-  ) => { readonly app: App<RowModel, MessageOf<typeof row>> }
+    started: Started<RowViewModel, MessageOf<typeof row>>
+  ) => { readonly app: App<RowViewModel, MessageOf<typeof row>> }
   /** What the bridge leaves out (the guide's "Bridges", "What is left out"). */
   leftOut: (control: Control, type: string) => boolean
 }>
@@ -878,12 +891,12 @@ type RowDrawn = Readonly<{
 const rowOfSnabbdom = (
   control: Control,
   type: string | undefined,
-  model: RowModel,
+  viewModel: RowViewModel,
   dispatch: (message: MessageOf<typeof row>) => void
 ) =>
   h("ul", [
-    h("li", type === undefined ? {} : { on: { [type]: () => dispatch(model.choose) } }, [
-      ...control.draw(model, dispatch)
+    h("li", type === undefined ? {} : { on: { [type]: () => dispatch(viewModel.choose) } }, [
+      ...control.draw(viewModel, dispatch)
     ])
   ])
 
@@ -917,7 +930,7 @@ const rowsDrawn: ReadonlyArray<RowDrawn> = [
     draw: (control, type, started) =>
       mount(
         drawWithSnabbdom,
-        (model: RowModel, dispatch) => rowOfSnabbdom(control, type, model, dispatch),
+        (viewModel: RowViewModel, dispatch) => rowOfSnabbdom(control, type, viewModel, dispatch),
         started
       ),
     leftOut: () => false
@@ -929,7 +942,7 @@ const rowsDrawn: ReadonlyArray<RowDrawn> = [
     draw: (control, type, started) =>
       mount(
         drawWithReact,
-        (model: RowModel, dispatch) => asReact(rowOfSnabbdom(control, type, model, dispatch), 0),
+        (viewModel: RowViewModel, dispatch) => asReact(rowOfSnabbdom(control, type, viewModel, dispatch), 0),
         started
       ),
     leftOut: (control, type) => control.reports === "DrinkChosen" && type === "input" && server.browser !== "firefox"
@@ -952,7 +965,7 @@ describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of 
         const first = control.shown()
         await control.act()
         await task()
-        return { first, shown: control.shown(), held: control.held(app.model()), rejected }
+        return { first, shown: control.shown(), held: control.held(app.viewModel()), rejected }
       }
 
       played(`${control.name}, in a row that hears ${type}, shows what the program stored`, async () => {
@@ -961,7 +974,7 @@ describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of 
       })
 
       played(
-        `${control.name}, in a row that hears ${type}, shows the model again once the program rejected it`,
+        `${control.name}, in a row that hears ${type}, shows the view model again once the program rejected it`,
         async () => {
           const { first, shown, held, rejected } = await acted(sealed)
           expect([shown, held, rejected.some((message) => message._tag === control.reports)]).toEqual([
@@ -975,7 +988,7 @@ describe.each(rowsDrawn)("$bridge, each control in a row that hears an event of 
   }
 })
 
-// The lock of "What an element gives": the model holds no message for the control, so the view draws it with no
+// The lock of "What an element gives": the view model holds no message for the control, so the view draws it with no
 // handler, and no message asks for a draw. Firefox sends no `change` for the second key in a range that was given its
 // value back after the first, nor any browser one for a key in a text field, before the user leaves it.
 const lockedControls = (controls: ReadonlyArray<Control>) =>
@@ -997,13 +1010,16 @@ describe.each(rowsDrawn)("$bridge, each control that the state locks, drawn with
     const first = control.shown()
     await control.act()
     await task()
-    return { first, shown: control.shown(), held: control.held(app.model()) }
+    return { first, shown: control.shown(), held: control.held(app.viewModel()) }
   }
   for (const control of lockedControls(drawn.controls)) {
-    const locked: Control = { ...control, draw: (model, dispatch) => withNoHandler(control.draw(model, dispatch)) }
+    const locked: Control = {
+      ...control,
+      draw: (viewModel, dispatch) => withNoHandler(control.draw(viewModel, dispatch))
+    }
     for (const type of [undefined, ...control.heardBy]) {
       const where = type === undefined ? "" : `, in a row that hears ${type},`
-      test(`${control.name}${where} shows the model again`, async () => {
+      test(`${control.name}${where} shows the view model again`, async () => {
         const { first, shown, held } = await acted(locked, type, sealed)
         expect([shown, held]).toEqual([first, first])
       })
@@ -1012,8 +1028,8 @@ describe.each(rowsDrawn)("$bridge, each control that the state locks, drawn with
     // The message of the row gives the control its handler, between two listeners of an event of the act.
     const unlocked: Control = {
       ...control,
-      draw: (model, dispatch) =>
-        model.chosen ? control.draw(model, dispatch) : withNoHandler(control.draw(model, dispatch))
+      draw: (viewModel, dispatch) =>
+        viewModel.chosen ? control.draw(viewModel, dispatch) : withNoHandler(control.draw(viewModel, dispatch))
     }
     for (const type of control.heardBy) {
       const played = drawn.leftOut(control, type) ? test.skip : test
@@ -1039,20 +1055,20 @@ type Chooser = Readonly<{
   held: () => string
 }>
 
-const drinkSelect = (model: RowModel, dispatch: (message: MessageOf<typeof row>) => void) =>
+const drinkSelect = (viewModel: RowViewModel, dispatch: (message: MessageOf<typeof row>) => void) =>
   h("select", {
-    props: { value: model.drink },
-    on: { change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
+    props: { value: viewModel.drink },
+    on: { change: (event) => dispatch({ ...viewModel.drinkChosen, value: (event.target as HTMLSelectElement).value }) }
   }, drinks.map((drink) => h("option", { props: { value: drink } }, drink)))
 
 const chooserOf =
-  <Node>(drawInto: DrawInto<Node>, view: View<Node, RowModel, MessageOf<typeof row>>) =>
+  <Node>(drawInto: DrawInto<Node>, view: View<Node, RowViewModel, MessageOf<typeof row>>) =>
   (program: typeof row): Chooser => {
     const { app } = mount(drawInto, view, start(program))
     settle()
     return {
-      put: (drink) => app.dispatch({ ...app.model().drinkChosen, value: drink }),
-      held: () => app.model().drink
+      put: (drink) => app.dispatch({ ...app.viewModel().drinkChosen, value: drink }),
+      held: () => app.viewModel().drink
     }
   }
 
@@ -1073,7 +1089,7 @@ const choosers: ReadonlyArray<Readonly<{ by: string; draw: (program: typeof row)
     }
   },
   { by: "snabbdom", draw: chooserOf(drawWithSnabbdom, drinkSelect) },
-  { by: "React", draw: chooserOf(drawWithReact, (model, dispatch) => asReact(drinkSelect(model, dispatch), 0)) }
+  { by: "React", draw: chooserOf(drawWithReact, (viewModel, dispatch) => asReact(drinkSelect(viewModel, dispatch), 0)) }
 ]
 
 const presses = (key: string) => () => userEvent.keyboard(key)
@@ -1131,14 +1147,14 @@ describe.each(choosers)("$by, a choice made with the keys in a select that the p
     expect(await played(program, acts)).toEqual(server.browser === "webkit" ? lost : sent)
   })
 
-  test("rejected, and made again after a new focus, is sent, and the model is shown again", async () => {
+  test("rejected, and made again after a new focus, is sent, and the view model is shown again", async () => {
     const acts = [presses("{ArrowDown}"), refocused, presses("{ArrowDown}")]
     expect(await played(sealed, acts)).toEqual(["tea", "tea"])
   })
 
   // The other browsers have no such limit, and each has keys of its own to open a list.
   test.runIf(server.browser === "webkit")(
-    "rejected, and made again after the list was opened and closed, is sent, and the model is shown again",
+    "rejected, and made again after the list was opened and closed, is sent, and the view model is shown again",
     async () => {
       const acts = [presses("{ArrowDown}"), presses(" "), frame, presses("{Escape}"), frame, presses("{ArrowDown}")]
       expect(await played(sealed, acts)).toEqual(["tea", "tea"])
@@ -1152,17 +1168,18 @@ test(
   async () => {
     const { app } = mount(
       drawWithSnabbdom,
-      (model: RowModel, dispatch) =>
-        h("form", { on: { input: () => dispatch(model.choose) } }, [
+      (viewModel: RowViewModel, dispatch) =>
+        h("form", { on: { input: () => dispatch(viewModel.choose) } }, [
           h(
             "select",
             {
-              props: { value: model.drink },
+              props: { value: viewModel.drink },
               on: {
-                change: (event) => dispatch({ ...model.drinkChosen, value: (event.target as HTMLSelectElement).value })
+                change: (event) =>
+                  dispatch({ ...viewModel.drinkChosen, value: (event.target as HTMLSelectElement).value })
               }
             },
-            (model.chosen ? ["tea", "water", "coffee"] : ["tea", "coffee"]).map((drink) =>
+            (viewModel.chosen ? ["tea", "water", "coffee"] : ["tea", "coffee"]).map((drink) =>
               h("option", { props: { value: drink } }, drink)
             )
           )
@@ -1174,12 +1191,12 @@ test(
     element<HTMLSelectElement>("select").focus()
     await userEvent.keyboard("{ArrowDown}")
     await task()
-    expect(app.model().drink).toBe("coffee")
+    expect(app.viewModel().drink).toBe("coffee")
   }
 )
 
 test(
-  "with snabbdom, a radio that the program rejects, in a row whose click checks a radio of another group, shows the model again",
+  "with snabbdom, a radio that the program rejects, in a row whose click checks a radio of another group, shows the view model again",
   async () => {
     type Parcel = Readonly<{ size: string; bag: string }>
     type Given = Readonly<{ _tag: "SizeChosen" | "BagChosen"; value: string }>
@@ -1189,7 +1206,7 @@ test(
         message._tag === "SizeChosen"
           ? reject
           : { state: { ...held, bag: message._tag === "Chosen" ? "large" : message.value } },
-      makeModel: (held) => ({
+      makeViewModel: (held) => ({
         ...held,
         choose: { _tag: "Chosen" } as const,
         sizeChosen: { _tag: "SizeChosen" } as const,
@@ -1198,22 +1215,24 @@ test(
     })
     mount(
       drawWithSnabbdom,
-      (model: ModelOf<typeof parcel>, dispatch: (message: MessageOf<typeof parcel>) => void) =>
+      (viewModel: ViewModelOf<typeof parcel>, dispatch: (message: MessageOf<typeof parcel>) => void) =>
         h("ul", [
-          h("li", { on: { click: () => dispatch(model.choose) } }, [
+          h("li", { on: { click: () => dispatch(viewModel.choose) } }, [
             ...sizes.map((size) =>
               h("input", {
-                props: { type: "radio", name: "size", value: size, checked: model.size === size },
+                props: { type: "radio", name: "size", value: size, checked: viewModel.size === size },
                 on: {
-                  change: (event) => dispatch({ ...model.sizeChosen, value: (event.target as HTMLInputElement).value })
+                  change: (event) =>
+                    dispatch({ ...viewModel.sizeChosen, value: (event.target as HTMLInputElement).value })
                 }
               })
             ),
             ...sizes.map((bag) =>
               h("input", {
-                props: { type: "radio", name: "bag", value: bag, checked: model.bag === bag },
+                props: { type: "radio", name: "bag", value: bag, checked: viewModel.bag === bag },
                 on: {
-                  change: (event) => dispatch({ ...model.bagChosen, value: (event.target as HTMLInputElement).value })
+                  change: (event) =>
+                    dispatch({ ...viewModel.bagChosen, value: (event.target as HTMLInputElement).value })
                 }
               })
             )
@@ -1231,10 +1250,10 @@ test(
 
 // The draw that the click asks for gives the radios of a group with no key the names of the other's, one by one, and takes
 // away the one clicked: the browser unchecks some of them as it does.
-test("with snabbdom, groups of radios with no key show the model again, listed anew by the click that checks one", async () => {
+test("with snabbdom, groups of radios with no key show the view model again, listed anew by the click that checks one", async () => {
   const { app } = mount(
     drawWithSnabbdom,
-    (model: RowModel, dispatch) => {
+    (viewModel: RowViewModel, dispatch) => {
       const groups = [["gift"], ["small", "large"]].map((values) =>
         h(
           "p",
@@ -1247,7 +1266,11 @@ test("with snabbdom, groups of radios with no key show the model again, listed a
         )
       )
       const listed = [groups[0]!, h("b", "and"), groups[1]!]
-      return h("main", { on: { click: () => dispatch(model.choose) } }, model.chosen ? listed.reverse() : listed)
+      return h(
+        "main",
+        { on: { click: () => dispatch(viewModel.choose) } },
+        viewModel.chosen ? listed.reverse() : listed
+      )
     },
     start(row)
   )
@@ -1255,22 +1278,22 @@ test("with snabbdom, groups of radios with no key show the model again, listed a
   await task()
   await userEvent.click(inputs()[2]!)
   await task()
-  expect([app.model().chosen, ...inputs().map(({ checked, value }) => `${value} ${checked}`)])
+  expect([app.viewModel().chosen, ...inputs().map(({ checked, value }) => `${value} ${checked}`)])
     .toEqual([true, "small true", "large false", "gift true"])
 })
 
-// The lock of "What an element gives": the model holds no message, so the view draws no handler that reports.
+// The lock of "What an element gives": the view model holds no message, so the view draws no handler that reports.
 test.each([false, true])(
-  "with snabbdom, a checkbox drawn with no handler that reports, in a row that a click chooses, shows the model again (with a handler of focus: %s)",
+  "with snabbdom, a checkbox drawn with no handler that reports, in a row that a click chooses, shows the view model again (with a handler of focus: %s)",
   async (focused) => {
     const { app } = mount(
       drawWithSnabbdom,
-      (model: RowModel, dispatch) =>
+      (viewModel: RowViewModel, dispatch) =>
         h("ul", [
-          h("li", { on: { click: () => dispatch(model.choose) } }, [
+          h("li", { on: { click: () => dispatch(viewModel.choose) } }, [
             h("input", {
-              props: { type: "checkbox", checked: model.done },
-              on: focused ? { focus: () => dispatch(model.choose) } : {}
+              props: { type: "checkbox", checked: viewModel.done },
+              on: focused ? { focus: () => dispatch(viewModel.choose) } : {}
             })
           ])
         ]),
@@ -1281,19 +1304,19 @@ test.each([false, true])(
     const box = element<HTMLInputElement>("input")
     await userEvent.click(box)
     await task()
-    expect([app.model().chosen, app.model().done, box.checked]).toEqual([true, false, false])
+    expect([app.viewModel().chosen, app.viewModel().done, box.checked]).toEqual([true, false, false])
   }
 )
 
 // As a player whose length is known once it has loaded: the range cannot hold the position until then.
-test("with snabbdom, a range shows the value of its model once a draw gives it the bounds that hold it", async () => {
+test("with snabbdom, a range shows the value of its view model once a draw gives it the bounds that hold it", async () => {
   const { app } = mount(
     drawWithSnabbdom,
-    (model: RowModel, dispatch) =>
+    (viewModel: RowViewModel, dispatch) =>
       h("input", {
-        props: { type: "range", max: model.note, value: "150" },
+        props: { type: "range", max: viewModel.note, value: "150" },
         on: {
-          input: (event) => dispatch({ ...model.levelMoved, value: (event.target as HTMLInputElement).value })
+          input: (event) => dispatch({ ...viewModel.levelMoved, value: (event.target as HTMLInputElement).value })
         }
       }),
     start(row)
@@ -1317,13 +1340,15 @@ test.each(["pointerdown", "mousedown"])(
   async (type) => {
     const { app } = mount(
       drawWithSnabbdom,
-      (model: RowModel, dispatch) =>
+      (viewModel: RowViewModel, dispatch) =>
         h("main", [
           h("input", {
-            props: { value: model.note },
-            on: { change: (event) => dispatch({ ...model.noteTyped, value: (event.target as HTMLInputElement).value }) }
+            props: { value: viewModel.note },
+            on: {
+              change: (event) => dispatch({ ...viewModel.noteTyped, value: (event.target as HTMLInputElement).value })
+            }
           }),
-          h("button", { on: { [type]: () => dispatch(model.choose) } }, "Choose")
+          h("button", { on: { [type]: () => dispatch(viewModel.choose) } }, "Choose")
         ]),
       start(row)
     )
@@ -1334,7 +1359,7 @@ test.each(["pointerdown", "mousedown"])(
     await userEvent.keyboard("tea")
     await userEvent.click(button("Choose"))
     await task()
-    expect([app.model().chosen, app.model().note, field.value]).toEqual([true, "tea", "tea"])
+    expect([app.viewModel().chosen, app.viewModel().note, field.value]).toEqual([true, "tea", "tea"])
   }
 )
 
@@ -1361,14 +1386,14 @@ const linesOf = (ids: ReadonlyArray<string>, sorts: boolean) =>
       const counted = held.map((line) => (line.id === message.id ? { ...line, count: message.value } : line))
       return { state: sorts ? [...counted].sort((one, other) => Number(one.count) - Number(other.count)) : counted }
     },
-    makeModel: (held) => held.map((line) => ({ ...line, typed: { _tag: "CountTyped", id: line.id } as const }))
+    makeViewModel: (held) => held.map((line) => ({ ...line, typed: { _tag: "CountTyped", id: line.id } as const }))
   })
-type LinesModel = ModelOf<ReturnType<typeof linesOf>>
+type LinesViewModel = ViewModelOf<ReturnType<typeof linesOf>>
 
-const linesWithSnabbdom = (model: LinesModel, dispatch: (message: Listing) => void) =>
+const linesWithSnabbdom = (viewModel: LinesViewModel, dispatch: (message: Listing) => void) =>
   h(
     "ul",
-    model.map(({ count, id, typed }) =>
+    viewModel.map(({ count, id, typed }) =>
       h("li", { key: id }, [
         h("input", {
           attrs: { id },
@@ -1378,11 +1403,11 @@ const linesWithSnabbdom = (model: LinesModel, dispatch: (message: Listing) => vo
       ])
     )
   )
-const linesWithReact = (model: LinesModel, dispatch: (message: Listing) => void) =>
+const linesWithReact = (viewModel: LinesViewModel, dispatch: (message: Listing) => void) =>
   createElement(
     "ul",
     null,
-    model.map(({ count, id, typed }) =>
+    viewModel.map(({ count, id, typed }) =>
       createElement(
         "li",
         { key: id },
@@ -1403,7 +1428,7 @@ const listings: ReadonlyArray<Readonly<{ listed: string; from: ReadonlyArray<str
 const listingTests = <Node>(
   name: string,
   drawInto: DrawInto<Node>,
-  view: View<Node, LinesModel, Listing>
+  view: View<Node, LinesViewModel, Listing>
 ) => {
   for (const { from, listed, to } of listings) {
     test(`${name}: a field typed into keeps its focus as its rows are listed ${listed}`, async () => {
@@ -1421,7 +1446,7 @@ const listingTests = <Node>(
       expect({
         stays,
         focused: document.activeElement === field,
-        count: app.model().find(({ id }) => id === "b")?.count
+        count: app.viewModel().find(({ id }) => id === "b")?.count
       })
         .toEqual({ stays: true, focused: true, count: "12" })
     })
@@ -1437,7 +1462,7 @@ listingTests("snabbdom", drawWithSnabbdom, linesWithSnabbdom)
 // draw of the first report comes while the second field holds what it has yet to report.
 const dragged = async <Node>(
   drawInto: DrawInto<Node>,
-  view: View<Node, LinesModel, Listing>,
+  view: View<Node, LinesViewModel, Listing>,
   undone: boolean
 ) => {
   const { app } = mount(drawInto, view, start(linesOf(["a", "b"], false)))
@@ -1455,7 +1480,7 @@ const dragged = async <Node>(
   await task()
   if (undone) await userEvent.keyboard("{Control>}z{/Control}")
   await task()
-  return { heard, held: app.model().map(({ count }) => count), shown: [from.value, into.value] }
+  return { heard, held: app.viewModel().map(({ count }) => count), shown: [from.value, into.value] }
 }
 const dropped = ["a deleteByDrag", "b insertFromDrop"]
 // React by itself gives the second field its old value back before its report, which then carries it ("Bridges",
@@ -1463,7 +1488,7 @@ const dropped = ["a deleteByDrag", "b insertFromDrop"]
 const draggedTests = <Node>(
   name: string,
   drawInto: DrawInto<Node>,
-  view: View<Node, LinesModel, Listing>,
+  view: View<Node, LinesViewModel, Listing>,
   keeps: boolean
 ) => {
   const stores = keeps || server.browser !== "webkit"
@@ -1510,14 +1535,14 @@ const nestedOf = (rows: ReadonlyArray<Nested>) =>
     update: (message) => (held) => ({
       state: message._tag === "Listed" ? message.rows : typedInto(held, message.id, message.value)
     }),
-    makeModel: (held) => held
+    makeViewModel: (held) => held
   })
 type NestedView<Node> = View<Node, ReadonlyArray<Nested>, NestedMessage>
 
-const nestedWithSnabbdom: NestedView<VNode> = (model, dispatch) =>
+const nestedWithSnabbdom: NestedView<VNode> = (viewModel, dispatch) =>
   h(
     "ul",
-    model.map(({ id, rows, text }) =>
+    viewModel.map(({ id, rows, text }) =>
       h("li", { key: id }, [
         h("input", {
           attrs: { id },
@@ -1528,11 +1553,11 @@ const nestedWithSnabbdom: NestedView<VNode> = (model, dispatch) =>
       ])
     )
   )
-const nestedWithReact: NestedView<ReactNode> = (model, dispatch) =>
+const nestedWithReact: NestedView<ReactNode> = (viewModel, dispatch) =>
   createElement(
     "ul",
     null,
-    model.map(({ id, rows, text }) =>
+    viewModel.map(({ id, rows, text }) =>
       createElement(
         "li",
         { key: id },
@@ -1608,10 +1633,10 @@ nestedTests("snabbdom", drawWithSnabbdom, nestedWithSnabbdom, true)
 // The row that fades would lie among those that the bridge moves around the focus. Moved by `insertBefore`, as WebKit
 // moves it, an element loses its transition, and the style module waits for its end to remove it.
 test("with snabbdom, a row that fades goes away, though the rows around it change places meanwhile, around the focus", async () => {
-  const fading = (model: LinesModel) =>
+  const fading = (viewModel: LinesViewModel) =>
     h(
       "ul",
-      model.map(({ id }) =>
+      viewModel.map(({ id }) =>
         h("li", {
           key: id,
           style: { opacity: "1", transition: "opacity 0.5s", remove: { opacity: "0" } }
@@ -1637,10 +1662,10 @@ test("with snabbdom, a row that fades goes away, though the rows around it chang
 // The rows that the bridge moves around the focus, it moves with `moveBefore`, which keeps the scroll of what they
 // hold. WebKit has none: there, a row that moves loses it, as any element that a page moves.
 test("with snabbdom, a row that moves around the focus keeps its scroll where the browser has moveBefore", async () => {
-  const scrolled = (model: LinesModel) =>
+  const scrolled = (viewModel: LinesViewModel) =>
     h(
       "ul",
-      model.map(({ id }) =>
+      viewModel.map(({ id }) =>
         h("li", { key: id }, [
           h("input", { attrs: { id }, props: { value: "" } }),
           h("div", { style: { height: "20px", overflow: "auto" } }, [h("p", { style: { height: "200px" } }, id)])
@@ -1669,7 +1694,7 @@ const sections = (state: Sections) =>
   programOf<{ state: Sections; message: Sections }>().make({
     init: { state },
     update: (listed) => () => ({ state: listed }),
-    makeModel: (listed) => listed
+    makeViewModel: (listed) => listed
   })
 const fadingList = (rows: ReadonlyArray<FadingRow>): VNode =>
   h(
@@ -1700,7 +1725,7 @@ test.each([
   async ({ from, left, to }) => {
     const { app } = mount(
       drawWithSnabbdom,
-      (model: Sections) => h("main", model.map(fadingList)),
+      (viewModel: Sections) => h("main", viewModel.map(fadingList)),
       start(sections(from))
     )
     settle()
@@ -1726,8 +1751,11 @@ test(
     const tookBy = async (list: string, item: string) => {
       const took: Array<number> = []
       for (let round = 0; round < 3; round += 1) {
-        const view = (model: LinesModel) =>
-          h(list, model.map(({ id }) => h(item, { key: id }, [h("input", { attrs: { id }, props: { value: id } })])))
+        const view = (viewModel: LinesViewModel) =>
+          h(
+            list,
+            viewModel.map(({ id }) => h(item, { key: id }, [h("input", { attrs: { id }, props: { value: id } })]))
+          )
         const { app } = mount(drawWithSnabbdom, view, start(linesOf(ids, false)))
         settle()
         await task()

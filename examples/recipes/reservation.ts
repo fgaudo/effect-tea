@@ -90,7 +90,7 @@ export const reservation = program<{ state: State; message: Message; command: Co
   listen: () => Channel.fromEffectDone(Effect.as(Effect.sleep("15 seconds"), Message.WaitEnded())),
   // #endregion program
   runCommand,
-  makeModel: ({ seat }) => {
+  makeViewModel: ({ seat }) => {
     switch (seat._tag) {
       case "None":
         return { _tag: "None", failed: seat.failed, reserve: Message.ReserveClicked() } as const

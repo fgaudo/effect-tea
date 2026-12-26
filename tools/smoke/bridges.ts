@@ -14,20 +14,20 @@ type State = Readonly<{ count: number }>
 
 type Message = "Increment"
 
-type Model = Readonly<{ count: number; increment: Message }>
+type ViewModel = Readonly<{ count: number; increment: Message }>
 
 const update: Update<State, Message> = () => ({ count }) => ({ state: { count: count + 1 } })
 
-const counter = program<{ state: State; model: Model; message: Message }>().make({
+const counter = program<{ state: State; viewModel: ViewModel; message: Message }>().make({
   init: { state: { count: 0 } },
   update,
-  makeModel: ({ count }) => ({ count, increment: "Increment" })
+  makeViewModel: ({ count }) => ({ count, increment: "Increment" })
 })
 
-const view: View<Model, Message> = (model, dispatch) =>
-  h("button", { on: { click: () => dispatch(model.increment) } }, String(model.count))
+const view: View<ViewModel, Message> = (viewModel, dispatch) =>
+  h("button", { on: { click: () => dispatch(viewModel.increment) } }, String(viewModel.count))
 
-const sent = messagesSentBy(view, counter.makeModel({ count: 0 }))
+const sent = messagesSentBy(view, counter.makeViewModel({ count: 0 }))
 if (sent.join() !== "Increment") throw new Error(`messagesSentBy found ${sent.join()}, not Increment`)
 
 // Typed, and not called: Node has no DOM to draw into.
@@ -37,17 +37,17 @@ export const begin = (root: Element) => {
   return { stop, fiber: Effect.runFork(run) }
 }
 
-/** What is typed into a field, with the text that it holds: the model holds it without the text. */
+/** What is typed into a field, with the text that it holds: the view model holds it without the text. */
 type Typed = Readonly<{ _tag: "Typed"; value: string }>
 
 type Field = Readonly<{ text: string; typed: Readonly<{ _tag: "Typed" }> }>
 
-// A controlled field: it shows the text the model holds, and sends what is typed, filled with the text it holds.
-export const field = (model: Field, dispatch: Dispatch<Typed>) =>
+// A controlled field: it shows the text the view model holds, and sends what is typed, filled with the text it holds.
+export const field = (viewModel: Field, dispatch: Dispatch<Typed>) =>
   h("input", {
-    props: { value: model.text },
+    props: { value: viewModel.text },
     on: {
-      input: (event: Event) => dispatch({ ...model.typed, value: (event.target as HTMLInputElement).value })
+      input: (event: Event) => dispatch({ ...viewModel.typed, value: (event.target as HTMLInputElement).value })
     }
   })
 
@@ -56,20 +56,20 @@ if (JSON.stringify(typed) !== JSON.stringify([{ _tag: "Typed", value: "Ada" }]))
   throw new Error(`messagesSentBy found ${JSON.stringify(typed)}, not what is typed, filled with the field's text`)
 }
 
-const reactView: ReactView<Model, Message> = (model) => createElement("output", null, model.count)
+const reactView: ReactView<ViewModel, Message> = (viewModel) => createElement("output", null, viewModel.count)
 
 // Typed, and not drawn: the bridge's own tests draw it, on a server too.
-export const hosted = () => createElement(Host<State, Model, Message>, { program: counter, view: reactView })
+export const hosted = () => createElement(Host<State, ViewModel, Message>, { program: counter, view: reactView })
 
 type Role = "guest" | "admin"
 
-const sign = program<{ state: string; model: string; message: "Clicked"; input: Role; flags: string }>().make({
+const sign = program<{ state: string; viewModel: string; message: "Clicked"; input: Role; flags: string }>().make({
   init: (name) => ({ state: name }),
   update: () => (state) => ({ state }),
-  makeModel: (name, role) => `${name}, ${role}`
+  makeViewModel: (name, role) => `${name}, ${role}`
 })
 
-const signView: ReactView<string, "Clicked"> = (model) => createElement("output", null, model)
+const signView: ReactView<string, "Clicked"> = (viewModel) => createElement("output", null, viewModel)
 
 // A program that reads a value, which `Host` gives it, and whose options hear it.
 export const signed = (input: Role) =>
@@ -89,12 +89,12 @@ export const unsigned: HostProps<string, string, "Clicked", never, never, never,
   view: signView
 }
 
-export const drawn = (app: App<Model, Message>) => createElement(Draw<Model, Message>, { app, view: reactView })
+export const drawn = (app: App<ViewModel, Message>) => createElement(Draw<ViewModel, Message>, { app, view: reactView })
 
-export const input = (model: Field, dispatch: Dispatch<Typed>) =>
+export const input = (viewModel: Field, dispatch: Dispatch<Typed>) =>
   createElement("input", {
-    value: model.text,
-    onChange: (event: { target: { value: string } }) => dispatch({ ...model.typed, value: event.target.value })
+    value: viewModel.text,
+    onChange: (event: { target: { value: string } }) => dispatch({ ...viewModel.typed, value: event.target.value })
   })
 
 console.log("node: the bridges ran")

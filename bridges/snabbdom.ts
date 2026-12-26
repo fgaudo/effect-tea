@@ -1,8 +1,8 @@
 // The bridge to snabbdom, the entry `@fgaudo/effect-tea/snabbdom`, which the examples use.
-// The bridge is given the handle of a program that was started, an `App`: it draws `app.model()` as it is called, and
-// again once `app.subscribe` tells it of a new state. A view draws native controlled elements: a `value` or a `checked` in
-// `props`, the model's, and a listener that calls `dispatch` itself, with the value the element holds. The bridge keeps
-// five rules beside snabbdom, each with a test that fails without it:
+// The bridge is given the handle of a program that was started, an `App`: it draws `app.viewModel()` as it is called,
+// and again once `app.subscribe` tells it of a new state. A view draws native controlled elements: a `value` or a
+// `checked` in `props`, the view model's, and a listener that calls `dispatch` itself, with the value the element
+// holds. The bridge keeps five rules beside snabbdom, each with a test that fails without it:
 // - A controlled prop is compared with the element. snabbdom's props module sets `value` only where it differs from the
 //   vnode drawn before, and `checked` likewise, so the draw after an element has reported gives it the vnode's where
 //   the element itself differs from it: what the user typed and the state rejected is taken back.
@@ -53,12 +53,12 @@ import {
 } from "snabbdom"
 
 /**
- * A view of a program, drawn by this renderer: a pure function of its model, which sends its messages through
+ * A view of a program, drawn by this renderer: a pure function of its view model, which sends its messages through
  * `dispatch`.
  *
  * @see The guide, "View".
  */
-export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) => VNode
+export type View<ViewModel, Message> = (viewModel: ViewModel, dispatch: Dispatch<Message>) => VNode
 
 // A controlled element: the props and the handlers of its last vnode.
 type Held = Readonly<{ value?: string | undefined; checked?: boolean | undefined }>
@@ -285,8 +285,8 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
 }
 
 /**
- * Draws the model of the current state of `app` into `root` with `view`, patching the tree it drew before, and returns
- * what stops it: for a program that was started.
+ * Draws the view model of the current state of `app` into `root` with `view`, patching the tree it drew before, and
+ * returns what stops it: for a program that was started.
  *
  * - It empties `root` as it is called, and `root` then holds the view's top element and nothing else. `root` keeps its
  *   place in the page, and may have no parent.
@@ -295,9 +295,9 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  *   before the browser handles the next event. What a task, or a listener that the browser calls, sends until it
  *   returns is drawn once.
  * - It draws in a microtask after each `input` event of a controlled element drawn with no handler of `input` or of
- *   `change` too: so a checkbox that the state locks shows the model again once the user has clicked it.
- * - It draws each model whole, and nothing between two draws. A model that is the very one drawn last is not drawn
- *   again.
+ *   `change` too: so a checkbox that the state locks shows the view model again once the user has clicked it.
+ * - It draws each view model whole, and nothing between two draws. A view model that is the very one drawn last is not
+ *   drawn again.
  * - Once an element drawn with a `value` or a `checked` in `props` has sent its `input` or its `change`, the next draw
  *   gives it that prop back where the element differs from it: what the user typed and the program rejected is taken
  *   back. The element is not replaced, and keeps its focus. Where it keeps its value, it keeps its caret and its
@@ -321,7 +321,7 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  *   its own. Unlike a prop, a class, an attribute or a data entry that a later vnode leaves out is removed.
  * - What a listener sends while a patch runs, as a `blur` that the patch makes, is drawn after that patch, in a
  *   microtask of its own.
- * - What a view or `makeModel` throws as it is drawn ends the run, the first draw's too: it draws nothing more, and
+ * - What a view or `makeViewModel` throws as it is drawn ends the run, the first draw's too: it draws nothing more, and
  *   the program's `run` dies of it, in `'render'`. A draw that throws once the run has ended is an error of
  *   the page, thrown out of its microtask.
  * - The run does not stop it: whoever started the program calls what it returns, or does not. Once it is stopped, a
@@ -338,11 +338,11 @@ const moving = (): Readonly<{ module: Module; domApi: DOMAPI }> => {
  * @see The guide, "Bridges".
  * @see The guide, "What an element gives".
  */
-export const drawInto = <Model, Message>(root: Element, { app, view }: {
+export const drawInto = <ViewModel, Message>(root: Element, { app, view }: {
   /** The handle of a program that was started. */
-  readonly app: App<Model, Message>
-  /** Draws its model. */
-  readonly view: View<Model, Message>
+  readonly app: App<ViewModel, Message>
+  /** Draws its view model. */
+  readonly view: View<ViewModel, Message>
 }): () => void => {
   const controlled = controlling()
   const moved = moving()
@@ -361,14 +361,14 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
   const place = root.ownerDocument.createElement("div")
   root.replaceChildren(place)
   let tree: Element | VNode = place
-  let last: Opt.Option<Model> = Opt.none()
-  // Draws the model of the current state, then gives the controlled elements their props back.
+  let last: Opt.Option<ViewModel> = Opt.none()
+  // Draws the view model of the current state, then gives the controlled elements their props back.
   const draw = (): void => {
-    const model = app.model()
+    const viewModel = app.viewModel()
     controlled.read()
-    if (Opt.isNone(last) || last.value !== model) {
-      tree = patch(tree, view(model, dispatch))
-      last = Opt.some(model)
+    if (Opt.isNone(last) || last.value !== viewModel) {
+      tree = patch(tree, view(viewModel, dispatch))
+      last = Opt.some(viewModel)
     }
     controlled.giveBack()
   }
@@ -383,7 +383,7 @@ export const drawInto = <Model, Message>(root: Element, { app, view }: {
     listening.abort()
   }
   // What a draw throws is the run's to die of, in `'render'`: a microtask is called by nothing of the run. A defect
-  // of `makeModel` is the one the run recorded where the model was read, so it is still one defect.
+  // of `makeViewModel` is the one the run recorded where the view model was read, so it is still one defect.
   const attempt = () => {
     try {
       draw()

@@ -6,19 +6,19 @@ title: Testing
 
 ## In short
 
-Most of a program is pure, so most of its tests need no runtime: `update` and the model are tested as plain
+Most of a program is pure, so most of its tests need no runtime: `update` and the view model are tested as plain
 functions, with `applyAll` and `dispatchViolations`. A user's scenario is played without running the program with
 `rehearse`, and on the running program with `drive`.
 [Testing tools](./testing-tools.md) says which tool answers which question.
 
 ## An example
 
-The counter's tests (`examples/counter/counter.test.ts`). The reader lists the messages that a model holds, one case
-of the model at a time:
+The counter's tests (`examples/counter/counter.test.ts`). The reader lists the messages that a view model holds, one
+case of the view model at a time:
 
 {@includeCode ../../examples/counter/counter.test.ts#reader}
 
-Then `update` is tested with `applyAll`, a rejection with `toBe(reject)`, and the model of any count with
+Then `update` is tested with `applyAll`, a rejection with `toBe(reject)`, and the view model of any count with
 `dispatchViolations`:
 
 {@includeCode ../../examples/counter/counter.test.ts#update}
@@ -32,8 +32,8 @@ The tests of a program follow its shape, in four steps:
 1. **Generate its states** with a property-testing library (fast-check in the examples). One arbitrary produces only
    valid states, and every case of each state machine is among them.
 2. **Check, for any of them:**
-   - that the model holds what `update` accepts, and no control that does nothing (`dispatchViolations`);
-   - that the model is data;
+   - that the view model holds what `update` accepts, and no control that does nothing (`dispatchViolations`);
+   - that the view model is data;
    - what the program listens to (`program.subscriptions`).
 3. **Write one test per message.** Assert the next state, the commands and the events by value. Assert a rejection as
    `reject` itself, with `toBe(reject)`. Never assert it as "the state did not change": a step that keeps the state
@@ -48,26 +48,26 @@ The tests of a program follow its shape, in four steps:
    [rejections and defects](./rejections-and-defects.md)). The steps above skip those pairs. Check them as defects:
    `expect(() => update(message)(state)).toThrow(InvariantDefect)`.
 
-### The model of any state
+### The view model of any state
 
-`program.makeModel(state)` makes the model of any state, as the run does. `program.subscriptions(state)` lists the keys
-of what the program listens to in that state, and `program.listen(key)` gives the subscription of a key.
+`program.makeViewModel(state)` makes the view model of any state, as the run does. `program.subscriptions(state)` lists
+the keys of what the program listens to in that state, and `program.listen(key)` gives the subscription of a key.
 
-**That the model is data** is checked on two equal states built apart, which `fc.clone` draws, as
+**That the view model is data** is checked on two equal states built apart, which `fc.clone` draws, as
 [`form`](../../examples/form/form.test.ts) does. One state object used twice hides a function in a child's
-model, because a parent keeps that model while the child keeps its state (see
+view model, because a parent keeps that view model while the child keeps its state (see
 [what the library derives](./composition.md#what-the-library-derives)):
 
 ```ts
 await fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
   expect(one).not.toBe(other)
-  expect(Equal.equals(counter.makeModel(one), counter.makeModel(other))).toBe(true)
+  expect(Equal.equals(counter.makeViewModel(one), counter.makeViewModel(other))).toBe(true)
 }))
 ```
 
 ### A program that reads a value
 
-Its pieces take the value last in a test too: `stopwatch.makeModel(state, lock)`. A tool takes the program as
+Its pieces take the value last in a test too: `stopwatch.makeViewModel(state, lock)`. A tool takes the program as
 [`standalone`](./running.md#rules) makes it, whose state is `{ input, state }`:
 
 - the first one is `standalone(stopwatch).init({ input: lock }).state`;
@@ -89,17 +89,17 @@ count of the starts: `(key) => Predicate.isTagged(key, 'Clock')`.
 
 ### The reader
 
-**The reader is the test's own**: a function from a model to the messages that the model holds (`messagesOf` above),
-written one case of the model at a time.
+**The reader is the test's own**: a function from a view model to the messages that the view model holds (`messagesOf`
+above), written one case of the view model at a time.
 
-**A message held without its value.** The reader takes the value as a parameter, `messagesOf(model, offset)`, and
-fills it into each message that the model holds without it, as the view does (see
+**A message held without its value.** The reader takes the value as a parameter, `messagesOf(viewModel, offset)`, and
+fills it into each message that the view model holds without it, as the view does (see
 [what an element gives](./what-an-element-gives.md)).
 
-- For what is typed, fill a text other than the one the model shows, as that text with a letter more: the text that
+- For what is typed, fill a text other than the one the view model shows, as that text with a letter more: the text that
   the field holds already changes nothing, which `Inert` finds. [`form`](../../examples/form/form.test.ts) and
   [`stocktake`](../../examples/stocktake/stocktake.test.ts) do this.
-- Draw a value that the model does not show, with fast-check. A test that fills one value, as the one at which the
+- Draw a value that the view model does not show, with fast-check. A test that fills one value, as the one at which the
   message always acts, also passes an `update` that rejects the other values.
 - Exempt with `inert` the values at which the message means nothing.
 - Fill the held messages and the `candidates` with the same values: `Missing` compares whole messages.
@@ -109,24 +109,24 @@ fills it into each message that the model holds without it, as the view does (se
 **Children.** A parent's reader calls the readers of its children, and wraps what they return as the parent receives
 it: `{ _tag: 'Clock', message }`, with the `id` for children by id, as [`pages`](../../examples/pages/app.test.ts) and
 [`list`](../../examples/list/list.test.ts) do. A value that a child's reader takes is a parameter of the parent's
-reader too. Where the view's dispatch names the instance of a child, the reader wraps with the number that the model
-holds, `{ _tag: 'About', instance, message }`, and the `candidates` of that child name it too. A child that is not
+reader too. Where the view's dispatch names the instance of a child, the reader wraps with the number that the view
+model holds, `{ _tag: 'About', instance, message }`, and the `candidates` of that child name it too. A child that is not
 there has no number: its candidates name none, and `update` rejects them.
 
-**The reader is complete only as far as the candidates go.** A reader that forgets a field of the model still passes
-`Rejected`, `Inert` and `ActsTwice`, which judge only what the reader returns. `Missing` finds the forgotten field when
-`update` accepts its message in the state, the message would do something, and the test lists it among the
+**The reader is complete only as far as the candidates go.** A reader that forgets a field of the view model still
+passes `Rejected`, `Inert` and `ActsTwice`, which judge only what the reader returns. `Missing` finds the forgotten
+field when `update` accepts its message in the state, the message would do something, and the test lists it among the
 `candidates`.
 
 ### The view
 
-**That the view draws what its model holds**, each control once and through the right dispatch, is checked with your
-renderer's tools. For snabbdom, `messagesSentBy`, of `@fgaudo/effect-tea/snabbdom/testing`, finds what a view sends
+**That the view draws what its view model holds**, each control once and through the right dispatch, is checked with
+your renderer's tools. For snabbdom, `messagesSentBy`, of `@fgaudo/effect-tea/snabbdom/testing`, finds what a view sends
 without a DOM, and a test compares it with what its reader returns, in the order the view draws them. Where a handler
 reads what its element or its event reports, the test gives `messagesSentBy` the values that it gives its reader.
-For React, a test draws `view(model, dispatch)` with a `dispatch` that records, acts on each control, and compares what
-was sent with what its reader returns. It finds only the controls it acts on: in a DOM, act on every button, field and
-link, as [`page.test_dom.ts`](../../examples/page.test_dom.ts) does. On React Native, see
+For React, a test draws `view(viewModel, dispatch)` with a `dispatch` that records, acts on each control, and compares
+what was sent with what its reader returns. It finds only the controls it acts on: in a DOM, act on every button, field
+and link, as [`page.test_dom.ts`](../../examples/page.test_dom.ts) does. On React Native, see
 [`views.test_jest.tsx`](../../examples/react-native/views.test_jest.tsx).
 
 **A program run under its renderer, in a DOM,** is run as the app runs it. The test file registers a DOM, as happy-dom's

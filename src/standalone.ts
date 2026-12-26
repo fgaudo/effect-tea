@@ -14,11 +14,11 @@ import type {
   InputOf,
   KeyOf,
   MessageOf,
-  ModelOf,
   OutputOf,
   Program,
   StateOf,
-  SubscriptionServicesOf
+  SubscriptionServicesOf,
+  ViewModelOf
 } from "./program.ts"
 import { insideKey, madeKey, type Recorder, recorderKey } from "./recording.ts"
 import { reject, type Rejected, type Step } from "./update.ts"
@@ -41,7 +41,7 @@ export type Standalone<P> =
   }
   & Program<{
     state: Readonly<{ input: InputOf<P>; state: StateOf<P> }>
-    model: ModelOf<P>
+    viewModel: ViewModelOf<P>
     message: MessageOf<P>
     command: CommandOf<P>
     commandServices: CommandServicesOf<P>
@@ -67,7 +67,7 @@ type Reading = Readonly<{
   update: (message: unknown, input: unknown) => (state: unknown) => AnyStep | Rejected
   external?: (message: unknown, input: unknown) => (state: unknown) => AnyStep
   subscriptions: (state: unknown, input: unknown) => ReadonlyArray<unknown>
-  makeModel: (state: unknown, input: unknown) => unknown
+  makeViewModel: (state: unknown, input: unknown) => unknown
   output?: (state: unknown, input: unknown) => unknown
   runCommand?: unknown
   listen?: unknown
@@ -97,7 +97,7 @@ const startsOf = (program: AnyProgram) => ({ flags, input }: Readonly<{ input: u
  * - Another value is an external message, `{ _tag: 'InputChanged', input }`. It is told by the `tell` of what `start`
  *   gives, or of a tool, and `external` answers it. One equal to the value of the state, by `Equal`, leaves the very
  *   same state.
- * - Its model, messages, commands, events, output and keys are those of the program.
+ * - Its view model, messages, commands, events, output and keys are those of the program.
  * - It is recorded where the program given is one that `record` gave.
  *
  * It does not compile for a program that names no `input`, which is started as it is, nor for one with an external
@@ -121,7 +121,7 @@ export const standalone = <P extends AnyProgram & Readable<P>>(program: P): Stan
     external,
     listen,
     [madeKey]: made,
-    makeModel,
+    makeViewModel,
     output,
     [recorderKey]: recorder,
     runCommand,
@@ -161,7 +161,7 @@ export const standalone = <P extends AnyProgram & Readable<P>>(program: P): Stan
       return { ...step, state: { input, state: step.state } }
     },
     subscriptions: ({ input, state }: Whole) => subscriptions(state, input),
-    makeModel: ({ input, state }: Whole) => makeModel(state, input),
+    makeViewModel: ({ input, state }: Whole) => makeViewModel(state, input),
     ...(output === undefined ? {} : { output: ({ input, state }: Whole) => output(state, input) }),
     ...(runCommand === undefined ? {} : { runCommand }),
     ...(listen === undefined ? {} : { listen }),

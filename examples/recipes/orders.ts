@@ -86,7 +86,7 @@ export const orders = program<{ state: State; message: Message; key: Key }>().ma
   subscriptions: ({ filter, rest }) => rest._tag === "Loading" ? [{ filter, from: rest.from }] : [],
   // #endregion program
   listen,
-  makeModel: ({ filter, orders, rest }) => ({
+  makeViewModel: ({ filter, orders, rest }) => ({
     orders,
     rest: rest._tag,
     more: Opt.as(askable(rest), Message.MoreClicked()),

@@ -9,26 +9,29 @@ import * as Exit from "effect/Exit"
 import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as fc from "fast-check"
-import { Command, form, type Message, type Model, type State, update } from "./form.ts"
+import { Command, form, type Message, type State, update, type ViewModel } from "./form.ts"
 import { codec, reportOf } from "./session.ts"
 import { Storage, StorageError } from "./storage.ts"
 
 const typed = (value: string): Message => ({ _tag: "NameTyped", value })
 const clicked: Message = { _tag: "SaveClicked" }
 
-// What the model of a form that is not saving holds: what is typed, filled as the view fills it, and Save.
-const typing = (value: string) => ({ editor }: Model): Opt.Option<Message> =>
+// What the view model of a form that is not saving holds: what is typed, filled as the view fills it, and Save.
+const typing = (value: string) => ({ editor }: ViewModel): Opt.Option<Message> =>
   editor._tag === "Saving" ? Opt.none() : Opt.some({ ...editor.typed, value })
-const saving = ({ editor }: Model): Opt.Option<Message> => editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
+const saving = ({ editor }: ViewModel): Opt.Option<Message> =>
+  editor._tag === "Named" ? Opt.some(editor.save) : Opt.none()
 
 const formWith = (
-  { makeModel = form.makeModel, update: change = update }: Partial<Pick<typeof form, "makeModel" | "update">>
+  { makeViewModel = form.makeViewModel, update: change = update }: Partial<
+    Pick<typeof form, "makeViewModel" | "update">
+  >
 ): typeof form =>
   program<{ state: State; command: Command; message: Message }>().make({
     init: form.init,
     update: change,
     runCommand: form.runCommand,
-    makeModel
+    makeViewModel
   })
 
 // The bug: a second click on Save saves again, and the second answer finds nothing saving.
@@ -113,11 +116,11 @@ describe("a report says that its session no longer ends as the run did", () => {
   }
 
   // The hidden session comes to the same outcomes, and dies of nothing.
-  test("where the model dies of what was typed", async () => {
+  test("where the view model dies of what was typed", async () => {
     const drawsNoBo = formWith({
-      makeModel: (state) => {
+      makeViewModel: (state) => {
         if (state.draft.name === "Bo") throw new Error("a bug of a name")
-        return form.makeModel(state)
+        return form.makeViewModel(state)
       }
     })
     const session = await crashed(drawsNoBo, "render")

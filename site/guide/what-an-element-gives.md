@@ -11,8 +11,8 @@ checkbox, the offset of a scroll, a measured size. Such a value comes from the e
 that the user types is the first case, and the one this page shows first.
 
 - What the element gives is a message of the program, as a click is. `update` decides what it does.
-- The model holds the message without the value, as data. The view fills the value that the element gives, and sends
-  the message.
+- The view model holds the message without the value, as data. The view fills the value that the element gives, and
+  sends the message.
 
 ## An example
 
@@ -38,12 +38,12 @@ case 'NameTyped':
     : reject
 ```
 
-Where the model shows an editor, it holds the message without the text: `typed: { _tag: 'NameTyped' }`. While the form
-saves, the model shows no editor, and holds nothing to type.
+Where the view model shows an editor, it holds the message without the text: `typed: { _tag: 'NameTyped' }`. While the
+form saves, the view model shows no editor, and holds nothing to type.
 
 The form's view draws its field as a controlled element, with the snabbdom bridge (`examples/form/view-snabbdom.ts`).
-The element's `value` is `model.name`. Where the model shows an editor, its handler sends the message that the model
-holds, filled with what the element holds (see [the element on screen](#the-element-on-screen)):
+The element's `value` is `viewModel.name`. Where the view model shows an editor, its handler sends the message that the
+view model holds, filled with what the element holds (see [the element on screen](#the-element-on-screen)):
 
 ```ts
 input: (event) => dispatch({ ...editor.typed, value: (event.target as HTMLInputElement).value }),
@@ -51,8 +51,8 @@ input: (event) => dispatch({ ...editor.typed, value: (event.target as HTMLInputE
 
 ## Rules
 
-- **What an element gives is a message of the program**, as a click is: `update` decides what it does. The model holds
-  the message without the value, and the view fills it.
+- **What an element gives is a message of the program**, as a click is: `update` decides what it does. The view model
+  holds the message without the value, and the view fills it.
 - **The view fills the value as the element gives it.** A message held so may leave any number of fields to the
   element. The view fills each field with one value that the element or its event gives, copied as it is: it combines
   none, compares none and converts none. What follows from them, `update` computes.
@@ -61,14 +61,14 @@ input: (event) => dispatch({ ...editor.typed, value: (event.target as HTMLInputE
     of another type, does not compile.
 - **A message that an element fills is a plain tagged one.** A message that is a class, as a `Data.TaggedClass`, is no
   plain object: a spread of it is not an instance of the class, nor equal to one.
-- **A lock is a case of the state** in which `update` rejects the message, and the model holds none. So the view draws
-  no handler there, and a message sent from a model drawn before the lock is rejected, as any message is that does
-  not apply.
+- **A lock is a case of the state** in which `update` rejects the message, and the view model holds none. So the view
+  draws no handler there, and a message sent from a view model drawn before the lock is rejected, as any message is that
+  does not apply.
 
 ### The element on screen
 
-**The view draws an element that holds a value as a controlled element.** The element's value is the one its model
-holds, and its handler sends the message that its model holds for it, filled with what the element holds. A message
+**The view draws an element that holds a value as a controlled element.** The element's value is the one its view model
+holds, and its handler sends the message that its view model holds for it, filled with what the element holds. A message
 is applied in the call that sends it, so when the handler returns, the state holds what was typed, or has rejected it.
 
 How each bridge draws the element, and which elements it draws so, is in
@@ -106,8 +106,8 @@ that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
   [view](./view.md#rules)). It does not hold for a value read at one event to decide then, as the offset at the end
   of a scroll.
 - **Keep what the user types in the case of the state where it can be typed.** The lock is then the shape of the
-  state, and no condition beside it: `update` and `makeModel` read the same case. `stocktake` locks its counts while
-  the sheet is submitted. `update` stores what is typed in the case `Open` alone, and the model holds
+  state, and no condition beside it: `update` and `makeViewModel` read the same case. `stocktake` locks its counts while
+  the sheet is submitted. `update` stores what is typed in the case `Open` alone, and the view model holds
   `{ _tag: 'CountTyped', id }` for each row while the counts are `Open`, and nothing while they are `Locked`:
 
   ```ts
@@ -120,10 +120,10 @@ that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
   A text field that the state locks is drawn `readOnly`, not `disabled`, so that it keeps the focus: a browser takes
   the focus from an element disabled as the screen refreshes, as the view of [`form`](../../examples/form) shows. A
   checkbox, a radio, a select and a range have no `readOnly`, and need neither: drawn with no handler, each shows the
-  model again once the user has changed it.
+  view model again once the user has changed it.
 
 - **Store the text as it is typed, and say what it means where the program reads it.** The element already shows the
-  text as it is typed. A function of the program says what the text means, to `update` and to `makeModel`:
+  text as it is typed. A function of the program says what the text means, to `update` and to `makeViewModel`:
   `stocktake` reads each count with `countOf`, as a whole number, nothing typed, or anything else. It does not hold
   where the program changes the text itself:
   - on another message, as the name without the spaces around it, when the user saves;
@@ -142,11 +142,11 @@ This section explains, and adds no rule.
 decides what the offset means:
 
 ```ts
-// In makeModel, in the case where the list reports the end of its scroll.
+// In makeViewModel, in the case where the list reports the end of its scroll.
 scrollEnded: { _tag: 'ScrollEnded' } as const,
 
 // In the view: the handler of the list's `scrollend`.
-scrollend: (event) => dispatch({ ...model.scrollEnded, offset: (event.currentTarget as HTMLElement).scrollTop }),
+scrollend: (event) => dispatch({ ...viewModel.scrollEnded, offset: (event.currentTarget as HTMLElement).scrollTop }),
 ```
 
 [`volume`](../../examples/volume/view.tsx) does this for a press on a track. The view fills the `pointerId` and the

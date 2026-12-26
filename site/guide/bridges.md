@@ -35,15 +35,15 @@ createRoot(root).render(<Host program={counter} view={view} />)
 ### A controlled element
 
 A text field, a textarea, a select, a checkbox, a radio and a range are each drawn as a controlled element. The view
-gives the element the value its model holds, and its handler sends the message that its model holds for it, filled with
-what the element holds (see [what an element gives](./what-an-element-gives.md)). With snabbdom, the value is in
-`props`:
+gives the element the value its view model holds, and its handler sends the message that its view model holds for it,
+filled with what the element holds (see [what an element gives](./what-an-element-gives.md)). With snabbdom, the value
+is in `props`:
 
 ```ts
 h("input", {
-  props: { value: model.name },
+  props: { value: viewModel.name },
   on: {
-    input: (event) => dispatch({ ...model.typed, value: (event.target as HTMLInputElement).value })
+    input: (event) => dispatch({ ...viewModel.typed, value: (event.target as HTMLInputElement).value })
   }
 })
 ```
@@ -51,7 +51,7 @@ h("input", {
 A checkbox has its `checked` there, and is heard by `change`. With React:
 
 ```tsx
-<input value={model.name} onChange={(event) => dispatch({ ...model.typed, value: event.target.value })} />
+<input value={viewModel.name} onChange={(event) => dispatch({ ...viewModel.typed, value: event.target.value })} />
 ```
 
 ### A part of an application in React
@@ -80,12 +80,12 @@ Both keep the rules of [what a bridge does](./writing-a-bridge.md#what-a-bridge-
 
 - **Each draws with its renderer, which you install beside the package**: `snabbdom` 3.6.4 or a newer 3.x, or `react`
   19.3.0 or a newer 19.x. The bridge to React imports `react` alone, and no renderer of React.
-- **A view is a `View<Model, Message>`**, a type that each bridge names. A handler of any event of a native element may
-  call `dispatch`, and any native controlled element is drawn as its renderer's own documentation draws it, a
+- **A view is a `View<ViewModel, Message>`**, a type that each bridge names. A handler of any event of a native element
+  may call `dispatch`, and any native controlled element is drawn as its renderer's own documentation draws it, a
   `TextInput` of React Native too.
-- **After each draw, a controlled element shows the value of its model.** What the user typed and the state rejected is
-  taken back, also where the state locks the element and the view draws it with no handler. What the user has changed,
-  and the browser has yet to report, is left as it is.
+- **After each draw, a controlled element shows the value of its view model.** What the user typed and the state
+  rejected is taken back, also where the state locks the element and the view draws it with no handler. What the user
+  has changed, and the browser has yet to report, is left as it is.
 - **Each new state is drawn before the browser handles the next event**, and so is each message that a handler sends.
   Otherwise a handler would run on a view older than the state. React Native, whose elements live in another thread,
   draws it later. There, lock by the shape of the state: it rejects a late key, as any message that does not apply (see
@@ -112,11 +112,11 @@ gets no new feature. Know it as you choose a renderer.
 ### With React
 
 - **`input` gives what the program reads, in each render**, as a role or a price. The program starts under that of the
-  first render, which its first model is made of. It then reads another only where a render gives another value, by
+  first render, which its first view model is made of. It then reads another only where a render gives another value, by
   `Equal`: before the browser paints that render, and before the user's next act. A moment, as a press of back, is no
   `input`: whoever has one starts the program, tells it (see [running](./running.md#rules)), and draws it with `Draw`.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
-  It is that of the last render. What holds in the program goes up from its model (see
+  It is that of the last render. What holds in the program goes up from its view model (see
   [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens once goes up as an event: `onEvent`
   gives the page a new value for what the page holds, which `input` then brings back, or moves the focus to an element
   that is on the page already, since the step that raised the event is not drawn yet.
@@ -130,10 +130,10 @@ gets no new feature. Know it as you choose a renderer.
   browser's `reportError`, where there is one. While that effect lasts, `Host` throws it too as it renders, for a
   boundary to draw its page. Both get `Cause.squash` of what the run ended with, which keeps one defect. For the whole
   cause, wrap the run in the `fork` you give `Host`.
-- **`Host` and `Draw` draw the first model on a server**, where no effect runs, and nothing of `init` starts.
-  `hydrateRoot` keeps the elements the server drew, where the client draws the same model. `Host` makes its first model
-  as the server did, from `init`, the flags and the `input` of its first render, and forks its run once React has
-  hydrated it. With `Draw`, the program you started must still have the state the server drew.
+- **`Host` and `Draw` draw the first view model on a server**, where no effect runs, and nothing of `init` starts.
+  `hydrateRoot` keeps the elements the server drew, where the client draws the same view model. `Host` makes its first
+  view model as the server did, from `init`, the flags and the `input` of its first render, and forks its run once React
+  has hydrated it. With `Draw`, the program you started must still have the state the server drew.
 - **A new state is drawn at once, in a transition too.** React renders a store's change in no transition, even inside
   `startTransition`.
 
@@ -144,16 +144,16 @@ The package's bridges promise nothing of what follows:
 - **A value the element changes by itself**, as when a text field strips the line breaks from the value it is given,
   or when a range narrows its bounds below its value. The element shows the value it made until the user types again,
   and `update` stores what the element sends then.
-- **With React Native, what a `TextInput` shows until its native view takes the value of its model.** A key that the
-  state rejects may show until then.
-- **An element that is not controlled**, as a text field drawn with no value. It shows what it holds, not the model,
-  so a key that the state rejects stays on the screen.
+- **With React Native, what a `TextInput` shows until its native view takes the value of its view model.** A key that
+  the state rejects may show until then.
+- **An element that is not controlled**, as a text field drawn with no value. It shows what it holds, not the view
+  model, so a key that the state rejects stays on the screen.
 - **What an element holds beside its focus, its caret and its selection, where it moves among its siblings**, as its
   scroll, an animation, or a drag that it has captured. A browser may reset it: WebKit does with both bridges.
 - **A form's reset**, by a reset button or `form.reset()`, which no element reports. A program may empty a field by
   leaving `''` in its state.
 - **With React, a value typed into what a server drew, before React hydrates it.** React gives the element the value
-  of the first model, and sends no `onChange`.
+  of the first view model, and sends no `onChange`.
 - **With React, a value that a script writes into a text field with `element.value = …`**, and announces with an
   input event. React's setter on the element takes it for a value React gave, and sends no `onChange`, so it is lost.
 - **With React, a change that the browser has yet to report as a draw comes**, as of a select in a form with `onInput`,

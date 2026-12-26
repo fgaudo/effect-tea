@@ -22,10 +22,10 @@ run afresh) is none of its own.
 - **A fiber that waits on a `Deferred` runs on the stack of whoever completes it, until it waits again**, a fiber or
   plain code. No guarantee rests on it, only killers of mutations: those of "died wakes a fiber inside a step" and
   "drive wakes its waits inside the step", which tell a wake inside the step only where it is resumed there; that of "a
-  model is made outside a call of the engine, so that its defect ends the run before the read has kept it", and the case
-  of the search that shows it ("a run that ends on the stack of the read whose model throws"); those of "an end that
-  whoever runs the program makes during a step begins inside it" and "the end of the engine goes on before it is
-  marked", where whoever runs it, so resumed by a listener,
+  view model is made outside a call of the engine, so that its defect ends the run before the read has kept it", and the
+  case of the search that shows it ("a run that ends on the stack of the read whose view model throws"); those of "an
+  end that whoever runs the program makes during a step begins inside it" and "the end of the engine goes on before it
+  is marked", where whoever runs it, so resumed by a listener,
   interrupts the run, whose end then runs on the same stack (`Fiber.interrupt` runs a fiber that waits where it is
   interrupted, read in the source, `interruptUnsafe`). Should it fall, `bun run mutations` reports those mutations as
   survivors, the search no longer reaches its case, and the library stays correct. Read in the source
@@ -127,7 +127,7 @@ run afresh) is none of its own.
   listener by an event, and fails with a thunk drawn as its function's node. The thunk keeps its own selector, so
   snabbdom draws it for a root of another one, which `messagesSentBy` refuses: a test beside it draws such a thunk
   with snabbdom. That the bridge calls them alike is no premise: a property of the same file draws rows by thunks
-  over several models with `drawInto`, each row's tree kept or changed, and fires every event after each draw.
+  over several view models with `drawInto`, each row's tree kept or changed, and fires every event after each draw.
 - **snabbdom moves an element only by `insertBefore` of the DOM it is given, and only among its siblings**: so the
   bridge, which gives it one of its own (`moving`), moves no element that holds the focus. The type of
   `init` takes a DOM, and nothing says what snabbdom asks of it: that is read in its source (`updateChildren` in
@@ -139,7 +139,7 @@ run afresh) is none of its own.
   goes after the patch has moved it, or what it is in.
 - **A controlled input keeps what is typed, its caret and its selection when a store read with `useSyncExternalStore`
   is updated during its `onChange`**: so the bridge to React draws a text field as React's documentation draws a
-  controlled one, from the run's model. Agreed by the owner on 20 November 2026. react.dev states it of a state
+  controlled one, from the run's view model. Agreed by the owner on 20 November 2026. react.dev states it of a state
   variable, not of a store. Its test, in `bridges/react.test.ts`, fails with the store updated a microtask later.
 - **React renders a store read with `useSyncExternalStore`, updated outside its events, in a microtask**, before the
   browser's next task: so the bridge to React draws the state that an answer or a subscription made before the next

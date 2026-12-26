@@ -16,7 +16,7 @@ type AnyProgram = {
     readonly init: Step<any, any> | ((flags: any) => Step<any, any>);
     readonly update: any;
     readonly subscriptions: any;
-    readonly makeModel: any;
+    readonly makeViewModel: any;
 };
 
 // @public
@@ -47,9 +47,9 @@ export const dispatchViolations: <State, Message, Command, Event>(update: Update
 }>) => ReadonlyArray<DispatchViolation<Message>>;
 
 // @public
-export const drive: <P extends AnyProgram, State, Model, Message, Command = never, CommandServices = never, SubscriptionServices = never, A = unknown, E = never, R = never, Flags = never, Key = never, External = never, Output = never, Event = never>(program: P & Program<{
+export const drive: <P extends AnyProgram, State, ViewModel, Message, Command = never, CommandServices = never, SubscriptionServices = never, A = unknown, E = never, R = never, Flags = never, Key = never, External = never, Output = never, Event = never>(program: P & Program<{
     state: State;
-    model: Model;
+    viewModel: ViewModel;
     message: Message;
     command: Command;
     commandServices: CommandServices;
@@ -59,7 +59,7 @@ export const drive: <P extends AnyProgram, State, Model, Message, Command = neve
     external: Told<P, External>;
     output: Output;
     event: Event;
-}>, scenario: (driver: Driver<Model, Message, Told<P, External>, Event>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [options?: DriveOptions] : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R>;
+}>, scenario: (driver: Driver<ViewModel, Message, Told<P, External>, Event>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [options?: DriveOptions] : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R>;
 
 // @public
 export interface DriveOptions {
@@ -67,10 +67,10 @@ export interface DriveOptions {
 }
 
 // @public
-export type Driver<Model, Message, External = never, Event = never> = {
-    readonly waitFor: <A>(select: (model: Model) => Opt.Option<A>) => Effect.Effect<A>;
-    readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>;
-    readonly model: Effect.Effect<Model>;
+export type Driver<ViewModel, Message, External = never, Event = never> = {
+    readonly waitFor: <A>(select: (viewModel: ViewModel) => Opt.Option<A>) => Effect.Effect<A>;
+    readonly send: (select: (viewModel: ViewModel) => Opt.Option<Message>) => Effect.Effect<void>;
+    readonly viewModel: Effect.Effect<ViewModel>;
     readonly dispatch: Dispatch<Message>;
     readonly tell: (message: External) => Effect.Effect<void>;
     readonly events: Effect.Effect<ReadonlyArray<Event>>;
@@ -105,7 +105,7 @@ type InputArgs<Input> = [Input] extends [never] ? [] : [input: Input];
 
 // @public
 type InputOf<P> = P extends {
-    readonly makeModel: (...args: infer A) => any;
+    readonly makeViewModel: (...args: infer A) => any;
 } ? A extends readonly [any, infer I] ? I : never : never;
 
 // @public
@@ -134,12 +134,12 @@ type Listened<P, T> = P extends {
 type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<([Command] extends [never] ? never : CommandServices) | ([Key] extends [never] ? never : SubscriptionServices), Scope.Scope>;
 
 // @public
-type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
+type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "viewModel">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
 
 // @public
 type ProgramTypes = Readonly<{
     state: unknown;
-    model: unknown;
+    viewModel: unknown;
     message: unknown;
     command?: unknown;
     commandServices?: unknown;
@@ -153,10 +153,10 @@ type ProgramTypes = Readonly<{
 }>;
 
 // @public
-export type Rehearsal<State, Model, Message, Command = never, Event = never, CommandServices = never, External = never> = {
+export type Rehearsal<State, ViewModel, Message, Command = never, Event = never, CommandServices = never, External = never> = {
     readonly state: Effect.Effect<State>;
-    readonly model: Effect.Effect<Model>;
-    readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>;
+    readonly viewModel: Effect.Effect<ViewModel>;
+    readonly send: (select: (viewModel: ViewModel) => Opt.Option<Message>) => Effect.Effect<void>;
     readonly tell: (message: External) => Effect.Effect<void>;
     readonly pending: Effect.Effect<ReadonlyArray<Command>>;
     readonly run: (select: (command: Command) => boolean) => Effect.Effect<Command, never, Exclude<CommandServices, Scope.Scope>>;
@@ -167,9 +167,9 @@ export type Rehearsal<State, Model, Message, Command = never, Event = never, Com
 };
 
 // @public
-export const rehearse: <P extends AnyProgram, State, Model, Message, Command = never, Event = never, CommandServices = never, SubscriptionServices = never, A = unknown, E = never, R = never, Flags = never, Key = never, External = never>(program: P & Program<{
+export const rehearse: <P extends AnyProgram, State, ViewModel, Message, Command = never, Event = never, CommandServices = never, SubscriptionServices = never, A = unknown, E = never, R = never, Flags = never, Key = never, External = never>(program: P & Program<{
     state: State;
-    model: Model;
+    viewModel: ViewModel;
     message: Message;
     command: Command;
     commandServices: Commanded<P, CommandServices>;
@@ -178,7 +178,7 @@ export const rehearse: <P extends AnyProgram, State, Model, Message, Command = n
     flags: Flags;
     key: Listened<P, Key>;
     external: Told_2<P, External>;
-}>, scenario: (rehearsal: Rehearsal<State, Model, Message, Commanded<P, Command>, Event, Commanded<P, CommandServices>, Told_2<P, External>>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R>;
+}>, scenario: (rehearsal: Rehearsal<State, ViewModel, Message, Commanded<P, Command>, Event, Commanded<P, CommandServices>, Told_2<P, External>>) => Effect.Effect<A, E, R>, ...options: [Flags] extends [never] ? [] : [options: FlagsOption<NoInfer<Flags>>]) => Effect.Effect<A, E, R>;
 
 // @public
 const reject: unique symbol;
@@ -190,11 +190,11 @@ type Rejected = typeof reject;
 type RunCommand<Command, Message, R = never> = (command: Command) => Execution<Message, R>;
 
 // @public (undocumented)
-type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
+type Shape<State, ViewModel, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
     readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>;
     readonly update: Update<State, Message, Command, Event, Input>;
     readonly subscriptions: Subscriptions<State, Key, Input>;
-    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model;
+    readonly makeViewModel: (state: State, ...input: InputArgs<Input>) => ViewModel;
 } & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
 
 // @public

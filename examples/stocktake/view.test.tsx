@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import { act } from "react"
 import { over, using } from "../page.test_dom.ts"
-import { type ItemLine, type ItemModel, type Model, Scanner, Server, stocktake } from "./stocktake.ts"
+import { type ItemLine, type ItemViewModel, Scanner, Server, stocktake, type ViewModel } from "./stocktake.ts"
 import { view } from "./view.tsx"
 
 let createRoot: typeof import("react-dom/client").createRoot
@@ -24,28 +24,30 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-// The names of the items that the view drew: it reads the name of an item once as it draws it. The same model of an
-// item gives the same counted one, so the view is given a new one exactly where the program made one.
+// The names of the items that the view drew: it reads the name of an item once as it draws it. The same view model of
+// an item gives the same counted one, so the view is given a new one exactly where the program made one.
 const counting = () => {
   const drawn: Array<string> = []
-  const counted = new WeakMap<ItemModel, ItemModel>()
-  const countedOf = (model: ItemModel): ItemModel => {
-    const known = counted.get(model)
+  const counted = new WeakMap<ItemViewModel, ItemViewModel>()
+  const countedOf = (viewModel: ItemViewModel): ItemViewModel => {
+    const known = counted.get(viewModel)
     if (known !== undefined) return known
     const made = {
-      ...model,
+      ...viewModel,
       get name() {
-        drawn.push(model.name)
-        return model.name
+        drawn.push(viewModel.name)
+        return viewModel.name
       }
     }
-    counted.set(model, made)
+    counted.set(viewModel, made)
     return made
   }
-  const lineOf = ({ id, model }: ItemLine): ItemLine => ({ id, model: countedOf(model) })
-  const modelOf = (model: Model): Model =>
-    model._tag === "Counting" || model._tag === "Closed" ? { ...model, items: Arr.map(model.items, lineOf) } : model
-  return { drawn, modelOf }
+  const lineOf = ({ id, viewModel }: ItemLine): ItemLine => ({ id, viewModel: countedOf(viewModel) })
+  const viewModelOf = (viewModel: ViewModel): ViewModel =>
+    viewModel._tag === "Counting" || viewModel._tag === "Closed"
+      ? { ...viewModel, items: Arr.map(viewModel.items, lineOf) }
+      : viewModel
+  return { drawn, viewModelOf }
 }
 
 test("a key typed into a count draws its item alone, and a submit draws them all, locked", () => {
@@ -59,14 +61,14 @@ test("a key typed into a count draws its item alone, and a submit draws them all
     ],
     stocktake.init({ aisle: "A3" }).state
   )
-  const { drawn, modelOf } = counting()
+  const { drawn, viewModelOf } = counting()
   const page = document.body.appendChild(document.createElement("div"))
   const root = createRoot(page)
   act(() =>
     root.render(
       <Host
         program={{ ...stocktake, init: { state } }}
-        view={(model, dispatch) => view(modelOf(model), dispatch)}
+        view={(viewModel, dispatch) => view(viewModelOf(viewModel), dispatch)}
         fork={(run) =>
           Effect.runFork(run.pipe(
             Effect.provideService(Server, Server.of({ load: () => Effect.never, submit: () => Effect.never })),

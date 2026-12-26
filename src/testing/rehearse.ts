@@ -1,12 +1,12 @@
 // `rehearse` plays the program on a store of the engine (`Engine.store`), through the handle the run makes (`partsOf`
-// in `run.ts`): `init`, the models and the thunk that applies a message are the run's. The store applies each message
-// in the call that gives it, and runs no effect: a command waits in the ledger until a `run` takes it and runs it to
-// its answer, in a fiber of its own, which that call forks, awaits and alone stops, as the run's fiber of a command is
-// (`runFirst`), and a subscription's message is one the test hears. The scenario is played in the fiber of whoever runs
-// the tool, and plays the program: every order in which messages and answers may arrive is a sequence of its calls, and
-// a call waits on no fiber but its command's. There is no fiber of effects, no job and no end of an engine, and so
-// nothing that an end, a death or an interruption must cut: a call made after a defect fails with it, and a call
-// interrupted stops the command it was running.
+// in `run.ts`): `init`, the view models and the thunk that applies a message are the run's. The store applies each
+// message in the call that gives it, and runs no effect: a command waits in the ledger until a `run` takes it and runs
+// it to its answer, in a fiber of its own, which that call forks, awaits and alone stops, as the run's fiber of a
+// command is (`runFirst`), and a subscription's message is one the test hears. The scenario is played in the fiber of
+// whoever runs the tool, and plays the program: every order in which messages and answers may arrive is a sequence of
+// its calls, and a call waits on no fiber but its command's. There is no fiber of effects, no job and no end of an
+// engine, and so nothing that an end, a death or an interruption must cut: a call made after a defect fails with it,
+// and a call interrupted stops the command it was running.
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -29,13 +29,13 @@ import * as Ledger from "./ledger.ts"
  * A program without commands or events leaves `Command` or `Event` as `never`. `run` and `runAll` ask for
  * `CommandServices`, the services that its commands need.
  *
- * - A call applies its message at once, whole. When it returns, its state, its model and its events show, and its
+ * - A call applies its message at once, whole. When it returns, its state, its view model and its events show, and its
  *   commands are pending.
  * - The scenario plays the rehearsal, one call after another. A call made from another fiber, forked or detached, is
  *   unspecified, and so is a call that is interrupted.
  * - A defect of the program stops the program at once, as it ends the run, and the scenario goes on. The call that met
- *   the defect fails with it. From then on `send`, `tell`, `run`, `runAll`, `hear` and `model` fail with it. `state`,
- *   `pending`, `events` and `ignored` stay readable.
+ *   the defect fails with it. From then on `send`, `tell`, `run`, `runAll`, `hear` and `viewModel` fail with it.
+ *   `state`, `pending`, `events` and `ignored` stay readable.
  *
  * @example
  * ```ts
@@ -47,7 +47,7 @@ import * as Ledger from "./ledger.ts"
  */
 export type Rehearsal<
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   Event = never,
@@ -56,17 +56,17 @@ export type Rehearsal<
 > = {
   /** The current state. */
   readonly state: Effect.Effect<State>
-  /** The model of the current state. */
-  readonly model: Effect.Effect<Model>
+  /** The view model of the current state. */
+  readonly viewModel: Effect.Effect<ViewModel>
   /**
-   * Applies the message `select` finds on the current model, as a control drawn from it would send it.
+   * Applies the message `select` finds on the current view model, as a control drawn from it would send it.
    *
-   * It sends only what the current model shows. It fails the test when `select` finds nothing, or when `update`
+   * It sends only what the current view model shows. It fails the test when `select` finds nothing, or when `update`
    * rejects the message.
    *
    * @see The guide, "Testing tools".
    */
-  readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>
+  readonly send: (select: (viewModel: ViewModel) => Opt.Option<Message>) => Effect.Effect<void>
   /**
    * Tells the program an external message, as its parent does: the `external` of the program answers it. A program
    * without external messages takes none.
@@ -133,7 +133,7 @@ export type Rehearsal<
 // The rehearsal itself: `rehearse`, below, gives it its types (`Commanded`).
 const rehearsing = Effect.fnUntraced(function*<
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   Event = never,
@@ -148,7 +148,7 @@ const rehearsing = Effect.fnUntraced(function*<
 >(
   program: Program<{
     state: State
-    model: Model
+    viewModel: ViewModel
     message: Message
     command: Command
     commandServices: CommandServices
@@ -159,7 +159,7 @@ const rehearsing = Effect.fnUntraced(function*<
     external: External
   }>,
   scenario: (
-    rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, External>
+    rehearsal: Rehearsal<State, ViewModel, Message, Command, Event, CommandServices, External>
   ) => Effect.Effect<A, E, R>,
   // `rehearse` gives the options of a program with flags alone.
   { flags }: Readonly<{ flags?: Flags }> = {}
@@ -188,9 +188,9 @@ const rehearsing = Effect.fnUntraced(function*<
     Engine.store<State, Message | External, Command, Key, Event>
   )
   if (store === undefined) return yield* call(() => Effect.never)
-  // There is no renderer: the rehearsal reads the model of each state through the handle, as `drive` does, so that
-  // the model of each new state is made in the thunk that makes the state, and the first whatever the first keys did,
-  // and a defect of `makeModel` is recorded where it is read, in `'render'`, the step going on whole.
+  // There is no renderer: the rehearsal reads the view model of each state through the handle, as `drive` does, so that
+  // the view model of each new state is made in the thunk that makes the state, and the first whatever the first keys
+  // did, and a defect of `makeViewModel` is recorded where it is read, in `'render'`, the step going on whole.
   readEach(app, () => undefined)
   yield* call(() => Effect.void)
   const runCommand = runCommandOf(program)
@@ -203,9 +203,9 @@ const rehearsing = Effect.fnUntraced(function*<
   // In the thunk of a call: a message given to the store, and what the call ends with. The step is the store's, whole
   // as `send` returns: what it came to is listed here, its commands pending from this thunk on, and the call ends with
   // the defects where the step met one. A step that came to nothing died, of `update` or of `subscriptions`, which the
-  // store recorded where it happened, or the program had died before it, under an answer. A defect of a later model is
-  // recorded where the listener reads it, and the step goes on whole: the call that applied it fails with the defect
-  // all the same. A scenario has no way into a step, so no message waits behind another. A message that `update`
+  // store recorded where it happened, or the program had died before it, under an answer. A defect of a later view
+  // model is recorded where the listener reads it, and the step goes on whole: the call that applied it fails with the
+  // defect all the same. A scenario has no way into a step, so no message waits behind another. A message that `update`
   // rejects ends the call with `rejected`, where it is given, and is listed in `ignored` where it is not.
   const applying = (
     source: Source<Key>,
@@ -241,16 +241,16 @@ const rehearsing = Effect.fnUntraced(function*<
       failure(({ tags }) =>
         `update rejected ${
           tags(message)
-        }, which the model of the same state shows: a control that does nothing. A tap on a model drawn before is `
+        }, which the view model of the same state shows: a control that does nothing. A tap on a view model drawn before is `
         + "a message applied to a later state: test it with applyAll, or with update itself."
       )
     )
-  // Selected on the model of the state it applies to, in the thunk that applies it.
-  const send = (select: (model: Model) => Opt.Option<Message>) =>
+  // Selected on the view model of the state it applies to, in the thunk that applies it.
+  const send = (select: (viewModel: ViewModel) => Opt.Option<Message>) =>
     call(() => {
-      const model = app.model()
-      return Opt.match(select(model), {
-        onNone: () => Effect.die(new Error("The model does not show what the test sends", { cause: model })),
+      const viewModel = app.viewModel()
+      return Opt.match(select(viewModel), {
+        onNone: () => Effect.die(new Error("The view model does not show what the test sends", { cause: viewModel })),
         onSome: (message) => applying(fromDispatch, message, doesNothing(message))
       })
     })
@@ -337,11 +337,11 @@ const rehearsing = Effect.fnUntraced(function*<
     runFirst(() => true),
     (ran) => Opt.isNone(ran) ? Effect.void : runAll
   )
-  // What the test reads of the state stays readable once the rehearsal died; what it asks of the program, its model
-  // included, fails.
-  const rehearsal: Rehearsal<State, Model, Message, Command, Event, CommandServices, External> = {
+  // What the test reads of the state stays readable once the rehearsal died; what it asks of the program, its view
+  // model included, fails.
+  const rehearsal: Rehearsal<State, ViewModel, Message, Command, Event, CommandServices, External> = {
     state: Effect.sync(() => store.current()),
-    model: call(() => Effect.succeed(app.model())),
+    viewModel: call(() => Effect.succeed(app.viewModel())),
     send,
     tell: (message) => call(() => applying(fromParent, message)),
     pending: Effect.sync(pendingOf),
@@ -390,21 +390,21 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  * Rehearses a program without running it, step by step: the test decides when each message arrives.
  *
  * - It starts from the program's `init`. To start elsewhere, give it the program with another `init`.
- * - It acts through what the current model shows. Commands wait until the test runs them. It runs no subscription: a
- *   subscription's message is one the test hears.
+ * - It acts through what the current view model shows. Commands wait until the test runs them. It runs no subscription:
+ *   a subscription's message is one the test hears.
  * - The test fails when a command is left pending at the end. A command's answer would still arrive, since a command
  *   cannot be cancelled.
  * - Each message applies at once, whole, one at a time.
  * - A command holds nothing once its `run` has returned. When whoever runs the rehearsal interrupts it, the rehearsal
  *   stops the command that is running, and waits for what it releases.
- * - It reads the subscriptions and makes the model of each new state, as the run and a renderer told of each state
- *   do, and makes the first model even when the first subscriptions die. So a defect there fails it, as the run dies
- *   of one, and so does a command that the program interrupts, itself or by another fiber.
+ * - It reads the subscriptions and makes the view model of each new state, as the run and a renderer told of each state
+ *   do, and makes the first view model even when the first subscriptions die. So a defect there fails it, as the run
+ *   dies of one, and so does a command that the program interrupts, itself or by another fiber.
  * - A defect of the program stops the program at once, as it ends the run, and fails the rehearsal with the
  *   `ProgramDefect` the run dies with, even when the scenario catches it, once the scenario has ended. The defect
  *   comes first in the cause, and the rehearsal checks nothing more of its commands. A defect of the first state, of its
- *   subscriptions or of its model, fails it before the scenario begins. A test that expects a defect wraps `rehearse`
- *   itself.
+ *   subscriptions or of its view model, fails it before the scenario begins. A test that expects a defect wraps
+ *   `rehearse` itself.
  *
  * @param program - The program to rehearse.
  * @param scenario - What the test does, through the {@link Rehearsal} it is given.
@@ -420,7 +420,7 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
  *       editor._tag === 'Saving' ? Opt.none() : Opt.some({ ...editor.typed, value: 'Ada' })
  *     )
  *     yield* rehearsal.send(({ editor }) => (editor._tag === 'Named' ? Opt.some(editor.save) : Opt.none()))
- *     expect((yield* rehearsal.model).editor._tag).toBe('Saving')
+ *     expect((yield* rehearsal.viewModel).editor._tag).toBe('Saving')
  *     yield* rehearsal.run((command) => command._tag === 'Save')
  *   }),
  * )
@@ -432,7 +432,7 @@ const describeAll = (tags: Names["tags"], values: ReadonlyArray<unknown>) =>
 export const rehearse = <
   P extends AnyProgram,
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   Event = never,
@@ -449,7 +449,7 @@ export const rehearse = <
     & P
     & Program<{
       state: State
-      model: Model
+      viewModel: ViewModel
       message: Message
       command: Command
       commandServices: Commanded<P, CommandServices>
@@ -462,7 +462,7 @@ export const rehearse = <
   scenario: (
     rehearsal: Rehearsal<
       State,
-      Model,
+      ViewModel,
       Message,
       Commanded<P, Command>,
       Event,
@@ -478,7 +478,7 @@ export const rehearse = <
     scenario as (
       rehearsal: Rehearsal<
         State,
-        Model,
+        ViewModel,
         Message,
         Command,
         Event,

@@ -46,22 +46,16 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. 0.14.0 is under way, with three breaking changes so far: a child's flags are
-no longer its identity, `childWhen` takes them in `flags`, and a child reads an `input` in the place of a declared
-`tell`, as a program under `Host` does. It goes out once steps 201 and 202 are done, so that users upgrade once. The
-steps come from a review of the whole API that the owner asked for on 26 December 2026.
+0.13.1 was published on 26 December 2026. 0.14.0 is under way, with four breaking changes so far: a child's flags are
+no longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`,
+as a program under `Host` does, and the model is the view model. It goes out once step 202 is done, so that users
+upgrade once. The steps come from a review of the whole API that the owner asked for on 26 December 2026.
 
-- **Step 201. The word for what a view reads** (Opus 5.6, `high`; waits for nothing). It is the model, which in Elm is
-  the state, in a library that is said to be The Elm Architecture. No record weighs the word. The step decides first, by
-  value 3 of "Deciding", with the word kept among the choices. A rename is one commit, over some 120 files, whose edits
-  go to a subagent on Sonnet 5.6.
-  - Done when `makeModel`, `ModelOf`, the `model` of an `App` and of the tools, the glossary and the changelog have the
-    new word, with the checks of `change-api`, or `api.md` says why the word stays.
-- **Step 202. Messages in the model, a rule only where it pays** (Opus 5.6, `high`; after 201, for its word). "Model"
-  asks that every message that a view can send is in the model. It pays where a control comes and goes with the state,
-  and costs a field, a line of the view and one of the test's reader for a control that is always there. The step says
-  which messages a view may write by itself, and what `dispatchViolations` and `messagesSentBy` then miss.
-  - Done when "Model", "View", "Guarantees" and "Testing" say one thing, which an example shows, or
+- **Step 202. Messages in the view model, a rule only where it pays** (Opus 5.6, `high`; waits for nothing). "View
+  model" asks that every message that a view can send is in the view model. It pays where a control comes and goes with
+  the state, and costs a field, a line of the view and one of the test's reader for a control that is always there. The
+  step says which messages a view may write by itself, and what `dispatchViolations` and `messagesSentBy` then miss.
+  - Done when "View model", "View", "Guarantees" and "Testing" say one thing, which an example shows, or
     `docs/rejected/documentation.md` says why it stays a rule.
 - **Step 203. A program with children starts again after a crash** (Opus 5.6, `high`; waits for nothing). The recipe serves a
   program without children alone, since no state says which commands are still to answer. Run on 26 December 2026: a
@@ -95,7 +89,9 @@ owner does it.
 - **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`,
   and each `there` that gave flags, which becomes `flags`. It does not find `childById` with `flags`: there, each row
   that must follow its flags, and each id that is a place in the list, is found by reading. Each `tell` of a declaration
-  or of `Host` becomes an `input`, and the compiler finds them all.
+  or of `Host` becomes an `input`, and the compiler finds them all. `makeModel`, `ModelOf` and `model` become
+  `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone finds `model` in each `program<{ … }>`, and
+  `makeModel` in a program spread anew.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
   2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for
   them before 0.14.0.
@@ -134,14 +130,14 @@ for Opus, `medium`, but where it says otherwise.
   `review-0.13.1-engine`), and the tools against the run over random programs, with states of `stateOf` and schedules
   that preempt (`src/testing/hunt4-plays.test.ts`, `hunt4-drive.test.ts` and `hunt4-state-of.test.ts` of `870d896`).
 - **A benchmark that runs in the CI.** Many children, many messages per second, to keep what a message costs the event
-  that sends it, and a model made only when it is read, from regressing. `bun run bench`
+  that sends it, and a view model made only when it is read, from regressing. `bun run bench`
   (`tools/bench/subscriptions.ts`) measures a parent's subscriptions only, and `tools/bench/writes.ts`, run by hand,
   what a message that an element fills costs as a program stores its value, by its own `update`, through the `update`
-  that `make` composes, and through a dispatch with its model read, and `tools/bench/children.ts`, run by hand too, what
-  a step of a parent's own costs its children by id, by the form of `flags`; none runs in the CI. A CI machine's times
-  vary, so what fails is a count that does not: how often `makeModel` runs, how many keys one message reconciles.
-  What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md), the last
-  item): a start for its cases. What a level above a list adds to a message was measured by hand too
+  that `make` composes, and through a dispatch with its view model read, and `tools/bench/children.ts`, run by hand too,
+  what a step of a parent's own costs its children by id, by the form of `flags`; none runs in the CI. A CI machine's
+  times vary, so what fails is a count that does not: how often `makeViewModel` runs, how many keys one message
+  reconciles. What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md),
+  the last item): a start for its cases. What a level above a list adds to a message was measured by hand too
   ([`rejected/api.md`](docs/rejected/api.md), "A declaration of the composition of a large program").
 - **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }`, and a run
   played again by `record` and `replay`.

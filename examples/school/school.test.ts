@@ -16,7 +16,7 @@ import { type AddressBar, bindAddress } from "./address.ts"
 import * as Course from "./course.ts"
 import { type CourseId, courses, hrefOf, Route, routeOf, type StudentId, students, type Target } from "./route.ts"
 import type { Outcome, Save, Saves } from "./save.ts"
-import { Command, type Message, type Model, school, type State } from "./school.ts"
+import { Command, type Message, school, type State, type ViewModel } from "./school.ts"
 import { Records, RecordsError } from "./services.ts"
 import * as Student from "./student.ts"
 import * as Work from "./submission.ts"
@@ -126,49 +126,49 @@ const inCourse = (message: Course.Message) => ({ _tag: "Course", message }) as c
 
 const inStudent = (message: Student.Message) => ({ _tag: "Student", message }) as const
 
-// What each model holds, in the order the view draws it, with what is typed filled with the text given. A child's
+// What each view model holds, in the order the view draws it, with what is typed filled with the text given. A child's
 // reader returns its messages as the child receives them, and its parent's wraps them as the parent receives them.
-const workMessagesOf = ({ editor, student }: Work.Model, text: string): ReadonlyArray<Work.Message> => [
+const workMessagesOf = ({ editor, student }: Work.ViewModel, text: string): ReadonlyArray<Work.Message> => [
   student.follow,
   ...(editor._tag === "Saving" ? [] : [{ ...editor.typed, value: text }]),
   ...(editor._tag === "Scored" ? [editor.save] : [])
 ]
 
-const courseMessagesOf = ({ work }: Course.Model, text: string): ReadonlyArray<Course.Message> => {
+const courseMessagesOf = ({ work }: Course.ViewModel, text: string): ReadonlyArray<Course.Message> => {
   if (work._tag === "Loading") return []
   if (work._tag === "Failed") return [work.retry]
-  return work.submissions.flatMap(({ model, student }) =>
-    workMessagesOf(model, text).map((message): Course.Message => ({ _tag: "Submission", id: student, message }))
+  return work.submissions.flatMap(({ viewModel, student }) =>
+    workMessagesOf(viewModel, text).map((message): Course.Message => ({ _tag: "Submission", id: student, message }))
   )
 }
 
-const studentMessagesOf = ({ grades }: Student.Model): ReadonlyArray<Student.Message> => {
+const studentMessagesOf = ({ grades }: Student.ViewModel): ReadonlyArray<Student.Message> => {
   if (grades._tag === "Loading" || grades._tag === "NoGrades") return []
   if (grades._tag === "Failed") return [grades.retry]
   return grades.grades.map((grade) => grade.course.follow)
 }
 
 // The menu's links, then the page's controls.
-const messagesOf = (model: Model, text: string): ReadonlyArray<Message> => [
-  ...model.menu.flatMap((entry) => entry._tag === "Link" ? [entry.follow] : []),
+const messagesOf = (viewModel: ViewModel, text: string): ReadonlyArray<Message> => [
+  ...viewModel.menu.flatMap((entry) => entry._tag === "Link" ? [entry.follow] : []),
   ...((): ReadonlyArray<Message> => {
-    const { page } = model
+    const { page } = viewModel
     switch (page._tag) {
       case "Courses":
       case "NotFound":
         return []
       case "Course":
-        return courseMessagesOf(page.model, text).map(inCourse)
+        return courseMessagesOf(page.viewModel, text).map(inCourse)
       case "Student":
-        return studentMessagesOf(page.model).map(inStudent)
+        return studentMessagesOf(page.viewModel).map(inStudent)
     }
   })()
 ]
 
-/** The texts that the model shows in its fields, which a text typed differs from. */
-const textsOf = ({ page }: Model): ReadonlyArray<string> =>
-  page._tag === "Course" && page.model.work._tag === "Loaded"
-    ? page.model.work.submissions.map(({ model }) => model.text)
+/** The texts that the view model shows in its fields, which a text typed differs from. */
+const textsOf = ({ page }: ViewModel): ReadonlyArray<string> =>
+  page._tag === "Course" && page.viewModel.work._tag === "Loaded"
+    ? page.viewModel.work.submissions.map(({ viewModel }) => viewModel.text)
     : []
 
 const followed = (target: Target) => ({ _tag: "LinkFollowed", target }) as const
@@ -227,14 +227,15 @@ const userMessages = (text: string): ReadonlyArray<Message> =>
   ).flat()
 
 /** The grade that a piece of work shows. */
-const gradingIn = ({ editor, text }: Work.Model): Work.Grading =>
+const gradingIn = ({ editor, text }: Work.ViewModel): Work.Grading =>
   editor._tag === "Saving"
     ? Work.Grading.Saving({ text })
     : editing(text, editor._tag === "Scored" ? editor.last : Opt.none())
 
 /**
  * What a state holds, without the numbers of the instances: the program's own, the state of each page, and each work
- * with the grade that it shows. The grade is read from the model, which each work makes of the saves that it is given.
+ * with the grade that it shows. The grade is read from the view model, which each work makes of the saves that it is
+ * given.
  */
 const pagesOf = (state: State) => ({
   own: state.own,
@@ -243,16 +244,16 @@ const pagesOf = (state: State) => ({
     works: [...HashMap.toValues(page.children.Submission)].map(({ state: { course, student } }) => ({
       course,
       student,
-      grading: gradingIn(Opt.getOrThrow(workOf(school.makeModel(state), student)))
+      grading: gradingIn(Opt.getOrThrow(workOf(school.makeViewModel(state), student)))
     }))
   })),
   student: Opt.map(state.children.Student, ({ state }) => state)
 })
 
-/** The model of a student's work, where the page shows the course loaded. */
-const workOf = (model: Model, student: StudentId): Opt.Option<Work.Model> =>
-  model.page._tag === "Course" && model.page.model.work._tag === "Loaded"
-    ? Opt.fromNullishOr(model.page.model.work.submissions.find((each) => each.student === student)?.model)
+/** The view model of a student's work, where the page shows the course loaded. */
+const workOf = (viewModel: ViewModel, student: StudentId): Opt.Option<Work.ViewModel> =>
+  viewModel.page._tag === "Course" && viewModel.page.viewModel.work._tag === "Loaded"
+    ? Opt.fromNullishOr(viewModel.page.viewModel.work.submissions.find((each) => each.student === student)?.viewModel)
     : Opt.none()
 
 /** What is typed in a piece of work that shows this grade: nothing where the grade is that of its save. */
@@ -359,8 +360,8 @@ describe("school", () => {
       expect(school.update(popped(""))(from)).toBe(reject)
     })
 
-    test("the model holds the address of its page, and none of one that no address names", () => {
-      const addressAt = (route: Route) => school.makeModel(stateOf(school, { route, saves: [], saved: 0 })).address
+    test("the view model holds the address of its page, and none of one that no address names", () => {
+      const addressAt = (route: Route) => school.makeViewModel(stateOf(school, { route, saves: [], saved: 0 })).address
       expect(addressAt(Route.Courses())).toEqual(Opt.some("./"))
       expect(addressAt(algebra)).toEqual(Opt.some("?course=algebra"))
       expect(addressAt(Route.NotFound())).toEqual(Opt.none())
@@ -446,14 +447,14 @@ describe("school", () => {
         commands: [],
         events: []
       })
-      expect(school.makeModel(state).page).toMatchObject({
-        model: { grades: { _tag: "Graded", grades: [{ course: { href: "?course=algebra", title: "Algebra" } }] } }
+      expect(school.makeViewModel(state).page).toMatchObject({
+        viewModel: { grades: { _tag: "Graded", grades: [{ course: { href: "?course=algebra", title: "Algebra" } }] } }
       })
     })
 
     test("no grade loaded is shown as none yet", () => {
-      const page = school.makeModel(atStudent(Student.Load.Loaded({ grades: [] }))).page
-      expect(page._tag === "Student" ? page.model.grades._tag : page._tag).toBe("NoGrades")
+      const page = school.makeViewModel(atStudent(Student.Load.Loaded({ grades: [] }))).page
+      expect(page._tag === "Student" ? page.viewModel.grades._tag : page._tag).toBe("NoGrades")
     })
 
     test("a load that fails shows the failure", () => {
@@ -596,7 +597,7 @@ describe("school", () => {
         commands: [],
         events: []
       })
-      expect(school.makeModel(state).saved).toBe("Grades saved: 2")
+      expect(school.makeViewModel(state).saved).toBe("Grades saved: 2")
     })
 
     test("a save that fails keeps the score, to save it again, and is not counted", () => {
@@ -618,9 +619,9 @@ describe("school", () => {
         { course: "algebra", student: "ada", score: 87, status: "Saving" }
       ])
       const gradesAt = (state: State) => {
-        const { page } = school.makeModel(state)
-        return page._tag === "Student" && page.model.grades._tag === "Graded"
-          ? page.model.grades.grades.map((grade) => grade.score)
+        const { page } = school.makeViewModel(state)
+        return page._tag === "Student" && page.viewModel.grades._tag === "Graded"
+          ? page.viewModel.grades.grades.map((grade) => grade.score)
           : []
       }
       const ended = (outcome: Outcome): Message => ({
@@ -666,14 +667,14 @@ describe("school", () => {
     })
   })
 
-  // What is typed is filled with a text drawn, other than any the model shows, as the guide's "Testing" says.
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  // What is typed is filled with a text drawn, other than any the view model shows, as the guide's "Testing" says.
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, text, (before, typed) => {
-      const model = school.makeModel(before)
-      fc.pre(!textsOf(model).includes(typed))
+      const viewModel = school.makeViewModel(before)
+      fc.pre(!textsOf(viewModel).includes(typed))
       expect(dispatchViolations(school.update, {
         state: before,
-        held: messagesOf(model, typed),
+        held: messagesOf(viewModel, typed),
         candidates: userMessages(typed)
       })).toEqual([])
     }))
@@ -684,21 +685,21 @@ describe("school", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, text, (before, typed) => {
-        const model = school.makeModel(before)
-        fc.pre(!textsOf(model).includes(typed))
-        expect(sentBy(view, model, using(() => typed))).toEqual(messagesOf(model, typed))
+        const viewModel = school.makeViewModel(before)
+        fc.pre(!textsOf(viewModel).includes(typed))
+        expect(sentBy(view, viewModel, using(() => typed))).toEqual(messagesOf(viewModel, typed))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(school.makeModel(one), school.makeModel(other))).toBe(true)
+      expect(Equal.equals(school.makeViewModel(one), school.makeViewModel(other))).toBe(true)
     }))
   })
 
@@ -727,7 +728,7 @@ describe("school", () => {
     return { bar, back: go(-1), forward: go(1), entries: () => entries }
   }
 
-  const titleAt = (query: string): string => school.makeModel(school.init({ query }).state).title
+  const titleAt = (query: string): string => school.makeViewModel(school.init({ query }).state).title
 
   // The program is started and not run: no effect of it has a part in the address.
   describe("the address bar", () => {
@@ -737,7 +738,7 @@ describe("school", () => {
       bindAddress(app, browser.bar)
       browser.back()
       app.dispatch(followed(Route.Courses()))
-      expect({ title: app.model().title, entries: browser.entries() }).toEqual({
+      expect({ title: app.viewModel().title, entries: browser.entries() }).toEqual({
         title: "Courses",
         entries: ["?course=algebra", ""]
       })
@@ -749,7 +750,7 @@ describe("school", () => {
       bindAddress(app, browser.bar)
       app.dispatch(followed(Route.Courses()))
       browser.back()
-      expect({ title: app.model().title, query: browser.bar.query(), entries: browser.entries() }).toEqual({
+      expect({ title: app.viewModel().title, query: browser.bar.query(), entries: browser.entries() }).toEqual({
         title: "Alan Turing",
         query: "?student=alan",
         entries: ["?student=alan", ""]
@@ -767,14 +768,14 @@ describe("school", () => {
         for (const act of acts) {
           if (act === "back" || act === "forward") browser[act]()
           else app.dispatch(followed(act))
-          expect(app.model().title).toBe(titleAt(browser.bar.query()))
+          expect(app.viewModel().title).toBe(titleAt(browser.bar.query()))
         }
         // Unbound, neither follows the other.
-        const { title } = app.model()
+        const { title } = app.viewModel()
         const entries = browser.entries()
         unbind()
         browser.back()
-        expect(app.model().title).toBe(title)
+        expect(app.viewModel().title).toBe(title)
         app.dispatch(followed(title === "Courses" ? algebra : Route.Courses()))
         expect(browser.entries()).toBe(entries)
       }))
@@ -782,32 +783,37 @@ describe("school", () => {
   })
 
   // A teacher types a score for Alan and saves it, from the course's page.
-  const saves = Effect.fnUntraced(function*(driver: Driver<Model, Message>, value: string) {
-    yield* driver.send((model) =>
+  const saves = Effect.fnUntraced(function*(driver: Driver<ViewModel, Message>, value: string) {
+    yield* driver.send((viewModel) =>
       Opt.flatMap(
-        workOf(model, "alan"),
+        workOf(viewModel, "alan"),
         ({ editor }) => editor._tag === "Saving" ? Opt.none() : Opt.some(inWork("alan", { ...editor.typed, value }))
       )
     )
-    yield* driver.send((model) =>
+    yield* driver.send((viewModel) =>
       Opt.flatMap(
-        workOf(model, "alan"),
+        workOf(viewModel, "alan"),
         ({ editor }) => editor._tag === "Scored" ? Opt.some(inWork("alan", editor.save)) : Opt.none()
       )
     )
   })
 
   // Leaves the course for the list of courses, and opens it again, until its work is there.
-  const reopened = Effect.fnUntraced(function*(driver: Driver<Model, Message>) {
-    yield* driver.send((model) => model.page._tag === "Course" ? Opt.some(followed(Route.Courses())) : Opt.none())
-    yield* driver.send((model) => model.page._tag === "Courses" ? Opt.some(followed(algebra)) : Opt.none())
-    yield* driver.waitFor((model) => workOf(model, "alan"))
+  const reopened = Effect.fnUntraced(function*(driver: Driver<ViewModel, Message>) {
+    yield* driver.send((viewModel) =>
+      viewModel.page._tag === "Course" ? Opt.some(followed(Route.Courses())) : Opt.none()
+    )
+    yield* driver.send((viewModel) => viewModel.page._tag === "Courses" ? Opt.some(followed(algebra)) : Opt.none())
+    yield* driver.waitFor((viewModel) => workOf(viewModel, "alan"))
   })
 
   // The work of Alan, once its save has ended well.
-  const savedWork = (driver: Driver<Model, Message>) =>
-    driver.waitFor((model) =>
-      Opt.filter(workOf(model, "alan"), ({ editor }) => editor._tag === "Scored" && Opt.contains(editor.last, "Saved"))
+  const savedWork = (driver: Driver<ViewModel, Message>) =>
+    driver.waitFor((viewModel) =>
+      Opt.filter(
+        workOf(viewModel, "alan"),
+        ({ editor }) => editor._tag === "Scored" && Opt.contains(editor.last, "Saved")
+      )
     )
 
   // Records whose saves each end when the test says so, by their score. A load answers at once with what is saved.
@@ -837,20 +843,22 @@ describe("school", () => {
         school,
         Effect.fnUntraced(function*(driver) {
           yield* saves(driver, "87")
-          const counted = yield* driver.waitFor((model) =>
-            model.saved === "Grades saved: 1" ? Opt.some(model.saved) : Opt.none()
+          const counted = yield* driver.waitFor((viewModel) =>
+            viewModel.saved === "Grades saved: 1" ? Opt.some(viewModel.saved) : Opt.none()
           )
-          yield* driver.send((model) => Opt.map(workOf(model, "alan"), (alan) => inWork("alan", alan.student.follow)))
-          const { address, grades } = yield* driver.waitFor((model) =>
-            model.page._tag === "Student" && model.page.model.grades._tag === "Graded"
+          yield* driver.send((viewModel) =>
+            Opt.map(workOf(viewModel, "alan"), (alan) => inWork("alan", alan.student.follow))
+          )
+          const { address, grades } = yield* driver.waitFor((viewModel) =>
+            viewModel.page._tag === "Student" && viewModel.page.viewModel.grades._tag === "Graded"
               ? Opt.some({
-                address: model.address,
-                grades: model.page.model.grades.grades.map((grade) => `${grade.course.title} ${grade.score}`)
+                address: viewModel.address,
+                grades: viewModel.page.viewModel.grades.grades.map((grade) => `${grade.course.title} ${grade.score}`)
               })
               : Opt.none()
           )
           driver.dispatch({ _tag: "AddressPopped", query: "?course=algebra" })
-          const back = yield* driver.waitFor((model) => Opt.map(workOf(model, "alan"), (alan) => alan.text))
+          const back = yield* driver.waitFor((viewModel) => Opt.map(workOf(viewModel, "alan"), (alan) => alan.text))
           return { counted, address, grades, back }
         }),
         atCoursePage
@@ -896,8 +904,8 @@ describe("school", () => {
       Effect.runPromise(
         drive({ ...school, init: { state } }, (driver) =>
           driver.waitFor(({ page }) =>
-            page._tag === "Course" && page.model.work._tag === "Loaded" ||
-              page._tag === "Student" && page.model.grades._tag === "NoGrades"
+            page._tag === "Course" && page.viewModel.work._tag === "Loaded" ||
+              page._tag === "Student" && page.viewModel.grades._tag === "NoGrades"
               ? Opt.some(page._tag)
               : Opt.none()
           )).pipe(Effect.provideService(Records, records))
@@ -916,8 +924,10 @@ describe("school", () => {
           yield* saves(driver, "87")
           yield* reopened(driver)
           yield* Deferred.succeed(saving, undefined)
-          yield* driver.waitFor((model) => model.saved === "Grades saved: 1" ? Opt.some(model.saved) : Opt.none())
-          return Opt.map(workOf(yield* driver.model, "alan"), (alan) => alan.text)
+          yield* driver.waitFor((viewModel) =>
+            viewModel.saved === "Grades saved: 1" ? Opt.some(viewModel.saved) : Opt.none()
+          )
+          return Opt.map(workOf(yield* driver.viewModel, "alan"), (alan) => alan.text)
         }),
         atCoursePage
       ).pipe(Effect.provideService(Records, records))
@@ -935,7 +945,7 @@ describe("school", () => {
         Effect.fnUntraced(function*(driver) {
           yield* saves(driver, "87")
           yield* reopened(driver)
-          const waiting = workOf(yield* driver.model, "alan")
+          const waiting = workOf(yield* driver.viewModel, "alan")
           yield* Deferred.succeed(older, undefined)
           yield* savedWork(driver)
           yield* saves(driver, "90")
@@ -1020,7 +1030,9 @@ describe("school", () => {
           waiting = [...waiting.filter(isWanted), ...started.map(loadOf), ...(next.commands ?? []).map(saveOf)]
         }
         const typeInto = (student: StudentId, text: string) => {
-          if (!Opt.exists(workOf(school.makeModel(state), student), ({ editor }) => editor._tag !== "Saving")) return
+          if (!Opt.exists(workOf(school.makeViewModel(state), student), ({ editor }) => editor._tag !== "Saving")) {
+            return
+          }
           typed.add(student)
           send(inWork(student, { _tag: "ScoreTyped", value: text }))
         }
@@ -1045,9 +1057,9 @@ describe("school", () => {
           send(answer)
         }
         const worksOf = (course: CourseId) => {
-          const model = school.makeModel(state)
+          const viewModel = school.makeViewModel(state)
           return studentIds.flatMap((student) =>
-            Opt.toArray(workOf(model, student)).map(({ editor, text }) => ({
+            Opt.toArray(workOf(viewModel, student)).map(({ editor, text }) => ({
               student,
               last: editor._tag === "Scored" ? editor.last : Opt.none<Outcome>(),
               text,
@@ -1058,7 +1070,7 @@ describe("school", () => {
         for (const act of acts) {
           switch (act._tag) {
             case "Click": {
-              const held = messagesOf(school.makeModel(state), "").filter((message) => !isGrading(message))
+              const held = messagesOf(school.makeViewModel(state), "").filter((message) => !isGrading(message))
               const message = held[act.pick % held.length]
               if (message !== undefined) send(message)
               break
@@ -1094,9 +1106,9 @@ describe("school", () => {
             if (!typed.has(student) && !Opt.contains(last, "Failed")) expect(text).toBe(held)
           }
         }
-        const { page } = school.makeModel(state)
-        if (route._tag !== "Student" || page._tag !== "Student" || page.model.grades._tag === "Failed") return
-        const { grades } = page.model
+        const { page } = school.makeViewModel(state)
+        if (route._tag !== "Student" || page._tag !== "Student" || page.viewModel.grades._tag === "Failed") return
+        const { grades } = page.viewModel
         expect(grades._tag === "Graded" ? grades.grades.map(({ course, score }) => `${course.title} ${score}`) : [])
           .toEqual(
             courseIds.flatMap((course) =>

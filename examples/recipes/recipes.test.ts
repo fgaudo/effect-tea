@@ -50,7 +50,7 @@ describe("a search that waits for the last key", () => {
     const found = { _tag: "SearchEnded", results: Results.Found({ names: ["Green tea"] }) } as const
     const { state: answered } = applyAll(search.update, [found], second)
     expect(search.subscriptions(answered)).toEqual([])
-    expect(search.makeModel(answered).results).toEqual(Results.Found({ names: ["Green tea"] }))
+    expect(search.makeViewModel(answered).results).toEqual(Results.Found({ names: ["Green tea"] }))
     expect(search.subscriptions(applyAll(search.update, [typed(" ")], answered).state)).toEqual([])
   })
 
@@ -83,7 +83,7 @@ describe("a search that waits for the last key", () => {
         search,
         Effect.fnUntraced(function*(driver) {
           for (const value of ["t", "te", "tea"]) {
-            yield* driver.send((model) => Opt.some({ ...model.typed, value }))
+            yield* driver.send((viewModel) => Opt.some({ ...viewModel.typed, value }))
             // Less than the wait: the subscription of this text has started, and is stopped by the next.
             yield* TestClock.adjust("100 millis")
           }
@@ -130,10 +130,10 @@ describe("a change shown before its answer", () => {
 
   test("is shown at once, and taken back where the save fails", () => {
     const { commands, state } = applyAll(star.update, [clicked(true)], star.init.state)
-    expect(star.makeModel(state).starred).toBe(true)
+    expect(star.makeViewModel(state).starred).toBe(true)
     expect(commands).toEqual([{ _tag: "Save", starred: true }])
     const { state: failed } = applyAll(star.update, [{ _tag: "SaveFailed" }], state)
-    expect(star.makeModel(failed)).toMatchObject({ starred: false, failed: true })
+    expect(star.makeViewModel(failed)).toMatchObject({ starred: false, failed: true })
   })
 
   const saves = (...starred: ReadonlyArray<boolean>) => starred.map((starred) => ({ _tag: "Save", starred }) as const)
@@ -145,10 +145,10 @@ describe("a change shown before its answer", () => {
       star.init.state
     )
     expect(commands).toEqual(saves(true, false))
-    expect(star.makeModel(state)).toMatchObject({ starred: false, failed: false })
+    expect(star.makeViewModel(state)).toMatchObject({ starred: false, failed: false })
     // The server has confirmed the first by then: the star goes back to it.
     const { state: failed } = applyAll(star.update, [{ _tag: "SaveFailed" }], state)
-    expect(star.makeModel(failed)).toMatchObject({ starred: true, failed: true })
+    expect(star.makeViewModel(failed)).toMatchObject({ starred: true, failed: true })
   })
 
   test("a save that fails once the user wants the other value is followed by another, and nothing is said", () => {
@@ -158,13 +158,13 @@ describe("a change shown before its answer", () => {
       star.init.state
     )
     expect(commands).toEqual(saves(true, false))
-    expect(star.makeModel(state)).toMatchObject({ starred: false, failed: false })
+    expect(star.makeViewModel(state)).toMatchObject({ starred: false, failed: false })
   })
 
   test("two saves that fail, one after the other, leave the star as the server confirmed it", () => {
     const failed = { _tag: "SaveFailed" } as const
     const { state } = applyAll(star.update, [clicked(true), clicked(false), failed, failed], star.init.state)
-    expect(star.makeModel(state)).toMatchObject({ starred: false, failed: true })
+    expect(star.makeViewModel(state)).toMatchObject({ starred: false, failed: true })
   })
 
   // A save that is lost reaches the server, and its answer does not come back.
@@ -190,18 +190,18 @@ describe("a change shown before its answer", () => {
               const pending = (yield* rehearsal.pending).length
               expect(pending).toBeLessThanOrEqual(1)
               how = act
-              if (act === "Click") yield* rehearsal.send((model) => Opt.some(model.click))
+              if (act === "Click") yield* rehearsal.send((viewModel) => Opt.some(viewModel.click))
               else if (pending === 1) yield* rehearsal.run(() => true)
             }
             how = "Works"
             yield* rehearsal.runAll
-            const model = yield* rehearsal.model
-            if (!model.failed) return expect(model.starred).toBe(server)
-            expect(model.starred).toBe(confirmed)
+            const viewModel = yield* rehearsal.viewModel
+            if (!viewModel.failed) return expect(viewModel.starred).toBe(server)
+            expect(viewModel.starred).toBe(confirmed)
             // The user tries again, and the two agree whatever the server held.
-            yield* rehearsal.send((model) => Opt.some(model.click))
+            yield* rehearsal.send((viewModel) => Opt.some(viewModel.click))
             yield* rehearsal.runAll
-            expect(yield* rehearsal.model).toMatchObject({ starred: server, failed: false })
+            expect(yield* rehearsal.viewModel).toMatchObject({ starred: server, failed: false })
           })
         ).pipe(Effect.provideService(Stars, stars))
       )
@@ -217,21 +217,21 @@ describe("the pages of a list", () => {
 
   test("follow one another, to the last", async () => {
     const service = Orders.of({ page: (filter, from) => Effect.sync(() => pageOf(filter, from)) })
-    const model = await Effect.runPromise(
+    const viewModel = await Effect.runPromise(
       drive(
         orders,
         Effect.fnUntraced(function*(driver) {
-          yield* driver.send((model) => model.more)
-          return yield* driver.waitFor((model) => model.rest === "End" ? Opt.some(model) : Opt.none())
+          yield* driver.send((viewModel) => viewModel.more)
+          return yield* driver.waitFor((viewModel) => viewModel.rest === "End" ? Opt.some(viewModel) : Opt.none())
         })
       ).pipe(Effect.provideService(Orders, service))
     )
-    expect(model.orders).toEqual(["Open 1", "Open 2", "Open 3"])
-    expect(model.more).toEqual(Opt.none())
+    expect(viewModel.orders).toEqual(["Open 1", "Open 2", "Open 3"])
+    expect(viewModel.more).toEqual(Opt.none())
   })
 
   test("a page of the filter before is not shown under the one picked since", async () => {
-    const model = await Effect.runPromise(Effect.gen(function*() {
+    const viewModel = await Effect.runPromise(Effect.gen(function*() {
       const asked = yield* Deferred.make<void>()
       const stopped = yield* Deferred.make<void>()
       const service = Orders.of({
@@ -248,19 +248,19 @@ describe("the pages of a list", () => {
         orders,
         Effect.fnUntraced(function*(driver) {
           yield* Deferred.await(asked)
-          yield* driver.send((model) => Opt.some(model.other))
+          yield* driver.send((viewModel) => Opt.some(viewModel.other))
           yield* Deferred.await(stopped)
-          return yield* driver.waitFor((model) => model.rest === "More" ? Opt.some(model) : Opt.none())
+          return yield* driver.waitFor((viewModel) => viewModel.rest === "More" ? Opt.some(viewModel) : Opt.none())
         })
       ).pipe(Effect.provideService(Orders, service))
     }))
-    expect(model.orders).toEqual(["Closed 1", "Closed 2"])
+    expect(viewModel.orders).toEqual(["Closed 1", "Closed 2"])
   })
 
   test("the rows of the filter before are gone as another is picked", () => {
     const loaded = { _tag: "Loaded", page: pageOf("Open", Opt.none()) } as const
     const { state } = applyAll(orders.update, [loaded, { _tag: "FilterPicked", filter: "Closed" }], orders.init.state)
-    expect(orders.makeModel(state)).toMatchObject({ orders: [], rest: "Loading" })
+    expect(orders.makeViewModel(state)).toMatchObject({ orders: [], rest: "Loading" })
   })
 
   test("a request that fails is a failure, and not the end of the list", async () => {
@@ -282,14 +282,14 @@ describe("the pages of a list", () => {
       orders.init.state
     )
     expect(failed).toMatchObject({ orders: ["Open 1", "Open 2"], rest: Rest.Failed({ from: Opt.some("2") }) })
-    expect(orders.makeModel(failed).rest).toBe("Failed")
+    expect(orders.makeViewModel(failed).rest).toBe("Failed")
     const { state } = applyAll(orders.update, [{ _tag: "MoreClicked" }], failed)
     expect(orders.subscriptions(state)).toEqual([{ filter: "Open", from: Opt.some("2") }])
   })
 })
 
 describe("a payment that starts once it is saved", () => {
-  /** Plays the program until nothing is left to answer, and gives its last model and the calls of the till. */
+  /** Plays the program until nothing is left to answer, and gives its last view model and the calls of the till. */
   const played = async ({ isSaved = false, outcome = "Paid", ...till }: {
     isSaved?: boolean
     outcome?: Outcome
@@ -307,42 +307,42 @@ describe("a payment that starts once it is saved", () => {
       pay: called("pay", till.pay ?? Effect.succeed(outcome)),
       outcome: called("ask", Effect.succeed(outcome))
     })
-    const model = await Effect.runPromise(
+    const viewModel = await Effect.runPromise(
       rehearse(
         payment,
         Effect.fnUntraced(function*(rehearsal) {
           if (!isSaved) {
-            yield* rehearsal.send((model) => model._tag === "Ready" ? Opt.some(model.pay) : Opt.none())
+            yield* rehearsal.send((viewModel) => viewModel._tag === "Ready" ? Opt.some(viewModel.pay) : Opt.none())
           }
           yield* rehearsal.runAll
-          return yield* rehearsal.model
+          return yield* rehearsal.viewModel
         }),
         { flags: { order: "7", isSaved } }
       ).pipe(Effect.provideService(Till, service))
     )
-    return { model, calls }
+    return { viewModel, calls }
   }
   const paid = { _tag: "Paid", order: "7" }
   const failed = { _tag: "Ready", order: "7", failed: true }
 
   test("a save that fails starts no payment, and the user is told", async () => {
-    expect(await played({ save: Effect.fail("NotSaved") })).toMatchObject({ model: failed, calls: ["save 7"] })
+    expect(await played({ save: Effect.fail("NotSaved") })).toMatchObject({ viewModel: failed, calls: ["save 7"] })
   })
 
   test("the payment follows the save, and may be refused", async () => {
     const calls = ["save 7", "pay 7"]
-    expect(await played({})).toMatchObject({ model: paid, calls })
-    expect(await played({ outcome: "Refused" })).toMatchObject({ model: failed, calls })
+    expect(await played({})).toMatchObject({ viewModel: paid, calls })
+    expect(await played({ outcome: "Refused" })).toMatchObject({ viewModel: failed, calls })
   })
 
   test("a payment whose answer is lost is asked about, and not taken for refused", async () => {
     const calls = ["save 7", "pay 7", "ask 7"]
-    expect(await played({ pay: Effect.fail("AnswerLost") })).toMatchObject({ model: paid, calls })
+    expect(await played({ pay: Effect.fail("AnswerLost") })).toMatchObject({ viewModel: paid, calls })
   })
 
   test("started again from a saved order, it asks what became of it, and does not pay again", async () => {
-    expect(await played({ isSaved: true })).toMatchObject({ model: paid, calls: ["ask 7"] })
-    expect(await played({ isSaved: true, outcome: "Refused" })).toMatchObject({ model: failed, calls: ["ask 7"] })
+    expect(await played({ isSaved: true })).toMatchObject({ viewModel: paid, calls: ["ask 7"] })
+    expect(await played({ isSaved: true, outcome: "Refused" })).toMatchObject({ viewModel: failed, calls: ["ask 7"] })
   })
 })
 
@@ -368,7 +368,7 @@ describe("a program started again after a crash", () => {
     const died = { alike: true, died: Opt.none(), pending: [{ _tag: "Save", text: "Milk" }] }
     expect(played()).toMatchObject(died)
     const { app, run } = startNotes(first.again())
-    expect(app.model()).toEqual({ _tag: "Saving", text: "Milk" })
+    expect(app.viewModel()).toEqual({ _tag: "Saving", text: "Milk" })
     const saved = new Promise<void>((resolve) => app.subscribe(resolve))
     const fiber = Effect.runFork(
       Effect.provideService(run, Disk, Disk.of({ write: (text) => Effect.sync(() => void written.push(text)) }))
@@ -376,7 +376,7 @@ describe("a program started again after a crash", () => {
     await saved
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(written).toEqual(["Milk"])
-    expect(app.model()).toMatchObject({ _tag: "Open", text: "Milk" })
+    expect(app.viewModel()).toMatchObject({ _tag: "Open", text: "Milk" })
     // The session of the second run begins at the state that it was started from, and that of the crash is still there.
     const second = Opt.getOrThrow(recorder.latest())
     expect(second).toMatchObject({ _tag: "FromState", state: State.Saving({ text: "Milk" }) })
@@ -404,24 +404,26 @@ describe("a command that takes too long, and whose late answer matters", () => {
       reserve: Effect.sync(() => `seat ${++next}`),
       giveUp: (id) => Effect.sync(() => void givenUp.push(id))
     })
-    const model = await Effect.runPromise(
+    const viewModel = await Effect.runPromise(
       rehearse(
         reservation,
         Effect.fnUntraced(function*(rehearsal) {
-          const reserve = rehearsal.send((model) => model._tag === "None" ? Opt.some(model.reserve) : Opt.none())
+          const reserve = rehearsal.send((viewModel) =>
+            viewModel._tag === "None" ? Opt.some(viewModel.reserve) : Opt.none()
+          )
           yield* reserve
           yield* rehearsal.hear(() => true, { _tag: "WaitEnded" })
-          expect(yield* rehearsal.model).toMatchObject({ _tag: "None", failed: true })
+          expect(yield* rehearsal.viewModel).toMatchObject({ _tag: "None", failed: true })
           yield* reserve
           // The first answer comes while the second is awaited, and is not taken for it.
           yield* rehearsal.run((command) => command._tag === "Reserve" && command.attempt === 1)
-          expect((yield* rehearsal.model)._tag).toBe("Reserving")
+          expect((yield* rehearsal.viewModel)._tag).toBe("Reserving")
           yield* rehearsal.runAll
-          return yield* rehearsal.model
+          return yield* rehearsal.viewModel
         })
       ).pipe(Effect.provideService(Seats, seats))
     )
-    expect(model).toMatchObject({ _tag: "Reserved", id: "seat 2" })
+    expect(viewModel).toMatchObject({ _tag: "Reserved", id: "seat 2" })
     expect(givenUp).toEqual(["seat 1"])
   })
 
@@ -445,17 +447,17 @@ describe("a command that takes too long, and whose late answer matters", () => {
 
   test("a request that fails ends the wait at once", async () => {
     const seats = Seats.of({ reserve: Effect.fail("Unreachable"), giveUp: () => Effect.void })
-    const model = await Effect.runPromise(
+    const viewModel = await Effect.runPromise(
       rehearse(
         reservation,
         Effect.fnUntraced(function*(rehearsal) {
-          yield* rehearsal.send((model) => model._tag === "None" ? Opt.some(model.reserve) : Opt.none())
+          yield* rehearsal.send((viewModel) => viewModel._tag === "None" ? Opt.some(viewModel.reserve) : Opt.none())
           yield* rehearsal.runAll
-          return yield* rehearsal.model
+          return yield* rehearsal.viewModel
         })
       ).pipe(Effect.provideService(Seats, seats))
     )
-    expect(model).toMatchObject({ _tag: "None", failed: true })
+    expect(viewModel).toMatchObject({ _tag: "None", failed: true })
   })
 
   test("a failure that comes after its wait says nothing of the attempt that follows", () => {
@@ -475,21 +477,26 @@ describe("each program, in any of its states", () => {
   const text = fc.constantFrom("", " ", "tea")
 
   /**
-   * Checks a program in each state that `states` draws, made anew each time: equal states have equal models, and the
-   * model holds what `update` accepts of what the user may do, all of it, each acting once when it is sent twice.
-   * `held` reads the messages of a model.
+   * Checks a program in each state that `states` draws, made anew each time: equal states have equal view models, and
+   * the view model holds what `update` accepts of what the user may do, all of it, each acting once when it is sent
+   * twice. `held` reads the messages of a view model.
    */
-  const holds = <State, Model, Message, Command, Event>(
-    program: Readonly<{ update: Update<State, Message, Command, Event>; makeModel: (state: State) => Model }>,
+  const holds = <State, ViewModel, Message, Command, Event>(
+    program: Readonly<{ update: Update<State, Message, Command, Event>; makeViewModel: (state: State) => ViewModel }>,
     states: fc.Arbitrary<State>,
-    held: (model: Model) => ReadonlyArray<Message>,
+    held: (viewModel: ViewModel) => ReadonlyArray<Message>,
     candidates: ReadonlyArray<Message>,
     repeatable: (message: Message) => boolean = () => false
   ) =>
     fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
-      expect(Equal.equals(program.makeModel(one), program.makeModel(other))).toBe(true)
+      expect(Equal.equals(program.makeViewModel(one), program.makeViewModel(other))).toBe(true)
       expect(
-        dispatchViolations(program.update, { state: one, held: held(program.makeModel(one)), candidates, repeatable })
+        dispatchViolations(program.update, {
+          state: one,
+          held: held(program.makeViewModel(one)),
+          candidates,
+          repeatable
+        })
       ).toEqual([])
     }))
 
@@ -501,7 +508,7 @@ describe("each program, in any of its states", () => {
     )
     // As the view fills the message with what the user types, another text than the one shown.
     const typed = { _tag: "TextTyped", value: "typed" } as const
-    await holds(search, states, (model) => [{ ...model.typed, value: "typed" }], [typed])
+    await holds(search, states, (viewModel) => [{ ...viewModel.typed, value: "typed" }], [typed])
   })
 
   test("the notice", async () => {
@@ -559,7 +566,7 @@ describe("each program, in any of its states", () => {
     await holds(
       notes,
       fc.oneof(text.map((text) => State.Open({ text })), text.map((text) => State.Saving({ text }))),
-      (model) => model._tag === "Open" ? [{ ...model.typed, value: "typed" }, model.save] : [],
+      (viewModel) => viewModel._tag === "Open" ? [{ ...viewModel.typed, value: "typed" }, viewModel.save] : [],
       [typed, { _tag: "SaveClicked" }]
     )
   })
@@ -573,7 +580,9 @@ describe("each program, in any of its states", () => {
       Payment.Paying({ order }),
       Payment.Paid({ order })
     )
-    await holds(payment, states, (model) => model._tag === "Ready" ? [model.pay] : [], [{ _tag: "PayClicked" }])
+    await holds(payment, states, (viewModel) => viewModel._tag === "Ready" ? [viewModel.pay] : [], [{
+      _tag: "PayClicked"
+    }])
   })
 
   test("the reservation", async () => {
@@ -586,7 +595,8 @@ describe("each program, in any of its states", () => {
     await holds(
       reservation,
       seat.map((seat) => ({ attempts: 1, seat })),
-      (model) => model._tag === "None" ? [model.reserve] : model._tag === "Reserved" ? [model.giveUp] : [],
+      (viewModel) =>
+        viewModel._tag === "None" ? [viewModel.reserve] : viewModel._tag === "Reserved" ? [viewModel.giveUp] : [],
       [{ _tag: "ReserveClicked" }, { _tag: "GiveUpClicked", id: "1A" }, { _tag: "GiveUpClicked", id: "2B" }]
     )
   })

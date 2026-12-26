@@ -40,10 +40,10 @@ export const app = program<{ state: Own }>().withChildren({
     About: () => () => ({ state: { about: Opt.none() } })
   },
   // Only the page on top is drawn.
-  makeModel: (_, children) => ({
+  makeViewModel: (_, children) => ({
     page: Opt.match(children.About(), {
-      onNone: () => ({ _tag: "Clock" as const, model: children.Clock() }),
-      onSome: (model) => ({ _tag: "About" as const, model })
+      onNone: () => ({ _tag: "Clock" as const, viewModel: children.Clock() }),
+      onSome: (viewModel) => ({ _tag: "About" as const, viewModel })
     })
   })
 })
@@ -62,7 +62,7 @@ of what it returns, of `child`, `childWhen` and `childById`, of `forwardTo` and 
 A parent declares each child by name, in `withChildren`, with functions of the parent's own state.
 
 - **`child(program)` is always there.**
-- **`childWhen(program, { there })`** is there where `there` holds. Its model is an `Option`.
+- **`childWhen(program, { there })`** is there where `there` holds. Its view model is an `Option`.
 - **A program that has flags starts from them**, and its declaration gives them in `flags`.
   `child(program, { flags, key })` is always there, and `childWhen(program, { flags, key })` is there where `flags` gives
   `Some` of them. Other flags, later, leave the child as it is: what changes while it is there, it
@@ -78,8 +78,8 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 ### What a child reads
 
 - **A child reads one value of its parent's state, its `input`**, such as the lock of its list. It names the type of the
-  value with its other types, as `input: Lock`, and its `update`, `external`, `output`, `makeModel` and `subscriptions`
-  take the value last: `update: (message, lock) => (state) => …`.
+  value with its other types, as `input: Lock`, and its `update`, `external`, `output`, `makeViewModel` and
+  `subscriptions` take the value last: `update: (message, lock) => (state) => …`.
 - **The declaration gives it**: `childById(stopwatch, { ids: (state) => state.ids, input: (state) => state.lock })`. It
   is one value for all the children declared together. What is of one child alone, the child finds in it by its own id,
   which its flags give it, as each piece of work finds its save in [`school`](../../examples/school/submission.ts).
@@ -103,13 +103,14 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 
 ### The parent's own pieces
 
-- **`makeModel: (state, children) => …`** makes the parent's model from its own state and its children's models.
-  `children.Clock()` is the model of a child that is always there, `children.About()` an `Option` of the model of a
-  child that may not be there, and `children.Row(id)` the model of a child by id.
+- **`makeViewModel: (state, children) => …`** makes the parent's view model from its own state and its children's view
+  models. `children.Clock()` is the view model of a child that is always there, `children.About()` an `Option` of the
+  view model of a child that may not be there, and `children.Row(id)` the view model of a child by id.
 - **`update: (message, children) => (state) => …`** takes the parent's own messages, and its own state. Here
-  `children` holds no model: it holds what each child declares as its `output`, as it does in `external`, `onEvent`,
-  `output` and `subscriptions` (see [outputs](./events-and-external-messages.md#outputs)). A step of the parent lists
-  in `tell` what it tells its children (see [external messages](./events-and-external-messages.md#external-messages)).
+  `children` holds no view model: it holds what each child declares as its `output`, as it does in `external`,
+  `onEvent`, `output` and `subscriptions` (see [outputs](./events-and-external-messages.md#outputs)). A step of the
+  parent lists in `tell` what it tells its children (see
+  [external messages](./events-and-external-messages.md#external-messages)).
 
 ### What the library derives
 
@@ -125,8 +126,8 @@ A parent declares each child by name, in `withChildren`, with functions of the p
   started again starts its subscriptions again (see [guarantees](./guarantees.md#what-you-can-rely-on)). A message of
   the child's view names an instance only where its dispatch is given one (see
   [children's views](#childrens-views)): otherwise it reaches the instance that is there.
-- **A child's model is kept.** `children.Clock()` is the same object while the child keeps the very same state. So a
-  renderer can skip redrawing it (see `memo` in [`pages`](../../examples/pages/view.tsx)).
+- **A child's view model is kept.** `children.Clock()` is the same object while the child keeps the very same state. So
+  a renderer can skip redrawing it (see `memo` in [`pages`](../../examples/pages/view.tsx)).
 
 ### Children's views
 
@@ -134,20 +135,20 @@ A parent declares each child by name, in `withChildren`, with functions of the p
   child as the parent receives it. A grandchild's dispatch is made from its parent's:
   `forwardTo(forwardTo(dispatch, 'Home'), 'Products')`.
 - **That dispatch is the same function in every draw**, for the same dispatch, name, id and instance. So a view
-  [memoized](./glossary.md#what-the-user-sees) on its model and its dispatch is drawn again only when its model
-  changes. A lambda that wraps the message, `(message) => dispatch({ _tag: 'Clock', message })`, sends the same
+  [memoized](./glossary.md#what-the-user-sees) on its view model and its dispatch is drawn again only when its view
+  model changes. A lambda that wraps the message, `(message) => dispatch({ _tag: 'Clock', message })`, sends the same
   messages. But it is a new function in every draw, so a view memoized on it is drawn every time.
 
 ```tsx
 // Both made with `memo`; snabbdom has `thunk`.
-const view: View<Model, Message> = (model, dispatch) =>
-  model.page._tag === "Clock"
-    ? <ClockPage model={model.page.model} dispatch={forwardTo(dispatch, "Clock")} />
-    : <AboutPage model={model.page.model} dispatch={forwardTo(dispatch, "About")} />
+const view: View<ViewModel, Message> = (viewModel, dispatch) =>
+  viewModel.page._tag === "Clock"
+    ? <ClockPage viewModel={viewModel.page.viewModel} dispatch={forwardTo(dispatch, "Clock")} />
+    : <AboutPage viewModel={viewModel.page.viewModel} dispatch={forwardTo(dispatch, "About")} />
 ```
 
-- **A dispatch may name the instance of its child.** In `makeModel`, `children.About.instance()` is the number of the
-  child's instance, read as its model is: an `Option` for a child that may not be there, and
+- **A dispatch may name the instance of its child.** In `makeViewModel`, `children.About.instance()` is the number of
+  the child's instance, read as its view model is: an `Option` for a child that may not be there, and
   `children.Row.instance(id)` for a row. Given in place of the name, as
   `forwardTo(dispatch, { _tag: 'About', instance })`, with the `id` for children by id, it makes each message name
   that instance. Once the child has started again, such a message is rejected. When to give it is in
@@ -162,7 +163,7 @@ For children by id, such as the rows of a list, use `childById` in place of `chi
   For a program with flags, `flags` lists each id with its flags:
   `{ flags: (state) => state.rows.map((row) => [row.id, row.flags] as const) }`.
 - **`listening` lists the ids of the rows that listen**: `(state) => state.running`.
-- **A row is read by its id.** `children.Row(id)` is its model, `children.Row.output(id)` its output, and
+- **A row is read by its id.** `children.Row(id)` is its view model, `children.Row.output(id)` its output, and
   `forwardTo(dispatch, 'Row', id)` its dispatch.
 - **Ids are compared by value**, with `Equal`. An id can be a string, a number, a tuple or a struct of them. It names
   its row, never its place in the list: a row dropped gives its state to the next.
@@ -182,8 +183,8 @@ old ones keep the old handlers. Neither is needed where each state is drawn befo
 package's bridges in a browser. [`react-native`](../../examples/react-native/views.tsx) gives both to a page started at
 each visit.
 
-**Read a child declared with `childWhen` as one `Option`.** Its model, its instance and its output are `Option`s of one
-fact: `Opt.all` makes them one, as [`notes.ts`](../../examples/react-native/notes.ts) does in `makeModel`, and a
+**Read a child declared with `childWhen` as one `Option`.** Its view model, its instance and its output are `Option`s of
+one fact: `Opt.all` makes them one, as [`notes.ts`](../../examples/react-native/notes.ts) does in `makeViewModel`, and a
 piece that reads one of them alone needs none. Where a case of the parent's state holds more than that the child is
 there, as the index of the note open, the case and the child go together: a parent's children are those its state
 lists (see [guarantees](./guarantees.md#what-you-can-rely-on)), so a `None` of one where the other is there is a
@@ -203,18 +204,18 @@ compiler checks the body. It does not check that the signature says what the bod
 ```ts
 type Visibility = Readonly<{ _tag: "Opened" }> | Readonly<{ _tag: "Closed" }>
 type Dialog<S> = Kept<Readonly<{ open: boolean }>, { readonly Content: Opt.Option<Instance<S>> }>
-type DialogModel<M> = Readonly<{ open: boolean; button: Visibility; content: M }>
+type DialogViewModel<M> = Readonly<{ open: boolean; button: Visibility; content: M }>
 type InDialog<Msg> = Visibility | Readonly<{ _tag: "Content"; message: Msg; instance?: number }>
 
 export function inDialog<S, M, Msg>(
-  content: Program<{ state: S; model: M; message: Msg }>
-): Program<{ state: Dialog<S>; model: DialogModel<M>; message: InDialog<Msg> }>
-export function inDialog(content: Program<{ state: unknown; model: unknown; message: unknown }>) {
+  content: Program<{ state: S; viewModel: M; message: Msg }>
+): Program<{ state: Dialog<S>; viewModel: DialogViewModel<M>; message: InDialog<Msg> }>
+export function inDialog(content: Program<{ state: unknown; viewModel: unknown; message: unknown }>) {
   const dialog = program<{ state: Readonly<{ open: boolean }>; message: Visibility }>()
   return dialog.withChildren({ Content: child(content) }).make({
     init: { state: { open: false } },
     update: (message) => () => ({ state: { open: message._tag === "Opened" } }),
-    makeModel: (state, children) => ({
+    makeViewModel: (state, children) => ({
       open: state.open,
       button: state.open ? { _tag: "Closed" as const } : { _tag: "Opened" as const },
       content: children.Content()

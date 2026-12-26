@@ -22,13 +22,14 @@ The tutorial shows how the pieces fit, and why. The [Guide](../guide/index.md) h
 links to those it uses there.
 
 1. [A first program](./1-first-program.md): how long a timer lasts, set with "+" and "−". State, `update`,
-   `reject`, the model, a view, `Host`.
+   `reject`, the view model, a view, `Host`.
 2. [Commands and subscriptions](./2-commands-and-subscriptions.md): the timer itself, which ticks while it runs
    and rings a bell when it finishes.
 3. [Children](./3-children.md): many timers, each the program of step 2 as it is, under a parent.
 4. [What the user types](./4-what-the-user-types.md): a name for each timer, typed by the user, a message that the
    view fills.
-5. [Testing](./5-testing.md): `update`, the model, what is typed and a scenario, tested without running the program.
+5. [Testing](./5-testing.md): `update`, the view model, what is typed and a scenario, tested without running the
+   program.
 
 ## Before you start
 
@@ -62,9 +63,9 @@ To write a program of your own instead, install the library with its peer depend
 bun add @fgaudo/effect-tea effect
 ```
 
-The library draws nothing: a view is a function of its model, and a small bridge draws it with a renderer. The tutorial
-draws with [React](https://react.dev), and needs little of it: its views are a few lines of JSX each. They go through
-the package's bridge to React, `@fgaudo/effect-tea/react` ([`bridges/react.ts`](../../bridges/react.ts)). In it, `Host`
-runs a program and draws the model of its current state. A view's handler calls `dispatch` itself, and a field to type
-into is drawn as a native controlled element. [Bridges](../guide/bridges.md) says what the bridge does, and which other
-renderer the package has a bridge to.
+The library draws nothing: a view is a function of its view model, and a small bridge draws it with a renderer. The
+tutorial draws with [React](https://react.dev), and needs little of it: its views are a few lines of JSX each. They go
+through the package's bridge to React, `@fgaudo/effect-tea/react` ([`bridges/react.ts`](../../bridges/react.ts)). In it,
+`Host` runs a program and draws the view model of its current state. A view's handler calls `dispatch` itself, and a
+field to type into is drawn as a native controlled element. [Bridges](../guide/bridges.md) says what the bridge does,
+and which other renderer the package has a bridge to.

@@ -1,9 +1,9 @@
 // What a message that an element fills costs as a program stores its value (`{ _tag: 'Typed', value }`), for each kind
 // of value: by the program's own `update`, through the `update` that `make` composes, as the engine calls it, and, for
 // some cases, through the dispatch of the program `start` gives, which applies the message before it returns, with the
-// model of the new state read after it, as a renderer's listener reads it: what a handler pays for a key, but the draw.
-// A draw is not measured: it needs a DOM and a renderer, which no file of `tools/` imports (`AGENTS.md`). Run by hand,
-// on Bun or on Node; not part of `bun run test`.
+// view model of the new state read after it, as a renderer's listener reads it: what a handler pays for a key, but the
+// draw. A draw is not measured: it needs a DOM and a renderer, which no file of `tools/` imports (`AGENTS.md`). Run by
+// hand, on Bun or on Node; not part of `bun run test`.
 //
 //   bun tools/bench/writes.ts [--writes 2000] [--rounds 11] [--sections writes]
 //   node tools/bench/writes.ts …     the same, on V8
@@ -96,7 +96,7 @@ const typedProgram = (start: unknown) =>
   typedOf.make({
     init: { state: { v: start } },
     update: stores,
-    makeModel: (state) => ({ v: state.v, typed: { _tag: "Typed" } as const })
+    makeViewModel: (state) => ({ v: state.v, typed: { _tag: "Typed" } as const })
   })
 
 type Rows = Readonly<{ ids: ReadonlyArray<number> }>
@@ -107,10 +107,10 @@ const rowsOf = program<{ state: Rows }>()
 const typedRows = (child: ReturnType<typeof typedProgram>) =>
   rowsOf.withChildren({ Row: childById(child, { ids: (state) => state.ids }) }).make({
     init: { state: { ids: Arr.makeBy(rows, (id) => id) } },
-    makeModel: (state) => state.ids.length
+    makeViewModel: (state) => state.ids.length
   })
 
-type Program_ = Program<{ state: unknown; model: unknown; message: unknown }>
+type Program_ = Program<{ state: unknown; viewModel: unknown; message: unknown }>
 
 type Messages = Readonly<{ bare: ReadonlyArray<unknown>; composed: ReadonlyArray<unknown> }>
 
@@ -177,8 +177,8 @@ const alternated = Effect.fnUntraced(function*(rounds: number, samplers: Readonl
   return all
 })
 
-// One message at a time, through the dispatch of a program started, which applies it before it returns, then the model
-// of the state it made: the message has no effects, so the program is not run.
+// One message at a time, through the dispatch of a program started, which applies it before it returns, then the view
+// model of the state it made: the message has no effects, so the program is not run.
 const throughRun = (subject: Subject) =>
   Effect.sync(() => {
     const messages = subject.messages().composed
@@ -186,7 +186,7 @@ const throughRun = (subject: Subject) =>
     const begun = performance.now()
     for (const message of messages) {
       app.dispatch(message)
-      void app.model()
+      void app.viewModel()
     }
     return ((performance.now() - begun) * 1e6) / messages.length
   })
@@ -202,7 +202,7 @@ const summary = (samples: ReadonlyArray<number>) => {
 type Sizes = Readonly<{ writes: number; rounds: number; values: Values }>
 
 const writesSection = Effect.fnUntraced(function*({ rounds, values, writes }: Sizes) {
-  yield* Console.log("\n| case | own `update` | composed `update` | `start`'s dispatch, and the model |")
+  yield* Console.log("\n| case | own `update` | composed `update` | `start`'s dispatch, and the view model |")
   yield* Console.log("| --- | --- | --- | --- |")
   for (const each of cases) {
     const subject = subjectOf(each, values)

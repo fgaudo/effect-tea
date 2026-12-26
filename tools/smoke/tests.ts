@@ -21,18 +21,18 @@ const runners = {
   }
 }
 
-const viewTest = `test("the view sends what its model holds", () => {
-  expect(messagesSentBy(view, counter.makeModel({ count: 1 }))).toEqual(["Decrement", "Increment"])
+const viewTest = `test("the view sends what its view model holds", () => {
+  expect(messagesSentBy(view, counter.makeViewModel({ count: 1 }))).toEqual(["Decrement", "Increment"])
 })
 `
 
-// The tests, and whether each passes on the broken program, whose model holds the wrong message for "−".
+// The tests, and whether each passes on the broken program, whose view model holds the wrong message for "−".
 const whole = `decrement: "Decrement"`
 const broken = `decrement: "Increment"`
 const passesBroken: Readonly<Record<string, boolean>> = {
   "rejects going below zero": true,
-  "the model holds what update accepts, all of it": false,
-  "the view sends what its model holds": false
+  "the view model holds what update accepts, all of it": false,
+  "the view sends what its view model holds": false
 }
 
 // Whether a test passed, by the lines of TAP that both runners print: `undefined` where none names it.

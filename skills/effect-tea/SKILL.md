@@ -42,23 +42,23 @@ before you rely on it.
 
 ## Which page to read
 
-| To…                                         | read in the guide                             |
-| ------------------------------------------- | --------------------------------------------- |
-| write a first program                       | "Anatomy of a program", then the tutorial     |
-| decide what `update` does with a message    | "Update", "Rejections and defects"            |
-| shape the state, the messages and the model | "Structuring a program", "Model"              |
-| draw a view and send messages from it       | "View"                                        |
-| talk to the world                           | "Commands", "Subscriptions"                   |
-| split a large program into modules          | "Structuring a program"                       |
-| split a program into children               | "Composition", "Events and external messages" |
-| hold what an element holds or reports       | "What an element gives"                       |
-| find how to write a common need             | "Recipes"                                     |
-| start the program and handle its defects    | "Running"                                     |
-| find out how a run died                     | "Recording a run"                             |
-| test it                                     | "Testing", "Testing tools"                    |
-| draw with snabbdom, React or React Native   | "Bridges"                                     |
-| connect another renderer                    | "Writing a bridge"                            |
-| know what is promised, and what is not      | "Guarantees"                                  |
+| To…                                              | read in the guide                             |
+| ------------------------------------------------ | --------------------------------------------- |
+| write a first program                            | "Anatomy of a program", then the tutorial     |
+| decide what `update` does with a message         | "Update", "Rejections and defects"            |
+| shape the state, the messages and the view model | "Structuring a program", "View model"         |
+| draw a view and send messages from it            | "View"                                        |
+| talk to the world                                | "Commands", "Subscriptions"                   |
+| split a large program into modules               | "Structuring a program"                       |
+| split a program into children                    | "Composition", "Events and external messages" |
+| hold what an element holds or reports            | "What an element gives"                       |
+| find how to write a common need                  | "Recipes"                                     |
+| start the program and handle its defects         | "Running"                                     |
+| find out how a run died                          | "Recording a run"                             |
+| test it                                          | "Testing", "Testing tools"                    |
+| draw with snabbdom, React or React Native        | "Bridges"                                     |
+| connect another renderer                         | "Writing a bridge"                            |
+| know what is promised, and what is not           | "Guarantees"                                  |
 
 Before a design, read the table of what kind of thing each part of a program is. The guide, "Structuring a program",
 "What kind of thing is it". Where a design needs a state outside the program, or a parameter of a view, to work, go
@@ -80,15 +80,15 @@ does not hold.
 - Nothing is bounded, and nothing times out
 - The program runs on the stack of whoever sends the message
 - A subscription that sends faster than the screen refreshes holds the run back
-- The model holds what `update` accepts, all of it but what it withholds on purpose, and no control that does
+- The view model holds what `update` accepts, all of it but what it withholds on purpose, and no control that does
   nothing but what it holds on purpose
-- A view sends only what its model holds
+- A view sends only what its view model holds
 - The advice of structuring a program
 - What `key` gives, made of values that `Equal` compares by value
 - What changes in a child's flags is its `input`
 - A parent starts elsewhere from a state that it made
 - What must stay private is in a service, not in a key
-- `update`, `external`, `makeModel`, `output` and `subscriptions` are pure, and no value is ever mutated
+- `update`, `external`, `makeViewModel`, `output` and `subscriptions` are pure, and no value is ever mutated
 - A function of the program never interrupts the fiber it runs in
 
 ### [Guarantees](../../site/guide/guarantees.md), "What you can rely on"
@@ -102,7 +102,7 @@ does not hold.
 - Nothing outlives what acquired it
 - Logs do not pile up in a span
 - Nothing ends in silence
-- A model is made only when it is read
+- A view model is made only when it is read
 
 ### [Anatomy of a program](../../site/guide/anatomy-of-a-program.md), "Rules"
 
@@ -120,23 +120,23 @@ does not hold.
 - Never mutate the state
 - A message that cannot arrive is a defect
 
-### [Model](../../site/guide/model.md), "Rules"
+### [View model](../../site/guide/view-model.md), "Rules"
 
-- Messages live in the model
+- Messages live in the view model
 - Pick the case from the state, as `update` reads it
-- A model is data
+- A view model is data
 
-### [Model](../../site/guide/model.md), "Advice"
+### [View model](../../site/guide/view-model.md), "Advice"
 
-- Give the model a case for each state that the view tells apart
+- Give the view model a case for each state that the view tells apart
 - Export `Message` as a type only
 
 ### [View](../../site/guide/view.md), "Rules"
 
 - `dispatch` is a plain function
 - Sending applies the message
-- What the program draws comes from its model
-- Each bridge says what it draws beside the model
+- What the program draws comes from its view model
+- Each bridge says what it draws beside the view model
 
 ### [Commands](../../site/guide/commands.md), "Rules"
 
@@ -198,14 +198,14 @@ does not hold.
   - A step that lists a child anew starts it
   - The order of the starts
 - The parent's own pieces
-  - `makeModel: (state, children) => …`
+  - `makeViewModel: (state, children) => …`
   - `update: (message, children) => (state) => …`
 - What the library derives
   - The parent's state
   - Each start of a child is an instance
   - The parent's messages
   - A child's commands, and the keys of its subscriptions, are wrapped as its messages are
-  - A child's model is kept
+  - A child's view model is kept
 - Children's views
   - A child's view gets a dispatch of its own
   - That dispatch is the same function in every draw
@@ -270,15 +270,15 @@ does not hold.
 
 - State and messages
   - Decide a condition once, from the state
-  - Let a message sent twice from one model act once
+  - Let a message sent twice from one view model act once
   - Prefer one union for each concern to flags that combine
   - Compute what follows from the state, and do not keep it
   - Load with a subscription, and save with a command
   - Make a wait of what the program does once a time has gone by
-- Model and view
+- View model and view
   - Do not reject a message by its value
-  - Let the view draw, and `makeModel` decide
-  - Keep the model of a row while the row is the same, where a list is long
+  - Let the view draw, and `makeViewModel` decide
+  - Keep the view model of a row while the row is the same, where a list is long
   - Leave to the platform what it keeps by itself
   - Move by equal steps an animation that the program decides by
 - Splitting a program
@@ -350,8 +350,8 @@ does not hold.
 
 - What both do
   - Each draws with its renderer, which you install beside the package
-  - A view is a `View<Model, Message>`
-  - After each draw, a controlled element shows the value of its model
+  - A view is a `View<ViewModel, Message>`
+  - After each draw, a controlled element shows the value of its view model
   - Each new state is drawn before the browser handles the next event
   - A draw in the middle of an event changes nothing of that event
   - An element drawn in the same place from one draw to the next is kept
@@ -364,7 +364,7 @@ does not hold.
   - A new `key` starts the program again, and other `flags` do not
   - The run lives as long as the effect that starts it
   - A run that dies is reported, and thrown to the nearest error boundary
-  - `Host` and `Draw` draw the first model on a server
+  - `Host` and `Draw` draw the first view model on a server
   - A new state is drawn at once, in a transition too
 
 ### [Bridges](../../site/guide/bridges.md), "Advice"
@@ -375,8 +375,8 @@ does not hold.
 ### [Testing](../../site/guide/testing.md), "Rules"
 
 - How a program is tested
-- The model of any state
-  - That the model is data
+- The view model of any state
+  - That the view model is data
 - A program that reads a value
 - The number of an instance
 - The reader
@@ -385,7 +385,7 @@ does not hold.
   - Children
   - The reader is complete only as far as the candidates go
 - The view
-  - That the view draws what its model holds
+  - That the view draws what its view model holds
   - A program run under its renderer, in a DOM
 
 ### [Testing](../../site/guide/testing.md), "Advice"
@@ -414,10 +414,10 @@ does not hold.
 ### [Writing a bridge](../../site/guide/writing-a-bridge.md), "Rules"
 
 - What a bridge does
-  - It draws the model of the current state, and says what else it draws
+  - It draws the view model of the current state, and says what else it draws
   - A handler calls `dispatch` itself
-  - A controlled element is drawn with the value its model holds
-  - After each draw, the element shows the value of its model
+  - A controlled element is drawn with the value its view model holds
+  - After each draw, the element shows the value of its view model
   - Each new state is drawn before the browser handles the next event
   - A draw in the middle of an event changes nothing of that event
   - The renderer keeps an element drawn in the same place from one draw to the next

@@ -8,9 +8,9 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { createElement } from "react"
 import { view } from "./view.tsx"
-import { type Message, type Model, volume } from "./volume.ts"
+import { type Message, type ViewModel, volume } from "./volume.ts"
 
-let app: App<Model, Message>
+let app: App<ViewModel, Message>
 let stop: () => Promise<void>
 /** The pointers that the media's track has captured. */
 let captured: Array<number>
@@ -20,7 +20,7 @@ let captured: Array<number>
 const media = () => {
   const level = document.querySelector("output.media")?.textContent
   expect(track().querySelector<HTMLElement>(".fill")?.style.width).toBe(`${level}%`)
-  return { level: Number(level), hears: app.model().media.hears._tag }
+  return { level: Number(level), hears: app.viewModel().media.hears._tag }
 }
 
 const track = () => {
@@ -60,7 +60,7 @@ beforeEach(() => {
   const started = start(volume)
   app = started.app
   const reactRoot = createRoot(root)
-  flushSync(() => reactRoot.render(createElement(Draw<Model, Message>, { app, view })))
+  flushSync(() => reactRoot.render(createElement(Draw<ViewModel, Message>, { app, view })))
   const fiber = Effect.runFork(started.run)
   stop = async () => {
     reactRoot.unmount()

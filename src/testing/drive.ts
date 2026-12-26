@@ -1,4 +1,4 @@
-// `drive` starts the program and runs it: it is told of every state, and reads the model of each one.
+// `drive` starts the program and runs it: it is told of every state, and reads the view model of each one.
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -16,27 +16,27 @@ import { type App, readEach, type Running, startWith } from "../run.ts"
 import { type Deaths, makeDeaths } from "../shell.ts"
 
 /**
- * The user of a program that `drive` runs: it waits for what the models show, and sends what they show.
+ * The user of a program that `drive` runs: it waits for what the view models show, and sends what they show.
  *
  * @example
  * ```ts
- * yield* driver.send((model) => Opt.some(model.increment))
- * const count = yield* driver.waitFor((model) => (model.count === 1 ? Opt.some(model.count) : Opt.none()))
+ * yield* driver.send((viewModel) => Opt.some(viewModel.increment))
+ * const count = yield* driver.waitFor((viewModel) => (viewModel.count === 1 ? Opt.some(viewModel.count) : Opt.none()))
  * ```
  *
  * @see The guide, "Testing tools".
  */
-export type Driver<Model, Message, External = never, Event = never> = {
-  /** Waits for a model that `select` maps to `Some`, the current one or a later one, and returns that value. */
-  readonly waitFor: <A>(select: (model: Model) => Opt.Option<A>) => Effect.Effect<A>
+export type Driver<ViewModel, Message, External = never, Event = never> = {
+  /** Waits for a view model that `select` maps to `Some`, the current one or a later one, and returns that value. */
+  readonly waitFor: <A>(select: (viewModel: ViewModel) => Opt.Option<A>) => Effect.Effect<A>
   /**
-   * Waits for a model on which `select` finds a message, the current one or a later one, and sends it at once, as a
-   * control drawn from that model would: when it returns, `update` has seen the message.
+   * Waits for a view model on which `select` finds a message, the current one or a later one, and sends it at once, as
+   * a control drawn from that view model would: when it returns, `update` has seen the message.
    */
-  readonly send: (select: (model: Model) => Opt.Option<Message>) => Effect.Effect<void>
-  /** The model of the current state. After a defect of the program, it fails with the defect. */
-  readonly model: Effect.Effect<Model>
-  /** The run's own dispatch: for a tap on a model that the state has moved past since. */
+  readonly send: (select: (viewModel: ViewModel) => Opt.Option<Message>) => Effect.Effect<void>
+  /** The view model of the current state. After a defect of the program, it fails with the defect. */
+  readonly viewModel: Effect.Effect<ViewModel>
+  /** The run's own dispatch: for a tap on a view model that the state has moved past since. */
   readonly dispatch: Dispatch<Message>
   /**
    * Tells the program an external message, as whoever starts it does: when it returns, `external` has answered it,
@@ -44,8 +44,8 @@ export type Driver<Model, Message, External = never, Event = never> = {
    */
   readonly tell: (message: External) => Effect.Effect<void>
   /**
-   * The events the program raised for its parent, in order. A wait looks at the models alone: an event of a step that
-   * leaves the very same state ends none.
+   * The events the program raised for its parent, in order. A wait looks at the view models alone: an event of a step
+   * that leaves the very same state ends none.
    */
   readonly events: Effect.Effect<ReadonlyArray<Event>>
 }
@@ -68,58 +68,59 @@ export interface DriveOptions {
   readonly patience?: Duration.Input
 }
 
-// What `drive` keeps of the program it reads: the model it read last, of the current state, a place among the models
-// read for a wait, and what the waits wait on until the next state is current.
-type Shown<Model, Message> = Readonly<{
-  app: App<Model, Message>
-  latest: () => Model
-  place: () => Place<Model>
+// What `drive` keeps of the program it reads: the view model it read last, of the current state, a place among the view
+// models read for a wait, and what the waits wait on until the next state is current.
+type Shown<ViewModel, Message> = Readonly<{
+  app: App<ViewModel, Message>
+  latest: () => ViewModel
+  place: () => Place<ViewModel>
   changed: () => Deferred.Deferred<void>
 }>
 
-// A wait's place among the models read, from the current one: `read` gives each in order, then `None` until the next
-// state. A place is let go once its wait ends, however it ends, so that the models it would read are no longer kept.
-type Place<Model> = Readonly<{
-  read: () => Opt.Option<Model>
+// A wait's place among the view models read, from the current one: `read` gives each in order, then `None` until the
+// next state. A place is let go once its wait ends, however it ends, so that the view models it would read are no
+// longer kept.
+type Place<ViewModel> = Readonly<{
+  read: () => Opt.Option<ViewModel>
   release: () => void
 }>
 
 // Plain code: the program started, the handle there before any fiber, so that the driver's dispatch is the program's
 // from the scenario's first step, and `init` has been called before it begins, as in `rehearse`. Told of every state,
-// `drive` reads the model of each one, in the listener, on whatever stack made the state, and wakes the waits only once
-// the call that applied it has returned, its step done, as the engine offers its jobs (`owe`): so a wait it wakes runs
-// outside the step, wherever Effect resumes it, and a `send` it makes is applied before it returns. Nothing else wakes
-// the scenario inside a step: `drive` takes no option that hears one. A model that throws is recorded once, in
-// `'render'`, where it is read (`readEach`, as `rehearse` reads them).
-const driven = <Model, Message, R, External>(
-  starting: (deaths: Deaths, began: () => void) => Running<Model, Message, R, External>
+// `drive` reads the view model of each one, in the listener, on whatever stack made the state, and wakes the waits only
+// once the call that applied it has returned, its step done, as the engine offers its jobs (`owe`): so a wait it wakes
+// runs outside the step, wherever Effect resumes it, and a `send` it makes is applied before it returns. Nothing else
+// wakes the scenario inside a step: `drive` takes no option that hears one. A view model that throws is recorded once,
+// in `'render'`, where it is read (`readEach`, as `rehearse` reads them).
+const driven = <ViewModel, Message, R, External>(
+  starting: (deaths: Deaths, began: () => void) => Running<ViewModel, Message, R, External>
 ) => {
-  // What the program's fibers die of, the defects of `makeModel` a read meets included, as `drive` ends with it.
+  // What the program's fibers die of, the defects of `makeViewModel` a read meets included, as `drive` ends with it.
   const deaths = makeDeaths(() => true)
   const running = Deferred.makeUnsafe<void>()
-  // The models read, in order, the latest last: `models[0]` is the one at `oldest`, counted from the first. Those
-  // before the latest are kept only while a wait has still to read them: a wait woken by a state may run after another
-  // wait woken by it has sent, and so made a later state, and it still looks at the model that woke it.
-  const models: Array<Model> = []
+  // The view models read, in order, the latest last: `viewModels[0]` is the one at `oldest`, counted from the first.
+  // Those before the latest are kept only while a wait has still to read them: a wait woken by a state may run after
+  // another wait woken by it has sent, and so made a later state, and it still looks at the view model that woke it.
+  const viewModels: Array<ViewModel> = []
   let oldest = 0
-  // Where each wait has read to: the place of the next model it reads.
+  // Where each wait has read to: the place of the next view model it reads.
   const places = new Set<{ at: number }>()
   const trim = () => {
-    let kept = oldest + models.length - 1
+    let kept = oldest + viewModels.length - 1
     for (const place of places) kept = Math.min(kept, place.at)
     if (kept <= oldest) return
-    models.splice(0, kept - oldest)
+    viewModels.splice(0, kept - oldest)
     oldest = kept
   }
-  const place = (): Place<Model> => {
-    const held = { at: oldest + models.length - 1 }
+  const place = (): Place<ViewModel> => {
+    const held = { at: oldest + viewModels.length - 1 }
     places.add(held)
     return {
       read: () => {
-        if (held.at >= oldest + models.length) return Opt.none()
-        const model = models[held.at - oldest] as Model
+        if (held.at >= oldest + viewModels.length) return Opt.none()
+        const viewModel = viewModels[held.at - oldest] as ViewModel
         held.at++
-        return Opt.some(model)
+        return Opt.some(viewModel)
       },
       release: () => {
         places.delete(held)
@@ -137,24 +138,25 @@ const driven = <Model, Message, R, External>(
     Deferred.doneUnsafe(woken, Effect.void)
   }
   // Said once the run has started the effects of the first state, unless the program has died by then: of `init`, of
-  // its first keys, of its first model, or of what the first state started. The check and the notice are one thunk.
+  // its first keys, of its first view model, or of what the first state started. The check and the notice are one
+  // thunk.
   const { app, run, tell, owe } = starting(
     deaths,
     () => {
       if (!deaths.dead()) Deferred.doneUnsafe(running, Effect.void)
     }
   )
-  const { first, unsubscribe } = readEach(app, (model) => {
-    models.push(model)
+  const { first, unsubscribe } = readEach(app, (viewModel) => {
+    viewModels.push(viewModel)
     trim()
     if (told) return
     told = true
     owe(wake)
   })
-  if (Opt.isSome(first)) models.push(first.value)
-  const now: Shown<Model, Message> = {
+  if (Opt.isSome(first)) viewModels.push(first.value)
+  const now: Shown<ViewModel, Message> = {
     app,
-    latest: () => models[models.length - 1] as Model,
+    latest: () => viewModels[viewModels.length - 1] as ViewModel,
     place,
     changed: () => changed
   }
@@ -175,7 +177,7 @@ type Needed<Command, CommandServices, Key, SubscriptionServices> = Exclude<
 // `drive` itself: `drive`, below, gives it its types (`Told`).
 const driving = Effect.fnUntraced(function*<
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   CommandServices = never,
@@ -191,7 +193,7 @@ const driving = Effect.fnUntraced(function*<
 >(
   program: Program<{
     state: State
-    model: Model
+    viewModel: ViewModel
     message: Message
     command: Command
     commandServices: CommandServices
@@ -202,14 +204,14 @@ const driving = Effect.fnUntraced(function*<
     output: Output
     event: Event
   }>,
-  scenario: (driver: Driver<Model, Message, External, Event>) => Effect.Effect<A, E, R>,
+  scenario: (driver: Driver<ViewModel, Message, External, Event>) => Effect.Effect<A, E, R>,
   // `drive` gives the flags of a program with flags alone.
   { flags, patience = "2 seconds" }: DriveOptions & Readonly<{ flags?: Flags }> = {}
 ): Effect.fn.Return<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R> {
   // Added to in place, and copied as they are read.
   const events: Array<Event> = []
   const { deaths, began, now, run, tell, unsubscribe } = driven<
-    Model,
+    ViewModel,
     Message,
     Needed<Command, CommandServices, Key, SubscriptionServices>,
     External
@@ -222,16 +224,19 @@ const driving = Effect.fnUntraced(function*<
       began
     )
   )
-  // The first model `select` maps to `Some`, the current one or a later one, each read in order from the wait's place:
-  // what the waits wait on is taken before the models are read, in one step, so that no state made in between is
-  // missed. The place is taken where nothing interrupts, so that a wait that runs out of patience at once still lets
-  // it go.
-  const first = <B>({ latest, place, changed }: Shown<Model, Message>, select: (model: Model) => Opt.Option<B>) => {
+  // The first view model `select` maps to `Some`, the current one or a later one, each read in order from the wait's
+  // place: what the waits wait on is taken before the view models are read, in one step, so that no state made in
+  // between is missed. The place is taken where nothing interrupts, so that a wait that runs out of patience at once
+  // still lets it go.
+  const first = <B>(
+    { latest, place, changed }: Shown<ViewModel, Message>,
+    select: (viewModel: ViewModel) => Opt.Option<B>
+  ) => {
     const look = Effect.acquireUseRelease(Effect.sync(place), (at) => {
       const scan: Effect.Effect<B> = Effect.suspend(() => {
         const next = changed()
-        for (let model = at.read(); Opt.isSome(model); model = at.read()) {
-          const found = select(model.value)
+        for (let viewModel = at.read(); Opt.isSome(viewModel); viewModel = at.read()) {
+          const found = select(viewModel.value)
           if (Opt.isSome(found)) return Effect.succeed(found.value)
         }
         return Effect.andThen(Deferred.await(next), scan)
@@ -246,7 +251,9 @@ const driving = Effect.fnUntraced(function*<
         onNone: () =>
           Effect.die(
             new Error(
-              `No model showed what the test waits for within ${Duration.format(Duration.fromInputUnsafe(patience))}`,
+              `No view model showed what the test waits for within ${
+                Duration.format(Duration.fromInputUnsafe(patience))
+              }`,
               { cause: latest() }
             )
           ),
@@ -254,12 +261,12 @@ const driving = Effect.fnUntraced(function*<
       }))
     )
   }
-  const driverOf = (now: Shown<Model, Message>): Driver<Model, Message, External, Event> => ({
+  const driverOf = (now: Shown<ViewModel, Message>): Driver<ViewModel, Message, External, Event> => ({
     waitFor: (select) => first(now, select),
-    // Selected and sent in one step, in the thunk that looks at the model, as a handler drawn from that model sends it:
-    // sent once the wait has returned, past its race with the patience, it could find a later state.
-    send: (select) => first(now, (model) => Opt.map(select(model), now.app.dispatch)),
-    model: Effect.suspend(() => {
+    // Selected and sent in one step, in the thunk that looks at the view model, as a handler drawn from that view model
+    // sends it: sent once the wait has returned, past its race with the patience, it could find a later state.
+    send: (select) => first(now, (viewModel) => Opt.map(select(viewModel), now.app.dispatch)),
+    viewModel: Effect.suspend(() => {
       const dies = deaths.all()
       return Arr.isReadonlyArrayNonEmpty(dies)
         ? Effect.failCause(Cause.fromReasons<never>(dies))
@@ -296,21 +303,22 @@ const driving = Effect.fnUntraced(function*<
 })
 
 /**
- * Runs a program and plays a scenario on its models, as a user would.
+ * Runs a program and plays a scenario on its view models, as a user would.
  *
- * - It sends what the models show, through the run's dispatch. The program's subscriptions run.
- * - It is told of each new state, as a renderer is, and reads the model of each one. So a defect of `makeModel` fails
- *   it, as the run dies of one.
+ * - It sends what the view models show, through the run's dispatch. The program's subscriptions run.
+ * - It is told of each new state, as a renderer is, and reads the view model of each one. So a defect of
+ *   `makeViewModel` fails it, as the run dies of one.
  * - A wait that lasts longer than `patience` fails. `patience` is 2 seconds by default, measured with the real clock.
- *   The error's `cause` is the latest model.
- * - Time in `drive` is real. A model may be past when its message arrives, so a rejected message is ignored, as in a
- *   run.
- * - A wait looks at the current model and at later ones. One that ends once a model shows a step does not wait for
- *   the step's commands: they start after it, and a scenario that ends there may end the run before they start.
+ *   The error's `cause` is the latest view model.
+ * - Time in `drive` is real. A view model may be past when its message arrives, so a rejected message is ignored, as in
+ *   a run.
+ * - A wait looks at the current view model and at later ones. One that ends once a view model shows a step does not
+ *   wait for the step's commands: they start after it, and a scenario that ends there may end the run before they
+ *   start.
  * - The program's commands run as soon as they start. To hold a command, give the program a service that waits on a
  *   `Deferred` that the scenario completes.
- * - A model shows neither that a command has started nor that a subscription has. To wait for one, give the program a
- *   service that completes a `Deferred` when it is called, and await it in the scenario.
+ * - A view model shows neither that a command has started nor that a subscription has. To wait for one, give the
+ *   program a service that completes a `Deferred` when it is called, and await it in the scenario.
  * - To start from another state, give it the program with another `init`.
  * - It lists the events of the program in `events`, and takes no option of `start`, so it hears no step. A test that
  *   hears each step starts the program with `start`, giving it `onApplied`, forks its `run`, and at its end interrupts
@@ -319,8 +327,8 @@ const driving = Effect.fnUntraced(function*<
  *   It then fails, as the run dies, on a defect of what the program releases as it stops.
  * - A defect of the program fails `drive` with the `ProgramDefect` the run dies with. The defect comes first in the
  *   cause, before what the scenario ended with, a defect of what the program releases too, and also when a wait
- *   matched a model read before it. A defect of the first state, of its subscriptions or of its model, fails it before
- *   the scenario begins.
+ *   matched a view model read before it. A defect of the first state, of its subscriptions or of its view model, fails
+ *   it before the scenario begins.
  *
  * @param program - The program to run.
  * @param scenario - What the user, and whoever starts the program, do, through the {@link Driver} it is given.
@@ -332,8 +340,8 @@ const driving = Effect.fnUntraced(function*<
  * const count = yield* drive(
  *   counter,
  *   Effect.fnUntraced(function*(driver) {
- *     yield* driver.send((model) => Opt.some(model.increment))
- *     return yield* driver.waitFor((model) => (model.count === 1 ? Opt.some(model.count) : Opt.none()))
+ *     yield* driver.send((viewModel) => Opt.some(viewModel.increment))
+ *     return yield* driver.waitFor((viewModel) => (viewModel.count === 1 ? Opt.some(viewModel.count) : Opt.none()))
  *   }),
  * )
  * ```
@@ -344,7 +352,7 @@ const driving = Effect.fnUntraced(function*<
 export const drive = <
   P extends AnyProgram,
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   CommandServices = never,
@@ -362,7 +370,7 @@ export const drive = <
     & P
     & Program<{
       state: State
-      model: Model
+      viewModel: ViewModel
       message: Message
       command: Command
       commandServices: CommandServices
@@ -373,7 +381,7 @@ export const drive = <
       output: Output
       event: Event
     }>,
-  scenario: (driver: Driver<Model, Message, Told<P, External>, Event>) => Effect.Effect<A, E, R>,
+  scenario: (driver: Driver<ViewModel, Message, Told<P, External>, Event>) => Effect.Effect<A, E, R>,
   ...options: [Flags] extends [never] ? [options?: DriveOptions]
     : [options: DriveOptions & FlagsOption<NoInfer<Flags>>]
 ): Effect.Effect<A, E, Needed<Command, CommandServices, Key, SubscriptionServices> | R> =>

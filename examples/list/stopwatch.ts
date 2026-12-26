@@ -26,7 +26,7 @@ export type Message = Data.TaggedEnum<{
   RemoveClicked: object
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 
 export type Event = Readonly<{ _tag: "RemoveRequested" }>
@@ -71,7 +71,7 @@ const ticks: Subscription<Message> = Channel.forever(
   )
 )
 
-export type Model = Readonly<{
+export type ViewModel = Readonly<{
   seconds: number
   // None while locked: the view draws no control.
   controls: Opt.Option<
@@ -88,7 +88,7 @@ export type Model = Readonly<{
 /** A stopwatch, which reads the lock of its parent. */
 export const stopwatch = program<{
   state: State
-  model: Model
+  viewModel: ViewModel
   message: Message
   event: Event
   external: External
@@ -102,7 +102,7 @@ export const stopwatch = program<{
   output: (state) => ({ running: state.watch._tag === "Running" }),
   subscriptions: (state) => state.watch._tag === "Running" ? ["ticks"] : [],
   listen: () => ticks,
-  makeModel: (state, lock) => ({
+  makeViewModel: (state, lock) => ({
     seconds: Math.round(state.seconds),
     controls: lock._tag === "Locked" ? Opt.none() : Opt.some({
       remove: Message.RemoveClicked(),

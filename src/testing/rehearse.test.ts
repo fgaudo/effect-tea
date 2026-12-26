@@ -54,7 +54,7 @@ describe("rehearse", () => {
     }
   }
 
-  type NoteModel =
+  type NoteViewModel =
     | Readonly<{ _tag: "Saving"; note: Note }>
     | Readonly<{ _tag: "Empty"; note: Note; changeText: (text: string) => Edit }>
     | Readonly<{ _tag: "Drafted"; note: Note; changeText: (text: string) => Edit; save: Edit }>
@@ -64,7 +64,7 @@ describe("rehearse", () => {
   const editor: Program<
     {
       state: Note
-      model: NoteModel
+      viewModel: NoteViewModel
       message: Edit
       command: NoteCommand
       commandServices: Storage
@@ -85,7 +85,7 @@ describe("rehearse", () => {
         }),
     subscriptions: (note) => note.isSaving ? [] : ["ping" as const],
     listen: () => Channel.never,
-    makeModel: (note): NoteModel => {
+    makeViewModel: (note): NoteViewModel => {
       if (note.isSaving) return { _tag: "Saving", note }
       const changeText = (text: string): Edit => ({ _tag: "Typed", text })
       return note.text === ""
@@ -94,10 +94,10 @@ describe("rehearse", () => {
     }
   }
 
-  const typing = (text: string) => (model: NoteModel) =>
-    model._tag === "Saving" ? Opt.none() : Opt.some(model.changeText(text))
+  const typing = (text: string) => (viewModel: NoteViewModel) =>
+    viewModel._tag === "Saving" ? Opt.none() : Opt.some(viewModel.changeText(text))
 
-  const saving = (model: NoteModel) => model._tag === "Drafted" ? Opt.some(model.save) : Opt.none()
+  const saving = (viewModel: NoteViewModel) => viewModel._tag === "Drafted" ? Opt.some(viewModel.save) : Opt.none()
 
   const isStore = (command: NoteCommand) => command._tag === "Store"
 
@@ -118,7 +118,7 @@ describe("rehearse", () => {
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.send(typing("milk"))
         yield* rehearsal.send(saving)
-        const whileSaving = yield* rehearsal.model
+        const whileSaving = yield* rehearsal.viewModel
         expect(whileSaving._tag).toBe("Saving")
         expect(yield* rehearsal.pending).toEqual([{ _tag: "Store", text: "milk" }])
         expect(stored).toEqual([])
@@ -139,7 +139,7 @@ describe("rehearse", () => {
     const seeded: Program<
       {
         state: Note
-        model: NoteModel
+        viewModel: NoteViewModel
         message: Edit
         command: NoteCommand
         commandServices: Storage
@@ -179,7 +179,7 @@ describe("rehearse", () => {
   const pinged: Program<
     {
       state: Note
-      model: NoteModel
+      viewModel: NoteViewModel
       message: Edit
       command: NoteCommand
       commandServices: Storage
@@ -234,7 +234,7 @@ describe("rehearse", () => {
   test("a command runs in a scope of its own, closed before its answer is applied and its run returns", async () => {
     const log: Array<string> = []
     const scoped: Program<
-      { state: object; model: object; message: "First"; command: "A"; commandServices: Scope.Scope }
+      { state: object; viewModel: object; message: "First"; command: "A"; commandServices: Scope.Scope }
     > = {
       init: { state: {}, commands: ["A"] },
       update: (message) => (state) => {
@@ -247,7 +247,7 @@ describe("rehearse", () => {
           () => Effect.sync(() => log.push("release A"))
         ).pipe(Effect.as(Opt.some<"First">("First"))),
       subscriptions: () => [],
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     await Effect.runPromise(rehearse(
       scoped,
@@ -262,34 +262,34 @@ describe("rehearse", () => {
   test("calls no output of the program, which has no parent", async () => {
     type Count = Readonly<{ count: number }>
     let outputs = 0
-    const counting: Program<{ state: Count; model: number; message: "Increment"; output: number }> = {
+    const counting: Program<{ state: Count; viewModel: number; message: "Increment"; output: number }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 } }),
       subscriptions: () => [],
-      makeModel: ({ count }) => count,
+      makeViewModel: ({ count }) => count,
       output: ({ count }) => {
         outputs++
         return count
       }
     }
-    const model = await Effect.runPromise(rehearse(
+    const viewModel = await Effect.runPromise(rehearse(
       counting,
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.send(() => Opt.some("Increment"))
         yield* rehearsal.state
-        return yield* rehearsal.model
+        return yield* rehearsal.viewModel
       })
     ))
-    expect({ model, outputs }).toEqual({ model: 1, outputs: 0 })
+    expect({ viewModel, outputs }).toEqual({ viewModel: 1, outputs: 0 })
   })
 
   test("a scenario made with Effect.fnUntraced, of a program without commands, keeps its errors and services", () => {
     type Count = Readonly<{ count: number }>
-    const counting: Program<{ state: Count; model: number; message: "Increment" }> = {
+    const counting: Program<{ state: Count; viewModel: number; message: "Increment" }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 } }),
       subscriptions: () => [],
-      makeModel: ({ count }) => count
+      makeViewModel: ({ count }) => count
     }
     const rehearsed = rehearse(
       counting,
@@ -305,21 +305,21 @@ describe("rehearse", () => {
 
   test("a program with commands and no events leaves Event never, and one with events and no commands Command", () => {
     type Count = Readonly<{ count: number }>
-    const logging: Program<{ state: Count; model: number; message: "Increment"; command: "Log" }> = {
+    const logging: Program<{ state: Count; viewModel: number; message: "Increment"; command: "Log" }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 }, commands: ["Log"] }),
       runCommand: () => Effect.succeedNone,
       subscriptions: () => [],
-      makeModel: ({ count }) => count
+      makeViewModel: ({ count }) => count
     }
     expectTypeOf(rehearse(logging, (rehearsal) => Effect.succeed(rehearsal))).toEqualTypeOf<
       Effect.Effect<Rehearsal<Count, number, "Increment", "Log", never, never>, never, never>
     >()
-    const raising: Program<{ state: Count; model: number; message: "Increment"; event: "Counted" }> = {
+    const raising: Program<{ state: Count; viewModel: number; message: "Increment"; event: "Counted" }> = {
       init: { state: { count: 0 } },
       update: () => ({ count }) => ({ state: { count: count + 1 }, events: ["Counted"] }),
       subscriptions: () => [],
-      makeModel: ({ count }) => count
+      makeViewModel: ({ count }) => count
     }
     expectTypeOf(rehearse(raising, (rehearsal) => Effect.succeed(rehearsal))).toEqualTypeOf<
       Effect.Effect<Rehearsal<Count, number, "Increment", never, "Counted", never>, never, never>
@@ -328,26 +328,26 @@ describe("rehearse", () => {
 
   test("takes a program started elsewhere with its one command, written in place, a string or an object", async () => {
     type Count = Readonly<{ count: number }>
-    type Logging<Command> = Program<{ state: Count; model: number; message: "Logged"; command: Command }>
+    type Logging<Command> = Program<{ state: Count; viewModel: number; message: "Logged"; command: Command }>
     const pieces = {
       init: { state: { count: 0 } },
       update: () => ({ count }: Count) => ({ state: { count: count + 1 } }),
       runCommand: () => Effect.succeedSome<"Logged">("Logged"),
       subscriptions: () => [],
-      makeModel: ({ count }: Count) => count
+      makeViewModel: ({ count }: Count) => count
     }
     const named: Logging<"Log"> = pieces
     const tagged: Logging<Readonly<{ _tag: "Log"; text: string }>> = pieces
     const counts = await Effect.runPromise(Effect.all([
       rehearse(
         { ...named, init: { state: { count: 5 }, commands: ["Log"] } },
-        (rehearsal) => Effect.andThen(rehearsal.runAll, rehearsal.model)
+        (rehearsal) => Effect.andThen(rehearsal.runAll, rehearsal.viewModel)
       ),
       rehearse(
         { ...tagged, init: { state: { count: 7 }, commands: [{ _tag: "Log", text: "a" }] } },
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.run((command) => command.text === "a")
-          return yield* rehearsal.model
+          return yield* rehearsal.viewModel
         })
       )
     ]))
@@ -376,7 +376,7 @@ describe("rehearse", () => {
   // `Go` starts `A`, `B` and `C`, each answering `Done`, which applies once.
   type Done = Readonly<{ done: boolean }>
   const three: Program<
-    { state: Done; model: Done; message: "Go" | "Done"; command: "A" | "B" | "C"; event: "Went" | "Finished" }
+    { state: Done; viewModel: Done; message: "Go" | "Done"; command: "A" | "B" | "C"; event: "Went" | "Finished" }
   > = {
     init: { state: { done: false } },
     update: (message) => ({ done }) =>
@@ -387,7 +387,7 @@ describe("rehearse", () => {
         : { state: { done: true }, events: ["Finished"] },
     runCommand: () => Effect.succeedSome<"Go" | "Done">("Done"),
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
 
   test("pending lists the commands oldest first, and run runs the oldest pending command its select matches", async () => {
@@ -523,7 +523,7 @@ describe("rehearse", () => {
       }),
       subscriptions: () => ["ping" as const],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     type Form = Readonly<{ name: string; pings: number }>
     const Form = program<{ state: Form; message: "Pinged" | Typed; key: "ping" }>()
@@ -534,7 +534,7 @@ describe("rehearse", () => {
       }),
       subscriptions: () => ["ping" as const],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const typed = { _tag: "Typed", value: "Ada" } as const
     const heard: ReadonlyArray<MessageOf<typeof form>> = [
@@ -566,7 +566,7 @@ describe("rehearse", () => {
     expect(Opt.map(state.children.Field, (kept) => kept.state)).toEqual(Opt.some({ text: "Ada", pings: 1 }))
   })
 
-  test("hear takes the key of a child by id, and model is makeModel of the state, a parent's", async () => {
+  test("hear takes the key of a child by id, and viewModel is makeViewModel of the state, a parent's", async () => {
     type Ticks = Readonly<{ ticks: number }>
     const Row = program<{ state: Ticks; message: "Ticked"; key: "ticks" }>()
     const row = Row.make({
@@ -574,20 +574,20 @@ describe("rehearse", () => {
       update: () => ({ ticks }) => ({ state: { ticks: ticks + 1 } }),
       subscriptions: () => ["ticks" as const],
       listen: () => Channel.never,
-      makeModel: ({ ticks }) => ticks
+      makeViewModel: ({ ticks }) => ticks
     })
     type Ids = Readonly<{ ids: ReadonlyArray<number> }>
     const List = program<{ state: Ids; message: "Added" }>()
     const list = List.withChildren({ Row: childById(row, { ids: (state) => state.ids }) }).make({
       init: { state: { ids: [7] } },
       update: () => ({ ids }) => ({ state: { ids: [...ids, 8] } }),
-      makeModel: (state, children) => state.ids.map((id) => ({ id, ticks: children.Row(id) }))
+      makeViewModel: (state, children) => state.ids.map((id) => ({ id, ticks: children.Row(id) }))
     })
     // Row 7 starts with the list, its first instance, and row 8 once `Added` lists it, the second: each message of a
     // child's subscription names its instance.
     const eight = (key: unknown) => Equal.equals(key, { _tag: "Row", id: 8, instance: 2, key: "ticks" })
     const ticked: MessageOf<typeof list> = { _tag: "Row", id: 8, instance: 2, message: "Ticked" }
-    const { model, state } = await Effect.runPromise(rehearse(
+    const { viewModel, state } = await Effect.runPromise(rehearse(
       list,
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.send(() => Opt.some<MessageOf<typeof list>>("Added"))
@@ -597,11 +597,11 @@ describe("rehearse", () => {
         )
         yield* rehearsal.hear(eight, ticked)
         yield* rehearsal.hear(eight, ticked)
-        return { model: yield* rehearsal.model, state: yield* rehearsal.state }
+        return { viewModel: yield* rehearsal.viewModel, state: yield* rehearsal.state }
       })
     ))
-    expect(model).toEqual([{ id: 7, ticks: 1 }, { id: 8, ticks: 2 }])
-    expect(model).toEqual(list.makeModel(state))
+    expect(viewModel).toEqual([{ id: 7, ticks: 1 }, { id: 8, ticks: 2 }])
+    expect(viewModel).toEqual(list.makeViewModel(state))
   })
 
   test("run and hear select a child alone by its _tag, with no count of its starts", async () => {
@@ -615,7 +615,7 @@ describe("rehearse", () => {
       runCommand: () => Effect.succeedSome<"Ticked" | "Loaded">("Loaded"),
       subscriptions: () => ["ticks" as const],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     type Rounds = Readonly<{ round: number }>
     const App = program<{ state: Rounds; message: "Restarted" }>()
@@ -623,7 +623,7 @@ describe("rehearse", () => {
     const app = App.withChildren({ Clock: child(clock, { key: (state) => state.round }) }).make({
       init: { state: { round: 1 } },
       update: () => ({ round }) => ({ state: { round: round + 1 } }),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const isClock = (value: unknown) => Predicate.isTagged(value, "Clock")
     const restarted = () => Opt.some<MessageOf<typeof app>>("Restarted")
@@ -684,14 +684,14 @@ describe("rehearse", () => {
       }
     }
     type Count = Readonly<{ count: number; pings: number }>
-    const counter: Program<{ state: Count; model: Count; message: "Bumped" | "Pinged"; key: Named }> = {
+    const counter: Program<{ state: Count; viewModel: Count; message: "Bumped" | "Pinged"; key: Named }> = {
       init: { state: { count: 0, pings: 0 } },
       update: (message) => (state) => ({
         state: message === "Bumped" ? { ...state, count: state.count + 1 } : { ...state, pings: state.pings + 1 }
       }),
       subscriptions: (state) => [new Named("ping", state.count)],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const listedAt = (count: number) => (key: unknown) => key instanceof Named && key.listedAt === count
     const { pings, later } = await Effect.runPromise(rehearse(
@@ -755,10 +755,10 @@ describe("rehearse", () => {
         called.push("listen")
         return Channel.die(new Error("A subscription of a child the rehearsal ran"))
       },
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
     const Form = program<{ state: object }>()
-    const form = Form.withChildren({ Field: child(field) }).make({ init: { state: {} }, makeModel: () => null })
+    const form = Form.withChildren({ Field: child(field) }).make({ init: { state: {} }, makeViewModel: () => null })
     const state = await Effect.runPromise(rehearse(
       form,
       Effect.fnUntraced(function*(rehearsal) {
@@ -774,20 +774,20 @@ describe("rehearse", () => {
   })
 
   describe("fails the test", () => {
-    test("when the model does not show what the test sends", async () => {
+    test("when the view model does not show what the test sends", async () => {
       expect(String(await failureOf(rehearse(editor, (rehearsal) => rehearsal.send(saving)))))
         .toContain("does not show")
     })
 
-    test("when update rejects what the model of the same state shows: a control that does nothing", async () => {
+    test("when update rejects what the view model of the same state shows: a control that does nothing", async () => {
       expect(String(await failureOf(rehearse(editor, (rehearsal) => rehearsal.send(typing("a\nb"))))))
         .toContain("a control that does nothing")
-      // A tap on a model drawn before is a message applied to a later state: `send` is not the way to test it.
+      // A tap on a view model drawn before is a message applied to a later state: `send` is not the way to test it.
       const failure = await failureOf(rehearse(
         editor,
         Effect.fnUntraced(function*(rehearsal) {
           yield* rehearsal.send(typing("milk"))
-          const written = yield* rehearsal.model
+          const written = yield* rehearsal.viewModel
           yield* rehearsal.send(saving)
           yield* rehearsal.send(() => saving(written))
         })
@@ -822,23 +822,24 @@ describe("rehearse, as a message applies, and after a defect", () => {
 
   // `Go` counts, raises `Went` and starts `Note`, which answers nothing.
   type Tally = Readonly<{ count: number }>
-  const tallied: Program<{ state: Tally; model: Tally; message: "Go"; command: "Note"; event: "Went"; key: "k" }> = {
-    init: { state: { count: 0 } },
-    update: () => ({ count }) => ({ state: { count: count + 1 }, commands: ["Note"], events: ["Went"] }),
-    runCommand: () => Effect.succeedNone,
-    subscriptions: () => ["k" as const],
-    listen: () => Channel.never,
-    makeModel: (state) => state
-  }
+  const tallied: Program<{ state: Tally; viewModel: Tally; message: "Go"; command: "Note"; event: "Went"; key: "k" }> =
+    {
+      init: { state: { count: 0 } },
+      update: () => ({ count }) => ({ state: { count: count + 1 }, commands: ["Note"], events: ["Went"] }),
+      runCommand: () => Effect.succeedNone,
+      subscriptions: () => ["k" as const],
+      listen: () => Channel.never,
+      makeViewModel: (state) => state
+    }
 
-  test("a message shows in state, model, events and pending as its call returns, and the next is selected on the state it made", async () => {
+  test("a message shows in state, viewModel, events and pending as its call returns, and the next is selected on the state it made", async () => {
     const seen = await Effect.runPromise(rehearse(
       tallied,
       Effect.fnUntraced(function*(rehearsal) {
         yield* rehearsal.send(() => Opt.some<"Go">("Go"))
         const after = {
           state: yield* rehearsal.state,
-          model: yield* rehearsal.model,
+          viewModel: yield* rehearsal.viewModel,
           events: yield* rehearsal.events,
           pending: yield* rehearsal.pending
         }
@@ -852,17 +853,17 @@ describe("rehearse, as a message applies, and after a defect", () => {
       })
     ))
     expect(seen).toEqual({
-      after: { state: { count: 1 }, model: { count: 1 }, events: ["Went"], pending: ["Note"] },
+      after: { state: { count: 1 }, viewModel: { count: 1 }, events: ["Went"], pending: ["Note"] },
       selected: [1],
       state: { count: 2 }
     })
   })
 
   // `Go` raises `Go` and starts `Note`, which answers `Noted`; `Noted` raises `Noted` and starts `Log`.
-  test("a subscription's message and a command's answer show in state, model, events and pending as their call returns", async () => {
+  test("a subscription's message and a command's answer show in state, viewModel, events and pending as their call returns", async () => {
     type Heard = "Go" | "Noted"
     const answering: Program<
-      { state: Tally; model: Tally; message: Heard; command: "Note" | "Log"; event: Heard; key: "k" }
+      { state: Tally; viewModel: Tally; message: Heard; command: "Note" | "Log"; event: Heard; key: "k" }
     > = {
       init: { state: { count: 0 } },
       update: (message) => ({ count }) => ({
@@ -873,14 +874,14 @@ describe("rehearse, as a message applies, and after a defect", () => {
       runCommand: (command) => Effect.succeed(command === "Note" ? Opt.some<Heard>("Noted") : Opt.none()),
       subscriptions: () => ["k" as const],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const seen = await Effect.runPromise(rehearse(
       answering,
       Effect.fnUntraced(function*(rehearsal) {
         const shown = Effect.all({
           state: rehearsal.state,
-          model: rehearsal.model,
+          viewModel: rehearsal.viewModel,
           events: rehearsal.events,
           pending: rehearsal.pending
         })
@@ -893,8 +894,8 @@ describe("rehearse, as a message applies, and after a defect", () => {
       })
     ))
     expect(seen).toEqual({
-      heard: { state: { count: 1 }, model: { count: 1 }, events: ["Go"], pending: ["Note"] },
-      answered: { state: { count: 2 }, model: { count: 2 }, events: ["Go", "Noted"], pending: ["Log"] }
+      heard: { state: { count: 1 }, viewModel: { count: 1 }, events: ["Go"], pending: ["Note"] },
+      answered: { state: { count: 2 }, viewModel: { count: 2 }, events: ["Go", "Noted"], pending: ["Log"] }
     })
   })
 
@@ -909,10 +910,10 @@ describe("rehearse, as a message applies, and after a defect", () => {
       return { state: { count: 0 }, commands: ["Note"], events: ["Went"] }
     },
     runCommand: () => Effect.succeedNone,
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 
-  test("a tell shows in state, model, events and pending as its call returns", async () => {
+  test("a tell shows in state, viewModel, events and pending as its call returns", async () => {
     const seen = await Effect.runPromise(rehearse(
       told,
       Effect.fnUntraced(function*(rehearsal) {
@@ -920,7 +921,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
         yield* rehearsal.tell("Reset")
         const after = {
           state: yield* rehearsal.state,
-          model: yield* rehearsal.model,
+          viewModel: yield* rehearsal.viewModel,
           events: yield* rehearsal.events,
           pending: yield* rehearsal.pending
         }
@@ -928,7 +929,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
         return after
       })
     ))
-    expect(seen).toEqual({ state: { count: 0 }, model: { count: 0 }, events: ["Went"], pending: ["Note"] })
+    expect(seen).toEqual({ state: { count: 0 }, viewModel: { count: 0 }, events: ["Went"], pending: ["Note"] })
   })
 
   test("a tell whose external throws fails with the defect, in update, and so does a tell after it", async () => {
@@ -955,7 +956,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
 
   // Counts each message; `Boom` makes `update` throw, and `Go` starts `Dies`, a command that dies.
   type Counted = "Tick" | "Boom" | "Go"
-  const counting: Program<{ state: Gated; model: Gated; message: Counted; command: "Dies"; key: "k" }> = {
+  const counting: Program<{ state: Gated; viewModel: Gated; message: Counted; command: "Dies"; key: "k" }> = {
     init: { state: { listening: true, count: 0 } },
     update: (message) => (state) => {
       if (message === "Boom") throw new Error("boom")
@@ -964,7 +965,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
     runCommand: () => Effect.die("late"),
     subscriptions: () => ["k" as const],
     listen: () => Channel.never,
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
 
   // The call whose step meets the defect fails with it, as the rehearsal does.
@@ -989,7 +990,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
   // `hear` under a key nothing listens under fails with the defect, never with the key it did not look up.
   test("after a defect of the program, what the test asks for fails with it, and the state is still read", async () => {
     let after: Opt.Option<
-      Readonly<{ sent: Exit.Exit<void>; heard: Exit.Exit<void>; model: Exit.Exit<Gated>; count: number }>
+      Readonly<{ sent: Exit.Exit<void>; heard: Exit.Exit<void>; viewModel: Exit.Exit<Gated>; count: number }>
     > = Opt.none()
     const exit = await Effect.runPromiseExit(rehearse(
       counting,
@@ -999,7 +1000,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
         after = Opt.some({
           sent: yield* Effect.exit(rehearsal.send(() => Opt.some("Tick"))),
           heard: yield* Effect.exit(rehearsal.hear((key) => key === "nobody", "Tick")),
-          model: yield* Effect.exit(rehearsal.model),
+          viewModel: yield* Effect.exit(rehearsal.viewModel),
           count: (yield* rehearsal.state).count
         })
       })
@@ -1007,16 +1008,19 @@ describe("rehearse, as a message applies, and after a defect", () => {
     const [died] = defectsOf(exit)
     expect(died).toBeInstanceOf(ProgramDefect)
     expect(
-      Opt.map(after, ({ sent, heard, model, count }) => [defectsOf(sent), defectsOf(heard), defectsOf(model), count])
+      Opt.map(
+        after,
+        ({ sent, heard, viewModel, count }) => [defectsOf(sent), defectsOf(heard), defectsOf(viewModel), count]
+      )
     ).toEqual(Opt.some([[died], [died], [died], 0]))
   })
 
   // Every call that asks the program for something fails with the defect, none of them already waiting; what the test
   // reads of the state keeps what the steps before the defect made: a command owed, an event, an answer ignored.
-  test("after a defect, send, run, runAll, hear and model fail with it, and state, pending, events and ignored stay readable", async () => {
+  test("after a defect, send, run, runAll, hear and viewModel fail with it, and state, pending, events and ignored stay readable", async () => {
     type Entry = "Go" | "Late" | "Boom"
     const entered: Program<
-      { state: Gated; model: Gated; message: Entry; command: "Answer"; event: "Went"; key: "k" }
+      { state: Gated; viewModel: Gated; message: Entry; command: "Answer"; event: "Went"; key: "k" }
     > = {
       init: { state: { listening: true, count: 0 } },
       update: (message) => (state) => {
@@ -1028,7 +1032,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
       runCommand: () => Effect.succeedNone,
       subscriptions: () => ["k" as const],
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     let after: Opt.Option<
       Readonly<{
@@ -1053,7 +1057,7 @@ describe("rehearse, as a message applies, and after a defect", () => {
             yield* Effect.exit(rehearsal.run(() => true)),
             yield* Effect.exit(rehearsal.runAll),
             yield* Effect.exit(rehearsal.hear((key) => key === "k", "Go")),
-            yield* Effect.exit(rehearsal.model)
+            yield* Effect.exit(rehearsal.viewModel)
           ],
           read: {
             state: yield* rehearsal.state,
@@ -1097,12 +1101,12 @@ describe("rehearse, interrupted by whoever runs it", () => {
   type Still = Readonly<{ still: true }>
   const holding = (
     held: Effect.Effect<Opt.Option<"Go">, never, Scope.Scope>
-  ): Program<{ state: Still; model: Still; message: "Go"; command: "Hold"; commandServices: Scope.Scope }> => ({
+  ): Program<{ state: Still; viewModel: Still; message: "Go"; command: "Hold"; commandServices: Scope.Scope }> => ({
     init: { state: { still: true }, commands: ["Hold"] },
     update: () => (state) => ({ state }),
     runCommand: () => held,
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
   // Interrupts the rehearsal once its command holds what it acquired, and gives what the rehearsal ended with.
   const interrupted = Effect.fnUntraced(function*(release: Effect.Effect<void>) {
@@ -1166,7 +1170,7 @@ describe("rehearse, as what a command that died releases dies too", () => {
         update: () => (state: Still) => ({ state }),
         runCommand: () => diesThenDiesInItsRelease,
         subscriptions: () => [],
-        makeModel: (state: Still) => state
+        makeViewModel: (state: Still) => state
       },
       (rehearsal) => rehearsal.run(() => true)
     ))
@@ -1182,7 +1186,7 @@ describe("rehearse after the first defect", () => {
     let died = false
     let late = 0
     let left: ReadonlyArray<"Die" | "Start"> = []
-    const program: Program<{ state: Count; model: Count; message: "Go"; command: "Die" | "Start" }> = {
+    const program: Program<{ state: Count; viewModel: Count; message: "Go"; command: "Die" | "Start" }> = {
       init: { state: { n: 0 }, commands: ["Die", "Start"] },
       update: () => (state) => ({ state }),
       runCommand: (command) => {
@@ -1190,7 +1194,7 @@ describe("rehearse after the first defect", () => {
         return command === "Die" ? Effect.die("boom") : Effect.succeedNone
       },
       subscriptions: () => [],
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const exit = await Effect.runPromiseExit(rehearse(
       program,
@@ -1214,7 +1218,7 @@ describe("rehearse after the first defect", () => {
   // `Bad` makes a state whose subscriptions are a defect, and owes `Note`.
   test("a state whose subscriptions are a defect owes no command", async () => {
     type Marked = Readonly<{ bad: boolean }>
-    const program: Program<{ state: Marked; model: Marked; message: "Bad"; command: "Note"; key: "a" }> = {
+    const program: Program<{ state: Marked; viewModel: Marked; message: "Bad"; command: "Note"; key: "a" }> = {
       init: { state: { bad: false } },
       update: () => () => ({ state: { bad: true }, commands: ["Note"] }),
       runCommand: () => Effect.succeedNone,
@@ -1223,7 +1227,7 @@ describe("rehearse after the first defect", () => {
         return ["a" as const]
       },
       listen: () => Channel.never,
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     let pending: ReadonlyArray<"Note"> = ["Note"]
     let sent: Exit.Exit<void> = Exit.void
@@ -1253,7 +1257,7 @@ test(quitting, async () => {
       update: () => (state: Still) => ({ state }),
       runCommand: () => Effect.addFinalizer(() => Effect.interrupt).pipe(Effect.andThen(Effect.die("boom"))),
       subscriptions: () => [],
-      makeModel: (state: Still) => state
+      makeViewModel: (state: Still) => state
     },
     (rehearsal) => rehearsal.run(() => true)
   ))
@@ -1270,11 +1274,11 @@ test(quitting, async () => {
 // The throw is the scenario's failure, met before any call of it.
 test("rehearse fails with what a scenario throws before it returns its effect", async () => {
   type Count = Readonly<{ count: number }>
-  const program: Program<{ state: Count; model: Count; message: "Tick" }> = {
+  const program: Program<{ state: Count; viewModel: Count; message: "Tick" }> = {
     init: { state: { count: 0 } },
     update: () => ({ count }) => ({ state: { count: count + 1 } }),
     subscriptions: () => [],
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
   const exit = await Effect.runPromiseExit(rehearse(program, () => {
     throw new Error("boom")
@@ -1304,12 +1308,12 @@ describe("rehearse, with a value that throws as it is named", () => {
     }
   }
   const key = new Unprintable()
-  const shown: Program<{ state: Shown; model: Shown; message: "Done"; key: Unprintable }> = {
+  const shown: Program<{ state: Shown; viewModel: Shown; message: "Done"; key: Unprintable }> = {
     init: { state: { on: true } },
     update: () => (state) => ({ state }),
     subscriptions: () => [key],
     listen: () => Channel.never,
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   }
   const unnamed = "<a value that threw as it was named: see the cause>"
   // What a call failed with: the text of the tool's error, and what was thrown as it named a value, its cause.
@@ -1343,26 +1347,26 @@ describe("rehearse, with a value that throws as it is named", () => {
   }
 
   test("a send that update rejects, of a message whose tag throws, fails with the tool's error", async () => {
-    const refusing: Program<{ state: Shown; model: Shown; message: Unnamed }> = {
+    const refusing: Program<{ state: Shown; viewModel: Shown; message: Unnamed }> = {
       init: { state: { on: true } },
       update: () => () => reject,
       subscriptions: () => [],
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const exit = await Effect.runPromiseExit(rehearse(refusing, (rehearsal) => rehearsal.send(() => Opt.some(tagless))))
     expect(failedWith(exit)).toEqual([
-      expect.stringContaining(`update rejected ${unnamed}, which the model of the same state shows`),
+      expect.stringContaining(`update rejected ${unnamed}, which the view model of the same state shows`),
       "Error: tag"
     ])
   })
 
   test("a run that matches nothing, and the commands left, whose tags throw, fail with the tool's error", async () => {
-    const owing: Program<{ state: Shown; model: Shown; message: "Owe"; command: Unnamed }> = {
+    const owing: Program<{ state: Shown; viewModel: Shown; message: "Owe"; command: Unnamed }> = {
       init: { state: { on: true } },
       update: () => (state) => ({ state, commands: [tagless, tagless] }),
       runCommand: () => Effect.succeedNone,
       subscriptions: () => [],
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     }
     const ran: Array<ReturnType<typeof failedWith>> = []
     const exit = await Effect.runPromiseExit(rehearse(
@@ -1389,19 +1393,19 @@ describe("rehearse, as a call that has applied its message meets a defect", () =
     const defect = Exit.isFailure(exit) ? exit.cause.reasons.find(Cause.isDieReason)?.defect : undefined
     return defect instanceof ProgramDefect && defect.where
   }
-  // The model of the state that `Tick` makes throws: a defect recorded in the thunk that applies the message.
-  const program: Program<{ state: Count; model: Count; message: "Tick"; key: "k" }> = {
+  // The view model of the state that `Tick` makes throws: a defect recorded in the thunk that applies the message.
+  const program: Program<{ state: Count; viewModel: Count; message: "Tick"; key: "k" }> = {
     init: { state: { count: 0 } },
     update: () => (state) => ({ state: { count: state.count + 1 } }),
     subscriptions: () => ["k" as const],
     listen: () => Channel.never,
-    makeModel: (state) => {
-      if (state.count === 1) throw new Error("model")
+    makeViewModel: (state) => {
+      if (state.count === 1) throw new Error("viewModel")
       return state
     }
   }
 
-  test("a hear that applies a message whose model throws fails with the defect, and so does the rehearsal", async () => {
+  test("a hear that applies a message whose view model throws fails with the defect, and so does the rehearsal", async () => {
     let call: Exit.Exit<void> = Exit.void
     const exit = await Effect.runPromiseExit(rehearse(
       program,
@@ -1412,11 +1416,13 @@ describe("rehearse, as a call that has applied its message meets a defect", () =
     expect([rendered(call), rendered(exit)]).toEqual(["render", "render"])
   })
 
-  // `Fetch` answers `Done` once `answer` is done, and `Done` makes a state whose model throws, starts `Note` and takes
-  // `ticks` away.
+  // `Fetch` answers `Done` once `answer` is done, and `Done` makes a state whose view model throws, starts `Note` and
+  // takes `ticks` away.
   const answered = (
     answer: Deferred.Deferred<void>
-  ): Program<{ state: Count; model: Count; message: "Tick" | "Done"; command: "Fetch" | "Note"; key: "ticks" }> => ({
+  ): Program<
+    { state: Count; viewModel: Count; message: "Tick" | "Done"; command: "Fetch" | "Note"; key: "ticks" }
+  > => ({
     init: { state: { count: 0 }, commands: ["Fetch"] },
     update: (message) => (state) =>
       message === "Done" ? { state: { count: state.count + 1 }, commands: ["Note"] } : { state },
@@ -1424,13 +1430,13 @@ describe("rehearse, as a call that has applied its message meets a defect", () =
       command === "Fetch" ? Effect.as(Deferred.await(answer), Opt.some("Done" as const)) : Effect.succeedNone,
     subscriptions: ({ count }) => count === 0 ? ["ticks" as const] : [],
     listen: () => Channel.succeed<"Tick" | "Done">("Tick").pipe(Channel.concatWith(() => Channel.never)),
-    makeModel: (state) => {
-      if (state.count === 1) throw new Error("model")
+    makeViewModel: (state) => {
+      if (state.count === 1) throw new Error("viewModel")
       return state
     }
   })
 
-  test("a run answered by a message whose model throws fails with the defect, and so does the rehearsal", async () => {
+  test("a run answered by a message whose view model throws fails with the defect, and so does the rehearsal", async () => {
     let call: Exit.Exit<unknown> = Exit.void
     const exit = await Effect.runPromiseExit(Effect.gen(function*() {
       const answer = yield* Deferred.make<void>()

@@ -9,9 +9,9 @@ title: Writing a bridge
 The package has bridges to snabbdom and React: see [bridges](./bridges.md). This page is for whoever writes one to
 another renderer. A bridge does three things:
 
-- it draws the model of the current state, at first and after each new state;
+- it draws the view model of the current state, at first and after each new state;
 - it lets the handlers of the view send messages, with `dispatch`;
-- it draws each controlled element, such as a text field, with the value its model holds.
+- it draws each controlled element, such as a text field, with the value its view model holds.
 
 ## An example
 
@@ -21,7 +21,7 @@ the hooks `create`, `update` and `destroy` for each element.
 
 {@includeCode ../../examples/bridge.ts#bridge}
 
-A bridge is plain code over the `App` that `start` gives, `{ model, subscribe, dispatch, die }` (see
+A bridge is plain code over the `App` that `start` gives, `{ viewModel, subscribe, dispatch, die }` (see
 [running](./running.md#rules)), and returns what stops it. Only two places are the renderer's own:
 
 - **Where it draws**: the line of `patch`.
@@ -38,9 +38,9 @@ The rest is the same whatever the renderer:
 - **What a draw throws goes to `die`**, since nothing of the run calls a microtask.
 - **Once the bridge is stopped, a draw asked for before is not made**: another program may draw into the root by then.
 
-A renderer that reads a store needs less: the bridge to React reads the model with
-`useSyncExternalStore(app.subscribe, app.model)`, and sets a state in a layout effect, so that React subscribes before
-the browser paints.
+A renderer that reads a store needs less: the bridge to React reads the view model with
+`useSyncExternalStore(app.subscribe, app.viewModel)`, and sets a state in a layout effect, so that React subscribes
+before the browser paints.
 
 ### What the example does not do
 
@@ -63,15 +63,15 @@ unspecified, and no bug of the library. Keep those that your programs need, as
 
 ### What a bridge does
 
-- **It draws the model of the current state, and says what else it draws.** What else the screen may show is in
+- **It draws the view model of the current state, and says what else it draws.** What else the screen may show is in
   [view](./view.md#rules).
-- **A handler calls `dispatch` itself**, with a message the model holds, never one the view builds. Sending needs no
-  services, and returns once the message is applied.
-- **A controlled element is drawn with the value its model holds**, and its handler sends the message that its model
-  holds for it, filled with what the element holds.
-- **After each draw, the element shows the value of its model.** A bridge whose renderer sets a value only where its own
-  tree changed gives each controlled element its value back after a draw, where the element differs from it. But it
-  leaves one that the user has changed until the browser reports that, with `input` or `change`: a checkbox reports
+- **A handler calls `dispatch` itself**, with a message the view model holds, never one the view builds. Sending needs
+  no services, and returns once the message is applied.
+- **A controlled element is drawn with the value its view model holds**, and its handler sends the message that its view
+  model holds for it, filled with what the element holds.
+- **After each draw, the element shows the value of its view model.** A bridge whose renderer sets a value only where
+  its own tree changed gives each controlled element its value back after a draw, where the element differs from it. But
+  it leaves one that the user has changed until the browser reports that, with `input` or `change`: a checkbox reports
   after its row has heard the click. A bridge draws after the `input` of an element with no handler of either too, as
   one that the state locks: no message asks for that draw.
 - **Each new state is drawn before the browser handles the next event**, as React renders a store. So is each message

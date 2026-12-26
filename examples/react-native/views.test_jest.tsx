@@ -12,18 +12,18 @@ import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import { Component, type ReactNode, StrictMode } from "react"
 import { Text } from "react-native"
-import { counter, type Message as CounterMessage, type Model as CounterModel } from "../counter/counter.ts"
-import { Draft, form, type Message as FormMessage, type Model as FormModel } from "../form/form.ts"
+import { counter, type Message as CounterMessage, type ViewModel as CounterViewModel } from "../counter/counter.ts"
+import { Draft, form, type Message as FormMessage, type ViewModel as FormViewModel } from "../form/form.ts"
 import { Storage, type StorageError } from "../form/storage.ts"
 import { pressBack } from "./App.tsx"
 import * as Note from "./note.ts"
 import { notesMessagesOf } from "./notes.test_reader.ts"
-import { type Message as NotesMessage, type Model as NotesModel, notes } from "./notes.ts"
+import { type Message as NotesMessage, notes, type ViewModel as NotesViewModel } from "./notes.ts"
 import { counterView, formView, notesView } from "./views.tsx"
 
 const count = () => screen.getByTestId("count").props.children
 
-test("Host draws the first model, and each press", async () => {
+test("Host draws the first view model, and each press", async () => {
   await render(<Host program={counter} view={counterView} />)
   expect(count()).toBe(0)
   await fireEvent.press(screen.getByText("+"))
@@ -148,35 +148,35 @@ test("Host reports to the console what its run dies of once it has unmounted, wh
 })
 
 // A view is a function: a test draws it with a dispatch that records, acts on each control, and compares what was
-// sent with what the model holds. It finds only the controls it acts on.
-const sentBy = async <Model, Message>(
-  view: View<Model, Message>,
-  model: Model,
+// sent with what the view model holds. It finds only the controls it acts on.
+const sentBy = async <ViewModel, Message>(
+  view: View<ViewModel, Message>,
+  viewModel: ViewModel,
   acts: () => Promise<void>
 ): Promise<ReadonlyArray<Message>> => {
   const sent: Array<Message> = []
-  await render(<>{view(model, (message) => void sent.push(message))}</>)
+  await render(<>{view(viewModel, (message) => void sent.push(message))}</>)
   await acts()
   return sent
 }
 
-// What the model holds, in the order the test acts: −, then +.
-const counterMessagesOf = (model: CounterModel): ReadonlyArray<CounterMessage> =>
-  model._tag === "Counting" ? [model.decrement, model.increment] : [model.increment]
+// What the view model holds, in the order the test acts: −, then +.
+const counterMessagesOf = (viewModel: CounterViewModel): ReadonlyArray<CounterMessage> =>
+  viewModel._tag === "Counting" ? [viewModel.decrement, viewModel.increment] : [viewModel.increment]
 
 const pressBoth = async () => {
   await fireEvent.press(screen.getByText("−"))
   await fireEvent.press(screen.getByText("+"))
 }
 
-test.each([0, 2])("the counter's view sends what its model holds, at %d", async (count) => {
-  const model = counter.makeModel({ count })
-  expect(await sentBy(counterView, model, pressBoth)).toEqual(counterMessagesOf(model))
+test.each([0, 2])("the counter's view sends what its view model holds, at %d", async (count) => {
+  const viewModel = counter.makeViewModel({ count })
+  expect(await sentBy(counterView, viewModel, pressBoth)).toEqual(counterMessagesOf(viewModel))
 })
 
-// What the model holds, in the order the test acts: what is typed, filled with the text given, where the model shows
-// an editor, then Save. A press of a disabled `Pressable` sends nothing.
-const formMessagesOf = ({ editor }: FormModel, text: string): ReadonlyArray<FormMessage> =>
+// What the view model holds, in the order the test acts: what is typed, filled with the text given, where the view
+// model shows an editor, then Save. A press of a disabled `Pressable` sends nothing.
+const formMessagesOf = ({ editor }: FormViewModel, text: string): ReadonlyArray<FormMessage> =>
   editor._tag === "Saving" ? [] : [{ ...editor.typed, value: text }, ...(editor._tag === "Named" ? [editor.save] : [])]
 
 test.each(
@@ -185,13 +185,13 @@ test.each(
     ["Named", Draft.Editing({ name: "Ada", failed: Opt.none() })],
     ["Saving", Draft.Saving({ name: "Ada" })]
   ] as const
-)("the form's view sends what its model holds, %s", async (_, draft) => {
-  const model = form.makeModel({ draft, saved: [] })
-  const sent = await sentBy(formView, model, async () => {
+)("the form's view sends what its view model holds, %s", async (_, draft) => {
+  const viewModel = form.makeViewModel({ draft, saved: [] })
+  const sent = await sentBy(formView, viewModel, async () => {
     await fireEvent.changeText(screen.getByTestId("name"), "Ada!")
     await fireEvent.press(screen.getByRole("button"))
   })
-  expect(sent).toEqual(formMessagesOf(model, "Ada!"))
+  expect(sent).toEqual(formMessagesOf(viewModel, "Ada!"))
 })
 
 describe("notes", () => {
@@ -212,15 +212,15 @@ describe("notes", () => {
     for (const button of screen.getAllByRole("button")) await fireEvent.press(button)
   }
 
-  test.each(states)("the view of the notes sends what its model holds, in %s", async (_, state) => {
-    const model = notes.makeModel(state)
-    expect(await sentBy(notesView, model, actOnEach("Oat milk"))).toEqual(notesMessagesOf(model, "Oat milk"))
+  test.each(states)("the view of the notes sends what its view model holds, in %s", async (_, state) => {
+    const viewModel = notes.makeViewModel(state)
+    expect(await sentBy(notesView, viewModel, actOnEach("Oat milk"))).toEqual(notesMessagesOf(viewModel, "Oat milk"))
   })
 
   // A back button of the test's, over a run that the test starts: a press calls the listener, as `BackHandler` would,
   // and gives its answer, whether the press is taken. What the run applies and ignores is recorded.
   type Button = Readonly<{
-    app: App<NotesModel, NotesMessage>
+    app: App<NotesViewModel, NotesMessage>
     applied: ReadonlyArray<NotesMessage>
     ignored: ReadonlyArray<NotesMessage>
     press: () => boolean

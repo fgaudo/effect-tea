@@ -1,8 +1,8 @@
 // A dispatch is a plain function, which applies its message before it returns, or, where another message is being
-// applied, right after that one. A view draws a model and sends its program's messages through `dispatch`. A parent's
-// view gives each child's view a dispatch of its own, which wraps the child's messages as the parent receives them,
-// with the instance they are for where the view names it. Kept while anyone holds it, it is the same function every
-// time it is asked for, so that a renderer can skip a child whose model has not changed.
+// applied, right after that one. A view draws a view model and sends its program's messages through `dispatch`. A
+// parent's view gives each child's view a dispatch of its own, which wraps the child's messages as the parent receives
+// them, with the instance they are for where the view names it. Kept while anyone holds it, it is the same function
+// every time it is asked for, so that a renderer can skip a child whose view model has not changed.
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 
@@ -11,9 +11,9 @@ import * as Hash from "effect/Hash"
  * that one, and returns nothing.
  *
  * - It needs no services. A handler of any renderer calls it as it is. Effect code calls it in an `Effect.sync`.
- * - When a handler returns, `update` has seen its message, and the model is the new one. What the message starts, its
- *   commands and its subscriptions, starts in the run, after the step: whether before the handler returns or after it
- *   is unspecified.
+ * - When a handler returns, `update` has seen its message, and the view model is the new one. What the message starts,
+ *   its commands and its subscriptions, starts in the run, after the step: whether before the handler returns or after
+ *   it is unspecified.
  * - One sent while another is being applied, as a renderer's listener sends one, is applied right after it, before
  *   the outer call returns.
  * - The program runs on the stack of whoever sends the message: a slow `update` holds up the handler that sent it.
@@ -136,10 +136,10 @@ export const entriesOf = (dispatch: object, name: string): number => {
  *
  * - Given the child's name, each message reaches the instance that is there when it is sent.
  * - Given an instance, `{ _tag: name, instance }`, with `id` for children by id, each message names that instance:
- *   once the child has started again, `update` rejects it. In `makeModel`, `children.About.instance()` gives the
+ *   once the child has started again, `update` rejects it. In `makeViewModel`, `children.About.instance()` gives the
  *   number.
  * - It is the same function every time it is asked for with the same dispatch, name, id and instance. So a view
- *   memoized on its model and its dispatch is drawn again only when its model changes.
+ *   memoized on its view model and its dispatch is drawn again only when its view model changes.
  * - Ids are compared by value, with `Equal`.
  * - A grandchild's dispatch is made from its parent's: `forwardTo(forwardTo(dispatch, 'Home'), 'Products')`.
  *
@@ -155,13 +155,13 @@ export const entriesOf = (dispatch: object, name: string): number => {
  *
  * @example
  * ```ts
- * thunk('main', 'clock', clockView, [model.clock, forwardTo(dispatch, 'Clock')])
+ * thunk('main', 'clock', clockView, [viewModel.clock, forwardTo(dispatch, 'Clock')])
  * ```
  *
  * @example
  * ```ts
- * const { instance, model } = page.about
- * thunk('main', instance, aboutView, [model, forwardTo(dispatch, { _tag: 'About', instance })])
+ * const { instance, viewModel } = page.about
+ * thunk('main', instance, aboutView, [viewModel, forwardTo(dispatch, { _tag: 'About', instance })])
  * ```
  *
  * @see The guide, "Composition".

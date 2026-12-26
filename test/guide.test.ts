@@ -21,7 +21,7 @@ describe("a run that reports its own crash, stopped by plain code", () => {
 
   // A program that listens to a source for as long as it runs, whose `update` meets a bug at each message.
   const listening = (acquired: Deferred.Deferred<void>, release: Effect.Effect<void>) =>
-    program<{ state: number; model: number; message: Message; key: "source" }>().make({
+    program<{ state: number; viewModel: number; message: Message; key: "source" }>().make({
       init: { state: 0 },
       update: () => () => {
         throw new Error("a bug of update")
@@ -31,7 +31,7 @@ describe("a run that reports its own crash, stopped by plain code", () => {
         Channel.unwrap(
           Effect.as(Effect.acquireRelease(Deferred.succeed(acquired, undefined), () => release), Channel.never)
         ),
-      makeModel: (state) => state
+      makeViewModel: (state) => state
     })
 
   /** The page's `fiber` and its `stop`, with the cause of each log in `logged`. */
@@ -111,7 +111,7 @@ describe("a feed whose filter is a command", () => {
   // The items shown are those of the filter picked, so another filter starts from none.
   const listing = program<{
     state: State
-    model: State
+    viewModel: State
     message: Message
     command: Readonly<{ filter: string }>
     key: "feed"
@@ -131,7 +131,7 @@ describe("a feed whose filter is a command", () => {
       ),
     runCommand: (command) =>
       Effect.flatMap(Effect.service(Feed), (feed) => feed.filter(command.filter)).pipe(Effect.as(Opt.none())),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
 
   test("an item sent under the filter before is not shown under the one picked since", async () => {
@@ -164,12 +164,12 @@ describe("a feed whose filter is a command", () => {
     await Effect.runPromise(Deferred.await(picked))
     const received = new Promise<void>((resolve) =>
       app.subscribe(() => {
-        if (app.model().items.some(({ name }) => name === "some coffee")) resolve()
+        if (app.viewModel().items.some(({ name }) => name === "some coffee")) resolve()
       })
     )
     server("coffee")
     await received
-    const { items } = app.model()
+    const { items } = app.viewModel()
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(items).toEqual([{ name: "some coffee" }])
   })
@@ -201,14 +201,14 @@ describe("a program started again from what it saved", () => {
       init,
       update: () => (state) => state.isSaving ? { state: { ...state, isSaving: false } } : reject,
       runCommand: ({ name }) => Effect.sync(() => (asked.push(name), Opt.some("SaveEnded" as const))),
-      makeModel: (state) => state,
+      makeViewModel: (state) => state,
       output: (state) => state
     })
     const drafts = program<{ flags: ReadonlyArray<Saved>; state: ReadonlyArray<Saved> }>().withChildren({
       Draft: childById(draft, { flags: (state) => state.map((saved, id) => [id, saved] as const) })
     }).make({
       init: (saved) => ({ state: saved }),
-      makeModel: (state, children) => state.map((_, id) => children.Draft.output(id))
+      makeViewModel: (state, children) => state.map((_, id) => children.Draft.output(id))
     })
     return { asked, draft, drafts }
   }
@@ -220,13 +220,13 @@ describe("a program started again from what it saved", () => {
     const { asked, draft } = programs()
     // The first run is left before it runs its command.
     const left = start(draft, { flags: { name: "Ada", isSaving: true } })
-    const { app, run } = start(draft, { flags: stored(left.app.model()) })
+    const { app, run } = start(draft, { flags: stored(left.app.viewModel()) })
     const answered = new Promise<void>((resolve) => app.subscribe(resolve))
     const fiber = Effect.runFork(run)
     await answered
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(asked).toEqual(["Ada"])
-    expect(app.model()).toEqual({ name: "Ada", isSaving: false })
+    expect(app.viewModel()).toEqual({ name: "Ada", isSaving: false })
   })
 
   test("a parent gives each child its part, and the child asks again", () => {
@@ -234,9 +234,12 @@ describe("a program started again from what it saved", () => {
     const { state } = drafts.init([{ name: "Ada", isSaving: true }, { name: "Alan", isSaving: true }])
     const step = drafts.update({ _tag: "Draft", id: 0, message: "SaveEnded" })(state)
     if (step === reject) throw new Error("the end of the save was rejected")
-    const saved = stored(drafts.makeModel(step.state))
+    const saved = stored(drafts.makeViewModel(step.state))
     const again = drafts.init(saved)
-    expect(drafts.makeModel(again.state)).toEqual([{ name: "Ada", isSaving: false }, { name: "Alan", isSaving: true }])
+    expect(drafts.makeViewModel(again.state)).toEqual([{ name: "Ada", isSaving: false }, {
+      name: "Alan",
+      isSaving: true
+    }])
     expect(again.commands).toEqual([
       { _tag: "Draft", id: 1, instance: 2, command: Command.Save({ name: "Alan" }) }
     ])
@@ -245,6 +248,6 @@ describe("a program started again from what it saved", () => {
   test("the whole state of a parent does not come back from JSON", () => {
     const { drafts } = programs()
     const { state } = drafts.init([{ name: "Ada", isSaving: false }])
-    expect(() => drafts.makeModel(stored(state))).toThrow()
+    expect(() => drafts.makeViewModel(stored(state))).toThrow()
   })
 })

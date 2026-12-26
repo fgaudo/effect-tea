@@ -31,9 +31,9 @@ afterAll(async () => {
 type Offer = Readonly<{ price: number }>
 type Shown = Readonly<{ text: string }>
 
-const offer = program<{ state: string; model: Shown; input: Offer }>().make({
+const offer = program<{ state: string; viewModel: Shown; input: Offer }>().make({
   init: { state: "Tea" },
-  makeModel: (name, { price }) => ({ text: `${name} ${price}` })
+  makeViewModel: (name, { price }) => ({ text: `${name} ${price}` })
 })
 
 const fork: Fork<never> = (run) => Effect.runFork(run)
@@ -46,7 +46,7 @@ describe("what Host lets go of", () => {
   const few = 5
 
   // Renders `many` offers for each mode in turn, each given a value of that render, and gives how many of the values
-  // given, and of the models drawn, are left of each render.
+  // given, and of the view models drawn, are left of each render.
   const left = async (modes: ReadonlyArray<"visible" | "hidden">) => {
     const given: Array<Array<WeakRef<object>>> = modes.map(() => [])
     const drawn: Array<Array<WeakRef<object>>> = modes.map(() => [])
@@ -54,9 +54,9 @@ describe("what Host lets go of", () => {
       Array.from({ length: many }, (_, key) => {
         const input: Offer = { price: render * many + key }
         given[render]?.push(new WeakRef(input))
-        const view = (model: Shown) => {
-          drawn[render]?.push(new WeakRef(model))
-          return model.text
+        const view = (viewModel: Shown) => {
+          drawn[render]?.push(new WeakRef(viewModel))
+          return viewModel.text
         }
         return createElement(Activity, {
           key,
@@ -87,9 +87,9 @@ describe("what Host lets go of", () => {
   kept("what an ended program died of, once the next one goes on", async () => {
     const errors: Array<WeakRef<Error>> = []
     let fails = true
-    const fragile = program<{ state: string; model: string; input: Offer }>().make({
+    const fragile = program<{ state: string; viewModel: string; input: Offer }>().make({
       init: { state: "Tea" },
-      makeModel: (state, { price }) => {
+      makeViewModel: (state, { price }) => {
         if (!fails || price === 0) return state
         const error = new Error("No price")
         errors.push(new WeakRef(error))

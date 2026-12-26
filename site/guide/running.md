@@ -9,8 +9,9 @@ title: Running
 This page shows how you start a program, what your renderer reads, and what to do when the run dies.
 
 `start(program, options?)` starts the program by plain code, and gives two things. `app` is the handle a renderer
-reads: the model of the current state, a notice of each new state, and the dispatch. `run` is the effect that runs the
-program's effects. For a program with external messages it gives a third, `tell`. Whoever starts the program runs it:
+reads: the view model of the current state, a notice of each new state, and the dispatch. `run` is the effect that runs
+the program's effects. For a program with external messages it gives a third, `tell`. Whoever starts the program runs
+it:
 
 ```ts
 const { app, run } = start(counter)
@@ -46,9 +47,9 @@ until a defect ends it.
 
 - A message sent before `run` is applied all the same. Its effects wait for `run`.
 - A program that is never run is never stopped. Its state can still change, and no effect follows. It reports no
-  defect: from a defect on, it applies no message, and `run` dies of the defect once it runs. Only `model()` throws a
-  defect of `makeModel` or of `init`, to whoever reads the model. Nothing checks that a program started is run (see
-  [guarantees](./guarantees.md#what-is-left-to-you)).
+  defect: from a defect on, it applies no message, and `run` dies of the defect once it runs. Only `viewModel()` throws
+  a defect of `makeViewModel` or of `init`, to whoever reads the view model. Nothing checks that a program started is
+  run (see [guarantees](./guarantees.md#what-is-left-to-you)).
 
 **Whoever starts a program is its parent.** A program that raises events is started with `onEvent`, which hears them.
 One with external messages is told them with `tell`, and its `external` answers each, in every state (see
@@ -65,9 +66,9 @@ its parent, as this stopwatch does, is started as `standalone` makes it: its fla
 `flags` where it has some, and `InputChanged` tells it another. With React, the props of `Host` give the value, and
 hear the events (see [with React](./bridges.md#with-react)).
 
-**The renderer gets an `App`**, `{ model, subscribe, dispatch, die }`: the model of the current state, made when it is
-read; a notice of each new state, in the call that made it; the dispatch; and `die`, which takes what a renderer threw
-as it drew outside a listener. The dispatch is the very same function for the whole run, so a view
+**The renderer gets an `App`**, `{ viewModel, subscribe, dispatch, die }`: the view model of the current state, made
+when it is read; a notice of each new state, in the call that made it; the dispatch; and `die`, which takes what a
+renderer threw as it drew outside a listener. The dispatch is the very same function for the whole run, so a view
 [memoized](./glossary.md#what-the-user-sees) on it is not drawn again because of it. How a renderer reads them is in
 [writing a bridge](./writing-a-bridge.md).
 
@@ -80,8 +81,8 @@ the same way.
 listens to the subscriptions that it lists, so what they load starts again by itself. What a command was to answer does
 not: the program asks again, in its first step's commands, or waits for ever. The work may be done already, so asking
 twice must do no harm. The whole state of a parent is the library's value: do not start from what JSON gives back of it.
-What goes to disk is a value of the program's own, which its model holds, given back as flags. A parent makes it from
-its children's outputs, and gives each child its part as flags.
+What goes to disk is a value of the program's own, which its view model holds, given back as flags. A parent makes it
+from its children's outputs, and gives each child its part as flags.
 
 ```ts
 type Saved = Readonly<{ name: string; isSaving: boolean }>
@@ -96,11 +97,11 @@ const { app, run } = start(draft, { flags: saved })
 ```
 
 **What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and what
-`onApplied` or `onIgnored` heard of it, the state it replaced and that state's model, a command or a subscription that
-ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no longer
-lists. The JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your program
-holds. A program that is [recorded](./recording-a-run.md) keeps the last messages of its run, with their commands, and
-two of its states.
+`onApplied` or `onIgnored` heard of it, the state it replaced and that state's view model, a command or a subscription
+that ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no
+longer lists. The JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your
+program holds. A program that is [recorded](./recording-a-run.md) keeps the last messages of its run, with their
+commands, and two of its states.
 
 ### Options
 
@@ -148,13 +149,13 @@ starts no command and no subscription, and `onApplied` does not hear it. So the 
 way:
 
 - A message for which the run called `update` or `external` before the defect may still start its commands and the
-  subscriptions of its new keys, until the end stops the run. So `onApplied` may have heard a step whose model is never
-  drawn and whose commands never start.
+  subscriptions of its new keys, until the end stops the run. So `onApplied` may have heard a step whose view model is
+  never drawn and whose commands never start.
 - That bound is nothing `update` can count on: for `update`, a command that died is a command that has not answered
   yet. What a command or a subscription does once it has started is the program's business, until the run interrupts
   it.
-- A renderer is no part of the run, and the run does not stop it. A model that the renderer reads after the defect is
-  still made, since `makeModel` is pure.
+- A renderer is no part of the run, and the run does not stop it. A view model that the renderer reads after the defect
+  is still made, since `makeViewModel` is pure.
 
 ### How the run ends
 

@@ -34,7 +34,7 @@ The duration of the timer's tutorial (`examples/timer/duration.ts`). Its `update
 
 - **Keep it pure.** `update` returns commands instead of running effects.
 - **It may be called at any time.** Never assume that `update` runs once per message, or only for a message that was
-  sent. The testing tools call it on each message that a model holds, often twice, and on others that a test lists.
+  sent. The testing tools call it on each message that a view model holds, often twice, and on others that a test lists.
 - **Never mutate the state**, nested objects included. Return a new state. A copy of the state shares its nested
   objects, so copy each one that you change:
 

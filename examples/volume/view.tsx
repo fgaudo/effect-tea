@@ -1,7 +1,7 @@
 import type { Dispatch } from "@fgaudo/effect-tea"
 import type { View } from "@fgaudo/effect-tea/react"
 import type { DOMAttributes, MouseEvent } from "react"
-import type { Hears, Message, Model, Track } from "./volume.ts"
+import type { Hears, Message, Track, ViewModel } from "./volume.ts"
 
 // The track captures the pointer that presses it, so it hears that pointer wherever it goes, until it is let go of.
 // Each message is filled with what the event and the element report.
@@ -45,22 +45,22 @@ const track = (name: string, { hears, level, max }: Track, dispatch: Dispatch<Me
   </div>
 )
 
-export const view: View<Model, Message> = (model, dispatch) => {
-  const { sound, limit } = model
+export const view: View<ViewModel, Message> = (viewModel, dispatch) => {
+  const { sound, limit } = viewModel
   return (
     <main>
       <section className="volume">
         <h2>Media</h2>
-        {track("media", model.media, dispatch)}
-        <output className="media">{model.media.level}</output>
+        {track("media", viewModel.media, dispatch)}
+        <output className="media">{viewModel.media.level}</output>
         {sound._tag === "Muted"
           ? <button type="button" onClick={() => dispatch(sound.unmute)}>Unmute</button>
           : <button type="button" onClick={() => dispatch(sound.mute)}>Mute</button>}
       </section>
       <section className="volume">
         <h2>Ringer</h2>
-        {track("ringer", model.ringer, dispatch)}
-        <output className="ringer">{model.ringer.level}</output>
+        {track("ringer", viewModel.ringer, dispatch)}
+        <output className="ringer">{viewModel.ringer.level}</output>
         {limit._tag === "Quiet"
           ? <button type="button" onClick={() => dispatch(limit.full)}>Full volume</button>
           : <button type="button" onClick={() => dispatch(limit.quiet)}>Quiet hours</button>}

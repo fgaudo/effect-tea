@@ -8,7 +8,7 @@ import * as fc from "fast-check"
 import { inPage } from "../page.test_dom.ts"
 import { timerMessages } from "./timer.test_reader.ts"
 import * as Timer from "./timer.ts"
-import { type Message, type Model, type State, timers } from "./timers.ts"
+import { type Message, type State, timers, type ViewModel } from "./timers.ts"
 import { view } from "./view.tsx"
 
 // #region messages
@@ -18,11 +18,11 @@ const to = (id: number, message: Timer.Message): Message => ({ _tag: "Timer", id
 // #endregion messages
 
 // #region reader
-// What the model holds: the list's own messages, and each timer's with its id, wrapped as the list receives them.
-const messagesOf = (model: Model): ReadonlyArray<Message> => [
-  model.add,
-  ...model.timers.flatMap(({ id, model, remove }) => [
-    ...timerMessages(model).map((message) => to(id, message)),
+// What the view model holds: the list's own messages, and each timer's with its id, wrapped as the list receives them.
+const messagesOf = (viewModel: ViewModel): ReadonlyArray<Message> => [
+  viewModel.add,
+  ...viewModel.timers.flatMap(({ id, viewModel, remove }) => [
+    ...timerMessages(viewModel).map((message) => to(id, message)),
     remove
   ])
 ]
@@ -106,11 +106,11 @@ describe("timers", () => {
   })
   // #endregion update
 
-  test("the model holds what update accepts, all of it, and each acts once when sent twice", async () => {
+  test("the view model holds what update accepts, all of it, and each acts once when sent twice", async () => {
     await fc.assert(fc.property(state, (before) => {
       expect(dispatchViolations(timers.update, {
         state: before,
-        held: messagesOf(timers.makeModel(before)),
+        held: messagesOf(timers.makeViewModel(before)),
         candidates: userMessages(before),
         repeatable: (message) =>
           message._tag === "AddClicked"
@@ -136,21 +136,21 @@ describe("timers", () => {
   describe("the view", () => {
     const sentBy = inPage()
 
-    test("sends what its model holds", async () => {
+    test("sends what its view model holds", async () => {
       await fc.assert(fc.property(state, (before) => {
-        const model = timers.makeModel(before)
-        expect(sentBy(view, model)).toEqual(messagesOf(model))
+        const viewModel = timers.makeViewModel(before)
+        expect(sentBy(view, viewModel)).toEqual(messagesOf(viewModel))
       }))
     })
   })
 
-  // Two equal states built apart, as `fc.clone` draws them, give two equal models, which a function in a model
-  // would break, being made anew by each `makeModel`. Each is built by `stateOf`, so that no child's model is kept
-  // from the other.
-  test("the model is data: equal states, built apart, have equal models", async () => {
+  // Two equal states built apart, as `fc.clone` draws them, give two equal view models, which a function in a view
+  // model would break, being made anew by each `makeViewModel`. Each is built by `stateOf`, so that no child's view
+  // model is kept from the other.
+  test("the view model is data: equal states, built apart, have equal view models", async () => {
     await fc.assert(fc.property(fc.clone(state, 2), ([one, other]) => {
       expect(one).not.toBe(other)
-      expect(Equal.equals(timers.makeModel(one), timers.makeModel(other))).toBe(true)
+      expect(Equal.equals(timers.makeViewModel(one), timers.makeViewModel(other))).toBe(true)
     }))
   })
 })

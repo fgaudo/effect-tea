@@ -17,7 +17,7 @@ export type Message = Data.TaggedEnum<{
   BackClicked: object
 }>
 
-// Not exported, so that no view calls its constructors, as the guide's "Model" says.
+// Not exported, so that no view calls its constructors, as the guide's "View model" says.
 const Message = Data.taggedEnum<Message>()
 
 export type Command = Data.TaggedEnum<{ PickSaying: object }>
@@ -47,10 +47,10 @@ export const update: Update<State, Message, Command, Event> = (message) => (stat
   }
 }
 
-export type Model = Readonly<{ openedAt: Opt.Option<string>; saying: Opt.Option<string>; back: Message }>
+export type ViewModel = Readonly<{ openedAt: Opt.Option<string>; saying: Opt.Option<string>; back: Message }>
 
 export const about = program<
-  { state: State; model: Model; message: Message; command: Command; event: Event; flags: Flags }
+  { state: State; viewModel: ViewModel; message: Message; command: Command; event: Event; flags: Flags }
 >().make({
   init: ({ openedAt }) => ({ state: { openedAt, maybeSaying: Opt.none() }, commands: [Command.PickSaying()] }),
   update,
@@ -60,7 +60,7 @@ export const about = program<
         return pickSaying
     }
   },
-  makeModel: (state) => ({
+  makeViewModel: (state) => ({
     openedAt: Opt.map(state.openedAt, DateTime.formatIso),
     saying: state.maybeSaying,
     back: Message.BackClicked()

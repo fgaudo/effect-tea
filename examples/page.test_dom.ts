@@ -27,10 +27,10 @@ export const using = (text: (shown: string) => string) => (control: HTMLElement)
 
 /**
  * A page for the tests of the `describe` that calls it, where React DOM draws. It gives `sentBy`: what `view` sends for
- * `model`, drawn alone with a dispatch that records, as a user uses each control that `controls` selects in turn, in
- * the order of the page, locked ones too. A test compares it with what its reader returns. A control that sends nothing
- * and is not drawn locked fails the test: a user would see it live, and it would do nothing. A handler on another
- * element, or of another event of a control, is not seen.
+ * `viewModel`, drawn alone with a dispatch that records, as a user uses each control that `controls` selects in turn,
+ * in the order of the page, locked ones too. A test compares it with what its reader returns. A control that sends
+ * nothing and is not drawn locked fails the test: a user would see it live, and it would do nothing. A handler on
+ * another element, or of another event of a control, is not seen.
  */
 export const inPage = () => {
   let draw: (node: ReactNode) => HTMLElement
@@ -54,14 +54,14 @@ export const inPage = () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false })
     await GlobalRegistrator.unregister()
   })
-  return <Model, Message>(
-    view: View<Model, Message>,
-    model: Model,
+  return <ViewModel, Message>(
+    view: View<ViewModel, Message>,
+    viewModel: ViewModel,
     use: (control: HTMLElement) => void = using(over),
     controls = "a, button, input"
   ): ReadonlyArray<Message> => {
     const sent: Array<Message> = []
-    const page = draw(view(model, (message) => void sent.push(message)))
+    const page = draw(view(viewModel, (message) => void sent.push(message)))
     for (const control of page.querySelectorAll<HTMLElement>(controls)) {
       const before = sent.length
       use(control)

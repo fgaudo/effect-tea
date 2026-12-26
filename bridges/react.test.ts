@@ -1,15 +1,14 @@
 // The bridge to React, in a DOM (happy-dom): the tests every bridge passes (`bridge.test_suite.ts`), drawn with `Draw`
 // from a program the suite starts, with controlled elements as React's documentation draws them; where React reads the
-// model; `Host`; what an application does beside the program, as `docs/records/hosted-react.md` tested it; a view drawn
-// alone, as a user's test draws one; one program drawn by React and by snabbdom together; then the premises of the
-// bridge on React (`docs/premises.md`).
+// view model; `Host`; what an application does beside the program, as `docs/records/hosted-react.md` tested it; a view
+// drawn alone, as a user's test draws one; one program drawn by React and by snabbdom together; then the premises of
+// the bridge on React (`docs/premises.md`).
 import {
   type App,
   type Dispatch,
   type ExternalOf,
   forwardTo,
   type MessageOf,
-  type ModelOf,
   program,
   ProgramDefect,
   reject,
@@ -17,7 +16,8 @@ import {
   start,
   type Started,
   type StateOf,
-  type Subscription
+  type Subscription,
+  type ViewModelOf
 } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
@@ -55,13 +55,17 @@ import {
 import type { Root } from "react-dom/client"
 import { renderToString } from "react-dom/server"
 import { h } from "snabbdom"
-import { counter, type Message as CounterMessage, type Model as CounterModel } from "../examples/counter/counter.ts"
+import {
+  counter,
+  type Message as CounterMessage,
+  type ViewModel as CounterViewModel
+} from "../examples/counter/counter.ts"
 import { view as counterView } from "../examples/counter/view-react.tsx"
-import { Draft, form, type Message as FormMessage, type Model as FormModel } from "../examples/form/form.ts"
+import { Draft, form, type Message as FormMessage, type ViewModel as FormViewModel } from "../examples/form/form.ts"
 import { Storage } from "../examples/form/storage.ts"
 import { view as formView } from "../examples/form/view-react.tsx"
 import { view as snabbdomFormView } from "../examples/form/view-snabbdom.ts"
-import type { Message as VolumeMessage, Model as VolumeModel } from "../examples/volume/volume.ts"
+import type { Message as VolumeMessage, ViewModel as VolumeViewModel } from "../examples/volume/volume.ts"
 import {
   type Bridge,
   bridgeTests,
@@ -152,8 +156,8 @@ afterEach(async () => {
 const drawn = () => flushSync(() => {})
 
 /** The data of a controlled text field, as React's documentation draws one: `value`, and `onChange`. */
-// A controlled text field: its value is the model's, and `send` sends what is typed, the message its model holds
-// filled with the text that the element holds.
+// A controlled text field: its value is the view model's, and `send` sends what is typed, the message its view model
+// holds filled with the text that the element holds.
 const field = (value: string, send: (value: string) => void) => ({
   value,
   onChange: (event: { target: { value: string } }) => send(event.target.value)
@@ -162,42 +166,44 @@ const field = (value: string, send: (value: string) => void) => ({
 const drawButton = (text: string, onClick: () => void) => createElement("button", { type: "button", onClick }, text)
 
 // The suite starts the program itself: `Draw` draws its `App`, in a React root of its own, which the stop unmounts.
-const drawInto: DrawInto<ReactNode> = <Model, Message>(
+const drawInto: DrawInto<ReactNode> = <ViewModel, Message>(
   root: HTMLElement,
-  { app, view }: { readonly app: App<Model, Message>; readonly view: View<Model, Message> }
+  { app, view }: { readonly app: App<ViewModel, Message>; readonly view: View<ViewModel, Message> }
 ) => {
   const reactRoot = createRoot(root)
-  flushSync(() => reactRoot.render(createElement(bridge.Draw<Model, Message>, { app, view })))
+  flushSync(() => reactRoot.render(createElement(bridge.Draw<ViewModel, Message>, { app, view })))
   return () => reactRoot.unmount()
 }
 
 // `Draw` in a root the test made, which the test unmounts.
-const drawIn = <Model, Message>(root: Root, view: View<Model, Message>) => (app: App<Model, Message>) =>
-  flushSync(() => root.render(createElement(bridge.Draw<Model, Message>, { app, view })))
+const drawIn = <ViewModel, Message>(root: Root, view: View<ViewModel, Message>) => (app: App<ViewModel, Message>) =>
+  flushSync(() => root.render(createElement(bridge.Draw<ViewModel, Message>, { app, view })))
 
 const DraftView = (
-  { model, dispatch }: Readonly<{ model: ModelOf<typeof draft>; dispatch: Dispatch<MessageOf<typeof draft>> }>
+  { viewModel, dispatch }: Readonly<
+    { viewModel: ViewModelOf<typeof draft>; dispatch: Dispatch<MessageOf<typeof draft>> }
+  >
 ): ReactNode =>
   createElement(
     "form",
     null,
-    createElement("input", field(model.text, (value) => dispatch({ ...model.typed, value }))),
+    createElement("input", field(viewModel.text, (value) => dispatch({ ...viewModel.typed, value }))),
     drawButton("Send", () => dispatch("SendClicked")),
     drawButton("Discard", () => dispatch("DiscardClicked")),
     drawButton("Keep", () => dispatch("Kept")),
     drawButton("Undo", () => dispatch("Undone")),
-    createElement("output", null, model.text)
+    createElement("output", null, viewModel.text)
   )
 
-const deskView: View<ModelOf<typeof desk>, MessageOf<typeof desk>> = (model, dispatch) =>
+const deskView: View<ViewModelOf<typeof desk>, MessageOf<typeof desk>> = (viewModel, dispatch) =>
   createElement(
     "main",
     null,
-    createElement(DraftView, { model: model.draft, dispatch: forwardTo(dispatch, "Draft") }),
-    createElement("ul", null, ...model.sent.map((text, index) => createElement("li", { key: index }, text)))
+    createElement(DraftView, { viewModel: viewModel.draft, dispatch: forwardTo(dispatch, "Draft") }),
+    createElement("ul", null, ...viewModel.sent.map((text, index) => createElement("li", { key: index }, text)))
   )
 
-const volumeView: View<VolumeModel, VolumeMessage> = ({ ringer: { hears, level } }, dispatch) =>
+const volumeView: View<VolumeViewModel, VolumeMessage> = ({ ringer: { hears, level } }, dispatch) =>
   createElement(
     "main",
     null,
@@ -225,56 +231,65 @@ const volumeView: View<VolumeModel, VolumeMessage> = ({ ringer: { hears, level }
     createElement("output", { className: "ringer" }, String(level))
   )
 
-type NoteModel = ModelOf<typeof note>
+type NoteViewModel = ViewModelOf<typeof note>
 type NoteMessage = MessageOf<typeof note>
 
-const noteView: View<NoteModel, NoteMessage> = (model, dispatch) =>
-  createElement("main", null, createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value }))))
+const noteView: View<NoteViewModel, NoteMessage> = (viewModel, dispatch) =>
+  createElement(
+    "main",
+    null,
+    createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value })))
+  )
 
 // The control listens to the source in an effect, and puts each result into the element as a key is.
 const Dictated = (
-  { model, dispatch, source }: Readonly<{ model: NoteModel; dispatch: Dispatch<NoteMessage>; source: Dictation }>
+  { viewModel, dispatch, source }: Readonly<
+    { viewModel: NoteViewModel; dispatch: Dispatch<NoteMessage>; source: Dictation }
+  >
 ): ReactNode => {
   const [input, setInput] = useState<HTMLInputElement | null>(null)
   useEffect(() => (input === null ? undefined : source.listen((text) => type(input, text))), [input, source])
-  return createElement("input", { ...field(model.note, (value) => dispatch({ ...model.typed, value })), ref: setInput })
+  return createElement("input", {
+    ...field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value })),
+    ref: setInput
+  })
 }
 
-const dictatedView = (source: Dictation): typeof noteView => (model, dispatch) =>
-  createElement("main", null, createElement(Dictated, { model, dispatch, source }))
+const dictatedView = (source: Dictation): typeof noteView => (viewModel, dispatch) =>
+  createElement("main", null, createElement(Dictated, { viewModel, dispatch, source }))
 
-const lidView: View<ModelOf<typeof lid>, MessageOf<typeof lid>> = (model, dispatch) =>
-  model._tag === "Opened"
+const lidView: View<ViewModelOf<typeof lid>, MessageOf<typeof lid>> = (viewModel, dispatch) =>
+  viewModel._tag === "Opened"
     ? createElement(
       "main",
       null,
-      createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value }))),
-      drawButton("Close", () => dispatch(model.close)),
-      createElement("output", null, model.note)
+      createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value }))),
+      drawButton("Close", () => dispatch(viewModel.close)),
+      createElement("output", null, viewModel.note)
     )
     : createElement(
       "main",
       null,
       createElement("input", { value: "Closed", readOnly: true }),
-      drawButton("Open", () => dispatch(model.open))
+      drawButton("Open", () => dispatch(viewModel.open))
     )
 
-const stepsView: View<ModelOf<typeof steps>, MessageOf<typeof steps>> = (model, dispatch) =>
+const stepsView: View<ViewModelOf<typeof steps>, MessageOf<typeof steps>> = (viewModel, dispatch) =>
   createElement(
     "main",
     null,
-    createElement("input", field(model.text, (value) => dispatch({ ...model.typed, value }))),
-    model._tag === "First" ? drawButton("Next", () => dispatch(model.next)) : null,
-    createElement("output", null, model.text)
+    createElement("input", field(viewModel.text, (value) => dispatch({ ...viewModel.typed, value }))),
+    viewModel._tag === "First" ? drawButton("Next", () => dispatch(viewModel.next)) : null,
+    createElement("output", null, viewModel.text)
   )
 
-const lockView: View<ModelOf<typeof lock>, MessageOf<typeof lock>> = (model, dispatch) =>
+const lockView: View<ViewModelOf<typeof lock>, MessageOf<typeof lock>> = (viewModel, dispatch) =>
   createElement(
     "main",
     null,
-    createElement("input", field(model.text, (value) => dispatch({ ...model.typed, value }))),
-    model._tag === "Open" ? drawButton("Lock", () => dispatch(model.lock)) : null,
-    createElement("output", null, model.text)
+    createElement("input", field(viewModel.text, (value) => dispatch({ ...viewModel.typed, value }))),
+    viewModel._tag === "Open" ? drawButton("Lock", () => dispatch(viewModel.lock)) : null,
+    createElement("output", null, viewModel.text)
   )
 
 const checkbox = (checked: boolean, send: (value: boolean) => void) =>
@@ -284,22 +299,22 @@ const checkbox = (checked: boolean, send: (value: boolean) => void) =>
     onChange: (event: { target: { checked: boolean } }) => send(event.target.checked)
   })
 
-const controlsView: View<ModelOf<typeof controls>, MessageOf<typeof controls>> = (model, dispatch) =>
+const controlsView: View<ViewModelOf<typeof controls>, MessageOf<typeof controls>> = (viewModel, dispatch) =>
   createElement(
     "main",
     null,
-    createElement("textarea", field(model.notes, (value) => dispatch({ ...model.notesTyped, value }))),
+    createElement("textarea", field(viewModel.notes, (value) => dispatch({ ...viewModel.notesTyped, value }))),
     createElement(
       "select",
-      field(model.choice, (value) => dispatch({ ...model.choiceChosen, value })),
+      field(viewModel.choice, (value) => dispatch({ ...viewModel.choiceChosen, value })),
       createElement("option", { value: "tea" }, "Tea"),
       createElement("option", { value: "coffee" }, "Coffee"),
       createElement("option", { value: "water" }, "Water")
     ),
-    checkbox(model.agreed, (value) => dispatch({ ...model.agreedChecked, value })),
+    checkbox(viewModel.agreed, (value) => dispatch({ ...viewModel.agreedChecked, value })),
     createElement("input", {
       type: "range",
-      ...field(model.level, (value) => dispatch({ ...model.levelMoved, value }))
+      ...field(viewModel.level, (value) => dispatch({ ...viewModel.levelMoved, value }))
     })
   )
 
@@ -312,14 +327,14 @@ const radio = (value: string, chosen: string, send: (value: string) => void) =>
     onChange: (event: { target: { value: string } }) => send(event.target.value)
   })
 
-const gatedView: View<ModelOf<typeof gated>, MessageOf<typeof gated>> = (model, dispatch) =>
+const gatedView: View<ViewModelOf<typeof gated>, MessageOf<typeof gated>> = (viewModel, dispatch) =>
   createElement(
     "main",
     null,
-    controlsView(model, dispatch),
-    radio("small", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
-    radio("large", model.size, (value) => dispatch({ ...model.sizeChosen, value })),
-    model.freeze === undefined ? null : drawButton("Freeze", () => dispatch("Frozen"))
+    controlsView(viewModel, dispatch),
+    radio("small", viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value })),
+    radio("large", viewModel.size, (value) => dispatch({ ...viewModel.sizeChosen, value })),
+    viewModel.freeze === undefined ? null : drawButton("Freeze", () => dispatch("Frozen"))
   )
 
 const react: Bridge<ReactNode> = {
@@ -360,21 +375,21 @@ const unmount = async (root: Root) => {
 }
 
 // Draws a program that was started with `Draw` into a root of its own, and runs it.
-const drawRun = <Model, Message>({ app, run }: Started<Model, Message>, view: View<Model, Message>) => {
+const drawRun = <ViewModel, Message>({ app, run }: Started<ViewModel, Message>, view: View<ViewModel, Message>) => {
   drawIn(rootIn(page()), view)(app)
   forked(run)
   settle()
 }
 
-// The stack on which React reads the model: the run makes a model as it is read, once for each state.
-describe("where React reads the model under Draw", () => {
-  test("a new state's model is made in the notice, on the stack of whoever sent the message, and not again", () => {
+// The stack on which React reads the view model: the run makes a view model as it is read, once for each state.
+describe("where React reads the view model under Draw", () => {
+  test("a new state's view model is made in the notice, on the stack of whoever sent the message, and not again", () => {
     const made: Array<string> = []
     let sending = false
-    const counted = program<{ state: Readonly<{ count: number }>; message: "Increment"; model: number }>().make({
+    const counted = program<{ state: Readonly<{ count: number }>; message: "Increment"; viewModel: number }>().make({
       init: { state: { count: 0 } },
       update: () => (held) => ({ state: { count: held.count + 1 } }),
-      makeModel: ({ count }) => {
+      makeViewModel: ({ count }) => {
         made.push(sending ? `${count} while sending` : `${count} after`)
         return count
       }
@@ -399,7 +414,7 @@ const withStorage = (storage: Storage["Service"]): Fork<Storage> => (effect) =>
 // `createElement` does not infer the types of a generic component, as JSX does: a function of its props does.
 const host = <
   State,
-  Model,
+  ViewModel,
   Message,
   Command = never,
   CommandServices = never,
@@ -413,7 +428,7 @@ const host = <
   props:
     & HostProps<
       State,
-      Model,
+      ViewModel,
       Message,
       Command,
       CommandServices,
@@ -429,7 +444,7 @@ const host = <
   createElement(
     bridge.Host<
       State,
-      Model,
+      ViewModel,
       Message,
       Command,
       CommandServices,
@@ -454,21 +469,21 @@ const hostInto = async (node: ReactNode, into = page()) => {
 const started = () => acting(() => settle())
 
 // A note's Host, which records what it draws with.
-const hostNote = (view: View<NoteModel, NoteMessage> = noteView) => {
-  let last: Readonly<{ model: NoteModel; dispatch: Dispatch<NoteMessage> }> | undefined
+const hostNote = (view: View<NoteViewModel, NoteMessage> = noteView) => {
+  let last: Readonly<{ viewModel: NoteViewModel; dispatch: Dispatch<NoteMessage> }> | undefined
   const node = host({
     program: note,
     fork: heldFork,
-    view: (model, dispatch) => {
-      last = { model, dispatch }
-      return view(model, dispatch)
+    view: (viewModel, dispatch) => {
+      last = { viewModel, dispatch }
+      return view(viewModel, dispatch)
     }
   })
   const current = () => {
     if (last === undefined) throw new Error("Nothing is drawn")
     return last
   }
-  return { node, note: () => current().model.note, send: (message: NoteMessage) => current().dispatch(message) }
+  return { node, note: () => current().viewModel.note, send: (message: NoteMessage) => current().dispatch(message) }
 }
 
 // A promise, and what settles it: a witness a test awaits.
@@ -493,7 +508,7 @@ class Boundary extends Component<Readonly<{ children: ReactNode }>, Readonly<{ c
 }
 
 describe("Host", () => {
-  test("draws the first model in the render that mounts it, before its run is forked", async () => {
+  test("draws the first view model in the render that mounts it, before its run is forked", async () => {
     const order: Array<string> = []
     await hostInto(host({
       program: counter,
@@ -501,9 +516,9 @@ describe("Host", () => {
         order.push("forked")
         return heldFork(effect)
       },
-      view: (model, dispatch) => {
-        order.push(`drawn ${model.count}`)
-        return counterView(model, dispatch)
+      view: (viewModel, dispatch) => {
+        order.push(`drawn ${viewModel.count}`)
+        return counterView(viewModel, dispatch)
       }
     }))
     expect(order).toEqual(["drawn 0", "forked"])
@@ -515,25 +530,25 @@ describe("Host", () => {
   })
 
   // No effect runs on a server: the program is started, by plain code, and never run.
-  test("on a server, renderToString draws the first model, and starts nothing of init", () => {
+  test("on a server, renderToString draws the first view model, and starts nothing of init", () => {
     const loads = program<{ state: Readonly<{ loaded: number }>; message: "Loaded"; command: "Load" }>()
     const commands: Array<string> = []
     const loading = loads.make({
       init: { state: { loaded: 7 }, commands: ["Load"] },
       update: () => (held) => ({ state: { loaded: held.loaded + 1 } }),
       runCommand: () => Effect.sync(() => void commands.push("started")).pipe(Effect.as(Opt.none())),
-      makeModel: (held) => held
+      makeViewModel: (held) => held
     })
     const html = renderToString(host({
       program: loading,
-      view: (model) => createElement("output", null, model.loaded)
+      view: (viewModel) => createElement("output", null, viewModel.loaded)
     }))
     expect(html).toBe("<output>7</output>")
     expect(commands).toEqual([])
     const { app } = start(loading)
     expect(renderToString(createElement(bridge.Draw<Readonly<{ loaded: number }>, "Loaded">, {
       app,
-      view: (model) => createElement("output", null, model.loaded)
+      view: (viewModel) => createElement("output", null, viewModel.loaded)
     }))).toBe("<output>7</output>")
   })
 
@@ -610,7 +625,7 @@ describe("Host", () => {
     expect(element("output").textContent).toBe("6")
   })
 
-  test("starts a program with flags from the flags of its first render, and draws its first model from them", async () => {
+  test("starts a program with flags from the flags of its first render, and draws its first view model from them", async () => {
     const node = (flags: "Opened" | "Closed") =>
       host({ program: lid, options: { flags }, fork: heldFork, view: lidView })
     const root = await hostInto(node("Opened"))
@@ -789,10 +804,10 @@ describe("Host", () => {
   })
 
   // Never called: what the compiler refuses.
-  test("the types ask for a fork whenever the run needs services, and for a view of the program's model", () => {
+  test("the types ask for a fork whenever the run needs services, and for a view of the program's view model", () => {
     // @ts-expect-error a run that needs services is given the fork that provides them
     const unforked = () => host({ program: form, view: formView })
-    // @ts-expect-error a view of another program's model
+    // @ts-expect-error a view of another program's view model
     const misdrawn = () => host({ program: counter, view: formView })
     expect([unforked, misdrawn]).toHaveLength(2)
   })
@@ -832,10 +847,10 @@ describe("Host", () => {
     await hostInto(host({
       program: desk,
       fork: heldFork,
-      view: (model, dispatch) => {
+      view: (viewModel, dispatch) => {
         dispatches.add(dispatch)
         forwarded.add(forwardTo(dispatch, "Draft"))
-        return deskView(model, dispatch)
+        return deskView(viewModel, dispatch)
       }
     }))
     await started()
@@ -863,19 +878,19 @@ describe("Host", () => {
 
   describe("a run that dies", () => {
     type Broken = Readonly<{ broken: "Broke" }>
-    const fragile = program<{ state: Readonly<{ count: number }>; model: Broken; message: "Broke" }>().make({
+    const fragile = program<{ state: Readonly<{ count: number }>; viewModel: Broken; message: "Broke" }>().make({
       init: { state: { count: 0 } },
       update: () => () => {
         throw new Error("An update that cannot apply")
       },
-      makeModel: () => ({ broken: "Broke" })
+      makeViewModel: () => ({ broken: "Broke" })
     })
 
     const breakIn = (fork: Fork<never>) =>
       host({
         program: fragile,
         fork,
-        view: (model, dispatch) => drawButton("Break", () => dispatch(model.broken))
+        view: (viewModel, dispatch) => drawButton("Break", () => dispatch(viewModel.broken))
       })
 
     test("gives its ProgramDefect to reportError, and throws it as Host renders, for the nearest error boundary", async () => {
@@ -1072,11 +1087,11 @@ describe("Host", () => {
                   ended.push(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) ? "interrupted" : "other")
                 )
               ))),
-            view: (model, dispatch) => {
-              if (model.count > 0) {
+            view: (viewModel, dispatch) => {
+              if (viewModel.count > 0) {
                 throw thrown
               }
-              return counterView(model, dispatch)
+              return counterView(viewModel, dispatch)
             }
           })
         ))
@@ -1089,9 +1104,10 @@ describe("Host", () => {
       expect(ended).toEqual(["interrupted"])
     })
 
-    // No model was drawn before it: React's render throws it to the boundary, `Host` never mounts, and nothing runs.
-    test("a first model that throws reaches the nearest error boundary, and the run never starts", async () => {
-      const thrown = new Error("A first model that cannot be made")
+    // No view model was drawn before it: React's render throws it to the boundary, `Host` never mounts, and nothing
+    // runs.
+    test("a first view model that throws reaches the nearest error boundary, and the run never starts", async () => {
+      const thrown = new Error("A first view model that cannot be made")
       const forked: Array<unknown> = []
       const caught: Array<unknown> = []
       const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
@@ -1103,7 +1119,7 @@ describe("Host", () => {
           host({
             program: {
               ...counter,
-              makeModel: () => {
+              makeViewModel: () => {
                 throw thrown
               }
             },
@@ -1120,12 +1136,12 @@ describe("Host", () => {
       expect([caught.length, (caught[0] as ProgramDefect).where, forked.length]).toEqual([1, "render", 0])
     })
 
-    // React reads the model in the notice and as it renders. Found by the review of the bridges before 0.8.0: the
-    // defect `model()` threw reached the boundary from React's render, which unmounted `Host`, and the run, whose end
-    // waits for a release, died of that very defect once `Host` had unmounted. Now `Host` draws the last model that did
-    // not throw until the run has ended, and tells the defect then, as any death.
-    test("a makeModel that throws reaches the nearest error boundary once the run has ended, and is reported once", async () => {
-      const thrown = new Error("A model that cannot be made")
+    // React reads the view model in the notice and as it renders. Found by the review of the bridges before 0.8.0: the
+    // defect `viewModel()` threw reached the boundary from React's render, which unmounted `Host`, and the run, whose
+    // end waits for a release, died of that very defect once `Host` had unmounted. Now `Host` draws the last view model
+    // that did not throw until the run has ended, and tells the defect then, as any death.
+    test("a makeViewModel that throws reaches the nearest error boundary once the run has ended, and is reported once", async () => {
+      const thrown = new Error("A view model that cannot be made")
       const gate = Deferred.makeUnsafe<void>()
       const shaky = {
         ...counter,
@@ -1134,9 +1150,9 @@ describe("Host", () => {
           Channel.unwrap(
             Effect.acquireRelease(Effect.void, () => Deferred.await(gate)).pipe(Effect.as(Channel.never))
           ),
-        makeModel: (state: Parameters<typeof counter.makeModel>[0]) => {
+        makeViewModel: (state: Parameters<typeof counter.makeViewModel>[0]) => {
           if (state.count > 0) throw thrown
-          return counter.makeModel(state)
+          return counter.makeViewModel(state)
         }
       }
       const caught: Array<unknown> = []
@@ -1180,10 +1196,11 @@ describe("Host", () => {
       }
     })
 
-    // A subscription sends two messages in one task: the first makes a model that React reads in its notice without
-    // drawing it, the second one that throws. It yields first, so that it sends them in `settle`, inside an act.
-    test("a makeModel that throws leaves the last model that did not throw drawn, though Host had not drawn it", async () => {
-      const thrown = new Error("A model that cannot be made")
+    // A subscription sends two messages in one task: the first makes a view model that React reads in its notice
+    // without drawing it, the second one that throws. It yields first, so that it sends them in `settle`, inside an
+    // act.
+    test("a makeViewModel that throws leaves the last view model that did not throw drawn, though Host had not drawn it", async () => {
+      const thrown = new Error("A view model that cannot be made")
       const gate = Deferred.makeUnsafe<void>()
       const twice = {
         ...counter,
@@ -1199,12 +1216,12 @@ describe("Host", () => {
               )
             )
           ),
-        makeModel: (state: Parameters<typeof counter.makeModel>[0]) => {
+        makeViewModel: (state: Parameters<typeof counter.makeViewModel>[0]) => {
           if (state.count > 1) {
             drawnAsItThrew.push(...drawn)
             throw thrown
           }
-          return counter.makeModel(state)
+          return counter.makeViewModel(state)
         }
       }
       const caught: Array<unknown> = []
@@ -1227,9 +1244,9 @@ describe("Host", () => {
                 fiber = heldFork(effect)
                 return fiber
               },
-              view: (model, dispatch) => {
-                drawn.push(model.count)
-                return counterView(model, dispatch)
+              view: (viewModel, dispatch) => {
+                drawn.push(viewModel.count)
+                return counterView(viewModel, dispatch)
               }
             })
           ))
@@ -1517,24 +1534,24 @@ describe("Host", () => {
       }
     })
 
-    // One handler sends a message whose model cannot be made, and hides `Host`: the run dies of the defect, and
+    // One handler sends a message whose view model cannot be made, and hides `Host`: the run dies of the defect, and
     // `<Activity>` keeps the program that died, which `Host` draws as it is shown again, before its effect starts the
-    // program anew. Found by the review of step 157, where `Host` gave React the model as the program makes it: `Draw`
-    // threw the defect of the run that had ended.
-    test("a makeModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew", async () => {
+    // program anew. Found by the review of step 157, where `Host` gave React the view model as the program makes it:
+    // `Draw` threw the defect of the run that had ended.
+    test("a makeViewModel that throws as Activity hides Host, in one batch, is reported once, and shown again starts anew", async () => {
       const caught: Array<unknown> = []
       const reported: Array<unknown> = []
       const reportError = globalThis.reportError
       globalThis.reportError = (error) => void reported.push(error)
       try {
-        const thrown = new Error("A model that cannot be made")
+        const thrown = new Error("A view model that cannot be made")
         let show: ((mode: "visible" | "hidden") => void) | undefined
         let forks = 0
         const shaky = {
           ...counter,
-          makeModel: (state: Parameters<typeof counter.makeModel>[0]) => {
+          makeViewModel: (state: Parameters<typeof counter.makeViewModel>[0]) => {
             if (state.count > 0) throw thrown
-            return counter.makeModel(state)
+            return counter.makeViewModel(state)
           }
         }
         const Parent = () => {
@@ -1784,10 +1801,10 @@ describe("Host", () => {
       }
     })
     // Shown again, `Host` starts the program anew, and its first command answers before React has rendered the new
-    // `App`, with a state whose model cannot be made. Found by the hunt of 22 December 2026: no model of this start had
-    // been read, so `Draw` threw the defect, before the run, whose end waits for a release, had died of it.
+    // `App`, with a state whose view model cannot be made. Found by the hunt of 22 December 2026: no view model of this
+    // start had been read, so `Draw` threw the defect, before the run, whose end waits for a release, had died of it.
     test(
-      "a makeModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once the run has ended",
+      "a makeViewModel that throws before Host, shown again by Activity, has drawn the new start, is thrown once the run has ended",
       async () => {
         const caught: Array<unknown> = []
         const reported: Array<unknown> = []
@@ -1797,7 +1814,7 @@ describe("Host", () => {
           const gate = Deferred.makeUnsafe<void>()
           const fibers: Array<Fiber.Fiber<void, unknown>> = []
           const loading = program<
-            { state: "Loading" | "Loaded"; message: "Answered"; command: "Load"; key: "held"; model: string }
+            { state: "Loading" | "Loaded"; message: "Answered"; command: "Load"; key: "held"; viewModel: string }
           >().make({
             init: { state: "Loading", commands: ["Load"] },
             update: () => () => ({ state: "Loaded" }),
@@ -1811,8 +1828,8 @@ describe("Host", () => {
                   Effect.as(Channel.never)
                 )
               ),
-            makeModel: (state) => {
-              if (state === "Loaded") throw new Error("A model that cannot be made")
+            makeViewModel: (state) => {
+              if (state === "Loaded") throw new Error("A view model that cannot be made")
               return state
             }
           })
@@ -1831,7 +1848,7 @@ describe("Host", () => {
                     if (fibers.length === 2) settle()
                     return fiber
                   },
-                  view: (model) => createElement("output", null, model)
+                  view: (viewModel) => createElement("output", null, viewModel)
                 })
               })
             )
@@ -1905,7 +1922,7 @@ describe("Host", () => {
             Effect.onInterrupt(() => Effect.sync(() => commands.push(`interrupted in ${count}`)))
           )
         }),
-      makeModel: (held) => held
+      makeViewModel: (held) => held
     })
     await hostInto(createElement(
       StrictMode,
@@ -1916,7 +1933,7 @@ describe("Host", () => {
           runs += 1
           return heldFork(effect)
         },
-        view: (model) => createElement("output", null, model.loaded)
+        view: (viewModel) => createElement("output", null, viewModel.loaded)
       })
     ))
     await started()
@@ -1933,13 +1950,13 @@ describe("Host", () => {
       init: { state: { loaded: false }, commands: ["Load"] },
       update: () => () => ({ state: { loaded: true } }),
       runCommand: () => Effect.succeedSome("Loaded" as const),
-      makeModel: (held) => held
+      makeViewModel: (held) => held
     })
     await hostInto(host({
       program: loads,
-      view: (model) => {
-        if (model.loaded) answered.settled()
-        return createElement("output", null, model.loaded ? "Loaded" : "Loading")
+      view: (viewModel) => {
+        if (viewModel.loaded) answered.settled()
+        return createElement("output", null, viewModel.loaded ? "Loaded" : "Loading")
       }
     }))
     await answered.promise
@@ -1947,7 +1964,7 @@ describe("Host", () => {
     expect(element("output").textContent).toBe("Loaded")
   })
 
-  test("forked with Effect.runFork, draws its first model with no warning of React", async () => {
+  test("forked with Effect.runFork, draws its first view model with no warning of React", async () => {
     const errors: Array<unknown> = []
     const error = console.error
     console.error = (...args: Array<unknown>) => void errors.push(args)
@@ -1955,9 +1972,9 @@ describe("Host", () => {
     try {
       await hostInto(host({
         program: counter,
-        view: (model, dispatch) => {
+        view: (viewModel, dispatch) => {
           drew.settled()
-          return counterView(model, dispatch)
+          return counterView(viewModel, dispatch)
         }
       }))
       await drew.promise
@@ -2051,19 +2068,19 @@ describe("Host, whose component is the parent of the program", () => {
           Effect.as(Opt.some({ _tag: "Saved", id } as const)),
           Effect.onInterrupt(() => Effect.sync(() => log.push(`interrupted ${id}`)))
         ),
-      makeModel: (state, { canEdit }) => ({ ...state, canEdit, typed: { _tag: "NameTyped" } as const })
+      makeViewModel: (state, { canEdit }) => ({ ...state, canEdit, typed: { _tag: "NameTyped" } as const })
     })
   const panel = panelOf()
-  const panelView: View<ModelOf<typeof panel>, MessageOf<typeof panel>> = (model, dispatch) =>
+  const panelView: View<ViewModelOf<typeof panel>, MessageOf<typeof panel>> = (viewModel, dispatch) =>
     createElement(
       "main",
       null,
       createElement("input", {
-        ...field(model.name, (value) => dispatch({ ...model.typed, value })),
-        readOnly: !model.canEdit
+        ...field(viewModel.name, (value) => dispatch({ ...viewModel.typed, value })),
+        readOnly: !viewModel.canEdit
       }),
       drawButton("Save", () => dispatch({ _tag: "SaveClicked" })),
-      createElement("output", null, model.canEdit ? "open" : "locked")
+      createElement("output", null, viewModel.canEdit ? "open" : "locked")
     )
   const role = (canEdit: boolean): Role => ({ canEdit })
   const panelFor = (
@@ -2110,10 +2127,10 @@ describe("Host, whose component is the parent of the program", () => {
     update: (message) => (state) =>
       message === "Loaded" ? { state, events: ["loaded"] } : { state: state + 10, events: [`clicked at ${state}`] },
     runCommand: () => Effect.succeedSome("Loaded" as const),
-    makeModel: (state) => state
+    makeViewModel: (state) => state
   })
-  const echoView: View<number, "Loaded" | "Clicked"> = (model, dispatch) =>
-    drawButton(String(model), () => dispatch("Clicked"))
+  const echoView: View<number, "Loaded" | "Clicked"> = (viewModel, dispatch) =>
+    drawButton(String(viewModel), () => dispatch("Clicked"))
 
   for (const strict of [false, true]) {
     const wrap = (node: ReactNode) => strict ? createElement(StrictMode, null, node) : node
@@ -2261,7 +2278,7 @@ describe("Host, whose component is the parent of the program", () => {
             if (state > 1) throw new Error("No such customer")
             return { state }
           },
-          makeModel: (state, value) => {
+          makeViewModel: (state, value) => {
             if (value > 1) throw new Error("No such customer")
             return state
           }
@@ -2272,7 +2289,13 @@ describe("Host, whose component is the parent of the program", () => {
             null,
             createElement(Activity, {
               mode,
-              children: host({ program: picky, options: { flags }, input, fork: heldFork, view: (model) => model })
+              children: host({
+                program: picky,
+                options: { flags },
+                input,
+                fork: heldFork,
+                view: (viewModel) => viewModel
+              })
             })
           ))
         const reported = await reportedIn(async () => {
@@ -2694,7 +2717,7 @@ describe("Host, whose component is the parent of the program", () => {
             init: { state: "badge", commands: ["Load"] },
             update: () => (state) => ({ state, events: ["loaded"] }),
             runCommand: () => Effect.succeedSome("Loaded" as const),
-            makeModel: (state, { canEdit }) => `${state}, ${canEdit ? "open" : "locked"}`
+            makeViewModel: (state, { canEdit }) => `${state}, ${canEdit ? "open" : "locked"}`
           }
         )
         const Page = ({ mode }: Readonly<{ mode: "visible" | "hidden" }>): ReactNode => {
@@ -2715,7 +2738,7 @@ describe("Host, whose component is the parent of the program", () => {
                 settle()
                 return fiber
               },
-              view: (model) => createElement("output", null, model)
+              view: (viewModel) => createElement("output", null, viewModel)
             })
           })
         }
@@ -2849,16 +2872,18 @@ describe("before React would run its effects", () => {
       }
       settled(shown)
     }
-    const Typist = ({ model, children }: Readonly<{ model: NoteModel; children: ReactNode }>): ReactNode => {
+    const Typist = (
+      { viewModel, children }: Readonly<{ viewModel: NoteViewModel; children: ReactNode }>
+    ): ReactNode => {
       useLayoutEffect(() => {
         if (!armed) return
         armed = false
         queueMicrotask(() => void keys())
-      }, [model])
+      }, [viewModel])
       return children
     }
-    const view: View<NoteModel, NoteMessage> = (model, dispatch) =>
-      createElement(Typist, { model, children: noteView(model, dispatch) })
+    const view: View<NoteViewModel, NoteMessage> = (viewModel, dispatch) =>
+      createElement(Typist, { viewModel, children: noteView(viewModel, dispatch) })
     return { view, shown: promise, arm: () => void (armed = true) }
   }
 
@@ -2866,15 +2891,15 @@ describe("before React would run its effects", () => {
     const { arm, shown, view } = typist()
     const { app } = start(note)
     arm()
-    rootIn(page()).render(createElement(bridge.Draw<NoteModel, NoteMessage>, { app, view }))
+    rootIn(page()).render(createElement(bridge.Draw<NoteViewModel, NoteMessage>, { app, view }))
     expect(await shown).toEqual(["a", "ab"])
-    expect(app.model().note).toBe("ab")
+    expect(app.viewModel().note).toBe("ab")
   })
 
   test("the keys typed as React hydrates Draw are each drawn before the next, and none is lost", async () => {
     const { arm, shown, view } = typist()
     const { app } = start(note)
-    const node = createElement(bridge.Draw<NoteModel, NoteMessage>, { app, view })
+    const node = createElement(bridge.Draw<NoteViewModel, NoteMessage>, { app, view })
     const into = page()
     into.innerHTML = renderToString(node)
     arm()
@@ -2917,10 +2942,10 @@ describe("before React would run its effects", () => {
       return null
     }
     const { app } = start(counter)
-    rootIn(page()).render(createElement(bridge.Draw<CounterModel, CounterMessage>, {
+    rootIn(page()).render(createElement(bridge.Draw<CounterViewModel, CounterMessage>, {
       app,
-      view: (model, dispatch) =>
-        createElement("main", null, createElement("output", null, model.count), createElement(Counts, { dispatch }))
+      view: (viewModel, dispatch) =>
+        createElement("main", null, createElement("output", null, viewModel.count), createElement(Counts, { dispatch }))
     }))
     expect(await promise).toBe("1")
   })
@@ -2939,14 +2964,14 @@ describe("hydrated by hydrateRoot", () => {
         commands.push("started")
         return Opt.some("Loaded" as const)
       }),
-    makeModel: (held) => ({ ...held, typed: { _tag: "NoteTyped" } as const })
+    makeViewModel: (held) => ({ ...held, typed: { _tag: "NoteTyped" } as const })
   })
-  const loadingView: View<ModelOf<typeof loading>, MessageOf<typeof loading>> = (model, dispatch) =>
+  const loadingView: View<ViewModelOf<typeof loading>, MessageOf<typeof loading>> = (viewModel, dispatch) =>
     createElement(
       "main",
       null,
-      createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value }))),
-      createElement("output", null, model.loaded ? "Loaded" : "Loading")
+      createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value }))),
+      createElement("output", null, viewModel.loaded ? "Loaded" : "Loading")
     )
   const hydrate = async (node: () => ReactNode) => {
     const into = page()
@@ -2970,9 +2995,9 @@ describe("hydrated by hydrateRoot", () => {
           commands.push("forked")
           return Effect.runFork(effect)
         },
-        view: (model, dispatch) => {
-          commands.push(`drawn ${model.loaded ? "Loaded" : "Loading"}`)
-          return loadingView(model, dispatch)
+        view: (viewModel, dispatch) => {
+          commands.push(`drawn ${viewModel.loaded ? "Loaded" : "Loading"}`)
+          return loadingView(viewModel, dispatch)
         }
       })
     )
@@ -3002,14 +3027,14 @@ describe("hydrated by hydrateRoot", () => {
   test("Host given an input keeps the elements the server drew, given the same", async () => {
     const role = program<{ state: string; input: string }>().make({
       init: { state: "Ada" },
-      makeModel: (name, role) => `${name}, ${role}`
+      makeViewModel: (name, role) => `${name}, ${role}`
     })
     const { input, recovered } = await hydrate(() =>
       host({
         program: role,
         input: "admin",
         fork: heldFork,
-        view: (model) => createElement("input", { value: model, readOnly: true })
+        view: (viewModel) => createElement("input", { value: viewModel, readOnly: true })
       })
     )
     expect(element("input")).toBe(input)
@@ -3020,7 +3045,7 @@ describe("hydrated by hydrateRoot", () => {
     commands.length = 0
     const { app, run } = start(loading)
     const { input, recovered } = await hydrate(() =>
-      createElement(bridge.Draw<ModelOf<typeof loading>, MessageOf<typeof loading>>, { app, view: loadingView })
+      createElement(bridge.Draw<ViewModelOf<typeof loading>, MessageOf<typeof loading>>, { app, view: loadingView })
     )
     expect(element("input")).toBe(input)
     expect([recovered.map(String), state()]).toEqual([[], ["Loading"]])
@@ -3030,19 +3055,19 @@ describe("hydrated by hydrateRoot", () => {
     type(input, "Ada")
     drawn()
     expect(element("input")).toBe(input)
-    expect(app.model().note).toBe("Ada")
+    expect(app.viewModel().note).toBe("Ada")
   })
 })
 
-describe("a makeModel that throws under Draw", () => {
+describe("a makeViewModel that throws under Draw", () => {
   // The application started the program: nothing gives the defect to `die`, and the run records it where it was read.
   test("is thrown as Draw renders, for the nearest error boundary, and the run dies of that one defect", async () => {
-    const thrown = new Error("A model that cannot be made")
+    const thrown = new Error("A view model that cannot be made")
     const fragile = {
       ...counter,
-      makeModel: (state: Parameters<typeof counter.makeModel>[0]) => {
+      makeViewModel: (state: Parameters<typeof counter.makeViewModel>[0]) => {
         if (state.count > 0) throw thrown
-        return counter.makeModel(state)
+        return counter.makeViewModel(state)
       }
     }
     const caught = witness<unknown>()
@@ -3053,7 +3078,7 @@ describe("a makeModel that throws under Draw", () => {
       root.render(createElement(
         Boundary,
         null,
-        createElement(bridge.Draw<CounterModel, CounterMessage>, {
+        createElement(bridge.Draw<CounterViewModel, CounterMessage>, {
           app,
           view: counterView
         })
@@ -3083,11 +3108,11 @@ describe("a view that throws under Draw", () => {
       root.render(createElement(
         Boundary,
         null,
-        createElement(bridge.Draw<CounterModel, CounterMessage>, {
+        createElement(bridge.Draw<CounterViewModel, CounterMessage>, {
           app,
-          view: (model, dispatch) => {
-            if (model.count > 0) throw thrown
-            return counterView(model, dispatch)
+          view: (viewModel, dispatch) => {
+            if (viewModel.count > 0) throw thrown
+            return counterView(viewModel, dispatch)
           }
         })
       ))
@@ -3112,19 +3137,19 @@ describe("what the bridge to React leaves out", () => {
     const input = element<HTMLInputElement>("input")
     type(input, "Ada")
     drawn()
-    expect(app.model().note).toBe("Ada")
+    expect(app.viewModel().note).toBe("Ada")
     input.value = "Bob"
     input.dispatchEvent(new Event("input", { bubbles: true }))
     drawn()
-    expect(app.model().note).toBe("Ada")
+    expect(app.viewModel().note).toBe("Ada")
   })
 })
 
 describe("what an application does beside the program", () => {
   test("a field drawn alone, and then in a fragment beside a note, is kept, with its focus", () => {
-    drawRun<NoteModel, NoteMessage>(start(note), (model, dispatch) => {
-      const input = createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value })))
-      return model.note === "" ? input : createElement(Fragment, null, input, createElement("p", null, "Too short"))
+    drawRun<NoteViewModel, NoteMessage>(start(note), (viewModel, dispatch) => {
+      const input = createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value })))
+      return viewModel.note === "" ? input : createElement(Fragment, null, input, createElement("p", null, "Too short"))
     })
     const input = element<HTMLInputElement>("input")
     input.focus()
@@ -3140,14 +3165,14 @@ describe("what an application does beside the program", () => {
       const [shown, setShown] = useState(false)
       return createElement("div", null, drawButton("Show", () => setShown(true)), shown ? children : null)
     }
-    const app = hostNote((model, dispatch) =>
+    const app = hostNote((viewModel, dispatch) =>
       createElement(
         "main",
         null,
         createElement(
           Toggle,
           null,
-          createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value })))
+          createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value })))
         )
       )
     )
@@ -3165,17 +3190,17 @@ describe("what an application does beside the program", () => {
   // React restores a controlled element to the props it was drawn with once its handler has run, when the render it
   // scheduled made no change: so a key the state rejects is taken back, though `memo` skips the field.
   test("a key the state rejects, in a field that memo skips, is taken back", async () => {
-    type Typed = ModelOf<typeof lock>["typed"]
-    // Its props are the same while the state is: the text, what is typed as the model holds it, and the dispatch.
+    type Typed = ViewModelOf<typeof lock>["typed"]
+    // Its props are the same while the state is: the text, what is typed as the view model holds it, and the dispatch.
     const Field = memo((
       { value, typed, dispatch }: Readonly<{ value: string; typed: Typed; dispatch: Dispatch<MessageOf<typeof lock>> }>
     ) => createElement("input", field(value, (text) => dispatch({ ...typed, value: text }))))
-    const view: View<ModelOf<typeof lock>, MessageOf<typeof lock>> = (model, dispatch) =>
+    const view: View<ViewModelOf<typeof lock>, MessageOf<typeof lock>> = (viewModel, dispatch) =>
       createElement(
         "main",
         null,
-        createElement(Field, { value: model.text, typed: model.typed, dispatch }),
-        model._tag === "Open" ? drawButton("Lock", () => dispatch(model.lock)) : null
+        createElement(Field, { value: viewModel.text, typed: viewModel.typed, dispatch }),
+        viewModel._tag === "Open" ? drawButton("Lock", () => dispatch(viewModel.lock)) : null
       )
     const { app, run } = start(lock)
     drawRun({ app, run }, view)
@@ -3184,7 +3209,7 @@ describe("what an application does beside the program", () => {
     await acting(() => button("Lock").click())
     type(input, "Ada!")
     drawn()
-    expect([input.value, app.model().text]).toEqual(["Ada", "Ada"])
+    expect([input.value, app.viewModel().text]).toEqual(["Ada", "Ada"])
   })
 
   test("a field Suspense hides, and shows again, shows the value the program put there meanwhile", async () => {
@@ -3194,7 +3219,7 @@ describe("what an application does beside the program", () => {
       if (pending !== undefined) use(pending)
       return null
     }
-    const app = hostNote((model, dispatch) =>
+    const app = hostNote((viewModel, dispatch) =>
       createElement(
         "main",
         null,
@@ -3202,9 +3227,9 @@ describe("what an application does beside the program", () => {
           Suspense,
           { fallback: "Loading" },
           createElement(Gate),
-          createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value })))
+          createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value })))
         ),
-        createElement("output", null, model.note)
+        createElement("output", null, viewModel.note)
       )
     )
     await hostInto(app.node)
@@ -3229,15 +3254,15 @@ describe("what an application does beside the program", () => {
 
   // React renders a store's change in no transition: one made in `startTransition` is drawn as any other.
   test("a key whose message is sent in startTransition is stored, and drawn before React renders any transition", async () => {
-    const app = hostNote((model, dispatch) =>
+    const app = hostNote((viewModel, dispatch) =>
       createElement(
         "main",
         null,
         createElement(
           "input",
-          field(model.note, (value) => startTransition(() => dispatch({ ...model.typed, value })))
+          field(viewModel.note, (value) => startTransition(() => dispatch({ ...viewModel.typed, value })))
         ),
-        createElement("output", null, model.note)
+        createElement("output", null, viewModel.note)
       )
     )
     await hostInto(app.node)
@@ -3266,7 +3291,7 @@ describe("what an application does beside the program", () => {
         children
       )
     }
-    const app = hostNote((model) => createElement(More, null, createElement("output", null, model.note)))
+    const app = hostNote((viewModel) => createElement(More, null, createElement("output", null, viewModel.note)))
     await hostInto(app.node)
     await started()
     pending = new Promise((resolve) => {
@@ -3286,15 +3311,15 @@ describe("what an application does beside the program", () => {
     expect([element("p").textContent, button("Show").textContent, state()]).toEqual(["More", "Show", ["Ada"]])
   })
 
-  test("a part drawn from useDeferredValue of the model shows it later, and the field shows the program's value at once", async () => {
+  test("a part drawn from useDeferredValue of the view model shows it later, and the field shows the program's value at once", async () => {
     const Later = ({ note }: Readonly<{ note: string }>): ReactNode =>
       createElement("output", null, useDeferredValue(note))
-    const app = hostNote((model, dispatch) =>
+    const app = hostNote((viewModel, dispatch) =>
       createElement(
         "main",
         null,
-        createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value }))),
-        createElement(Later, { note: model.note })
+        createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value }))),
+        createElement(Later, { note: viewModel.note })
       )
     )
     await hostInto(app.node)
@@ -3312,12 +3337,12 @@ describe("what an application does beside the program", () => {
   })
 
   test("an input drawn through a portal writes into its run", async () => {
-    const app = hostNote((model, dispatch) =>
+    const app = hostNote((viewModel, dispatch) =>
       createElement(
         "main",
         null,
         createPortal(
-          createElement("input", field(model.note, (value) => dispatch({ ...model.typed, value }))),
+          createElement("input", field(viewModel.note, (value) => dispatch({ ...viewModel.typed, value }))),
           element("#aside")
         )
       )
@@ -3345,13 +3370,13 @@ describe("what an application does beside the program", () => {
         }
       })
     }
-    const app = hostNote((model, dispatch) =>
+    const app = hostNote((viewModel, dispatch) =>
       createElement(
         "main",
         null,
         createElement(Library, {
-          value: model.note,
-          onChange: (value: string) => dispatch({ ...model.typed, value })
+          value: viewModel.note,
+          onChange: (value: string) => dispatch({ ...viewModel.typed, value })
         })
       )
     )
@@ -3367,34 +3392,34 @@ describe("what an application does beside the program", () => {
 
 describe("a view drawn alone, with a dispatch that records", () => {
   // A view is a function: the test draws it in a root of its own, with no program, acts on each control, and compares
-  // what was sent with what the model holds. It finds only the controls it acts on.
-  const sentBy = <Model, Message>(
-    view: View<Model, Message>,
-    model: Model,
+  // what was sent with what the view model holds. It finds only the controls it acts on.
+  const sentBy = <ViewModel, Message>(
+    view: View<ViewModel, Message>,
+    viewModel: ViewModel,
     acts: () => void
   ): ReadonlyArray<Message> => {
     const sent: Array<Message> = []
     const root = rootIn(page())
-    flushSync(() => root.render(view(model, (message) => void sent.push(message))))
+    flushSync(() => root.render(view(viewModel, (message) => void sent.push(message))))
     acts()
     return sent
   }
 
-  // What the model holds, in the order the test acts: −, then +.
-  const counterMessagesOf = (model: CounterModel): ReadonlyArray<CounterMessage> =>
-    model._tag === "Counting" ? [model.decrement, model.increment] : [model.increment]
+  // What the view model holds, in the order the test acts: −, then +.
+  const counterMessagesOf = (viewModel: CounterViewModel): ReadonlyArray<CounterMessage> =>
+    viewModel._tag === "Counting" ? [viewModel.decrement, viewModel.increment] : [viewModel.increment]
 
-  test.each([0, 2])("the counter's view sends what its model holds, at %d", (count) => {
-    const model = counter.makeModel({ count })
-    expect(sentBy(counterView, model, () => {
+  test.each([0, 2])("the counter's view sends what its view model holds, at %d", (count) => {
+    const viewModel = counter.makeViewModel({ count })
+    expect(sentBy(counterView, viewModel, () => {
       button("−").click()
       button("+").click()
-    })).toEqual(counterMessagesOf(model))
+    })).toEqual(counterMessagesOf(viewModel))
   })
 
-  // What the model holds, in the order the test acts: what is typed, filled with the text given, where the model shows
-  // an editor, then Save. A click of a disabled button sends nothing.
-  const formMessagesOf = ({ editor }: FormModel, text: string): ReadonlyArray<FormMessage> =>
+  // What the view model holds, in the order the test acts: what is typed, filled with the text given, where the view
+  // model shows an editor, then Save. A click of a disabled button sends nothing.
+  const formMessagesOf = ({ editor }: FormViewModel, text: string): ReadonlyArray<FormMessage> =>
     editor._tag === "Saving"
       ? []
       : [{ ...editor.typed, value: text }, ...(editor._tag === "Named" ? [editor.save] : [])]
@@ -3405,12 +3430,12 @@ describe("a view drawn alone, with a dispatch that records", () => {
       ["Named", Draft.Editing({ name: "Ada", failed: Opt.none() })],
       ["Saving", Draft.Saving({ name: "Ada" })]
     ] as const
-  )("the form's view sends what its model holds, %s", (_, draft) => {
-    const model = form.makeModel({ draft, saved: [] })
-    expect(sentBy(formView, model, () => {
+  )("the form's view sends what its view model holds, %s", (_, draft) => {
+    const viewModel = form.makeViewModel({ draft, saved: [] })
+    expect(sentBy(formView, viewModel, () => {
       type(element<HTMLInputElement>("input"), "Ada!")
       element<HTMLButtonElement>("button").click()
-    })).toEqual(formMessagesOf(model, "Ada!"))
+    })).toEqual(formMessagesOf(viewModel, "Ada!"))
   })
 })
 
@@ -3425,11 +3450,11 @@ describe("together, React beside snabbdom", () => {
     drawing(
       drawWithSnabbdom(element("#snabbdom"), {
         app,
-        view: (model, dispatch) =>
+        view: (viewModel, dispatch) =>
           h("main", [
-            h("output", String(model.count)),
+            h("output", String(viewModel.count)),
             h("button", {
-              on: { click: () => dispatch(model.increment) }
+              on: { click: () => dispatch(viewModel.increment) }
             }, "+")
           ])
       })

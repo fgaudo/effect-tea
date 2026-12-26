@@ -78,7 +78,7 @@ describe("applyAll", () => {
         update: () => () => ({ state: true, commands: ["Tick"] }),
         external: () => (running) => (running ? { state: false, events: ["Stopped"] } : { state: false }),
         runCommand: () => Effect.never,
-        makeModel: () => null
+        makeViewModel: () => null
       })
     const halted = applyAll(stopwatch.external, ["Halted", "Halted"], true)
     expect(halted).toEqual({ state: false, commands: [], events: ["Stopped"] })

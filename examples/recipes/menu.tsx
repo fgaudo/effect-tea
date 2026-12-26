@@ -7,17 +7,17 @@ import { useLayoutEffect } from "react"
 export type Message = Data.TaggedEnum<{ OpenClicked: object; Closed: object }>
 const Message = Data.taggedEnum<Message>()
 
-export type Model = Data.TaggedEnum<{ Closed: { open: Message }; Open: { close: Message } }>
-const Model = Data.taggedEnum<Model>()
+export type ViewModel = Data.TaggedEnum<{ Closed: { open: Message }; Open: { close: Message } }>
+const ViewModel = Data.taggedEnum<ViewModel>()
 
-export const menu = program<{ state: Readonly<{ isOpen: boolean }>; model: Model; message: Message }>().make({
+export const menu = program<{ state: Readonly<{ isOpen: boolean }>; viewModel: ViewModel; message: Message }>().make({
   init: { state: { isOpen: false } },
   update: (message) => ({ isOpen }) => {
     const opens = message._tag === "OpenClicked"
     return opens === isOpen ? reject : { state: { isOpen: opens } }
   },
-  makeModel: ({ isOpen }) =>
-    isOpen ? Model.Open({ close: Message.Closed() }) : Model.Closed({ open: Message.OpenClicked() })
+  makeViewModel: ({ isOpen }) =>
+    isOpen ? ViewModel.Open({ close: Message.Closed() }) : ViewModel.Closed({ open: Message.OpenClicked() })
 })
 
 // #region view
@@ -33,13 +33,16 @@ const OnEscape = ({ dispatch, message }: Readonly<{ dispatch: Dispatch<Message>;
   return null
 }
 
-export const view: View<Model, Message> = (model, dispatch) => (
+export const view: View<ViewModel, Message> = (viewModel, dispatch) => (
   <>
-    {model._tag === "Open" && <OnEscape dispatch={dispatch} message={model.close} />}
-    <button disabled={model._tag === "Open"} onClick={() => model._tag === "Closed" && dispatch(model.open)}>
+    {viewModel._tag === "Open" && <OnEscape dispatch={dispatch} message={viewModel.close} />}
+    <button
+      disabled={viewModel._tag === "Open"}
+      onClick={() => viewModel._tag === "Closed" && dispatch(viewModel.open)}
+    >
       Menu
     </button>
-    {model._tag === "Open" && <nav>…</nav>}
+    {viewModel._tag === "Open" && <nav>…</nav>}
   </>
 )
 
