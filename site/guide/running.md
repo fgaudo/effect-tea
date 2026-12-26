@@ -120,7 +120,8 @@ two of its states.
 **The run calls `onApplied` and `onIgnored` as it calls `update`.** They are functions, not effects, and return
 nothing. The run calls them in the step of each message, before the next one, before the listeners of the `App` are
 told, and before the message's commands start. So they hear every message in order, and a slow one holds up the whole
-program, and the call that sent the message. A defect in one of them ends the run, as one in `onEvent` does.
+program, and the call that sent the message. A defect in one of them ends the run, as one in `onEvent` does. A failure
+that one catches holds back no command: do not save there what a command must wait for (see [advice](#advice)).
 
 ### When a defect happens
 
@@ -209,6 +210,7 @@ const main = Effect.gen(function*() {
 })
 ```
 
-**Work that must wait goes to the effects of the program.** An option cannot hold up the run to wait for something.
-What must wait, such as a command that may start only once its state is saved, is a command or a subscription that
-waits: wrap `runCommand` or a subscription, and leave the options to watch.
+**Work that must wait goes to the effects of the program.** An option cannot hold up the run to wait for something, nor
+tell the program what failed. Where a command may start only once something is saved, the save is a command too, and its
+answer starts the other (see [recipes](./recipes.md#a-payment-that-starts-once-it-is-saved)). Leave the options to
+watch.

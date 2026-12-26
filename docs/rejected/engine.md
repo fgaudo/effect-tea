@@ -38,8 +38,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   `spike/strict-interruptions`, against `c69b78f` on `spike/synchronous-options`): correct under 1,424 interruptions,
   but about 28% fewer messages a second, where functions gave some 7% more. The owner chose functions as the cleaner
   form: what must wait goes in a command, a subscription or the renderer. Lost: an option that waits, and an option's
-  logs through the run's logger. _Reopen if_ a use needs an option that waits and cannot be a wrapped `runCommand`,
-  subscription or renderer.
+  logs through the run's logger. _Reopen if_ a use needs an option that waits and cannot be a command, a
+  subscription or the renderer.
 - **`void` alone, or `undefined` alone, as the return type of `onApplied` and `onIgnored`.** Probed with `tsc`, 19
   November 2026: a function that returns an effect is assignable to one that returns `void`, so the types would take an
   effect the run never runs. `undefined`, theirs until 25 December 2026, refuses a function declared apart with no

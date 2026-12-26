@@ -56,40 +56,8 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6, and its report is analysed: it
-found no bug, and asks for no change of the code. What it leaves is step 197, and the report is in
-`git show a0835d5:docs/reports/2026-12-26-trial.md`.
-
-- **Step 197. The guide answers what the trial looked for and did not find, or got wrong** (Opus 5.6, `medium`). It
-  depends on nothing, and is for 0.13.1. It changes documents, doc comments and one recipe, and no other code. What it
-  teaches was run, on the local branch `step-196-prototypes`, whose paths are named here:
-  - **A command that waits for a save.** The trial's program saved in `onApplied`, since it is called "before the
-    message's commands start", and caught the failure of the save: the card was charged for a purchase that no store
-    held. A failure that is not caught ends the run, and charges nothing
-    (`trials/ferry-tickets/probes/throws.test.ts`). A recipe, from `examples/recipes/payment.ts` and
-    `trial/payment.test.ts`: the save is a command, its answer starts the payment, its failure is told to the user, and
-    a program started again from a saved order asks what became of it, and does not pay again. "Running", "Work that
-    must wait goes to the effects of the program", says so and links it, in the place of the wrapped `runCommand`.
-    "Options", and the doc comment of `onApplied`, say beside the order that a failure which the option catches holds
-    back no command. The entry "The command in the `Origin` of its answer", in `docs/rejected/api.md`, names the old
-    advice, and follows.
-  - **A program with nobody to start it again**, as a kiosk. The recipe "A program started again after a crash" says
-    "not by yourself", and the trial's did so all the same, for ever, on a saved value that `init` died on. The recipe
-    says how: after a wait, and from nothing saved once a few runs in a row have died of the same value, which is put
-    aside, since it may say what a customer has paid (`trials/ferry-tickets/probes/kiosk.test.ts`).
-  - **What a program does once a time has gone by is a wait of its own, a subscription**, and no comparison with a
-    `now`. The trial's program compared all its deadlines with the time of day, as the advice on `now` of "Structuring a
-    program" led it to, and a clock set back an hour kept a purchase open. That advice says that a `now` is for what the
-    screen shows, and links "A notice that goes by itself" for the rest (`trial/time.test.ts`).
-  - **A request that is asked again and again**: a recipe of a few lines, `Channel.forever` over the request and a
-    sleep, as the clock of `pages` ticks. Its failure is a message, or, where it says nothing, `Effect.retry` with the
-    same wait asks again (`trial/time.test.ts`).
-  - **A view that throws under `Draw`**: the doc comment says that the run goes on, and that an error boundary which
-    gives what it caught to `app.die` ends it.
-
-  "Recipes" and "Structuring a program" are at their ceilings of words: the commit raises them, and says why. The first
-  three are in the changelog, under "Guide". Done when a test of the recipe fails where the payment starts beside the
-  save, and `bun run typecheck`, `lint`, `test` and `comments` pass.
+The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6. It found no bug, and the guide
+has what came of it. No step is open.
 
 What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
@@ -97,8 +65,8 @@ What the hunt of the premises left is under "For the owner" and "Any time", and 
 `claude/hunt4-recorder-393180`. These four branches stay until no item of this file cites them.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 197, the leads weighed, where one
-has come since, and the points from the third on.
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads weighed, where one has come
+since, and the points from the third on.
 
 ## For the owner
 

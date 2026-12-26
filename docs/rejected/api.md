@@ -372,11 +372,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   the cost of a level. (In full: `98c9168`.)
 - **The command in the `Origin` of its answer**, as the key is in that of a subscription's message, so that a log of
   `onApplied` says which command answered. Tried on 23 December 2026 (`trial/log.ts` and `trial/tie.ts` of the local
-  branch `leads-2026-12-23-2`): a program started with its `runCommand` wrapped, as "Running" says of work that must
-  wait, logs each command beside its answer, since the answer that the wrap sees is the very message that `onApplied`
-  hears. The field would be a second way to that line (value 3). A message that is a string is not told apart so: the
-  recorder reads the command from the engine. _Reopen if_ a user's log, or a reader's, cannot be written so. (In full:
-  `98c9168`.)
+  branch `leads-2026-12-23-2`): a program started with its `runCommand` wrapped logs each command beside its answer,
+  since the answer that the wrap sees is the very message that `onApplied` hears. The field would be a second way to
+  that line (value 3). A message that is a string is not told apart so: the recorder reads the command from the engine.
+  _Reopen if_ a user's log, or a reader's, cannot be written so. (In full: `98c9168`.)
 - **The recorder of a run, in other forms** ([`recorder.md`](../records/recorder.md)). Weighed on 25 December 2026,
   on the local branch `spike/recorder-0.13`:
   - **Made over the public API alone**, by wrapping `update`, `runCommand` and `listen`. Run

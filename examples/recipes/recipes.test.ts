@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock"
 import * as fc from "fast-check"
 import { copying } from "./notice.ts"
 import { type Cursor, type Filter, Orders, orders, Rest } from "./orders.ts"
+import { type Outcome, payment, State as Payment, Till } from "./payment.ts"
 import { reservation, Seat, Seats } from "./reservation.ts"
 import { Disk, notes, recorder, startNotes, State } from "./restart.ts"
 import { Catalogue, Results, search } from "./search.ts"
@@ -287,6 +288,64 @@ describe("the pages of a list", () => {
   })
 })
 
+describe("a payment that starts once it is saved", () => {
+  /** Plays the program until nothing is left to answer, and gives its last model and the calls of the till. */
+  const played = async ({ isSaved = false, outcome = "Paid", ...till }: {
+    isSaved?: boolean
+    outcome?: Outcome
+    save?: Effect.Effect<void, "NotSaved">
+    pay?: Effect.Effect<Outcome, "AnswerLost">
+  }) => {
+    const calls: Array<string> = []
+    const called = <A, E>(name: string, answer: Effect.Effect<A, E>) => (order: string) =>
+      Effect.suspend(() => {
+        calls.push(`${name} ${order}`)
+        return answer
+      })
+    const service = Till.of({
+      save: called("save", till.save ?? Effect.void),
+      pay: called("pay", till.pay ?? Effect.succeed(outcome)),
+      outcome: called("ask", Effect.succeed(outcome))
+    })
+    const model = await Effect.runPromise(
+      rehearse(
+        payment,
+        Effect.fnUntraced(function*(rehearsal) {
+          if (!isSaved) {
+            yield* rehearsal.send((model) => model._tag === "Ready" ? Opt.some(model.pay) : Opt.none())
+          }
+          yield* rehearsal.runAll
+          return yield* rehearsal.model
+        }),
+        { flags: { order: "7", isSaved } }
+      ).pipe(Effect.provideService(Till, service))
+    )
+    return { model, calls }
+  }
+  const paid = { _tag: "Paid", order: "7" }
+  const failed = { _tag: "Ready", order: "7", failed: true }
+
+  test("a save that fails starts no payment, and the user is told", async () => {
+    expect(await played({ save: Effect.fail("NotSaved") })).toMatchObject({ model: failed, calls: ["save 7"] })
+  })
+
+  test("the payment follows the save, and may be refused", async () => {
+    const calls = ["save 7", "pay 7"]
+    expect(await played({})).toMatchObject({ model: paid, calls })
+    expect(await played({ outcome: "Refused" })).toMatchObject({ model: failed, calls })
+  })
+
+  test("a payment whose answer is lost is asked about, and not taken for refused", async () => {
+    const calls = ["save 7", "pay 7", "ask 7"]
+    expect(await played({ pay: Effect.fail("AnswerLost") })).toMatchObject({ model: paid, calls })
+  })
+
+  test("started again from a saved order, it asks what became of it, and does not pay again", async () => {
+    expect(await played({ isSaved: true })).toMatchObject({ model: paid, calls: ["ask 7"] })
+    expect(await played({ isSaved: true, outcome: "Refused" })).toMatchObject({ model: failed, calls: ["ask 7"] })
+  })
+})
+
 describe("a program started again after a crash", () => {
   test("goes on from the last state, and asks again for the save that was under way", async () => {
     const written: Array<string> = []
@@ -505,6 +564,18 @@ describe("each program, in any of its states", () => {
     )
   })
 
+  test("the payment", async () => {
+    const order = "7"
+    const states = fc.constantFrom(
+      Payment.Ready({ order, failed: false }),
+      Payment.Ready({ order, failed: true }),
+      Payment.Saving({ order }),
+      Payment.Paying({ order }),
+      Payment.Paid({ order })
+    )
+    await holds(payment, states, (model) => model._tag === "Ready" ? [model.pay] : [], [{ _tag: "PayClicked" }])
+  })
+
   test("the reservation", async () => {
     const id = fc.constantFrom("1A", "2B")
     const seat = fc.oneof(
@@ -522,6 +593,7 @@ describe("each program, in any of its states", () => {
 
   test("an answer that nothing waits for is a bug", () => {
     const page = { orders: [], next: Opt.none() }
+    const ready = Payment.Ready({ order: "7", failed: false })
     const bugs = [
       () => search.update({ _tag: "SearchEnded", results: Results.Failed() })(search.init.state),
       () => copying.update({ _tag: "NoticeEnded" })(copying.init.state),
@@ -530,6 +602,9 @@ describe("each program, in any of its states", () => {
       () => orders.update({ _tag: "Loaded", page })({ ...orders.init.state, rest: Rest.End() }),
       () => orders.update({ _tag: "LoadFailed" })({ ...orders.init.state, rest: Rest.End() }),
       () => notes.update({ _tag: "Saved" })(notes.init.state),
+      () => payment.update({ _tag: "Saved" })(ready),
+      () => payment.update({ _tag: "SaveFailed" })(ready),
+      () => payment.update({ _tag: "Answered", outcome: "Paid" })(ready),
       () => reservation.update({ _tag: "WaitEnded" })(reservation.init.state)
     ]
     for (const bug of bugs) expect(bug).toThrow(InvariantDefect)

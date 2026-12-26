@@ -30,6 +30,12 @@ rules and the advice that change how to write a program: nothing there changes w
 - "Recording a run", a new page: hide what users typed before a session leaves the device, ask for a session with what
   the run died of, and pin the outcomes of a replay in a test.
 - "Running": to play a run again, record it with `record`, and no more with `onApplied` and `applyAll`.
+- "Running" and "Recipes": a command that may start only once something is saved, as a payment, is started by the answer
+  of the save, which is a command too. "Running" advised to wrap `runCommand`.
+- "Recipes": a program that nobody is there to start again, as at a ticket machine, starts again by itself, and from
+  nothing saved after a few deaths in a row with the same value saved.
+- "Structuring a program": what a program does once a time has gone by is a subscription that waits, and no comparison
+  with a `now` in the state, which a system clock that is set moves.
 
 ## 0.13.0 (2026-12-25)
 

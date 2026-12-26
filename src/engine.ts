@@ -122,7 +122,8 @@ export interface RunOptions<State, Message, Command = unknown> {
    *   message's commands start. A slow one holds up the whole program, and the call that sent the message: offer what
    *   it hears to an unbounded queue, and do the slow work in a fiber run beside the run, with `Effect.all`, which keeps
    *   the defects of both.
-   * - A defect in it ends the run.
+   * - A defect in it ends the run. A failure that it catches holds back no command: what a command must wait for, as a
+   *   save, is a command too.
    * - From a defect on, the run applies no message. So it hears, at the latest, the step under way at the defect.
    *
    * @example

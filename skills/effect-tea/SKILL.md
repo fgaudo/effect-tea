@@ -267,6 +267,7 @@ does not hold.
   - Let a message sent twice from one model act once
   - Prefer one union for each concern to flags that combine
   - Compute what follows from the state, and do not keep it
+  - Make a wait of what the program does once a time has gone by
 - Model and view
   - Do not reject a message by its value
   - Let the view draw, and `makeModel` decide
@@ -287,12 +288,14 @@ does not hold.
 ### [Recipes](../../site/guide/recipes.md), "Recipes"
 
 - A subscription that is one effect
+- A request that is asked again and again
 - A search that waits for the last key
 - A notice that goes by itself
 - A change shown before its answer
 - The pages of a list
 - A key pressed anywhere
 - A program started again after a crash
+- A payment that starts once it is saved
 - A command that takes too long, and whose late answer still matters
 - What a part holds is given up as it leaves
 - A page that must know what a part holds

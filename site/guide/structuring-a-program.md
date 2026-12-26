@@ -81,6 +81,10 @@ the rest.
   what it follows from, so `makeModel` computes it. A value that depends on time is computed there too, from a `now`
   that a subscription keeps in the state, as the clock of [`pages`](../../examples/pages/clock.ts) does. It does not
   hold for a value fixed at a moment, such as the total that the user confirmed: that is a fact of its own.
+- **Make a wait of what the program does once a time has gone by**: a subscription, as that of
+  [a notice that goes by itself](./recipes.md#a-notice-that-goes-by-itself). A `now` in the state is for what the screen
+  shows. It is the time of day, and a system clock that is set moves it: a deadline compared with it comes early, or
+  late. It does not hold for what happens at a time of day, as the start of a sale.
 
 ### Model and view
 

@@ -72,13 +72,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   trial's own tests are found to pass a program that breaks its requirement. (In full:
   `git show 2aa42ed:.agents/skills/guide-reader/SKILL.md`.)
 - **An example of saving each state before its commands start**, by a queue that `onApplied` offers to, a fiber that
-  saves, and a wrapped `runCommand` that waits, as "Running" advised then. Weighed in step 196, 26 December 2026, on a
-  trial whose program saved in `onApplied` and caught the failure: the card was charged for a purchase that no store
-  held.
-  Reasoned: a wrap must learn which state a command came from, and answer in its place where the save fails. A save that
-  is a command, whose answer starts the payment, needs neither, and `rehearse` tests it (run: `trial/payment.test.ts` of
-  the local branch `step-196-prototypes`). _Reopen if_ a program must save every state, and not the few that a command
-  waits for.
+  saves, and a wrapped `runCommand` that waits, as "Running" advised until step 197. Weighed in step 196, 26 December
+  2026, on a trial whose program saved in `onApplied` and caught the failure: the card was charged for a purchase that
+  no store held. Reasoned: a wrap must learn which state a command came from, and answer in its place where the save
+  fails. A save that is a command, whose answer starts the payment, needs neither, and `rehearse` tests it
+  (`examples/recipes/payment.ts`). _Reopen if_ a program must save every state, and not the few that a command waits
+  for.
 - **The code of each `{@includeCode}` written out in the guide that the package ships**, asked by the same trial, since
   whoever reads a page as a file opens a second one. Reasoned: the page of the package would no longer be that of the
   repository, for a step of the build to keep, and the example is in the package, whole and with its tests. _Reopen if_

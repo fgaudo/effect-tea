@@ -66,7 +66,8 @@ export type View<Model, Message> = (model: Model, dispatch: Dispatch<Message>) =
  * `makeModel` then holds up that call. When React makes it is unspecified.
  *
  * A `makeModel` that throws is thrown as `Draw` renders, for the nearest error boundary, and the run dies of it too.
- * A view that throws is an error of the application, for its error boundaries.
+ * A view that throws is an error of the application, for its error boundaries. The run goes on: a boundary that gives
+ * what it caught to `app.die` ends it.
  *
  * @example
  * ```tsx

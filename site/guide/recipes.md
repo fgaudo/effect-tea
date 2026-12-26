@@ -25,6 +25,24 @@ const listen = () => Channel.fromEffectDone(Effect.as(Effect.sleep("3 seconds"),
 `Channel.fromEffect` is for a message that is not the last: a channel made with it alone ends with no message, and does
 not compile as a subscription.
 
+### A request that is asked again and again
+
+A list is asked for now, and again 15 seconds after each answer. The wait is a channel that sends nothing:
+
+```ts
+const listen = () =>
+  Channel.forever(
+    Channel.fromEffect(ask).pipe(Channel.concatWith(() => Channel.fromEffectDrain(Effect.sleep("15 seconds"))))
+  )
+```
+
+`ask` makes a message of its failure too. Where a failure has nothing to say, retry it after the same wait, and no
+message is sent. That schedule has no end, so no failure is left for `Effect.orDie`:
+
+```ts
+const ask = request.pipe(Effect.retry(Schedule.spaced("15 seconds")), Effect.orDie)
+```
+
 ### A search that waits for the last key
 
 The program searches for what the user types, once no key has come for 300 ms. The wait and the request are one
@@ -99,6 +117,22 @@ middle of a save would wait for ever. Start a parent again from the outputs of i
 Start again when the user asks for it, with a button of the crash screen, and not by yourself: the last state may be the
 very one that the program dies on, as where `makeModel` throws, and it would die for ever. Beside it, offer to start
 from the program's own `init`.
+
+Where nobody is there to ask, as at a ticket machine, start again by yourself, after a wait. Count the runs in a row
+that died with the same value saved: after a few, start from nothing saved. Put that value aside first, since it may say
+what a customer has paid.
+
+### A payment that starts once it is saved
+
+A program that dies during a payment must know of it when it starts again. So the payment may start only once its order
+is saved. The save is a command, and its answer starts the payment. Where the save fails, nothing is paid, and the user
+is told. An order found saved may be paid already, so the program asks, and does not pay again:
+
+{@includeCode ../../examples/recipes/payment.ts#program}
+
+The command of the payment asks too, where its answer is lost. The rest is for the service to keep:
+
+{@includeCode ../../examples/recipes/payment.ts#till}
 
 ### A command that takes too long, and whose late answer still matters
 
