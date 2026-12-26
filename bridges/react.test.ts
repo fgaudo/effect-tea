@@ -2179,7 +2179,9 @@ describe("Host, whose component is the parent of the program", () => {
       await acting(() => root.render(wrap(panelFor({ id: "a", canEdit: false, program: recorded }))))
       const state = { id: "a", name: "name of a", canEdit: true, told: 1 }
       expect(starts.length).toBeGreaterThan(0)
-      for (const one of starts) {
+      for (const { pieces, ...one } of starts) {
+        // The first step that `Host` made is in none of them.
+        expect(Object.keys(pieces).filter((key) => key === "init" || key.endsWith("/told"))).toEqual([])
         expect(one).toEqual({
           flags: { id: "a" },
           init: panel.init,

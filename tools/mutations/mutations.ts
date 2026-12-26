@@ -1158,8 +1158,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a program that stands alone keeps its first step for the whole run",
     file: "src/standalone.ts",
-    from: "    init: startsOf(program),\n",
-    to: "    init: (given: Readonly<{ input: unknown; flags?: unknown }>) => startsOf(program)(given),\n",
+    from: "const init = startsOf(program)\n",
+    to: "const init = (given: Readonly<{ input: unknown; flags?: unknown }>) => startsOf(program)(given)\n",
     killedBy: [["src/run.test.ts", "so is one of a program that reads, standing alone"]]
   },
   {
@@ -4831,8 +4831,8 @@ export const mutations: ReadonlyArray<Mutation> = [
   {
     name: "a recorder is given the init that Host made in the place of the program's own",
     file: "src/run.ts",
-    from: "const startedFrom = told === undefined ? program.init as Step<State, Command> : told.init",
-    to: "const startedFrom = program.init as Step<State, Command>",
+    from: "const startedFrom = told === undefined ? own : told.init",
+    to: "const startedFrom = own",
     killedBy: [
       [
         "bridges/react.test.ts",
@@ -5422,20 +5422,123 @@ export const mutations: ReadonlyArray<Mutation> = [
   },
   {
     name: "a recorder keeps the program that it was given, with its first step",
-    file: "src/recorder/record.ts",
-    from: "latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(pieces, log) as Session<P>)",
-    to: "latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(program, log) as Session<P>)",
+    file: "src/run.ts",
+    from: "    pieces,\n",
+    to: "    pieces: program,\n",
     killedBy: [["src/recorder/memory.test.ts", "of a program that is started elsewhere, then recorded"]]
   },
   {
     name: "a recorder keeps the init that the program was made with, with its first step",
-    file: "src/recorder/record.ts",
-    from: "const { init: _, [madeKey]: __, ...pieces }",
-    to: "const { init: _, ...pieces }",
+    file: "src/run.ts",
+    from: "    pieces,\n",
+    to: "    pieces: { ...pieces, [madeKey]: made },\n",
     killedBy: [[
       "src/recorder/memory.test.ts",
       "a recorded run that has passed its limit lets go of the first step of a program whose init is a step, with no children"
     ]]
+  },
+  {
+    name: "a recorder keeps the init that Host was given, with its first step",
+    file: "src/run.ts",
+    from: "    pieces,\n",
+    to: "    pieces: { ...pieces, [toldKey]: told },\n",
+    killedBy: [[
+      "bridges/react.test.ts",
+      "a recorder is told of the init that Host was given, and of what its first step answers"
+    ]]
+  },
+  {
+    name: "a recorder keeps the program that was made to stand alone, with its first step",
+    file: "src/standalone.ts",
+    from: "[insideKey]: children === undefined ? {} :",
+    to: "[insideKey]: children === undefined ? { init: program.init } :",
+    killedBy: [
+      [
+        "src/recorder/memory.test.ts",
+        "of a program that reads a value and is started elsewhere, recorded, then made to stand alone"
+      ],
+      [
+        "src/recorder/memory.test.ts",
+        "of a program that reads a value and is started elsewhere, made to stand alone, then recorded"
+      ]
+    ]
+  },
+  {
+    name: "a session is of the program that was recorded, and not of the one that standalone made of it",
+    file: "src/recorder/record.ts",
+    from: "pieces: start.pieces,",
+    to: "pieces: program,",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "whichever of the two is written first, with its first value and each that it was told"
+    ]]
+  },
+  {
+    name: "a program that stands alone does not say its recorder",
+    file: "src/standalone.ts",
+    from: "    ...(recorder === undefined ? {} : { [recorderKey]: recorder }),\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "whichever of the two is written first, with its first value and each that it was told"
+    ]]
+  },
+  {
+    name: "a program that stands alone does not say the init that it was made with",
+    file: "src/standalone.ts",
+    from: "    ...(program.init === made ? { [madeKey]: init } : {}),\n",
+    to: "",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "whichever of the two is written first, with its first value and each that it was told"
+    ]]
+  },
+  {
+    name: "a program started elsewhere, then made to stand alone, says that its init is its own",
+    file: "src/standalone.ts",
+    from: "...(program.init === made ? { [madeKey]: init } : {})",
+    to: "[madeKey]: init",
+    killedBy: [[
+      "src/recorder/record.test.ts",
+      "from the state that another init gave, settled under the first value"
+    ]]
+  },
+  {
+    name: "a program that stands alone does not say its children",
+    file: "src/standalone.ts",
+    from: "[insideKey]: children === undefined ? {} : { [childrenKey]: children },",
+    to: "[insideKey]: {},",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a program that reads plays on from the state that its JSON gives, whose children start by the value"
+    ]]
+  },
+  {
+    name: "the state of a program that stands alone is taken for its parent's",
+    file: "src/recorder/replay.ts",
+    from: "if (inside !== undefined) {",
+    to: "if (inside !== undefined && Object.is(state, undefined)) {",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a program that reads plays on from the state that its JSON gives, whose children start by the value"
+    ]]
+  },
+  {
+    name: "a parent says to a replay what its children read, but for what it reads itself",
+    file: "src/compose.ts",
+    from: "given: (own, input) => child.input?.(own, input),",
+    to: "given: (own) => child.input?.(own, undefined),",
+    killedBy: [[
+      "src/recorder/codec.test.ts",
+      "a program that reads plays on from the state that its JSON gives, whose children start by the value"
+    ]]
+  },
+  {
+    name: "a view's message in a part of a program that stands alone keeps the instance of the run",
+    file: "src/recorder/origin.ts",
+    from: "  if (inside !== undefined) return renumbered(inside, message, field(state, \"state\"))\n",
+    to: "",
+    killedBy: [["src/recorder/shrink.test.ts", "a page of a program that reads, which another value started again"]]
   },
   {
     name: "the functions of a parent keep the init that it was given, with its first step",

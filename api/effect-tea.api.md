@@ -645,7 +645,9 @@ type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices
 } & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
 
 // @public
-export type Standalone<P> = Program<{
+export type Standalone<P> = {
+    readonly "~@fgaudo/effect-tea/Program/inside": P;
+} & Program<{
     state: Readonly<{
         input: InputOf<P>;
         state: StateOf<P>;

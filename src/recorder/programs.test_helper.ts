@@ -1,7 +1,7 @@
 // The programs that the tests of the recorder play, written as the guide teaches, and what plays each through a run:
 // one with commands, a parent of children by id that count the seconds, one whose messages are strings that a button and
 // a subscription both send, and one whose equal commands are answered otherwise. Each is made with a bug too, of which a
-// run dies.
+// run dies. The last reads a value of its parent, and hands it down two levels.
 import { expect } from "bun:test"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"
@@ -12,10 +12,11 @@ import * as Opt from "effect/Option"
 import * as Schema from "effect/Schema"
 import { TestClock } from "effect/testing"
 import * as fc from "fast-check"
-import { childById, program } from "../compose.ts"
+import { child, childById, childWhen, program } from "../compose.ts"
 import { defect } from "../defect.ts"
-import type { AnyProgram, Program } from "../program.ts"
+import type { AnyProgram, MessageOf, Program } from "../program.ts"
 import { start } from "../run.ts"
+import { standalone } from "../standalone.ts"
 import { reject } from "../update.ts"
 import { record } from "./record.ts"
 import { replay } from "./replay.ts"
@@ -199,11 +200,97 @@ export const feedAnswers = fc.array(
   { minLength: 1, maxLength: 6 }
 )
 
+// An office whose desks are open to whoever has the role, which each level hands to the next as it is: the office to
+// its floor, and the floor to its desks. A desk loads as it starts, and counts the seconds while it is open. The front
+// desk is another for another person. With the bug, a desk that has counted goes on once nobody may edit it, and dies
+// of it.
+const Role = Schema.Struct({ who: Schema.Int, canEdit: Schema.Boolean })
+type Role = typeof Role.Type
+const Desk = Schema.Struct({ loaded: Schema.Boolean, open: Schema.Boolean, seconds: Schema.Int })
+type Desk = typeof Desk.Type
+const DeskMessage = Schema.TaggedUnion({ Loaded: {}, OpenClicked: {}, Ticked: {} })
+type DeskMessage = typeof DeskMessage.Type
+
+const deskWith = (bug: boolean) =>
+  program<{ state: Desk; message: DeskMessage; command: Readonly<{ _tag: "Load" }>; key: "second"; input: Role }>()
+    .make({
+      init: { state: { loaded: false, open: false, seconds: 0 }, commands: [{ _tag: "Load" }] },
+      update: ({ _tag }, { canEdit }) => (state) => {
+        switch (_tag) {
+          case "Loaded":
+            return { state: { ...state, loaded: true } }
+          case "OpenClicked":
+            return canEdit ? { state: { ...state, open: !state.open } } : reject
+          case "Ticked":
+            return canEdit
+              ? { state: { ...state, seconds: state.seconds + 1 } }
+              : defect("a second of a desk that nobody may edit")
+        }
+      },
+      runCommand: () => Effect.as(Effect.sleep(1500), Opt.some({ _tag: "Loaded" as const })),
+      subscriptions: ({ open, seconds }, { canEdit }) => open && (canEdit || (bug && seconds > 0)) ? ["second"] : [],
+      listen: () =>
+        Channel.forever(Channel.fromEffect(Effect.as(Effect.sleep("1 second"), { _tag: "Ticked" as const }))),
+      makeModel: (state, { canEdit }) => ({ ...state, canEdit })
+    })
+
+const Floor = Schema.Struct({ desks: Schema.Array(Schema.Int) })
+type Floor = typeof Floor.Type
+const FloorMessage = Schema.TaggedUnion({ DeskAdded: { desk: Schema.Int } })
+
+const officeWith = (bug: boolean) => {
+  const desk = deskWith(bug)
+  const floor = program<{ state: Floor; message: typeof FloorMessage.Type; input: Role }>().withChildren({
+    Front: child(desk, { key: (_: Floor, { who }: Role) => who, input: (_: Floor, role: Role) => role }),
+    Meeting: childWhen(desk, {
+      there: (_: Floor, { canEdit }: Role) => canEdit,
+      key: ({ desks }: Floor, { who }: Role) => [desks.length, who],
+      input: (_: Floor, role: Role) => role
+    }),
+    // Whoever may not edit sees all the desks but the last.
+    Desk: childById(desk, {
+      ids: ({ desks }: Floor, { canEdit }: Role) => canEdit ? desks : desks.slice(0, -1),
+      input: (_: Floor, role: Role) => role
+    })
+  }).make({
+    init: () => ({ state: { desks: [1] } }),
+    update: ({ desk }) => ({ desks }) => desks.includes(desk) ? reject : { state: { desks: [...desks, desk] } },
+    makeModel: (_, children) => children.Front()
+  })
+  return program<{ state: string; input: Role; external: Readonly<{ _tag: "Renamed"; name: string }>; flags: string }>()
+    .withChildren({ Floor: child(floor, { input: (_: string, role: Role) => role }) })
+    .make({
+      init: (name) => ({ state: name }),
+      external: ({ name }) => () => ({ state: name }),
+      makeModel: (name, children) => ({ name, front: children.Floor() })
+    })
+}
+/** The office as its parent declares it. */
+export const officeInside = officeWith(false)
+export const office = standalone(officeInside)
+export const buggyOffice = standalone(officeWith(true))
+const desk = { message: DeskMessage, state: Desk }
+export const officeSchemas = {
+  input: Role,
+  state: Schema.String,
+  flags: Schema.String,
+  external: Schema.TaggedStruct("Renamed", { name: Schema.String }),
+  children: {
+    Floor: {
+      message: FloorMessage,
+      state: Floor,
+      children: { Front: desk, Meeting: desk, Desk: { ...desk, id: Schema.Int } }
+    }
+  }
+}
+/** What the office starts from: who may edit it, and its name. */
+export const officeFlags = { input: { who: 1, canEdit: true }, flags: "north" }
+
 /** What the run heard of a message: where it came from, and what it came to, as a session says them. */
 type Heard = Readonly<{ message: unknown; origin: string; outcome: string }>
 
-/** Half a second goes by, or a message is sent. */
-export type Act<Message> = "half a second" | Readonly<{ send: Message }>
+/** Half a second goes by, a message is sent, or the program is told one. */
+export type Act<Message> = "half a second" | Readonly<{ send: Message }> | Readonly<{ tell: unknown }>
 
 /** Small limits, odd ones among them, and none, under which a run of a property fits whole. */
 export const limits = fc.constantFrom(1, 2, 3, 4, 5, 7, 12, 10_000)
@@ -237,6 +324,40 @@ export const polledActs = actsOf(
   fc.constantFrom("Read" as const, "Paused" as const, "Resumed" as const, "Retried" as const)
 )
 
+const inFloor = (message: MessageOf<typeof office>["message"]) => ({
+  send: { _tag: "Floor" as const, message }
+})
+const deskSent = fc.constant({ _tag: "OpenClicked" as const })
+export const officeActs = fc.array(
+  fc.oneof(
+    { weight: 5, arbitrary: fc.constant("half a second" as const) },
+    {
+      weight: 2,
+      arbitrary: fc.record({ who: fc.constantFrom(1, 1, 1, 2), canEdit: fc.boolean() }).map((input) => ({
+        tell: { _tag: "InputChanged" as const, input }
+      }))
+    },
+    { weight: 1, arbitrary: fc.constantFrom("north", "south").map((name) => ({ tell: { _tag: "Renamed", name } })) },
+    { weight: 1, arbitrary: fc.integer({ min: 1, max: 4 }).map((desk) => inFloor({ _tag: "DeskAdded", desk })) },
+    {
+      weight: 2,
+      arbitrary: fc.oneof(
+        fc.tuple(fc.constantFrom("Front" as const, "Meeting" as const), deskSent)
+          .map(([_tag, message]) => inFloor({ _tag, message })),
+        fc.tuple(fc.integer({ min: 1, max: 3 }), deskSent).map(([id, message]) =>
+          inFloor({ _tag: "Desk", id, message })
+        )
+      )
+    }
+  ),
+  { minLength: 5, maxLength: 50, size: "max" }
+).map((acts) => [
+  inFloor({ _tag: "Front", message: { _tag: "OpenClicked" } }),
+  "half a second" as const,
+  "half a second" as const,
+  ...acts
+])
+
 export const feedActs = actsOf(fc.constant({ _tag: "RefreshClicked" as const }))
 
 /** The session as a report brings it back: written as JSON, and read. */
@@ -258,8 +379,10 @@ export const recordRun = <P extends AnyProgram, Message>(
     const heard: Array<Heard> = []
     const { init } = recorded
     let last: unknown = (typeof init === "function" ? init(flags) : init).state
-    const { app, run } = start(
-      recorder.program as unknown as Program<{ state: unknown; model: unknown; message: Message; flags: unknown }>,
+    const { app, run, tell } = start(
+      recorder.program as unknown as Program<
+        { state: unknown; model: unknown; message: Message; flags: unknown; external: unknown }
+      >,
       {
         flags,
         onApplied: ({ after, message, origin }) => {
@@ -276,7 +399,8 @@ export const recordRun = <P extends AnyProgram, Message>(
     for (const act of acts) {
       if (act === "half a second") yield* TestClock.adjust(500)
       else {
-        app.dispatch(act.send)
+        if ("send" in act) app.dispatch(act.send)
+        else tell(act.tell)
         yield* TestClock.adjust(0)
       }
     }

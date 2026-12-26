@@ -5,11 +5,16 @@
 ```ts
 
 import * as Cause from 'effect/Cause';
+import type * as Channel from 'effect/Channel';
+import type * as Effect from 'effect/Effect';
 import type * as HashMap from 'effect/HashMap';
 import * as Opt from 'effect/Option';
 import * as Schema from 'effect/Schema';
 import { VoidIfEmpty } from 'effect/Types';
 import { YieldableError } from 'effect/Cause';
+
+// @public
+type Alone<P> = [InputOf<P>] extends [never] ? P : Standalone<P>;
 
 // @public
 type AnyProgram = {
@@ -28,12 +33,28 @@ type CommandOf<P> = P extends {
 } ? C : never;
 
 // @public
+type CommandServicesOf<P> = P extends {
+    readonly runCommand: RunCommand<any, any, infer R>;
+} ? R : never;
+
+// @public
 type DefectSite = "init" | "update" | "subscriptions" | "subscription" | "command" | "onApplied" | "onIgnored" | "onEvent" | "render";
+
+// @public
+type EventOf<P> = [Raised<P>] extends [infer E] ? E : never;
+
+// @public
+type Execution<Message, R = never> = Effect.Effect<Opt.Option<Message>, never, R>;
 
 // @public
 type ExternalOf<P> = P extends {
     readonly external: (message: infer E, input: any) => any;
 } ? E : never;
+
+// @public
+type Field<T, K extends string> = T extends {
+    readonly [P in K]: infer V;
+} ? V : never;
 
 // @public (undocumented)
 type Fields = Readonly<{
@@ -73,11 +94,30 @@ type Full<T> = T extends object ? {
 type IdAt<Slot> = Slot extends HashMap.HashMap<infer Id, any> ? Id : never;
 
 // @public
+type Init<State, Command, Flags> = [Flags] extends [never] ? Step<State, Command> : (flags: Flags) => Step<State, Command>;
+
+// @public
+type InputArgs<Input> = [Input] extends [never] ? [] : [input: Input];
+
+// @public
+type InputOf<P> = P extends {
+    readonly makeModel: (...args: infer A) => any;
+} ? A extends readonly [any, infer I] ? I : never : never;
+
+// @public
+type InsideOf<P> = P extends {
+    readonly "~@fgaudo/effect-tea/Program/inside": infer Inside;
+} ? Inside : P;
+
+// @public
 type Instance<State> = {
     readonly instance: number;
     readonly key: unknown;
     readonly state: State;
 };
+
+// @public (undocumented)
+type Items<L> = L extends ReadonlyArray<infer I> ? I : never;
 
 // @public
 type Kept<Own, Children> = {
@@ -85,6 +125,19 @@ type Kept<Own, Children> = {
     readonly starts: number;
     readonly children: Children;
 };
+
+// @public
+type KeyOf<P> = P extends {
+    readonly subscriptions: (state: never, input: any) => ReadonlyArray<infer K>;
+} ? K : never;
+
+// @public
+type Listed<T> = T extends {
+    readonly events?: infer L;
+} ? Items<L> : never;
+
+// @public
+type Listen<Key, Message, R = never> = (key: Key) => Subscription<Message, R>;
 
 // @public (undocumented)
 type MessageAt<Message, Name> = Extract<Message, {
@@ -99,7 +152,17 @@ type MessageOf<P> = P extends {
 } ? M : never;
 
 // @public
+type ModelOf<P> = P extends {
+    readonly makeModel: (state: any, input: any) => infer M;
+} ? M : never;
+
+// @public
 type Outcome = "Applied" | "Ignored" | "Died";
+
+// @public
+type OutputOf<P> = P extends {
+    readonly output: (state: any, input: any) => infer O;
+} ? O : never;
 
 // @public (undocumented)
 type OwnMessage<State, Message> = Exclude<Message, {
@@ -115,6 +178,9 @@ type Partly<T> = {
 };
 
 // @public
+type Program<T extends ProgramTypes> = Shape<Field<T, "state">, Field<T, "model">, Field<T, "message">, Field<T, "command">, Field<T, "commandServices">, Field<T, "subscriptionServices">, Field<T, "event">, Field<T, "external">, Field<T, "flags">, Field<T, "output">, Field<T, "key">, Field<T, "input">>;
+
+// @public
 class ProgramDefect extends ProgramDefect_base<Fields & Readonly<{
     message: string;
 }>> {
@@ -128,12 +194,35 @@ const ProgramDefect_base: new <A extends Record<string, any> = {}>(args: VoidIfE
     readonly _tag: "ProgramDefect";
 } & Readonly<A>;
 
-// @public (undocumented)
+// @public
 type ProgramSchemas<P> = Schemas<StateOf<P>, MessageOf<P>> & ([ExternalOf<P>] extends [never] ? object : {
     readonly external: Schema.Codec<ExternalOf<P>, any>;
 }) & ([FlagsOf<P>] extends [never] ? object : {
     readonly flags: Schema.Codec<FlagsOf<P>, any>;
+}) & ([InputOf<P>] extends [never] ? object : {
+    readonly input: Schema.Codec<InputOf<P>, any>;
 });
+
+// @public
+type ProgramTypes = Readonly<{
+    state: unknown;
+    model: unknown;
+    message: unknown;
+    command?: unknown;
+    commandServices?: unknown;
+    key?: unknown;
+    subscriptionServices?: unknown;
+    event?: unknown;
+    external?: unknown;
+    flags?: unknown;
+    output?: unknown;
+    input?: unknown;
+}>;
+
+// @public
+type Raised<P> = P extends {
+    readonly update: (message: never, input: any) => (state: any) => infer T;
+} ? Listed<T> : never;
 
 // @public
 export const record: <P extends AnyProgram>(program: P, input?: {
@@ -145,6 +234,12 @@ export const record: <P extends AnyProgram>(program: P, input?: {
 };
 
 // @public
+const reject: unique symbol;
+
+// @public
+type Rejected = typeof reject;
+
+// @public
 export type Replay<P> = {
     readonly state: Opt.Option<StateOf<P>>;
     readonly outcomes: ReadonlyArray<"Applied" | "Ignored" | "Died" | "Impossible">;
@@ -154,7 +249,10 @@ export type Replay<P> = {
 };
 
 // @public
-export const replay: <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>) => Replay<P>;
+export const replay: <P extends AnyProgram & ([InputOf<P>] extends [never] ? unknown : never)>(program: P, session: Session<NoInfer<P>>) => Replay<P>;
+
+// @public
+type RunCommand<Command, Message, R = never> = (command: Command) => Execution<Message, R>;
 
 // @public (undocumented)
 type Schemas<State, Message> = {
@@ -184,13 +282,10 @@ type Sender = {
 };
 
 // @public
-export type Session<P> = FromStart<P> | FromState<P>;
+export type Session<P> = FromStart<Alone<P>> | FromState<Alone<P>>;
 
 // @public
-export function sessionCodec<P extends AnyProgram, S extends ProgramSchemas<P>>(program: P, schemas: S & WholeSchemas<S, StateOf<P>, MessageOf<P>, {
-    readonly external: ExternalOf<P>;
-    readonly flags: FlagsOf<P>;
-}>): Schema.Codec<Session<P>, Schema.Json>;
+export function sessionCodec<P extends AnyProgram & ([InputOf<P>] extends [never] ? unknown : never), S extends ProgramSchemas<InsideOf<P>>>(program: P, schemas: S & WholeProgramSchemas<S, InsideOf<P>>): Schema.Codec<Session<P>, Schema.Json>;
 
 // @public (undocumented)
 type SessionStep<Message, External> = {
@@ -205,8 +300,43 @@ type SessionStep<Message, External> = {
     readonly outcome: Outcome;
 });
 
+// @public (undocumented)
+type Shape<State, Model, Message, Command, CommandServices, SubscriptionServices, Event, External, Flags = never, Output = never, Key = never, Input = never> = {
+    readonly init: Init<State, Command, Flags> | Waiting<State, Command, Flags, Input>;
+    readonly update: Update<State, Message, Command, Event, Input>;
+    readonly subscriptions: Subscriptions<State, Key, Input>;
+    readonly makeModel: (state: State, ...input: InputArgs<Input>) => Model;
+} & WithRunCommand<Command, NoInfer<Message>, CommandServices> & WithListen<Key, NoInfer<Message>, SubscriptionServices> & WithExternal<External, State, Command, Event, Input> & WithOutput<Output, State, Input>;
+
 // @public
-export const shrink: <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>) => Opt.Option<Session<P>>;
+export const shrink: <P extends AnyProgram & ([InputOf<P>] extends [never] ? unknown : never)>(program: P, session: Session<NoInfer<P>>) => Opt.Option<Session<P>>;
+
+// @public
+type Standalone<P> = {
+    readonly "~@fgaudo/effect-tea/Program/inside": P;
+} & Program<{
+    state: Readonly<{
+        input: InputOf<P>;
+        state: StateOf<P>;
+    }>;
+    model: ModelOf<P>;
+    message: MessageOf<P>;
+    command: CommandOf<P>;
+    commandServices: CommandServicesOf<P>;
+    subscriptionServices: SubscriptionServicesOf<P>;
+    event: EventOf<P>;
+    external: ExternalOf<P> | Readonly<{
+        _tag: "InputChanged";
+        input: InputOf<P>;
+    }>;
+    flags: Readonly<{
+        input: InputOf<P>;
+    }> & ([FlagsOf<P>] extends [never] ? unknown : Readonly<{
+        flags: FlagsOf<P>;
+    }>);
+    output: OutputOf<P>;
+    key: KeyOf<P>;
+}>;
 
 // @public (undocumented)
 type StateAt<Slot> = Slot extends HashMap.HashMap<any, Instance<infer State>> | Opt.Option<Instance<infer State>> ? State : never;
@@ -229,6 +359,26 @@ type Steps<P> = {
     readonly steps: ReadonlyArray<SessionStep<MessageOf<P>, ExternalOf<P>>>;
 };
 
+// @public
+type Subscription<Message, R = never> = Channel.Channel<Message, never, Message, unknown, unknown, unknown, R>;
+
+// @public
+type Subscriptions<State, Key = unknown, Input = never> = (state: State, ...input: InputArgs<Input>) => ReadonlyArray<Key>;
+
+// @public
+type SubscriptionServicesOf<P> = P extends {
+    readonly listen: Listen<any, any, infer R>;
+} ? R : never;
+
+// @public
+type Transition<State, Command = never, Event = never, Tell = never> = Step<State, Command, Event, Tell> | Rejected;
+
+// @public
+type Update<State, Message, Command = never, Event = never, Input = never> = (message: Message, ...input: InputArgs<Input>) => (state: State) => Transition<State, Command, Event>;
+
+// @public (undocumented)
+type Waiting<State, Command, Flags, Input> = [Input] extends [never] ? never : [Flags] extends [never] ? () => Step<State, Command> : never;
+
 // @public (undocumented)
 type Whole<T, S> = [T] extends [never] ? {
     readonly "leave it out: the program has none": never;
@@ -237,12 +387,39 @@ type Whole<T, S> = [T] extends [never] ? {
 } ? [T] extends [Type] ? [Full<Type>] extends [Full<T>] ? unknown : Partly<T> : Partly<T> : unknown;
 
 // @public (undocumented)
+type WholeProgramSchemas<S, P> = WholeSchemas<S, StateOf<P>, MessageOf<P>, {
+    readonly external: ExternalOf<P>;
+    readonly flags: FlagsOf<P>;
+    readonly input: InputOf<P>;
+}>;
+
+// @public (undocumented)
 type WholeSchemas<S, State, Message, Others> = {
     readonly [K in keyof S]: K extends "state" ? Whole<OwnState<State>, S[K]> : K extends "message" ? Whole<OwnMessage<State, Message>, S[K]> : K extends "children" ? {
         readonly [Name in keyof S[K]]: Name extends keyof Children<State> ? WholeSchemas<S[K][Name], StateAt<Children<State>[Name]>, MessageAt<Message, Name>, {
             readonly id: IdAt<Children<State>[Name]>;
         }> : unknown;
     } : K extends keyof Others ? Whole<Others[K], S[K]> : unknown;
+};
+
+// @public
+type WithExternal<External, State, Command, Event, Input = never> = [External] extends [never] ? object : {
+    readonly external: (message: External, ...input: InputArgs<Input>) => (state: State) => Step<State, Command, Event>;
+};
+
+// @public
+type WithListen<Key, Message, R> = [Key] extends [never] ? object : {
+    readonly listen: Listen<Key, Message, R>;
+};
+
+// @public
+type WithOutput<Output, State, Input> = [Output] extends [never] ? object : {
+    readonly output: (state: State, ...input: InputArgs<Input>) => Output;
+};
+
+// @public
+type WithRunCommand<Command, Message, R> = [Command] extends [never] ? object : {
+    readonly runCommand: RunCommand<Command, Message, R>;
 };
 
 // (No @packageDocumentation comment for this package)

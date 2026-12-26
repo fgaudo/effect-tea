@@ -12,8 +12,10 @@ import { child, program } from "../compose.ts"
 import { defect, ProgramDefect } from "../defect.ts"
 import type { AnyProgram, Program, StateOf } from "../program.ts"
 import { type App, start } from "../run.ts"
+import { standalone } from "../standalone.ts"
 import { drive } from "../testing/drive.ts"
 import { rehearse } from "../testing/rehearse.ts"
+import { stateOf } from "../testing/state-of.ts"
 import { reject, type Step } from "../update.ts"
 import { sessionCodec } from "./codec.ts"
 import {
@@ -23,6 +25,11 @@ import {
   note,
   noteActs,
   noteSchemas,
+  office,
+  officeActs,
+  officeFlags,
+  officeInside,
+  officeSchemas,
   polled,
   polledActs,
   polledSchemas,
@@ -110,6 +117,20 @@ describe("a random run is recorded, written as JSON, and played again to its las
         (acts, limit) => plays(watches, sessionCodec(watches, watchesSchemas), acts, { limit })
       ),
       false
+    ),
+    Infinity
+  )
+
+  test(
+    "a parent that reads a value, which it hands down two levels",
+    all(
+      fc.property(
+        officeActs,
+        // Its seconds pass every small limit.
+        fc.oneof(fc.constant(10_000), limits),
+        (acts, limit) => plays(office, sessionCodec(office, officeSchemas), acts, { limit, flags: officeFlags })
+      ),
+      true
     ),
     Infinity
   )
@@ -421,6 +442,62 @@ describe("which start the latest session is of", () => {
     const recorder = record(note)
     start({ ...recorder.program, init: (_: string) => defect("another init") }, { flags: "a" })
     expect(recorder.latest()).toEqual(Opt.none())
+  })
+})
+
+describe("a program that reads a value is recorded as it stands alone", () => {
+  const [one, other] = [{ who: 1, canEdit: true }, { who: 2, canEdit: false }]
+  // The two orders in which a user may write it.
+  const orders = (inside: typeof officeInside) => {
+    const [first, last] = [record(inside), record(standalone(inside))]
+    return [[first.latest, standalone(first.program)], [last.latest, last.program]] as const
+  }
+
+  test("whichever of the two is written first, with its first value and each that it was told", () => {
+    for (const [latest, recorded] of orders(officeInside)) {
+      const { app, tell } = start(recorded, { flags: officeFlags })
+      tell({ _tag: "InputChanged", input: other })
+      app.dispatch({ _tag: "Floor", message: { _tag: "Front", message: { _tag: "OpenClicked" } } })
+      tell({ _tag: "Renamed", name: "south" })
+      const session = Opt.getOrThrow(latest())
+      expect(session).toEqual({
+        _tag: "FromStart",
+        flags: officeFlags,
+        steps: [
+          { message: { _tag: "InputChanged", input: other }, origin: { _tag: "Parent" }, outcome: "Applied" },
+          {
+            message: { _tag: "Floor", message: { _tag: "Front", message: { _tag: "OpenClicked" } } },
+            origin: { _tag: "Dispatch" },
+            outcome: "Ignored"
+          },
+          { message: { _tag: "Renamed", name: "south" }, origin: { _tag: "Parent" }, outcome: "Applied" }
+        ]
+      })
+      const { alike, state } = replay(office, session)
+      expect([alike, office.makeModel(Opt.getOrThrow(state))]).toEqual([true, app.model()])
+    }
+  })
+
+  test("from the state that another init gave, settled under the first value", () => {
+    const kept = stateOf(office, { input: other, state: "kept" })
+    const started = office.external({ _tag: "InputChanged", input: one })(kept).state
+    const inside = { ...officeInside, init: (_: string) => ({ state: kept.state }) }
+    const [[latestOfFirst, first], [latestOfLast, last]] = orders(inside)
+    const elsewhere = record(officeInside)
+    for (
+      const [latest, recorded] of [
+        [latestOfFirst, first],
+        [latestOfLast, last],
+        [elsewhere.latest, standalone({ ...elsewhere.program, init: inside.init })]
+      ] as const
+    ) {
+      const { app } = start(recorded, { flags: { input: one, flags: "never read" } })
+      app.dispatch({ _tag: "Floor", message: { _tag: "DeskAdded", desk: 2 } })
+      const session = Opt.getOrThrow(latest())
+      expect(session).toMatchObject({ _tag: "FromState", state: started })
+      const { alike, state } = replay(office, session)
+      expect([alike, office.makeModel(Opt.getOrThrow(state))]).toEqual([true, app.model()])
+    }
   })
 })
 

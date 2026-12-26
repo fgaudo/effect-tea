@@ -3,10 +3,14 @@
 // program, `start`, a bridge or a testing tool, records it with no option of its own.
 import type * as Opt from "effect/Option"
 import type { Arrived, Source, Started } from "./core.ts"
+import type { AnyProgram } from "./program.ts"
 import type { Step } from "./update.ts"
 
 /** The first step of a program, or what makes it from the flags, as the program's `init` is. */
 type AnyInit = Step<unknown, unknown> | ((flags: any) => Step<unknown, unknown>)
+
+/** What is read of a program beside its `init`, which may hold a first step that nothing else holds. */
+export type Pieces = Omit<AnyProgram, "init">
 
 /**
  * Hears each message that `update`, or `external`, is given, once it has answered and before any option hears of it:
@@ -36,6 +40,8 @@ export type Recording = Readonly<{
 export type Recorder = (
   start: Readonly<{
     flags: unknown
+    /** The program that is started, which `standalone` may have made of the one that was recorded. */
+    pieces: Pieces
     /** The `init` that the program was started with, without what it was told as it started. */
     init: AnyInit
     /** Whether that `init` is the one that the program was made with (`madeKey`), and not one given elsewhere. */
@@ -64,6 +70,12 @@ export const madeKey = "~@fgaudo/effect-tea/Program/init"
  * makes it (`Told`). The bridge, which imports the package alone, writes the key again.
  */
 export const toldKey = "~@fgaudo/effect-tea/Program/told"
+
+/**
+ * Where a program that `standalone` made holds what the recorder reads of the one that it was given, which is its
+ * children: their states are in the state of that one, kept beside its value.
+ */
+export const insideKey = "~@fgaudo/effect-tea/Program/inside"
 
 /** The `init` that the program was given, and the external message that its first step answers too. */
 type Told = Readonly<{ init: AnyInit; message: unknown }>

@@ -6,24 +6,26 @@ import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { childrenKey, type ChildSaid, type Instance } from "../compose.ts"
-import { type AnyProgram, externalOf } from "../program.ts"
+import { externalOf } from "../program.ts"
+import { insideKey, type Pieces } from "../recording.ts"
 import type { Update } from "../update.ts"
 import type { AnyStep } from "./session.ts"
-
-/** What is read of a program beside its `init`: a recorder keeps no more of it. */
-export type Pieces = Omit<AnyProgram, "init">
 
 /** What a list holds: the commands of a step, or the keys of a state. It is the field that a parent wraps each in. */
 export type Kind = "command" | "key"
 
 const field = (value: unknown, name: string): unknown => Predicate.hasProperty(value, name) ? value[name] : undefined
 
+/** What says the children of a program that `standalone` made, whose state is kept beside its value, or nothing. */
+export const insideOf = (program: object): object | undefined =>
+  (program as Readonly<{ [insideKey]?: object }>)[insideKey]
+
 /** What a parent says of its children, by name, or nothing of a program without children. */
-export const childrenOf = (program: Pieces): Readonly<Record<string, ChildSaid>> | undefined =>
-  (program as Readonly<{ [childrenKey]?: Readonly<Record<string, ChildSaid>> }>)[childrenKey]
+export const childrenOf = (program: object): Readonly<Record<string, ChildSaid>> | undefined =>
+  ((insideOf(program) ?? program) as Readonly<{ [childrenKey]?: Readonly<Record<string, ChildSaid>> }>)[childrenKey]
 
 /** The program of the child that a parent wrapped `value` for, or nothing where it is the program's own. */
-const childOf = (program: Pieces, value: unknown): Pieces | undefined => {
+const childOf = (program: object, value: unknown): Pieces | undefined => {
   const children = childrenOf(program)
   const tag = field(value, "_tag")
   return children !== undefined && typeof tag === "string" && Object.hasOwn(children, tag)
@@ -92,7 +94,9 @@ export const unnumbered = (program: Pieces, kind: Kind, value: unknown): unknown
 }
 
 /** The message of a view with the instances that are there in `state`, in the place of those that it names. */
-export const renumbered = (program: Pieces, message: unknown, state: unknown): unknown => {
+export const renumbered = (program: object, message: unknown, state: unknown): unknown => {
+  const inside = insideOf(program)
+  if (inside !== undefined) return renumbered(inside, message, field(state, "state"))
   const child = childOf(program, message)
   if (child === undefined) return message
   const slot = field(field(state, "children"), field(message, "_tag") as string)

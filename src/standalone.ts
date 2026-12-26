@@ -3,7 +3,7 @@
 // of a value, and a state is still made only from a message.
 import * as Equal from "effect/Equal"
 import * as Opt from "effect/Option"
-import { type Placer, type Settle, settleKey, startUnder, statesKey } from "./compose.ts"
+import { childrenKey, type Placer, type Settle, settleKey, startUnder, statesKey } from "./compose.ts"
 import type {
   AnyProgram,
   CommandOf,
@@ -20,6 +20,7 @@ import type {
   StateOf,
   SubscriptionServicesOf
 } from "./program.ts"
+import { insideKey, madeKey, type Recorder, recorderKey } from "./recording.ts"
 import { reject, type Rejected, type Step } from "./update.ts"
 
 /**
@@ -33,19 +34,24 @@ import { reject, type Rejected, type Step } from "./update.ts"
  *
  * @see The guide, "Running".
  */
-export type Standalone<P> = Program<{
-  state: Readonly<{ input: InputOf<P>; state: StateOf<P> }>
-  model: ModelOf<P>
-  message: MessageOf<P>
-  command: CommandOf<P>
-  commandServices: CommandServicesOf<P>
-  subscriptionServices: SubscriptionServicesOf<P>
-  event: EventOf<P>
-  external: ExternalOf<P> | Readonly<{ _tag: "InputChanged"; input: InputOf<P> }>
-  flags: Readonly<{ input: InputOf<P> }> & ([FlagsOf<P>] extends [never] ? unknown : Readonly<{ flags: FlagsOf<P> }>)
-  output: OutputOf<P>
-  key: KeyOf<P>
-}>
+export type Standalone<P> =
+  & {
+    /** The program that it was made of, for the types of the recorder alone: no program is there to read. */
+    readonly "~@fgaudo/effect-tea/Program/inside": P
+  }
+  & Program<{
+    state: Readonly<{ input: InputOf<P>; state: StateOf<P> }>
+    model: ModelOf<P>
+    message: MessageOf<P>
+    command: CommandOf<P>
+    commandServices: CommandServicesOf<P>
+    subscriptionServices: SubscriptionServicesOf<P>
+    event: EventOf<P>
+    external: ExternalOf<P> | Readonly<{ _tag: "InputChanged"; input: InputOf<P> }>
+    flags: Readonly<{ input: InputOf<P> }> & ([FlagsOf<P>] extends [never] ? unknown : Readonly<{ flags: FlagsOf<P> }>)
+    output: OutputOf<P>
+    key: KeyOf<P>
+  }>
 
 // The constraint of `P`, and not `P & Readable<P>` as the type of the parameter: inferred from an intersection, `P` loses
 // the name `Program<…>` in a consumer's declarations. The smoke test's `hallAlone` holds it.
@@ -67,6 +73,9 @@ type Reading = Readonly<{
   listen?: unknown
   [settleKey]?: Settle
   [statesKey]?: Placer
+  [childrenKey]?: unknown
+  [madeKey]?: unknown
+  [recorderKey]?: Recorder
 }>
 
 const isInput = (message: unknown): message is Readonly<{ input: unknown }> =>
@@ -89,6 +98,7 @@ const startsOf = (program: AnyProgram) => ({ flags, input }: Readonly<{ input: u
  *   gives, or of a tool, and `external` answers it. One equal to the value of the state, by `Equal`, leaves the very
  *   same state.
  * - Its model, messages, commands, events, output and keys are those of the program.
+ * - It is recorded where the program given is one that `record` gave.
  *
  * It does not compile for a program that names no `input`, which is started as it is, nor for one with an external
  * message of its own named `InputChanged`.
@@ -107,10 +117,13 @@ const startsOf = (program: AnyProgram) => ({ flags, input }: Readonly<{ input: u
  */
 export const standalone = <P extends AnyProgram & Readable<P>>(program: P): Standalone<P> => {
   const {
+    [childrenKey]: children,
     external,
     listen,
+    [madeKey]: made,
     makeModel,
     output,
+    [recorderKey]: recorder,
     runCommand,
     [settleKey]: settle,
     [statesKey]: place,
@@ -122,8 +135,15 @@ export const standalone = <P extends AnyProgram & Readable<P>>(program: P): Stan
     ...step,
     state: Object.is(step.state, whole.state) ? whole : { input: whole.input, state: step.state }
   })
+  const init = startsOf(program)
   return {
-    init: startsOf(program),
+    init,
+    // Not of a program started elsewhere, `{ ...program, init }`: a recorder then begins at the state that it gave.
+    ...(program.init === made ? { [madeKey]: init } : {}),
+    // Whoever starts it, `start`, a bridge or a tool, then records it, whichever of the two was asked for first.
+    ...(recorder === undefined ? {} : { [recorderKey]: recorder }),
+    // Its children alone: its `init` may hold a first step that nothing else holds.
+    [insideKey]: children === undefined ? {} : { [childrenKey]: children },
     update: (message: unknown) => (whole: Whole) => {
       const step = update(message, whole.input)(whole.state)
       return step === reject ? reject : after(whole, step)

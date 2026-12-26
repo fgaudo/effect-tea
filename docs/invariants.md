@@ -7,9 +7,8 @@ What the invariants rest on of Effect and of the JavaScript engine is in [`premi
 change is made in [`change-engine`](../.agents/skills/change-engine/SKILL.md). Why a dispatch applies its message at
 once is [`synchronous-dispatch.md`](records/synchronous-dispatch.md).
 
-The page has four parts: what a program may rely on, what a step promises those who enter it, what the engine keeps
-for itself, and how a check is built, in the engine and in the testing tools. A change of the engine or of a testing
-tool reads it whole. Two pages beside it are read by what a change touches:
+A change of the engine or of a testing tool reads this page whole. Two pages beside it are read by what a change
+touches:
 
 - [`invariants/bridges.md`](invariants/bridges.md), what the bridges keep: a change of a bridge reads it, with "A step,
   and who may enter it" here.
@@ -72,7 +71,7 @@ tool reads it whole. Two pages beside it are read by what a change touches:
     value too (`startUnder`), and one given elsewhere, whose state may be of another value, is settled as it starts.
   - Whoever starts a program has no value to give it, so one that reads is started as `standalone` makes it
     (`standalone.ts`): the value is a field of its state, and another is an external message, which settles it. The
-    engine, the run and the tools know nothing of a value.
+    engine, the run and the testing tools know nothing of a value.
   - The types enforce what a parent declares: `runCommand` exactly when it has commands of its own, `onEvent` exactly
     when a child has events, `external` exactly when it names external messages, a `tell` only with what the child's
     `external` takes, an `input` exactly when the child names one, own subscriptions and commands that send only the
@@ -166,6 +165,8 @@ tool reads it whole. Two pages beside it are read by what a change touches:
   is the library's own code, throws nothing and sends nothing, so it has no site and no entry.
   - A program was started elsewhere where its `init` is not the one that `make` gave it, which a spread keeps apart
     (`madeKey`), recorded before or after: `partsOf` compares them (`isOwn`).
+  - It is told the pieces of the program started apart from its `init` (`Pieces`). What `standalone` makes of a recorded
+    one keeps the recorder, and says the children of the one that reads (`insideKey`), which a replay finds there.
   - A replay (`src/recorder/`), of a session or of a part that `shrink` tries, makes no run: it calls the pure
     functions, and knows a child's command or key by the names that its parent says (`childrenKey` in `compose.ts`).
   - The JSON of a session leaves out the `key` of each `Instance`: once a step is taken it is equal to what the own
@@ -393,9 +394,9 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
   - The first step goes as any other: the next state replaces its own, and its commands and its keys are a job. No
     closure that lives as long as the run reads that step, nor its keys, since it would keep them for good: only the
     bodies of `partsOf` and of `assemble` do. Nor does one of `partsOf` read the program, whose `init`, as the one under
-    `madeKey`, may hold a first step that nothing else holds, nor one of `record`, which keeps two states and the
-    entries of its session, until a cut (`recorder/record.ts`). A session outlives its run while its defect is held, or
-    no other has started.
+    `madeKey`, may hold a first step that nothing else holds, nor one of `record`, which is told them as the program
+    starts, and keeps of it the pieces, two states and the entries of its session, until a cut (`recorder/record.ts`). A
+    session outlives its run while its defect is held, or no other has started.
   - A bridge reads the model again at each new state while it draws: the bridge to snabbdom in the draw that each notice
     asks for, which replaces the model and the tree of the draw before, and `Host` in each notice, for as long as its
     run goes on (`hosted` in `bridges/react.ts`). The bridge to snabbdom keeps the handlers that an event found, and
@@ -407,8 +408,7 @@ shows ("Deciding" in [`AGENTS.md`](../AGENTS.md)), and "no entry" one where the 
     objects, with none allowed to stay. What lets go is an assignment that replaces, or a closure that does not read,
     not a check, so only the removal of a listener, the emptying of `last`, and the emptying of `pending` once the
     engine applies nothing (`engine.test.ts`, after a death) have a mutation: the tests were seen to fail under a
-    retention of each of the others, written by hand on 21 and 23 November 2026, and met in the code on 22 December
-    2026 for the first step.
+    retention of each of the others, written by hand.
   - A store, which a testing tool makes with no fiber of effects, keeps no job at all (`performed` in `engine.ts`), by a
     check with a mutation and a test of the heap (`engine.test.ts`): a job kept for each step would grow with the
     messages of a test.

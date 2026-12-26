@@ -3514,15 +3514,18 @@ describe("what a recorder is told as a program starts", () => {
         runCommand: () => Effect.succeedNone,
         makeModel: (state) => state
       })
-    return { starts, died, counting: { ...counting, [recorderKey]: recorder } }
+    const { makeModel, runCommand, subscriptions, update } = counting
+    const pieces = { makeModel, runCommand, subscriptions, update }
+    return { starts, died, pieces, counting: { ...counting, [recorderKey]: recorder } }
   }
 
-  test("its flags, its init and its first step, once for each start", () => {
-    const { counting, starts } = recording()
+  test("its flags, its pieces without its init, its init and its first step, once for each start", () => {
+    const { counting, pieces, starts } = recording()
     start(counting, { flags: 3 })
     start(counting, { flags: 4 })
     const of = (state: number) => ({
       flags: state,
+      pieces,
       init: counting.init,
       isOwn: true,
       told: Opt.none(),
@@ -3532,9 +3535,11 @@ describe("what a recorder is told as a program starts", () => {
   })
 
   test("a start whose init threw, with no first step", () => {
-    const { counting, died, starts } = recording()
+    const { counting, died, pieces, starts } = recording()
     const { app } = start(counting, { flags: -1 })
-    expect(starts).toEqual([{ flags: -1, init: counting.init, isOwn: true, told: Opt.none(), first: Opt.none() }])
+    expect(starts).toEqual([
+      { flags: -1, pieces, init: counting.init, isOwn: true, told: Opt.none(), first: Opt.none() }
+    ])
     // And what it threw, which whoever reads the model is given.
     expect(died).toHaveLength(1)
     expect(thrownBy(app.model)).toBe(died[0])

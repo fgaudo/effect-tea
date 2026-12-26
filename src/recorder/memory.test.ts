@@ -8,6 +8,7 @@ import { collectUntil } from "../../test/gc.test_helper.ts"
 import { childWhen, program } from "../compose.ts"
 import { defect } from "../defect.ts"
 import { start } from "../run.ts"
+import { standalone } from "../standalone.ts"
 import { record } from "./record.ts"
 
 // As "Running" says, "What is done does not pile up": a run lets go of a state replaced and of a command that ended, and
@@ -131,4 +132,32 @@ describe("a recorded run that has passed its limit lets go of what came before i
       await Effect.runPromise(Fiber.interrupt(fiber))
     })
   }
+
+  // The recorder is told of the program that `standalone` made, which holds the one that reads.
+  const reader = program<{ state: Doc; message: Message; input: boolean }>().make({
+    init: { state: { text: "" } },
+    update: ({ text }) => () => ({ state: { text } }),
+    makeModel: ({ text }, isLocked) => `${text} ${isLocked}`
+  })
+  test.each(["recorded, then made to stand alone", "made to stand alone, then recorded"] as const)(
+    "of a program that reads a value and is started elsewhere, %s",
+    async (form) => {
+      const begin = () => {
+        const state: Doc = { text: "kept" }
+        const input = { flags: { input: true } }
+        const started = { ...reader, init: { state } }
+        const { app, run } = form === "recorded, then made to stand alone"
+          ? start(standalone(record(started, { limit }).program), input)
+          : start(record(standalone(started), { limit }).program, input)
+        return { app, run, first: new WeakRef<object>(state) }
+      }
+      const { app, first, run } = begin()
+      const fiber = Effect.runFork(run)
+      for (let typed = 1; typed <= 100; typed++) app.dispatch({ _tag: "Typed", text: `${typed}` })
+      await collectUntil(() => first.deref() === undefined)
+      expect(fiber.pollUnsafe()).toBeUndefined()
+      expect(first.deref()).toBeUndefined()
+      await Effect.runPromise(Fiber.interrupt(fiber))
+    }
+  )
 })

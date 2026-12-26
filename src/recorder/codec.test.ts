@@ -14,6 +14,10 @@ import {
   limits,
   note,
   noteSchemas,
+  office,
+  officeFlags,
+  officeInside,
+  officeSchemas,
   polled,
   polledSchemas,
   recordRun,
@@ -263,6 +267,23 @@ test(
   Infinity
 )
 
+test("a program that reads plays on from the state that its JSON gives, whose children start by the value", async () => {
+  const codec = sessionCodec(office, officeSchemas)
+  const input = { who: 2, canEdit: true }
+  const { last, session } = await recordRun(office, [
+    { tell: { _tag: "InputChanged", input } },
+    "half a second",
+    "half a second",
+    "half a second"
+  ], { limit: 2, flags: officeFlags })
+  // The desk by id is the same for another person, so its load is answered first, before the session begins.
+  const tags = (name: string) => ({ _tag: "Command", step: 0, at: 0, tags: `Floor › ${name} › Load` })
+  expect(session.steps.map(({ origin }) => origin)).toEqual([tags("Front"), tags("Meeting")] as never)
+  const back = read(codec, text(codec, session))
+  expect(back).toMatchObject({ _tag: "FromState", state: { input, state: { own: "north" } } })
+  expectPlaysAgain(office, back, last)
+})
+
 // Never called: what the types take and refuse, written as a user writes it.
 export const checkedByTheTypes = (session: Session<typeof note>, listed: Session<typeof watches>) => {
   const { flags, message, state } = noteSchemas
@@ -342,6 +363,32 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   sessionCodec(panel, own)
   // @ts-expect-error -- what it is told, left out in part
   sessionCodec(panel, { ...own, external: Schema.TaggedStruct("LockChanged", { locked: Schema.Literal(true) }) })
+
+  // A program that reads a value: its sessions are of what `standalone` makes, as is what plays them.
+  const recordedOffice = Opt.getOrThrow(record(officeInside).latest())
+  const alone: Session<typeof office> = recordedOffice
+  replay(office, recordedOffice)
+  shrink(office, alone)
+  Schema.encodeSync(sessionCodec(office, officeSchemas))(recordedOffice)
+  // @ts-expect-error -- it is played as it stands alone
+  replay(officeInside, recordedOffice)
+  // @ts-expect-error -- and shrunk so
+  shrink(officeInside, recordedOffice)
+  // @ts-expect-error -- and written so
+  sessionCodec(officeInside, officeSchemas)
+  const { external: renamed, flags: name, input, ...floors } = officeSchemas
+  // @ts-expect-error -- the schema of the value left out
+  sessionCodec(office, { ...floors, external: renamed, flags: name })
+  // @ts-expect-error -- a value of another type
+  sessionCodec(office, { ...officeSchemas, input: Schema.String })
+  // @ts-expect-error -- a case of the value left out
+  sessionCodec(office, { ...officeSchemas, input: Schema.Struct({ ...input.fields, canEdit: Schema.Literal(true) }) })
+  // @ts-expect-error -- its own flags left out
+  sessionCodec(office, { ...floors, external: renamed, input })
+  // @ts-expect-error -- its own external messages left out
+  sessionCodec(office, { ...floors, flags: name, input })
+  // @ts-expect-error -- the value of a program that reads none
+  sessionCodec(polled, { ...polledSchemas, input })
 
   // The children, each by its name. What a child is told, and what it starts from, are in no session of its parent: the
   // schemas of a program that has them serve where it is a child too.

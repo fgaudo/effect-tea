@@ -13,6 +13,7 @@ import { sessionCodec } from "./codec.ts"
 import {
   type Act,
   buggyNote,
+  buggyOffice,
   buggyPolled,
   buggyWatches,
   feedActs,
@@ -23,6 +24,10 @@ import {
   note,
   noteActs,
   noteSchemas,
+  office,
+  officeActs,
+  officeFlags,
+  officeSchemas,
   polled,
   polledActs,
   polledSchemas,
@@ -130,6 +135,20 @@ describe("a random run that dies is shrunk to a part that plays as it is written
           { bug: buggyWatches, mended: watches, codec: sessionCodec(watches, watchesSchemas) },
           acts,
           { limit }
+        )),
+      false
+    ),
+    Infinity
+  )
+
+  test(
+    "a parent that reads a value, which it hands down two levels",
+    all(
+      fc.property(officeActs, wholeOrCut, (acts, limit) =>
+        shrinks(
+          { bug: buggyOffice, mended: office, codec: sessionCodec(office, officeSchemas) },
+          acts,
+          { limit, flags: officeFlags }
         )),
       false
     ),
@@ -263,6 +282,28 @@ describe("the instances of the children have the numbers of the part", () => {
     const messages = shrunk(site, session, died)
     const clicked = inBoard({ _tag: "Page", instance: 1, message: { _tag: "Toggled" } }).send
     expect([messages.length, messages[1], messages[3]]).toEqual([5, clicked, clicked])
+  })
+
+  test("a page of a program that reads, which another value started again", async () => {
+    const told = (who: number, canEdit: boolean) => ({
+      tell: { _tag: "InputChanged" as const, input: { who, canEdit } }
+    })
+    const front = (instance: number, message: object) => ({
+      _tag: "Floor" as const,
+      message: { _tag: "Front", instance, message }
+    })
+    const { session } = await recordRun(buggyOffice, [
+      told(2, true),
+      told(1, true),
+      { send: front(6, { _tag: "OpenClicked" }) },
+      ...second,
+      told(1, false),
+      ...second
+    ], { flags: officeFlags })
+    const tick = { ...front(1, { _tag: "Ticked" }), instance: 1 }
+    expect(shrunk(buggyOffice, session, "a second of a desk that nobody may edit")).toEqual(
+      [front(1, { _tag: "OpenClicked" }), tick, told(1, false).tell, tick] as never
+    )
   })
 
   test("a click on an instance that had gone, which the run ignored, is not in the part", async () => {

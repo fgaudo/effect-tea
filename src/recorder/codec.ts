@@ -7,7 +7,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaParser from "effect/SchemaParser"
 import type { Instance, Kept } from "../compose.ts"
-import type { AnyProgram, ExternalOf, FlagsOf, MessageOf, StateOf } from "../program.ts"
+import type { AnyProgram, ExternalOf, FlagsOf, InputOf, MessageOf, StateOf } from "../program.ts"
 import { childrenOf } from "./origin.ts"
 import type { Session } from "./session.ts"
 
@@ -43,6 +43,10 @@ type Schemas<State, Message> =
     }
   })
 
+/** The program whose own pieces the schemas are of: the one that `standalone` was given, of one that it made. */
+type InsideOf<P> = P extends { readonly "~@fgaudo/effect-tea/Program/inside": infer Inside } ? Inside : P
+
+/** The schemas of a program that is no child: of its pieces, and of the value that it reads. */
 type ProgramSchemas<P> =
   & Schemas<StateOf<P>, MessageOf<P>>
   & ([ExternalOf<P>] extends [never] ? object : {
@@ -52,6 +56,10 @@ type ProgramSchemas<P> =
   & ([FlagsOf<P>] extends [never] ? object : {
     /** The flags. */
     readonly flags: Schema.Codec<FlagsOf<P>, any>
+  })
+  & ([InputOf<P>] extends [never] ? object : {
+    /** The value that the program reads, its `input`. */
+    readonly input: Schema.Codec<InputOf<P>, any>
   })
 
 // A schema gives what the program takes, and takes all that the program gives, its optional fields too. A `Codec` is
@@ -79,6 +87,12 @@ type WholeSchemas<S, State, Message, Others> = {
     : unknown
 }
 
+type WholeProgramSchemas<S, P> = WholeSchemas<S, StateOf<P>, MessageOf<P>, {
+  readonly external: ExternalOf<P>
+  readonly flags: FlagsOf<P>
+  readonly input: InputOf<P>
+}>
+
 type AnyCodec = Schema.Codec<any, any>
 type AnySchemas = Readonly<{
   message?: AnyCodec
@@ -86,7 +100,7 @@ type AnySchemas = Readonly<{
   id?: AnyCodec
   children?: Readonly<Record<string, AnySchemas>>
 }>
-type AnyProgramSchemas = AnySchemas & Readonly<{ external?: AnyCodec; flags?: AnyCodec }>
+type AnyProgramSchemas = AnySchemas & Readonly<{ external?: AnyCodec; flags?: AnyCodec; input?: AnyCodec }>
 
 // What a parent keeps of a child, less its `key`, which a replay finds in the parent's own state (`keyed`). Its schema
 // would be one more to write, and a wrong one would throw as the session of a crash is written.
@@ -120,18 +134,40 @@ const wholeOf = (
   }
 }
 
+// The schemas of what a session has of a program that is started. What `standalone` keeps the value in, beside the
+// state, the flags and the external messages of a program that reads, is the library's to write.
+const startedOf = (
+  program: AnyProgram,
+  { external, flags, input, ...own }: AnyProgramSchemas
+): Readonly<{ message: AnyCodec; state: AnyCodec; external?: AnyCodec; flags?: AnyCodec }> => {
+  const { message, state } = wholeOf(program, own)
+  if (input === undefined) {
+    return { message, state, ...(external && { external }), ...(flags && { flags }) }
+  }
+  const changed = Schema.TaggedStruct("InputChanged", { input })
+  return {
+    message,
+    state: Schema.Struct({ input, state }),
+    external: external === undefined ? changed : Schema.Union([changed, external]),
+    flags: flags === undefined ? Schema.Struct({ input }) : Schema.Struct({ input, flags })
+  }
+}
+
 // The format of the JSON that this version writes. A change of what a session says raises it.
 const format = 1
 
 /**
  * The codec that writes the sessions of a program as JSON, and reads them, made of the schemas of its messages and of
- * its state, and of its external messages and its flags where it has them.
+ * its state, and of its external messages, its flags and its `input` where it has them.
  *
  * It is a `Schema.Codec`: write with `Schema.encodeSync`, and read with `Schema.decodeUnknownSync`.
  *
  * - Give a parent the schemas of its own messages and of its own state, and those of each child in `children`, by its
  *   name: its own messages, its own state, and its `children`, with the `id` for children by id. What the parent wraps
  *   them in is the library's to write, and the flags or the `key` of each child take no schema.
+ * - Of a program that names an `input`, give what `standalone` makes of it, with the schemas of the program's own
+ *   pieces and that of its value, as `input`. What `standalone` wraps them in is the library's to write. It does not
+ *   compile for the program itself.
  * - The types refuse a schema that leaves out a case or a field. An optional field left out deeper, inside a field, is
  *   an error as a session that has it is written, and so is a value that the schema refuses and the types do not see, as
  *   `1.5` for `Schema.Int`.
@@ -141,7 +177,7 @@ const format = 1
  * What users typed is in the messages, the flags and the state: give each such text a schema that writes it hidden.
  *
  * @param program - The program. A mended one reads the sessions of the one that was recorded.
- * @param schemas - `state`, with `message`, `external`, `flags` and `children` where the program has them.
+ * @param schemas - `state`, with `message`, `external`, `flags`, `input` and `children` where the program has them.
  * @returns The codec between a session and its JSON.
  *
  * @example
@@ -171,14 +207,16 @@ const format = 1
 // Declared, and not a constant as the other functions: the declarations of a module that exports it in an object then name
 // it. They would spell out a constant with the types of its schemas, which hold themselves: TypeScript 5.9 and 6.0 refuse
 // it (TS7056), and 7.0 fills the memory of the machine. The smoke test's `recorder` holds it.
-export function sessionCodec<P extends AnyProgram, S extends ProgramSchemas<P>>(
+export function sessionCodec<
+  P extends AnyProgram & ([InputOf<P>] extends [never] ? unknown : never),
+  S extends ProgramSchemas<InsideOf<P>>
+>(
   program: P,
   schemas:
     & S
-    & WholeSchemas<S, StateOf<P>, MessageOf<P>, { readonly external: ExternalOf<P>; readonly flags: FlagsOf<P> }>
+    & WholeProgramSchemas<S, InsideOf<P>>
 ): Schema.Codec<Session<P>, Schema.Json> {
-  const { external, flags, ...own } = schemas as unknown as AnyProgramSchemas
-  const { message, state } = wholeOf(program, own)
+  const { external, flags, message, state } = startedOf(program, schemas as unknown as AnyProgramSchemas)
   const step = (message: AnyCodec, origin: AnyCodec) =>
     Schema.Struct({ message, origin, outcome: Schema.Literals(["Applied", "Ignored", "Died"]) })
   const steps = Schema.Array(Schema.Union([

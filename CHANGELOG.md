@@ -9,7 +9,8 @@ rules and the advice that change how to write a program: nothing there changes w
 ### Added
 
 - `standalone` makes a program that names an `input` into one that reads nothing, to `start` it, or to give it to a
-  testing tool, with no parent: its flags hold the first value, and `InputChanged` tells it another.
+  testing tool, with no parent: its flags hold the first value, and `InputChanged` tells it another. `record` keeps the
+  sessions of the program so made, which `replay`, `shrink` and `sessionCodec` take, the last with a schema of `input`.
 
 ### Changed
 

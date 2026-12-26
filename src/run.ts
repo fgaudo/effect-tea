@@ -8,6 +8,7 @@ import type { Dispatch } from "./dispatch.ts"
 import type { RunOptions } from "./engine.ts"
 import * as Engine from "./engine.ts"
 import {
+  type AnyProgram,
   type EventsOption,
   externalOf,
   type FlagsOption,
@@ -199,10 +200,13 @@ export const partsOf = <
   }
   // What a recorder is told of this start, once its first step is made, or has died. No closure reads it, nor the
   // program: one would keep the first step for the whole run.
-  const { [madeKey]: made, [recorderKey]: recorder, [toldKey]: told } = program as Recorded
-  const startedFrom = told === undefined ? program.init as Step<State, Command> : told.init
+  const { init: own, [madeKey]: made, [recorderKey]: recorder, [toldKey]: told, ...pieces } = program as
+    & AnyProgram
+    & Recorded
+  const startedFrom = told === undefined ? own : told.init
   const recorded = {
     flags,
+    pieces,
     init: startedFrom,
     isOwn: startedFrom === made,
     told: told === undefined ? Opt.none() : Opt.some(told.message)

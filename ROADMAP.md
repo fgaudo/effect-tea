@@ -47,34 +47,20 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with two breaking changes so far: a child's flags are no
-longer its identity, and it reads an `input` in the place of a declared `tell`. It goes out once steps 206, 207
-and 200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the owner asked
-for on 26 December 2026.
+longer its identity, and it reads an `input` in the place of a declared `tell`. It goes out once steps 207 and
+200 to 202 are done, so that users upgrade once. The steps come from a review of the whole API that the owner asked for
+on 26 December 2026.
 
-- **Step 206. The recorder of a program that reads** (Opus 5.6, `high`; waits for nothing). Until then `standalone`
-  drops the recorder of the program that it is given, and a replay knows nothing of the children of one that stands alone.
-  A session is of the program that stands alone: `record(panel)` keeps sessions of `standalone(panel)`, and `replay`,
-  `sessionCodec` and `shrink` take that program, and refuse, by their types, one that reads. The codec takes a schema of
-  the value, `input`, beside those of the program's own pieces. The code is on the local branch
-  `spike/child-input-no-tell`, in `src/recorder/`, `src/recording.ts` and `src/run.ts`, which tell the recorder the
-  program that is started, without its `init` (`docs/invariants.md`, "A run that goes on keeps nothing"). Those files
-  there have `toldKey`, `told` and `initialOf` taken out already, which the `tell` of `Host` needs until step 207: they
-  stay. `src/standalone.ts` of `main` holds nothing for a recorder yet, neither `insideKey`, `childrenKey` and
-  `recorderKey` nor `madeKey`, which the branch gives it, with the tests of `src/standalone.test.ts` that record.
-  `keyed` in `src/recorder/replay.ts` gives the children of a child their value already; that `given` of `childrenKey`
-  passes on what the parent itself reads is held by no test, and wants a level whose `input` is `(_, value) => value`.
-  The check of `standalone` is in the constraint of `P`, not in the type of the parameter as on the branch, where a
-  consumer's declarations spell the program out. "Recording a run" says whose sessions they are, and the schema that the
-  codec takes.
-  - Done when a session of a parent that reads, cut so that it begins at a state, goes through JSON and plays again to
-    the same model, over random histories, with the checks of both skills.
-- **Step 207. `Host` gives an `input`, in the place of `tell`** (Opus 5.6, `high`; after 206). The record's 7, on the
-  same branch in `bridges/react.ts`. With `tell` go `hearEarly` and the events of a first step, `toldKey`, and what
-  `record` and `replay` do for it. 13 tests of `bridges/react.test.ts` go with them, but `react-scheduler.test.ts`,
-  `recorder.test.ts` and `test:browsers` still tell, and each history of theirs is to be ported: the trial did not run
-  them. The recipe `customer.tsx` reads. The pages "Bridges" and "Recipes", what "Running", the glossary
-  ("External message") and the end of "Coming from Elm or React" say of the `tell` of `Host`, the README's "Two ways to
-  use it", and `invariants/bridges.md`.
+- **Step 207. `Host` gives an `input`, in the place of `tell`** (Opus 5.6, `high`; waits for nothing). The 7th point of
+  [`child-input.md`](docs/records/child-input.md), written on the local branch `spike/child-input-no-tell`, in
+  `bridges/react.ts`. What the branch has in `src/` is on `main` already, in another form: of it, only what goes with
+  `tell` is left to take. A recorded program stays recorded once `standalone` has made it, so `Host` does nothing for
+  it, and `Session<typeof panel>` is the type of its sessions. With `tell` go `hearEarly` and the events of a first
+  step, `toldKey`, and what `record` and `replay` do for it. 13 tests of `bridges/react.test.ts` go with them, but
+  `react-scheduler.test.ts`, `recorder.test.ts` and `test:browsers` still tell, and each history of theirs is to be
+  ported: the trial did not run them. The recipe `customer.tsx` reads. The pages "Bridges" and "Recipes", what
+  "Running", the glossary ("External message") and the end of "Coming from Elm or React" say of the `tell` of `Host`,
+  the README's "Two ways to use it", and `invariants/bridges.md`.
   - Done when a recorded panel under `Host` gives a session with the values that it was given, and the checks of
     `change-engine` pass, with `test:browsers` and `test:react-native`.
 - **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 207). `flags` gives a

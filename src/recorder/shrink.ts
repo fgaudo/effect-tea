@@ -1,7 +1,7 @@
 import * as Equal from "effect/Equal"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Opt from "effect/Option"
-import type { AnyProgram } from "../program.ts"
+import type { AnyProgram, InputOf } from "../program.ts"
 import { placeNear, renumbered, unnumbered } from "./origin.ts"
 import { byTags, type Finds, play, type Played } from "./replay.ts"
 import type { AnySession, AnyStep, Session } from "./session.ts"
@@ -92,6 +92,8 @@ const sameDefect = (one: unknown, other: unknown) =>
  *   steps that the origins name, have the numbers of the part.
  * - The mended program may die of the part too, where the session begins at a state and the cause came before it.
  *
+ * It does not compile for a program that names an `input`: give it what `standalone` makes of that one.
+ *
  * @param program - The program that was recorded.
  * @param session - What `record` gave, or a codec of `sessionCodec` read.
  * @returns The part, which is a session too, or `None`.
@@ -103,7 +105,10 @@ const sameDefect = (one: unknown, other: unknown) =>
  *
  * @see The guide, "Recording a run".
  */
-export const shrink = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>): Opt.Option<Session<P>> => {
+export const shrink = <P extends AnyProgram & ([InputOf<P>] extends [never] ? unknown : never)>(
+  program: P,
+  session: Session<NoInfer<P>>
+): Opt.Option<Session<P>> => {
   const beginning = session as AnySession
   const whole = play(program, beginning, byTags(program))
   if (Opt.isNone(whole.died)) return Opt.none()

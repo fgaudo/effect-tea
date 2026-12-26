@@ -5,9 +5,9 @@ import * as Predicate from "effect/Predicate"
 import { type Decided, init as startedOf, type Source, type Started } from "../core.ts"
 import type { ProgramDefect } from "../defect.ts"
 import { type AnyProgram, startOf } from "../program.ts"
-import { type Hears, madeKey, type Recorded, type Recorder, recorderKey } from "../recording.ts"
+import { type Hears, type Pieces, type Recorder, recorderKey } from "../recording.ts"
 import type { Step } from "../update.ts"
-import { answering, type Pieces, tagsOf } from "./origin.ts"
+import { answering, tagsOf } from "./origin.ts"
 import type { AnyBeginning, AnySession, AnyStep, Session } from "./session.ts"
 
 type Entry = Readonly<{
@@ -26,6 +26,8 @@ type Beginning = Readonly<{
 
 /** The messages of one start of the program. */
 type Log = {
+  /** The program that was started: `standalone` may have made it of the one that was recorded. */
+  pieces: Pieces
   beginning: Beginning
   entries: Array<Entry>
   /** The state after the older half of the entries, where the next cut begins. */
@@ -64,7 +66,7 @@ const initialOf = ({ first, flags, init, told }: Parameters<Recorder>[0]): Opt.O
 
 // The steps of a log, each message with its origin. The run is played once more for the states whose keys it needs,
 // which the log does not keep: a state for each message would cost the run its memory.
-const sessionOf = (program: Pieces, { beginning, entries }: Log): AnySession => {
+const sessionOf = ({ beginning, entries, pieces: program }: Log): AnySession => {
   // The place of each command, by its identity: an answer comes from the very one that a step decided.
   const places = new Map<unknown, Readonly<{ step: number; at: number }>>()
   const decide = (step: number, decided: ReadonlyArray<Decided<unknown>>) => {
@@ -116,6 +118,8 @@ const sessionOf = (program: Pieces, { beginning, entries }: Log): AnySession => 
  * - A program started from another `init` records the same, whichever comes first: `record({ ...program, init })`, or
  *   `{ ...record(program).program, init }`. Record a program with flags first: where `init` is a step, the types of the
  *   other form have none, and the codec made for the program refuses its session.
+ * - A program that names an `input` is recorded as it stands alone. Start `standalone(recorder.program)`, or record
+ *   what `standalone` gives: the sessions are the same, those of `standalone(program)`.
  * - The program recorded is the one that is started. A recorded program declared as a child records nothing.
  *
  * A `limit` that is not a whole number from 1 is an error, thrown here.
@@ -147,9 +151,6 @@ export const record = <P extends AnyProgram>(
   if (!Number.isInteger(limit) || limit < 1) {
     throw new Error(`record: a limit of ${limit}: give a whole number of messages, from 1`)
   }
-  // Without the `init` that it was given, nor the one that it was made with: either may hold a first step that nothing
-  // else holds, and what is closed over here lives as long as the run.
-  const { init: _, [madeKey]: __, ...pieces } = program as AnyProgram & Recorded
   // How many go when a log is full: the larger half of an odd limit.
   const older = Math.ceil(limit / 2)
   let current: Log | undefined
@@ -157,7 +158,9 @@ export const record = <P extends AnyProgram>(
   const recorder: Recorder = (start) => {
     const initial = initialOf(start)
     const beginning = beginningOf(start, initial)
-    const log: Log | undefined = beginning === undefined ? undefined : { beginning, entries: [], half: undefined }
+    const log: Log | undefined = beginning === undefined
+      ? undefined
+      : { pieces: start.pieces, beginning, entries: [], half: undefined }
     current = log
     const hears: Hears = ({ arrived, before, message, source }) => {
       if (log === undefined) return
@@ -210,10 +213,10 @@ export const record = <P extends AnyProgram>(
         : [died]
       for (const defect of defects) {
         const log = Predicate.isObject(defect) ? diedOf.get(defect) : undefined
-        if (log !== undefined) return Opt.some(sessionOf(pieces, log) as Session<P>)
+        if (log !== undefined) return Opt.some(sessionOf(log) as Session<P>)
       }
       return Opt.none()
     },
-    latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(pieces, log) as Session<P>)
+    latest: () => Opt.map(Opt.fromUndefinedOr(current), (log) => sessionOf(log) as Session<P>)
   }
 }

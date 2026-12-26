@@ -694,11 +694,25 @@ const usesOf = (
       lines: [`  start(${program}${flagsOption(types)})`]
     }]
     : []),
-  ...(types.input === "never" ? [] : [...alone].filter((use) => use !== "record" && given.includes(use)).map((use) => ({
+  ...(types.input === "never" ? [] : [...alone].filter((use) => given.includes(use)).map((use) => ({
     label: `${use}.reads`,
     valid: false,
     lines: ["  {", ...useLines(use, program, types, false, true).map((line) => `  ${line}`), "  }"]
-  })))
+  }))),
+  // Recorded first, and then made to stand alone, whose sessions are the same.
+  ...(types.input !== "never" && given.includes("record")
+    ? [{
+      label: "record.alone",
+      valid: verdictFor("standalone", options.broken, options.form),
+      lines: [
+        "  {",
+        `    const recorded = record(${program})`,
+        "    const stands = standalone(recorded.program)",
+        "    void (() => Opt.map(recorded.latest(), (session) => replay(stands, session)))",
+        "  }"
+      ]
+    }]
+    : [])
 ]
 
 // A case's program, `made`, and the types a valid one gives back.

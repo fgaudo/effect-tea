@@ -1,9 +1,9 @@
 import * as HashMap from "effect/HashMap"
 import * as Opt from "effect/Option"
 import type { Instance, Kept } from "../compose.ts"
-import { type AnyProgram, type CommandOf, startOf, type StateOf } from "../program.ts"
+import { type AnyProgram, type CommandOf, type InputOf, startOf, type StateOf } from "../program.ts"
 import { reject, type Step } from "../update.ts"
-import { answering, childrenOf, numbered, placeOf } from "./origin.ts"
+import { answering, childrenOf, insideOf, numbered, placeOf } from "./origin.ts"
 import type { AnySession, AnyStep, Session } from "./session.ts"
 
 /**
@@ -54,6 +54,8 @@ export type Replay<P> = {
  *   command that a run died in is in `pending`, where a step of the session decided it.
  * - A session that begins at a state plays on a program with the same declarations of children.
  *
+ * It does not compile for a program that names an `input`, whose sessions are played on what `standalone` makes of it.
+ *
  * @param program - The program to play it on.
  * @param session - What `record` gave, or a codec of `sessionCodec` read.
  * @returns The last state, what each step came to, and what the program died of.
@@ -65,7 +67,10 @@ export type Replay<P> = {
  *
  * @see The guide, "Recording a run".
  */
-export const replay = <P extends AnyProgram>(program: P, session: Session<NoInfer<P>>): Replay<P> => {
+export const replay = <P extends AnyProgram & ([InputOf<P>] extends [never] ? unknown : never)>(
+  program: P,
+  session: Session<NoInfer<P>>
+): Replay<P> => {
   const { decided, died, outcomes, state } = play(program, session as AnySession, byTags(program))
   return {
     state,
@@ -131,7 +136,12 @@ type Slot = Opt.Option<Instance<unknown>> | HashMap.HashMap<unknown, Instance<un
 
 // The state that a session begins at, as the program keeps it: each child with the `key` that its parent's own state
 // gives, which the JSON of a session leaves out. In a state that the program made, it is equal to the one kept.
-const keyed = (program: AnyProgram, state: unknown, input?: unknown): unknown => {
+const keyed = (program: object, state: unknown, input?: unknown): unknown => {
+  const inside = insideOf(program)
+  if (inside !== undefined) {
+    const whole = state as Readonly<{ input: unknown; state: unknown }>
+    return { input: whole.input, state: keyed(inside, whole.state, whole.input) }
+  }
   const said = childrenOf(program)
   if (said === undefined) return state
   const { children, own, starts } = state as Kept<unknown, Readonly<Record<string, Slot>>>

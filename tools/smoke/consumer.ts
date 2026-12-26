@@ -31,7 +31,7 @@ import {
   type Update
 } from "@fgaudo/effect-tea"
 import * as Library from "@fgaudo/effect-tea"
-import { record, replay, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
+import { record, replay, type Session, sessionCodec, shrink } from "@fgaudo/effect-tea/recorder"
 import * as Recorder from "@fgaudo/effect-tea/recorder"
 import { applyAll, rehearse, stateOf } from "@fgaudo/effect-tea/testing"
 import * as Testing from "@fgaudo/effect-tea/testing"
@@ -674,6 +674,18 @@ const appCodec = sessionCodec(app, {
 // @ts-expect-error
 sessionCodec(app, { ...appSchemas, children: { Main: count, Row: count, Keyed: count, Shown: count, ...greeters } })
 
+// A program that reads is recorded as it stands alone, and its codec takes a schema of the value.
+export const recordedHall = record(hall, { limit: 1 })
+export const hallCodec = sessionCodec(hallAlone, {
+  input: Schema.Union([Schema.TaggedStruct("Locked", {}), Schema.TaggedStruct("Unlocked", {})]),
+  state: Schema.Struct({ ids: Schema.Array(Schema.Int) }),
+  children: {
+    Door: { id: Schema.Int, message: Schema.Literal("Pushed"), state: Schema.Struct({ open: Schema.Boolean }) }
+  }
+})
+// @ts-expect-error
+export const playedInside = (session: Session<typeof hall>) => replay(hall, session)
+
 const main = Effect.gen(function*() {
   const reset = yield* rehearse(
     app,
@@ -720,6 +732,15 @@ const main = Effect.gen(function*() {
   assert(
     again.alike && countOf(Opt.getOrThrow(again.state).children.Main) === 3,
     `a session of a parent is played again from its JSON: ${wrote}`
+  )
+  const { app: opened, tell } = start(standalone(recordedHall.program), { flags: { input: { _tag: "Locked" } } })
+  for (const _tag of ["Unlocked", "Locked", "Unlocked"] as const) tell({ _tag: "InputChanged", input: { _tag } })
+  opened.dispatch({ _tag: "Door", id: 2, message: "Pushed" })
+  const kept = JSON.stringify(Schema.encodeSync(hallCodec)(Opt.getOrThrow(recordedHall.latest())))
+  const { state: hallState } = replay(hallAlone, Schema.decodeUnknownSync(hallCodec)(JSON.parse(kept)))
+  assert(
+    JSON.stringify(hallAlone.makeModel(Opt.getOrThrow(hallState))) === JSON.stringify(opened.model()),
+    `a session of a program that reads is played again from its JSON: ${kept}`
   )
 })
 

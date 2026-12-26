@@ -59,6 +59,10 @@ its `children`, and the `id` for children by id, as in [`pages`](../../examples/
 
 {@includeCode ../../examples/pages/app.test.ts#codec}
 
+**A program that reads a value is played as [`standalone`](./running.md#rules) makes it**: `record(panel)` keeps
+sessions of `standalone(panel)`, which `replay`, `shrink` and `sessionCodec` take. The codec takes the schema of the
+value too, `input`.
+
 **Ask for a session with what the run died of**: the cause that it ended with, or the `ProgramDefect` that an error
 boundary is given. It is that very run's, whatever has started since. Under `Host`, ask in `fork`, around the run, and
 in the error boundary, which alone hears of a first step that throws. Both hear of a run that dies, of one defect
@@ -66,12 +70,10 @@ in the error boundary, which alone hears of a first step that throws. Both hear 
 
 {@includeCode ../../examples/recipes/recorded.tsx#panel}
 
-What a view throws under React is no defect of the program: it has no session, and `latest()`, which is for a test, may
-give that of another run.
+What a view throws under React has no session: `latest()`, which is for a test, may give that of another run.
 
-**A session keeps the last messages of a run**, at most 10,000 unless `record` is given another `limit`, and half as
-many just after it is full. That of a longer run is `FromState`: it begins at a state, as does that of a program started
-from another `init`. [`bounce`](../../examples/bounce/bounce.test.ts) passes the limit in a minute and a half.
+**A session keeps the last messages of a run**, at most 10,000 unless `record` is given another `limit`. That of a
+longer run is `FromState`: it begins at a state, as does that of a program started from another `init`.
 
 **Shrink a session on the program that died, and test it on the mended one.** The mended program may make another
 history of the same messages. A message that nobody sends in it, as the second answer above, is `Impossible`, and does
@@ -79,8 +81,8 @@ nothing.
 
 - **A test pins the outcomes too**, not only that nothing died. A later change may make the history impossible: nothing
   dies then, and the test checks nothing. Let the first run that passes write them, and read them.
-- **The mended program may still die** where the session is `FromState`, and the cause came before its state, which is
-  broken already. Record with a greater `limit`.
+- **The mended program may still die** where the session is `FromState`, and the cause came before its state. Record
+  with a greater `limit`.
 
 **Some defects are met by no replay**: those of a command, of a subscription, of an option of `start`, or of a renderer.
 `replay` then dies of nothing, and `shrink` gives `None`: the `ProgramDefect` says where the run died. The command that

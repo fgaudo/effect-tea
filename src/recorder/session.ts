@@ -1,4 +1,5 @@
-import type { ExternalOf, FlagsOf, FlagsOption, MessageOf, StateOf } from "../program.ts"
+import type { ExternalOf, FlagsOf, FlagsOption, InputOf, MessageOf, StateOf } from "../program.ts"
+import type { Standalone } from "../standalone.ts"
 
 /** What a message came to in the run: `Died` is the one that `update`, or `external`, threw on. */
 type Outcome = "Applied" | "Ignored" | "Died"
@@ -36,6 +37,9 @@ type FromStart<P> = { readonly _tag: "FromStart" } & FlagsOption<FlagsOf<P>> & S
 /** A session that begins at a later state of the run, or at the first one that another `init` gave. */
 type FromState<P> = { readonly _tag: "FromState"; readonly state: StateOf<P> } & Steps<P>
 
+/** The program that is started of `P`: one that reads a value is started as `standalone` makes it. */
+type Alone<P> = [InputOf<P>] extends [never] ? P : Standalone<P>
+
 /**
  * What a run was given, as data: the messages of the program `P`, in order, each with who sent it and what it came to.
  *
@@ -51,6 +55,10 @@ type FromState<P> = { readonly _tag: "FromState"; readonly state: StateOf<P> } &
  * its data. An answer to a command decided before the `state` that a session begins at has the `step` 0 and the `at` 0.
  * An outcome is `Applied`, `Ignored`, or `Died` for the message that `update`, or `external`, threw on.
  *
+ * A program that names an `input` is started as `standalone` makes it, and its sessions are of that program: the value
+ * that a session begins with is in its `flags` or in its `state`, and another is a message that it was told,
+ * `InputChanged`.
+ *
  * A session holds what users typed, in its messages, its flags and its state.
  *
  * @example
@@ -61,7 +69,7 @@ type FromState<P> = { readonly _tag: "FromState"; readonly state: StateOf<P> } &
  *
  * @see The guide, "Recording a run".
  */
-export type Session<P> = FromStart<P> | FromState<P>
+export type Session<P> = FromStart<Alone<P>> | FromState<Alone<P>>
 
 /** What a session of any program begins with. */
 export type AnyBeginning =
