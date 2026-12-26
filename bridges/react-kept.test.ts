@@ -75,7 +75,7 @@ describe("what Host lets go of", () => {
       collectGarbage()
     }
     const alive = (refs: ReadonlyArray<WeakRef<object>>) => new Set(refs.flatMap((ref) => ref.deref() ?? [])).size
-    return { given: given.map(alive), drawn: drawn.map(alive) }
+    return { given: given.map(alive), drawn: drawn.map(alive), views: drawn.map((refs) => refs.length) }
   }
 
   // React keeps the props of the last render, and of the one before it.
@@ -126,7 +126,9 @@ describe("what Host lets go of", () => {
   })
 
   kept("the program that Activity ended, once the next one goes on", async () => {
-    const { drawn } = await left(["visible", "hidden", "visible", "visible", "visible", "visible"])
+    const { drawn, views } = await left(["visible", "hidden", "visible", "visible", "visible", "visible"])
+    // There was something to let go of: the program that was ended, and the one that took its place, were drawn.
+    expect(Math.min(views[0] ?? 0, views[2] ?? 0)).toBeGreaterThanOrEqual(many)
     for (const kept of drawn.slice(0, 3)) expect(kept).toBeLessThan(few)
   })
 })

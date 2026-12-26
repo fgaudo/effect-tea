@@ -70,7 +70,7 @@ describe("notes", () => {
     expect(applyAll(notes.update, [backPressed], cancelled).state.own.open).toEqual(Opt.none())
   })
 
-  test("a note opened again starts again, and a message of the earlier visit is rejected", () => {
+  test("a note opened again starts again, and a message of the page of the earlier visit is rejected", () => {
     const { state } = applyAll(notes.update, [opened(0), edit, backPressed, backPressed, opened(0)], list)
     expect(pageOf(state)).toEqual(Opt.some(Note.State.Reading({ text: "Milk" })))
     expect(notes.makeViewModel(state)).toMatchObject({ _tag: "Note", instance: 2 })

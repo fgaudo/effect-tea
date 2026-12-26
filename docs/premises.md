@@ -96,7 +96,7 @@ run afresh) is none of its own.
 - **A collection reclaims what nobody holds, and a `FinalizationRegistry` then calls back for each target it
   reclaimed**: so the cache of `forwardTo` forgets the ids nobody shows (`forgotten` in `dispatch.ts`), and what a
   parent keeps of a child is let go (`keptByEntry` and `wrapped` in `compose.ts`). ECMAScript requires neither. Its
-  test, on Bun and on Node, fails with a callback that never runs.
+  tests, on Bun and on Node, fail with a callback that never runs, and with a `Map` in the place of the `WeakMap`.
 - **A `Queue` keeps nothing of a value taken from it**: so the queue of the jobs, which lives as long as the run, lets
   go of the jobs done. The JSDoc says what is taken, not what is kept. Agreed by the owner on 21 November 2026. Its
   tests, on Bun and on Node, are of a queue that was emptied, which fails with a `MutableList.take` that keeps apart

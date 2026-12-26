@@ -1202,6 +1202,19 @@ describe("defects", () => {
         )
     ],
     [
+      "the input of a child without children, and not listening",
+      "render",
+      () =>
+        steppedOnce(
+          start(
+            Parent.withChildren({
+              Child: child(reading, { input: (state) => once(state) ? boom() : 0, listening: () => false })
+            })
+              .make({ ...counted, makeViewModel: (_, children) => children.Child() })
+          )
+        )
+    ],
+    [
       "the init of a child that a step starts",
       "update",
       () =>
@@ -1904,7 +1917,7 @@ describe("defects", () => {
 })
 
 describe("onApplied", () => {
-  test("returns nothing, as onIgnored does: the types refuse a value, an effect or a promise", () => {
+  test("returns nothing, as onIgnored and onDied do: the types refuse a value, an effect or a promise", () => {
     const mistakes = [
       // @ts-expect-error: a value it returned would be lost.
       () => start(counter, { onApplied: () => 1 }),
@@ -1917,9 +1930,15 @@ describe("onApplied", () => {
       // @ts-expect-error: an effect onIgnored returned would never run.
       () => start(counter, { onIgnored: () => Effect.void }),
       // @ts-expect-error: a promise onIgnored returned would not be awaited.
-      () => start(counter, { onIgnored: async () => undefined })
+      () => start(counter, { onIgnored: async () => undefined }),
+      // @ts-expect-error: a value onDied returned would be lost.
+      () => start(counter, { onDied: () => 1 }),
+      // @ts-expect-error: an effect onDied returned would never run.
+      () => start(counter, { onDied: () => Effect.void }),
+      // @ts-expect-error: a promise onDied returned would not be awaited.
+      () => start(counter, { onDied: async () => undefined })
     ]
-    expect(mistakes).toHaveLength(6)
+    expect(mistakes).toHaveLength(9)
   })
 
   test("is declared apart with no return type, or calls a function that returns nothing, as onIgnored does", () => {
@@ -1938,6 +1957,26 @@ describe("onApplied", () => {
       start(counter, { onApplied: ({ message }) => record(message), onIgnored: ({ message }) => record(message) })
     ]).toHaveLength(2)
     expectTypeOf<Applied<Count, Message>["commands"]>().toEqualTypeOf<ReadonlyArray<never>>()
+  })
+
+  test("that catches its own failure holds back no command of the message", async () => {
+    const failures: Array<unknown> = []
+    const { app, run } = start(counter, {
+      onApplied: ({ message }) => {
+        try {
+          if (message === "Ping") throw new Error("the disk is full")
+        } catch (failure) {
+          failures.push(failure)
+        }
+      }
+    })
+    const fiber = Effect.runFork(run)
+    app.dispatch("Ping")
+    // What the command answers.
+    const exit = await endedAfter(fiber, reaching(app, ({ count }) => count === 1))
+    expect(wheres(exit)).toEqual([])
+    expect(app.viewModel()).toEqual({ count: 1 })
+    expect(failures).toHaveLength(1)
   })
 
   test("hears every accepted message in order, with the states around it, before the dispatch returns", async () => {
@@ -3504,7 +3543,7 @@ describe("what a run that goes on keeps", () => {
   })
 
   // As where a renderer stops, and the run goes on: `Draw` unmounted, under a program that outlives the component.
-  test("a state replaced and its view model are let go of, though no view model is read after it", async () => {
+  test("a state replaced and its view model are let go of in a program without children, though no view model is read after it", async () => {
     const { viewModel, state } = await leftOfTyping((typed) => typed === 100)
     expect({ read: state.includes(100), viewModel }).toEqual({ read: false, viewModel: [] })
   })

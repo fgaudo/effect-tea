@@ -503,7 +503,7 @@ describe("a program that reads a value, standing alone, in the run and in each t
     rows.length === 2 && rows.every((row) => row.isLoaded) ? Opt.some(rows) : Opt.none()
   const shown: ViewModel = [{ id: 1, isLoaded: true, role: "editor" }, { id: 2, isLoaded: true, role: "editor" }]
 
-  test("the run, drive and rehearse, given the same values, come to the same view models, and answer no row that a value dropped", async () => {
+  test("the run, drive and rehearse, given the same values, come to the same view models, and a rehearsal answers no row that a value dropped", async () => {
     const answer = Deferred.makeUnsafe<void>()
     const { app, run, tell } = start(boardOf(Deferred.await(answer)), { flags })
     const ran = await Effect.runPromise(Effect.raceFirst(
@@ -1356,13 +1356,14 @@ describe("a defect of makeViewModel", () => {
   }
 
   test("in the run, the message whose view model dies is applied whole, with its commands", async () => {
-    const applied: Array<unknown> = []
+    const left: Array<unknown> = []
     const ticked = Deferred.makeUnsafe<void>()
-    const { app, run } = start(noting, {
-      onApplied: ({ message, after, commands }) => {
+    // Its command never ends: whether it starts or not, it has no answer in the last state.
+    const { app, run } = start({ ...noting, runCommand: () => Effect.never }, {
+      onApplied: ({ message }) => {
         if (message === "Tick") Deferred.doneUnsafe(ticked, Exit.void)
-        else applied.push({ after, commands })
-      }
+      },
+      onDied: (step) => void left.push(step)
     })
     app.subscribe(() => void app.viewModel())
     // `Go` once the subscription runs, so that `Go` takes its key away.
@@ -1371,7 +1372,7 @@ describe("a defect of makeViewModel", () => {
       Deferred.await(ticked).pipe(Effect.andThen(Effect.sync(() => app.dispatch("Go"))), Effect.andThen(Effect.never))
     ))
     expect(reasons(exit)).toEqual(["render"])
-    expect(applied).toEqual([{ after: { count: 1 }, commands: ["Note"] }])
+    expect(left).toEqual([{ state: { count: 1 }, commands: ["Note"] }])
   })
 
   // The call that sent it fails with the defect, and so does what is asked after it, and the rehearsal. Whether its
@@ -1430,12 +1431,19 @@ describe("a defect of makeViewModel", () => {
     }
   )
 
-  // As the run's death interrupts the scenario, so does this one.
-  test("drive ends on the defect, though the scenario would go on", async () => {
+  test("drive ends on the defect, though the scenario catches it, and would go on", async () => {
+    let caught: Exit.Exit<unknown, unknown> = Exit.void
     const exit = await Effect.runPromiseExit(
-      drive(modeling, (driver) => Effect.andThen(Effect.exit(driver.waitFor(Opt.some)), Effect.never))
+      drive(
+        noting,
+        Effect.fnUntraced(function*(driver) {
+          yield* driver.send(() => Opt.some("Go"))
+          caught = yield* Effect.exit(driver.viewModel)
+          return yield* Effect.never
+        })
+      )
     )
-    expect(reasons(exit)).toEqual(["render"])
+    expect([reasons(caught), reasons(exit)]).toEqual([["render"], ["render"]])
   })
 
   // The first state's subscriptions die, and its view model does not.

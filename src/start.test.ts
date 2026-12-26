@@ -9,7 +9,7 @@ import * as Fiber from "effect/Fiber"
 import * as Opt from "effect/Option"
 import type * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
-import { child, childWhen, program } from "./compose.ts"
+import { child, childById, childWhen, program } from "./compose.ts"
 import { defect, InvariantDefect, ProgramDefect } from "./defect.ts"
 import type { RunOptions } from "./engine.ts"
 import type { Program } from "./program.ts"
@@ -495,12 +495,15 @@ describe("whoever starts a program, its parent", () => {
     expect(heard).toEqual(["stayed"])
   })
 
-  test("tells it a message that external answers, before tell returns, and that onApplied hears of Parent", async () => {
+  test("tells it a message that external answers, before tell returns, and that onApplied hears of Parent, before the listeners", async () => {
     const log: Array<string> = []
     const heard: Array<unknown> = []
     const { app, run, tell } = start(tally(log), {
       onEvent: (event) => void log.push(`${event}, at ${app.viewModel().canCount}`),
-      onApplied: (applied) => void heard.push(applied)
+      onApplied: (applied) => {
+        log.push("applied")
+        heard.push(applied)
+      }
     })
     app.subscribe(() => log.push("listener"))
     tell({ _tag: "Role", canCount: false })
@@ -513,7 +516,7 @@ describe("whoever starts a program, its parent", () => {
       commands: ["Save"]
     }])
     // Its command waits for the run, as that of a dispatch does.
-    const step = ["listener", "told false, at false"]
+    const step = ["applied", "listener", "told false, at false"]
     expect(log).toEqual(step)
     const fiber = Effect.runFork(run)
     await Effect.runPromise(Effect.repeat(Effect.yieldNow, { until: () => log.length > step.length }))
@@ -845,11 +848,12 @@ describe("whoever starts a program hears, once its run has died, the step to sta
 
   /**
    * A program that asks for works, and lists those that answered: `log` has each work begun, and what was released. The
-   * work that dies does so once `dies` is done.
+   * work that dies does so once `dies` is done. It lists no key: one that a test lists holds what `log` says it
+   * released.
    */
   const worker = (log: Array<string> = [], dies = Deferred.makeUnsafe<void>()) => {
     const program: Program<
-      { state: Asked; viewModel: Asked; message: Asking; command: Work; commandServices: Scope.Scope }
+      { state: Asked; viewModel: Asked; message: Asking; command: Work; commandServices: Scope.Scope; key: "held" }
     > = {
       init: { state: { asked: 0, done: [] } },
       update: (message) => (state) => {
@@ -879,6 +883,13 @@ describe("whoever starts a program hears, once its run has died, the step to sta
           }
         }),
       subscriptions: () => [],
+      listen: (key) =>
+        Channel.unwrap(
+          Effect.acquireRelease(
+            Effect.sync(() => void log.push(key)),
+            () => Effect.sync(() => void log.push(`${key}: released`))
+          ).pipe(Effect.as(Channel.never))
+        ),
       makeViewModel: (state) => state
     }
     return { program, dies: () => void Deferred.doneUnsafe(dies, Exit.void) }
@@ -935,10 +946,12 @@ describe("whoever starts a program hears, once its run has died, the step to sta
     expect(again.steps).toEqual([step])
   })
 
-  test("once every command has ended, and has released what it held, before whoever runs the program is told of the end", async () => {
+  test("once every command and every subscription has ended, and has released what it held, before whoever runs the program is told of the end", async () => {
     const log: Array<string> = []
     const { dies, program } = worker(log)
-    const { app, run } = start(program, { onDied: ({ commands }) => void log.push(`heard: ${commands?.join(", ")}`) })
+    const { app, run } = start({ ...program, subscriptions: () => ["held" as const] }, {
+      onDied: ({ commands }) => void log.push(`heard: ${commands?.join(", ")}`)
+    })
     const fiber = Effect.runFork(Effect.onExit(run, () => Effect.sync(() => void log.push("the run has ended"))))
     app.dispatch(asks("waits", "dies", "answers"))
     await answered(app)
@@ -946,8 +959,72 @@ describe("whoever starts a program hears, once its run has died, the step to sta
     await ended(fiber)
     expect(log.slice(-2)).toEqual(["heard: waits, dies", "the run has ended"])
     expect(log.filter((line) => line.endsWith("released")).sort()).toEqual(
-      ["answers", "dies", "waits"].map((work) => `${work}: released`)
+      ["answers", "dies", "held", "waits"].map((what) => `${what}: released`)
     )
+  })
+
+  // Stopped before it answers, and answering in the step that the run dies in, which waits behind that step.
+  test.each(["after the run has died", "in the step that it dies in"])(
+    "with a command whose answer came too late, %s",
+    async (when) => {
+      const { program } = worker()
+      const begun = Deferred.makeUnsafe<void>()
+      const late = Deferred.makeUnsafe<void>()
+      const { app, fiber, steps } = listed({
+        ...program,
+        init: { state: { asked: 1, done: [] }, commands: ["answers"] },
+        runCommand: (work) =>
+          Deferred.succeed(begun, undefined).pipe(
+            Effect.andThen(Deferred.await(late)),
+            Effect.as(Opt.some<Asking>({ _tag: "Done", work })),
+            Effect.uninterruptible
+          )
+      })
+      await Effect.runPromise(Deferred.await(begun))
+      const dies = () => {
+        app.die(new Error("a draw"))
+        Deferred.doneUnsafe(late, Exit.void)
+      }
+      if (when === "after the run has died") dies()
+      else {
+        app.subscribe(dies)
+        app.dispatch(asks("waits"))
+      }
+      expect(wheres(await ended(fiber))).toEqual(["render: Error: a draw"])
+      expect(steps).toEqual([
+        when === "after the run has died"
+          ? { state: { asked: 1, done: [] }, commands: ["answers"] }
+          : { state: { asked: 2, done: [] }, commands: ["answers", "waits"] }
+      ])
+    }
+  )
+
+  test("with the commands of a child that is no longer there, beside those of one that is", async () => {
+    const row = program<{ state: string; flags: string; command: string }>().make({
+      init: (id) => ({ state: id, commands: [`save ${id}`] }),
+      runCommand: () => Effect.never,
+      makeViewModel: (id) => id
+    })
+    const rows = program<{ state: ReadonlyArray<string>; message: "Drop" }>()
+      .withChildren({
+        Row: childById(row, { flags: (ids: ReadonlyArray<string>) => ids.map((id) => [id, id] as const) })
+      })
+      .make({
+        init: { state: ["a", "b"] },
+        update: () => () => ({ state: ["b"] }),
+        makeViewModel: (ids) => ids
+      })
+    const steps: Array<ReadonlyArray<unknown> | undefined> = []
+    const { app, run } = start(rows, { onDied: ({ commands }) => void steps.push(commands) })
+    const fiber = Effect.runFork(run)
+    app.dispatch("Drop")
+    expect(app.viewModel()).toEqual(["b"])
+    app.die(new Error("a draw"))
+    await ended(fiber)
+    expect(steps).toMatchObject([[
+      { _tag: "Row", id: "a", command: "save a" },
+      { _tag: "Row", id: "b", command: "save b" }
+    ]])
   })
 
   // The answer is no more: a step that dies of it leaves the state that waits for it.

@@ -91,7 +91,8 @@ describe("a random run that dies is shrunk to a part that plays as it is written
     expect(small.steps.at(-1)?.outcome).toBe("Died")
     expect(small.steps.length).toBeLessThanOrEqual(session.steps.length)
     expect({ ...small, steps: [] }).toEqual({ ...session, steps: [] } as never)
-    // No step can go alone. A replay takes the answer to a save for that of any other, so what was typed is not asked.
+    // No step can go alone, where an answer that loses its command is given no equal one: `shrink` may leave a step that
+    // could go if it were. A replay takes the answer to a save for that of any other, so what was typed is not asked.
     for (const [index, { message }] of small.steps.entries()) {
       if ((message as { _tag?: unknown })._tag === "Typed") continue
       const { died: other } = replay(bug, without(small as never, index) as never)

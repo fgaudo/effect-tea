@@ -426,9 +426,11 @@ export const checkedByTheTypes = (session: Session<typeof note>, listed: Session
   sessionCodec(hall, { state: Schema.Array(side), children: { Door: { id: side, state: side } } })
   // @ts-expect-error -- a case of the ids left out
   sessionCodec(hall, { state: Schema.Array(side), children: { Door: { id: left, state: side } } })
+  const shelvesState = Schema.Struct({ theme: Schema.String })
+  sessionCodec(shelves, { state: shelvesState, children: { Shelf: shelfSchemas } })
   // @ts-expect-error -- the id of a child alone, which has none
-  sessionCodec(shelves, { state: Schema.Struct({}), children: { Shelf: { ...shelfSchemas, id: Schema.Int } } })
+  sessionCodec(shelves, { state: shelvesState, children: { Shelf: { ...shelfSchemas, id: Schema.Int } } })
   const nested = { ...shelfSchemas, children: { ...shelfSchemas.children, Page: { state: Part } } }
   // @ts-expect-error -- the messages of a child of a child left out
-  sessionCodec(shelves, { state: Schema.Struct({}), children: { Shelf: nested } })
+  sessionCodec(shelves, { state: shelvesState, children: { Shelf: nested } })
 }

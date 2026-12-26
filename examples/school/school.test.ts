@@ -340,6 +340,19 @@ describe("school", () => {
       })
     })
 
+    test("a course opened over another starts again: it loads its own work, and hears no load of the one before", () => {
+      const from = atCourse(Course.Load.Loading())
+      const { state } = applyAll(school.update, [followed(Route.Course({ course: "physics" }))], from)
+      const { course } = pagesOf(state)
+      expect({ course, keys: school.subscriptions(state) }).toEqual({
+        course: Opt.some({ own: { course: "physics", load: Course.Load.Loading() }, works: [] }),
+        keys: [{ _tag: "Course", instance: 2, key: { course: "physics" } }]
+      })
+      const late = { _tag: "Course", instance: 1, message: { _tag: "SubmissionsLoaded", submissions: [] } } as const
+      expect(school.update(late)(from)).not.toBe(reject)
+      expect(school.update(late)(state)).toBe(reject)
+    })
+
     test("a link of the menu to the page shown, or to a target that the menu does not hold, is rejected", () => {
       const from = stateOf(school, { route: Route.Courses(), saves: [], saved: 0 })
       expect(school.update(followed(Route.Courses()))(from)).toBe(reject)

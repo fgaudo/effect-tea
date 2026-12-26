@@ -271,7 +271,7 @@ describe("notes", () => {
       expect([button.applied, button.ignored]).toEqual([[opened(0), { _tag: "CloseClicked" }], []])
     }))
 
-  test("Host rejects what the page drawn for an earlier visit sends", async () => {
+  test("Host rejects what a field of the page drawn for an earlier visit sends", async () => {
     const ignored: Array<NotesMessage> = []
     await render(
       <Host

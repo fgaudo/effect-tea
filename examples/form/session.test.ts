@@ -174,7 +174,7 @@ describe("a report says that its session no longer ends as the run did", () => {
 
 // Texts of any kind, blank ones too, saves that succeed and saves that fail, with small limits, so that sessions that
 // begin at a state are among them.
-test("what is hidden changes nothing of what the form does, and no text is left", async () => {
+test("once what was typed is hidden, each step of the form comes to what it did, and no text is left", async () => {
   const text = fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("  ", "Ada", "error"))
   const acts = fc.array(fc.oneof(text.map(typed), fc.constant(clicked)), { minLength: 1, maxLength: 20 })
   const storage = Storage.of({

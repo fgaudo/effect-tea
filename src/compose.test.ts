@@ -575,7 +575,7 @@ describe("children by id", () => {
     expect(calls).toBe(3)
   })
 
-  test("a child's view model is let go with its state", async () => {
+  test("a child's view model is let go once nothing holds the child's state", async () => {
     const make = () =>
       Array.from({ length: 1_000 }, (_, id) => {
         const viewModel = list.makeViewModel(
@@ -648,7 +648,7 @@ describe("children by id", () => {
     expect(seen.map((viewModel) => viewModel[1]?.rows[0]?.viewModel.count)).toEqual([0, 0, 1])
   })
 
-  test("two runs of one program at once do not mix", async () => {
+  test("two runs of one program at once each count on their own", async () => {
     const runs = await Effect.runPromise(Effect.all([nested(3), nested(3)], { concurrency: "unbounded" }))
     expect(runs.map((seen) => seen.map((viewModel) => viewModel[0]?.rows[0]?.viewModel.count))).toEqual([
       [0, 1, 2, 3],
@@ -2020,6 +2020,24 @@ describe("what a child reads of its parent", () => {
     expect(rowOf(admin)).toBe(rowOf(editor))
   })
 
+  test("a child on the very same state has another view model under another value", () => {
+    const leaf = program<{ state: null; input: string }>().make({
+      init: { state: null },
+      makeViewModel: (_, theme) => ({ theme })
+    })
+    const page = program<{ state: string; message: string }>()
+      .withChildren({ Leaf: child(leaf, { input: (theme) => theme }) })
+      .make({
+        init: { state: "light" },
+        update: (theme) => () => ({ state: theme }),
+        makeViewModel: (_, children) => children.Leaf()
+      })
+    const { state: light } = page.init
+    const { state: dark } = accepted(page.update("dark")(light))
+    expect(dark.children.Leaf).toBe(light.children.Leaf)
+    expect([page.makeViewModel(light), page.makeViewModel(dark)]).toEqual([{ theme: "light" }, { theme: "dark" }])
+  })
+
   test("a value made anew at each call is asked for and compared once for all the children, once each was drawn", () => {
     let asked = 0
     let compared = 0
@@ -2062,7 +2080,7 @@ describe("what a child reads of its parent", () => {
     expect({ asked, compared }).toEqual({ asked: 1, compared: 1 })
   })
 
-  test("the input of a declaration is asked only of a state where a child of it is there, alone or by id", () => {
+  test("the input of a declaration, and its key, are asked only of a state where a child of it is there, alone or by id", () => {
     type Pages = Readonly<{ page: Opt.Option<string>; tabs: ReadonlyArray<number>; theme: string }>
     const leaf = program<{ state: null; input: string }>().make({
       init: { state: null },
@@ -2075,6 +2093,7 @@ describe("what a child reads of its parent", () => {
     const shown = program<{ state: Pages; message: Partial<Pages> }>().withChildren({
       Page: childWhen(page, {
         there: (state) => Opt.isSome(state.page),
+        key: (state) => Opt.isSome(state.page) ? null : defect("the page has a key only while it is there"),
         input: (state) => Opt.getOrElse(state.page, () => defect("the page reads only while it is there"))
       }),
       Tab: childById(page, {
@@ -2302,6 +2321,14 @@ describe("what a child reads of its parent", () => {
       .withChildren({ Draft: child(draft, { flags: () => "a", key: () => null, input: () => role("guest") }) })
       .make({ init: { state: null }, makeViewModel: (_, children) => children.Draft() })
     expect(parent.makeViewModel(parent.init.state)).toEqual({ name: "a", isDraft: false })
+    // Nor is one of a parent.
+    const folder = program<{ state: Readonly<{ name: string; isDraft: boolean }>; input: Role; flags: string }>()
+      .withChildren({ Plain: child(plain) })
+      .make({ init: first, makeViewModel: (state) => state })
+    const drawer = program<{ state: null }>()
+      .withChildren({ Folder: child(folder, { flags: () => "b", key: () => null, input: () => role("guest") }) })
+      .make({ init: { state: null }, makeViewModel: (_, children) => children.Folder() })
+    expect(drawer.makeViewModel(drawer.init.state)).toEqual({ name: "b", isDraft: false })
   })
 
   test("stateOf settles a parent given in a state kept under another value", () => {
@@ -2310,6 +2337,12 @@ describe("what a child reads of its parent", () => {
       Frame: stateOf(standalone(frame), { input: role("guest"), state: null }, { Board: given }).state
     })
     expect(namesOf(placed)).toEqual(Opt.some(["admin", "x"]))
+    // The other way round: the value given drops one that the kept state has.
+    const full = stateOf(standalone(board), { input: role("admin"), state: { rows: ["x"] } }).state
+    const fewer = stateOf(app, { role: role("editor"), opened: 1 }, {
+      Frame: stateOf(standalone(frame), { input: role("admin"), state: null }, { Board: full }).state
+    })
+    expect(namesOf(fewer)).toEqual(Opt.some(["x"]))
   })
 
   test("the types: a value is given exactly to a child that reads one, and an option reads what its parent reads", () => {
@@ -2353,13 +2386,41 @@ describe("what a child reads of its parent", () => {
     expect(child(plain, { input: () => role("guest") })).toBeDefined()
     // @ts-expect-error: by id too.
     expect(childById(plain, { ids, input: () => role("guest") })).toBeDefined()
+    // @ts-expect-error: and where it may not be there.
+    expect(childWhen(plain, { there: () => true, input: () => role("guest") })).toBeDefined()
     // @ts-expect-error: a program that reads is not started alone.
     expect(() => start(frame)).toBeDefined()
     // @ts-expect-error: nor played by a tool.
     expect(() => rehearse(frame, () => Effect.void)).toBeDefined()
+    // @ts-expect-error: nor driven.
+    expect(() => drive(frame, () => Effect.void)).toBeDefined()
     const { withChildren } = program<{ state: Lists }>()
     // @ts-expect-error: an option of a parent that reads nothing is given no value.
     expect(withChildren({ Frame: child(frame, { input: (_: Lists, role: Role) => role }) })).toBeDefined()
+    // @ts-expect-error: nor is one by id given the id: the child finds what is its own by the id that it holds.
+    expect(withChildren({ ById: childById(frame, { ids, input: (state: Lists, _: number) => state.role }) }))
+      .toBeDefined()
+    const { withChildren: ofNumber } = program<{ state: Lists; input: number }>()
+    // @ts-expect-error: an option that reads another value than the parent's.
+    expect(ofNumber({ Frame: child(frame, { input: (_: Lists, role: Role) => role }) })).toBeDefined()
+    const commanded = program<{ state: null; command: "Go"; input: Role }>()
+    const runs = () =>
+      commanded.make({
+        init: { state: null },
+        // @ts-expect-error: it is given the command alone.
+        runCommand: (_: "Go", role: Role) => Effect.as(Effect.logDebug(role.name), Opt.none()),
+        makeViewModel: () => null
+      })
+    const keyed = program<{ state: null; key: "ticks"; input: Role }>()
+    const listens = () =>
+      keyed.make({
+        init: { state: null },
+        subscriptions: () => [],
+        // @ts-expect-error: it is given the key alone.
+        listen: (_: "ticks", _role: Role) => Channel.never,
+        makeViewModel: () => null
+      })
+    expect([runs, listens]).toHaveLength(2)
     // Taken: a literal, with no `as const`, and the parent's own state, typed by `withChildren` in each declaration.
     expect(withChildren({
       Always: child(frame, { input: () => ({ name: "admin" }) }),
@@ -2392,6 +2453,8 @@ describe("what a child reads of its parent", () => {
     const makeViewModel = (count: number) => count
     // @ts-expect-error: the program names no `input`.
     expect(program<{ state: number; message: "Up" }>().make({ init, update: reads, makeViewModel })).toBeDefined()
+    // @ts-expect-error: nor to a view model that reads one.
+    expect(program<{ state: number }>().make({ init, makeViewModel: (_: number, lock: Lock) => lock })).toBeDefined()
     // @ts-expect-error: its `input` has more values than the `update` reads.
     expect(program<{ state: number; message: "Up"; input: Lock }>().make({ init, update: readsLess, makeViewModel }))
       .toBeDefined()
@@ -2553,7 +2616,7 @@ describe("what a parent can do with a child", () => {
     expect([result.commands, result.events]).toEqual([[], []])
   })
 
-  test("a child's external never rejects, and telling a child that is not there is a defect", () => {
+  test("telling a child that is not there is a defect", () => {
     expect(() => pages.update({ _tag: "BackPressed" })(stateOf(pages, { page: false })))
       .toThrow("The external message BackPressed to \"Page\", which is not in this state")
   })
@@ -2982,7 +3045,7 @@ describe("flags", () => {
     expect(commands).toEqual([{ _tag: "Inner", instance: 1, command: CounterCommand.Save({ count: 4 }) }])
   })
 
-  test("a child with flags that is always there is read with no Option, and another key starts it again from them", () => {
+  test("a child with flags that is always there is read with no Option, other flags leave it as it is, and another key starts it again from them", () => {
     type Count = Readonly<{ count: number }>
     const counted = program<{ state: Count; flags: number; output: number }>().make({
       init: (count) => ({ state: { count } }),
@@ -2991,7 +3054,7 @@ describe("flags", () => {
     })
     const Doubled = program<{ state: Count; message: Readonly<{ _tag: "Set"; count: number }> }>()
     const doubled = Doubled.withChildren({
-      Inner: child(counted, { flags: (state) => state.count * 2, key: (state) => state.count })
+      Inner: child(counted, { flags: (state) => state.count * 2, key: (state) => state.count % 2 })
     })
       .make({
         init: { state: { count: 1 } },
@@ -3006,9 +3069,11 @@ describe("flags", () => {
     expect(doubled.makeViewModel(doubled.init.state)).toEqual({ viewModel: 2, output: 2, instance: 1 })
     const same = accepted(doubled.update({ _tag: "Set", count: 1 })(doubled.init.state)).state
     expect(Opt.getOrThrow(same.children.Inner)).toEqual({ instance: 1, key: 1, state: { count: 2 } })
-    const other = accepted(doubled.update({ _tag: "Set", count: 3 })(same)).state
-    expect(Opt.getOrThrow(other.children.Inner)).toEqual({ instance: 2, key: 3, state: { count: 6 } })
-    expect(doubled.makeViewModel(other)).toEqual({ viewModel: 6, output: 6, instance: 2 })
+    const flagged = accepted(doubled.update({ _tag: "Set", count: 3 })(same)).state
+    expect(Opt.getOrThrow(flagged.children.Inner)).toEqual({ instance: 1, key: 1, state: { count: 2 } })
+    const other = accepted(doubled.update({ _tag: "Set", count: 4 })(flagged)).state
+    expect(Opt.getOrThrow(other.children.Inner)).toEqual({ instance: 2, key: 0, state: { count: 8 } })
+    expect(doubled.makeViewModel(other)).toEqual({ viewModel: 8, output: 8, instance: 2 })
   })
 
   test("a parent with flags is started from them by its own parent, alone and by id", () => {

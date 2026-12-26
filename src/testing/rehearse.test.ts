@@ -111,7 +111,7 @@ describe("rehearse", () => {
     return Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
   }
 
-  test("a command waits until the test runs it, while the editor goes on", async () => {
+  test("a command waits until the test runs it, and the view model shows that it does", async () => {
     stored.length = 0
     const result = await Effect.runPromise(withStorage(rehearse(
       editor,

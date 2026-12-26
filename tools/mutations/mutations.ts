@@ -47,7 +47,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/start.test.ts",
-        "tells it a message that external answers, before tell returns, and that onApplied hears of Parent"
+        "tells it a message that external answers, before tell returns, and that onApplied hears of Parent, before the listeners"
       ],
       [
         "src/testing/contract.test.ts",
@@ -64,7 +64,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/start.test.ts",
-        "tells it a message that external answers, before tell returns, and that onApplied hears of Parent"
+        "tells it a message that external answers, before tell returns, and that onApplied hears of Parent, before the listeners"
       ]
     ]
   },
@@ -788,7 +788,7 @@ export const mutations: ReadonlyArray<Mutation> = [
         "src/compose.test.ts",
         "telling a child that is not there once the step is reconciled is a CompositionDefect naming it and the message"
       ],
-      ["src/compose.test.ts", "a child's external never rejects, and telling a child that is not there is a defect"]
+      ["src/compose.test.ts", "telling a child that is not there is a defect"]
     ]
   },
   {
@@ -946,7 +946,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "",
     killedBy: [[
       "src/compose.test.ts",
-      "the input of a declaration is asked only of a state where a child of it is there, alone or by id"
+      "the input of a declaration, and its key, are asked only of a state where a child of it is there, alone or by id"
     ]]
   },
   {
@@ -958,7 +958,7 @@ export const mutations: ReadonlyArray<Mutation> = [
       + "      : Opt.isSome(slot)",
     killedBy: [[
       "src/compose.test.ts",
-      "the input of a declaration is asked only of a state where a child of it is there, alone or by id"
+      "the input of a declaration, and its key, are asked only of a state where a child of it is there, alone or by id"
     ]]
   },
   {
@@ -1084,7 +1084,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "",
     killedBy: [[
       "src/standalone.test.ts",
-      "start gives it the first value and tells it another, each a step that the options hear"
+      "start gives it the first value, and tells it another, a step that the options hear, an equal one too"
     ]]
   },
   {
@@ -1180,7 +1180,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "const step: AnyStep = settle !== null\n",
     killedBy: [[
       "src/standalone.test.ts",
-      "start gives it the first value and tells it another, each a step that the options hear"
+      "start gives it the first value, and tells it another, a step that the options hear, an equal one too"
     ]]
   },
   {
@@ -1190,7 +1190,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "return { state: { input, state: step.state } }",
     killedBy: [[
       "src/standalone.test.ts",
-      "start gives it the first value and tells it another, each a step that the options hear"
+      "start gives it the first value, and tells it another, a step that the options hear, an equal one too"
     ]]
   },
   {
@@ -1635,7 +1635,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "bridges/react.test.ts",
-        "a first view model that throws reaches the nearest error boundary, and the run never starts"
+        "a first view model that throws reaches the nearest error boundary, and the run never starts, nor is heard by onDied"
       ]
     ]
   },
@@ -2402,7 +2402,10 @@ export const mutations: ReadonlyArray<Mutation> = [
     to: "",
     killedBy: [
       ["src/run.test.ts", "a listener is told of each new state, and a view model read in it is of the latest state"],
-      ["src/run.test.ts", "a state replaced and its view model are let go of, though no view model is read after it"]
+      [
+        "src/run.test.ts",
+        "a state replaced and its view model are let go of in a program without children, though no view model is read after it"
+      ]
     ]
   },
   {
@@ -3161,7 +3164,7 @@ export const mutations: ReadonlyArray<Mutation> = [
     killedBy: [
       [
         "src/start.test.ts",
-        "once every command has ended, and has released what it held, before whoever runs the program is told of the end"
+        "once every command and every subscription has ended, and has released what it held, before whoever runs the program is told of the end"
       ]
     ]
   },

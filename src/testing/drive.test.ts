@@ -360,18 +360,23 @@ describe("drive", () => {
       .toBe("render")
   })
 
-  // The run may end before its renderer has its handle, which `drive` begins the scenario with.
   test("a subscription of init that dies fails a scenario waiting for a view model, before its patience", async () => {
     type Still = Readonly<{ still: boolean }>
+    const waiting = Deferred.makeUnsafe<void>()
     const program: Program<{ state: Still; viewModel: Still; message: never; key: "dies" }> = {
       init: { state: { still: true } },
       update: () => (state) => ({ state }),
       makeViewModel: (state) => state,
       subscriptions: () => ["dies" as const],
-      listen: () => Channel.fromEffectDone(Effect.die("boom"))
+      listen: () => Channel.fromEffectDone(Effect.andThen(Deferred.await(waiting), Effect.die("boom")))
     }
     const exit = await Effect.runPromiseExit(
-      drive(program, (driver) => Effect.andThen(driver.waitFor(() => Opt.none()), Effect.never), { patience: "1 hour" })
+      drive(program, (driver) =>
+        driver.waitFor(() => {
+          // It dies once the scenario waits.
+          Deferred.doneUnsafe(waiting, Exit.void)
+          return Opt.none()
+        }), { patience: "1 hour" })
     )
     const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
     expect(defect instanceof ProgramDefect && defect.where).toBe("subscription")

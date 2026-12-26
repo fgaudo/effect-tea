@@ -2032,11 +2032,27 @@ describe("Nothing ends in silence", () => {
 
   test("a run that died gives, once and as it ends, its last state and the commands with no answer in it", async () => {
     const reached = new Set<string>()
+    // What the program does, and what it lets go of.
+    const doings: ReadonlyArray<string> = [
+      "Updated",
+      "CommandStarted",
+      "Acquired",
+      "Searching",
+      "Sent",
+      "Ended",
+      "Interrupted",
+      "Released",
+      "SearchStopped",
+      "Gave"
+    ]
     await property(({ events, exit, first }) => {
       const left = events.flatMap((event) => event._tag === "Left" ? [event.step] : [])
       expect(left).toHaveLength(defects(exit).length === 0 ? 0 : 1)
       const [step] = left
       if (step === undefined) return
+      const told = events.findIndex(({ _tag }) => _tag === "Left")
+      expect(told).toBeLessThan(events.findIndex(({ _tag }) => _tag === "RunEnded"))
+      expect(events.slice(told).filter(({ _tag }) => doings.includes(_tag))).toEqual([])
       const all = applied(events)
       const taken = events.some((event) => event._tag === "Died" && event.where === "onApplied")
         ? all.slice(0, -1)

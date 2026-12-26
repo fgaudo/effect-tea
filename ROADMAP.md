@@ -51,24 +51,14 @@ longer its identity, `childWhen` takes them in `flags`, a child reads an `input`
 program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
 were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is step 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the third on.
+left is the points from the third on, since no lead is open. The proposal of one more trial, under "For the owner",
+comes before them, if it is taken.
 
-The report of the audits was analysed in step 209, on 26 December 2026. It is `docs/reports/2026-12-26-before-0.14.0.md`
-as of `7d43ff1`. Step 213 names its findings as it does (C1, F2, …), and says what was decided of each: it decides
-nothing again. The failing tests are on the local branches `review-0.14-engine`, `-composition`, `-testing`,
-`-recorder`, `-react` and `-examples`, and the fixes tried are on `spike/audit-0.14`, never to be merged: they have no
-comment and no mutation of their own. What was refused is on `spike/audit-0.14-refused`, with what measured it. A review
-by Fable 5.2 changed the answers to C1, C2, T1 and U1.
+The report of the audits is `docs/reports/2026-12-26-before-0.14.0.md` as of `7d43ff1`, and the commits of the steps 209
+to 213 say what came of each finding. `spike/audit-0.14-refused` stays, since
+[`docs/rejected/composition.md`](docs/rejected/composition.md) cites it.
 
-- **Step 213. The tests: the report's "Gaps", T2, and "Tests whose name says more than they check".** Opus 5.6,
-  `medium`. They hold the sentences as step 212 left them. Each row gets the test of its last column, but these: the
-  time of `shrink`, gone in 212; that `onDied` of `Host` hears a run "while `Host`'s effect lasts", held since 212 by "a
-  run that has met a defect, and ends …" of `bridges/react-scheduler.test.ts`; a `tell` in a declaration, a form that no
-  page shows now; and the number of an instance refused in the four other pieces, since one type serves the five. The
-  `input` of a declaration dies in `'render'` where the child's `listening` is false: that is its row. A test whose name
-  says more than it checks gets the name of what it checks, or the assertion. What the search never draws, and other
-  tests hold in one order, stays so. Done when each row has a test seen to fail with its promise broken, and `test`,
-  `test:node` and `interleavings` pass.
+No step is open.
 
 The three audits read a79ed44: the next one of each kind starts from it, so that it reads what came of it too. The trial
 and the check of an upgrade were of the package at a79ed44.
@@ -100,7 +90,7 @@ owner does it.
 - **One more trial before 0.14.0 goes out.** Proposed on 26 December 2026, and not answered yet. An agent that never saw
   the library writes the delivery slot of `trials/upgrade-0.14.0` (`trials-2026-12-26`) anew, from the guide as it is
   since step 211, whose example is a quiz, and so gives nothing of it away: it is the part that `input` under `Host`
-  served worst (U1). It comes after step 213. If the program goes wrong where the `input` changes, `input` under `Host`
+  served worst (U1). If the program goes wrong where the `input` changes, `input` under `Host`
   is weighed again while no release has it.
 - **After 0.14.0, no change of the API and no audit until use shows a problem.** Proposed on 26 December 2026, first for
   the audits alone, and not answered yet. A step's own change is still reviewed. Of the six trials none found a bug of

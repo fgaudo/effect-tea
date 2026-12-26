@@ -334,6 +334,21 @@ describe("a collection reclaims what nobody holds, and a FinalizationRegistry th
     // for nothing.
     registry.unregister({})
   })
+
+  // As `keptByEntry` keeps, by the instance of a child, what is made of it, which may hold that very object.
+  test("of a thousand keys of a WeakMap that nobody else holds, a few collections leave a few at most, though each value holds its key", async () => {
+    const kept = new WeakMap<object, object>()
+    const refs = Array.from({ length: 1_000 }, () => {
+      const key = {}
+      const value = { key }
+      kept.set(key, value)
+      return [new WeakRef<object>(key), new WeakRef<object>(value)] as const
+    })
+    expect(await leftAfterCollections(refs.map(([key]) => key))).toBeLessThanOrEqual(10)
+    expect(await leftAfterCollections(refs.map(([, value]) => value))).toBeLessThanOrEqual(10)
+    // Held to the end: a map nobody holds keeps nothing, whatever it does.
+    expect(kept.has({})).toBe(false)
+  })
 })
 
 /** The targets of `refs` that a few collections leave, each after the current job has ended. */

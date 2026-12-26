@@ -350,12 +350,15 @@ describe("forwardTo", () => {
     const dispatch: Dispatch<Home> = (message) => void sent.push(message)
     const row = forwardTo(forwardTo(dispatch, { _tag: "Home", instance: 1 }), { _tag: "Row", id: 7, instance: 3 })
     expectTypeOf(row).toEqualTypeOf<Dispatch<"Inc">>()
-    expectTypeOf(forwardTo(forwardTo(dispatch, "Home"), { _tag: "Clock", instance: 2 })).toEqualTypeOf<
-      Dispatch<"Tick">
-    >()
+    const clock = forwardTo(forwardTo(dispatch, "Home"), { _tag: "Clock", instance: 2 })
+    expectTypeOf(clock).toEqualTypeOf<Dispatch<"Tick">>()
     row("Inc")
+    clock("Tick")
+    forwardTo(forwardTo(dispatch, { _tag: "Home", instance: 1 }), "Row", 7)("Inc")
     expect(sent).toEqual([
-      { _tag: "Home", instance: 1, message: { _tag: "Row", id: 7, instance: 3, message: "Inc" } }
+      { _tag: "Home", instance: 1, message: { _tag: "Row", id: 7, instance: 3, message: "Inc" } },
+      { _tag: "Home", message: { _tag: "Clock", instance: 2, message: "Tick" } },
+      { _tag: "Home", instance: 1, message: { _tag: "Row", id: 7, message: "Inc" } }
     ])
   })
 

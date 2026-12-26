@@ -182,7 +182,8 @@ const declared = <Flags extends LeafFlags>() => ({
     input: (own: Own<Flags>, read: Value): Value => {
       if (Opt.isNone(soloOf(own, read))) throw new Error("the input of Solo asked where it is not there")
       return { value: valueOf(own, read) >= 2 ? 2 : 0 }
-    }
+    },
+    listening: (own: Own<Flags>, read: Value) => valueOf(own, read) !== 1
   }
 })
 
@@ -478,7 +479,11 @@ const parentModel = <Flags extends LeafFlags, Message, State>(
     keys: (state, read) => [
       ...functions.subscriptions(state.own, childrenOf(state, read), read),
       ...state.slots
-        .filter(({ id }) => id === undefined || Row.listening(state.own, read).some((other) => Equal.equals(id, other)))
+        .filter(({ id }) =>
+          id === undefined
+            ? Solo.listening(state.own, read)
+            : Row.listening(state.own, read).some((other) => Equal.equals(id, other))
+        )
         .flatMap((slot) =>
           child.keys(slot.state, givenTo(slot.name, state.own, read)).map((key) => lift(slot, { key }))
         )

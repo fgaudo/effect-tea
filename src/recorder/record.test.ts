@@ -442,10 +442,29 @@ describe("which start the latest session is of", () => {
     }
   })
 
-  test("none of one from another init that threw, whose state nobody knows", () => {
+  test("none of one from another init that threw, whose state nobody knows, though another started before", async () => {
     const recorder = record(note)
-    start({ ...recorder.program, init: (_: string) => defect("another init") }, { flags: "a" })
+    start(recorder.program, { flags: "a" })
+    expect(Opt.isSome(recorder.latest())).toBe(true)
+    const { run } = start({ ...recorder.program, init: (_: string) => defect("another init") }, { flags: "a" })
     expect(recorder.latest()).toEqual(Opt.none())
+    // Nor is there one by what it died of.
+    const cause = await Effect.runPromise(Effect.flip(Effect.sandbox(run)))
+    expect(cause.reasons.filter(Cause.isDieReason)).toHaveLength(1)
+    expect(recorder.session(cause)).toEqual(Opt.none())
+  })
+
+  test("one from another init, whose replay leaves pending what its steps decided, and nothing of its first step", () => {
+    const saving = program<{ state: number; message: "Up"; command: "Load" | "Save" }>().make({
+      init: { state: 0 },
+      update: () => (count) => ({ state: count + 1, commands: ["Save"] }),
+      runCommand: () => Effect.succeedNone,
+      makeViewModel: (count) => count
+    })
+    const recorder = record({ ...saving, init: { state: 4, commands: ["Load"] as const } })
+    start(recorder.program).app.dispatch("Up")
+    const { alike, pending, state } = replay(saving, Opt.getOrThrow(recorder.latest()))
+    expect([alike, state, pending]).toEqual([true, Opt.some(5), ["Save"]])
   })
 })
 
@@ -597,7 +616,14 @@ test("a defect that no replay meets is told by the run alone, and the command th
 })
 
 describe("a defect that no replay meets: the replay dies of nothing, and there is no part of it to find", () => {
-  type Defect = "a subscription" | "onApplied" | "onIgnored" | "a renderer, by die" | "a listener"
+  type Defect =
+    | "a subscription"
+    | "onApplied"
+    | "onIgnored"
+    | "onEvent"
+    | "onDied, of a run that a renderer ended"
+    | "a renderer, by die"
+    | "a listener"
   const broken = () => {
     throw new Error("broken")
   }
@@ -605,27 +631,33 @@ describe("a defect that no replay meets: the replay dies of nothing, and there i
     ["a subscription", "subscription"],
     ["onApplied", "onApplied"],
     ["onIgnored", "onIgnored"],
+    ["onEvent", "onEvent"],
+    ["onDied, of a run that a renderer ended", "onDied"],
     ["a renderer, by die", "render"],
     ["a listener", "render"]
   ])("of %s", async (dies, where) => {
-    const clock = program<{ state: number; message: "Up" | "Refused"; key: "clock" }>().make({
+    const clock = program<{ state: number; message: "Up" | "Refused"; key: "clock"; event: "Counted" }>().make({
       init: { state: 0 },
-      update: (message) => (count) => message === "Up" ? { state: count + 1 } : reject,
+      update: (message) => (count) => message === "Up" ? { state: count + 1, events: ["Counted"] } : reject,
       subscriptions: (count) => count === 1 ? ["clock"] : [],
       listen: () => dies === "a subscription" ? Channel.die(new Error("broken")) : Channel.never,
       makeViewModel: (count) => count
     })
     const recorder = record(clock)
     const { app, run } = start(recorder.program, {
+      onEvent: () => dies === "onEvent" ? broken() : undefined,
+      ...(dies === "onDied, of a run that a renderer ended" ? { onDied: broken } : {}),
       ...(dies === "onApplied" ? { onApplied: broken } : {}),
       ...(dies === "onIgnored" ? { onIgnored: broken } : {})
     })
     if (dies === "a listener") app.subscribe(broken)
     app.dispatch("Up")
     app.dispatch("Refused")
-    if (dies === "a renderer, by die") app.die(new Error("broken"))
-    const thrown = await Effect.runPromise(Effect.sandbox(run).pipe(Effect.flip, Effect.map(Cause.squash)))
-    expect(thrown).toHaveProperty("where", where)
+    if (dies === "a renderer, by die" || dies === "onDied, of a run that a renderer ended") {
+      app.die(new Error("broken"))
+    }
+    const { reasons } = await Effect.runPromise(Effect.flip(Effect.sandbox(run)))
+    expect(reasons.at(-1)).toHaveProperty("defect.where", where)
     const session = Opt.getOrThrow(recorder.latest())
     expect(session.steps.length).toBeGreaterThan(0)
     const { alike, died } = replay(clock, session)

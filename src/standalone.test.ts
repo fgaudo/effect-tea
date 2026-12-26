@@ -97,7 +97,7 @@ const given = (input: Role): InputChanged => ({ _tag: "InputChanged", input })
 const toRow = (id: string, message: LeafMessage): MessageOf<Alone> => ({ _tag: "Row", id, message })
 
 describe("a program that reads a value, standing alone", () => {
-  test("start gives it the first value and tells it another, each a step that the options hear", async () => {
+  test("start gives it the first value, and tells it another, a step that the options hear, an equal one too", async () => {
     const heard: Array<Applied<StateOf<Alone>, MessageOf<Alone> | InputChanged, CommandOf<Alone>>> = []
     const events: Array<string> = []
     const { app, run, tell } = start(alone, {
@@ -167,6 +167,19 @@ describe("a program that reads a value, standing alone", () => {
       onEvent: () => undefined
     })
     expect(app.viewModel().rows.map(({ name }) => name)).toEqual(["x"])
+  })
+
+  test("an equal value that is an object, made anew, leaves the very same state, and another makes another", () => {
+    const reader = standalone(
+      program<{ state: number; input: Readonly<{ role: Role }> }>().make({
+        init: { state: 0 },
+        makeViewModel: (_, { role }) => role
+      })
+    )
+    const { state } = reader.init({ input: { role: "guest" } })
+    const under = (role: Role) => reader.external({ _tag: "InputChanged", input: { role } })(state).state
+    expect(under("guest")).toBe(state)
+    expect(under("admin")).toEqual({ input: { role: "admin" }, state: 0 })
   })
 
   const role = fc.constantFrom<Role>("guest", "editor", "admin")

@@ -331,6 +331,25 @@ describe("the session of a run that dies under Host is its own", () => {
     await ends()
   })
 
+  test("where a view throws under React, there is none: neither React nor the run, which is stopped, has one", async () => {
+    const { draw, ends, latest, leaves, panel, read, send } = customers()
+    let breaks = () => {}
+    const Photo = (): ReactNode => {
+      const [broken, setBroken] = useState(false)
+      breaks = () => setBroken(true)
+      if (broken) throw new Error("a photo that cannot be drawn")
+      return null
+    }
+    await draw(panel("Ada", createElement(Photo)))
+    await send("Ada", typed("Adam"))
+    await act(async () => breaks())
+    await leaves()
+    await settled()
+    expect(read).toEqual({ run: [Opt.none()], react: [Opt.none()] })
+    expect(Opt.isSome(latest())).toBe(true)
+    await ends()
+  })
+
   test("where another customer is opened, and sent messages, before the run that died has released what it holds", async () => {
     const { draw, ends, joins, leaves, panel, read, send } = customers()
     await draw(panel("Ada"))

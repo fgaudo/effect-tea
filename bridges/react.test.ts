@@ -7,6 +7,7 @@ import {
   type App,
   child,
   type CommandOf,
+  defect,
   type Dispatch,
   type ExternalOf,
   forwardTo,
@@ -1109,8 +1110,9 @@ describe("Host", () => {
 
     // No view model was drawn before it: React's render throws it to the boundary, `Host` never mounts, and nothing
     // runs.
-    test("a first view model that throws reaches the nearest error boundary, and the run never starts", async () => {
+    test("a first view model that throws reaches the nearest error boundary, and the run never starts, nor is heard by onDied", async () => {
       const thrown = new Error("A first view model that cannot be made")
+      const left: Array<unknown> = []
       const forked: Array<unknown> = []
       const caught: Array<unknown> = []
       const root = createRoot(page(), { onCaughtError: (error) => void caught.push(error) })
@@ -1126,6 +1128,7 @@ describe("Host", () => {
                 throw thrown
               }
             },
+            options: { onDied: (step) => void left.push(step) },
             fork: (effect) => {
               forked.push(effect)
               return heldFork(effect)
@@ -1136,7 +1139,7 @@ describe("Host", () => {
       )
       await started()
       expect(element("#app").textContent).toBe("Crashed")
-      expect([caught.length, (caught[0] as ProgramDefect).where, forked.length]).toEqual([1, "render", 0])
+      expect([caught.length, (caught[0] as ProgramDefect).where, forked.length, left]).toEqual([1, "render", 0, []])
     })
 
     // React reads the view model in the notice and as it renders. Found by the review of the bridges before 0.8.0: the
@@ -2879,6 +2882,58 @@ describe("Host, whose component is the parent of the program", () => {
     expect([saved, reported]).toEqual([["saved"], ["command: Error: a lost disk"]])
   })
 
+  test("a death is heard by onDied before Host throws it, and a program that reads nothing starts again from the step", async () => {
+    const tally = program<{ state: number; message: "Counted" | "Broke" }>().make({
+      init: { state: 0 },
+      update: (message) => (count) => message === "Broke" ? defect("broken") : { state: count + 1 },
+      makeViewModel: (count) => count
+    })
+    const log: Array<string> = []
+    let left: Step<number> | undefined
+    const draw = (key: string, given: typeof tally) =>
+      createElement(
+        Boundary,
+        { key, children: null },
+        host({
+          program: given,
+          fork: heldFork,
+          options: {
+            onDied: (step) => {
+              log.push("heard")
+              left = step
+            }
+          },
+          view: (count, dispatch) =>
+            createElement(
+              Fragment,
+              null,
+              drawButton("Count", () => dispatch("Counted")),
+              drawButton("Break", () => dispatch("Broke")),
+              createElement("output", null, count)
+            )
+        })
+      )
+    const reported = await reportedIn(async () => {
+      const root = createRoot(page(), { onCaughtError: () => void log.push("thrown") })
+      roots.push(root)
+      await acting(() => root.render(draw("first", tally)))
+      await started()
+      await acting(() => button("Count").click())
+      await acting(() => {
+        button("Break").click()
+        settle()
+      })
+      expect([log, element("#app").textContent]).toEqual([["heard", "thrown"], "Crashed"])
+      const step = left
+      if (step === undefined) throw new Error("onDied heard nothing")
+      await acting(() => root.render(draw("again", { ...tally, init: step })))
+      await started()
+      await acting(() => button("Count").click())
+      expect(element("output").textContent).toBe("2")
+    })
+    expect(reported).toHaveLength(1)
+  })
+
   test("onDied hears nothing of a program that Host ended before its run began, which died of nothing", async () => {
     const left: Array<unknown> = []
     const opening = Deferred.makeUnsafe<void>()
@@ -3205,7 +3260,7 @@ describe("a makeViewModel that throws under Draw", () => {
 })
 
 describe("a view that throws under Draw", () => {
-  test("is an error of the application: the nearest error boundary gets what it threw, as it is", async () => {
+  test("is an error of the application: the nearest error boundary gets what it threw, as it is, and the run goes on until that is given to die", async () => {
     const thrown = new Error("A view that cannot draw")
     const caught = witness<unknown>()
     const { app, run } = start(counter)
@@ -3224,12 +3279,20 @@ describe("a view that throws under Draw", () => {
         })
       ))
     )
-    forked(run)
+    const fiber = forked(run)
     settle()
     await acting(() => button("+").click())
     expect(await caught.promise).toBe(thrown)
     settle()
     expect(element("#app").textContent).toBe("Crashed")
+    app.dispatch(app.viewModel().increment)
+    settle()
+    expect([app.viewModel().count, fiber.pollUnsafe()]).toEqual([2, undefined])
+    app.die(thrown)
+    settle()
+    const exit = fiber.pollUnsafe()
+    if (exit === undefined || !Exit.isFailure(exit)) throw new Error("The run did not die")
+    expect(siteAndCause(Cause.squash(exit.cause))).toEqual(["render", thrown])
   })
 })
 

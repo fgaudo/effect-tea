@@ -85,7 +85,7 @@ test.each(["with no children", "with a child"] as const)(
   }
 )
 
-describe("a recorded run that has passed its limit lets go of what came before its session", () => {
+describe("a recorded run that has passed its limit lets go of what came before its session, and keeps two states", () => {
   type Doc = Readonly<{ text: string }>
   type Message = Readonly<{ _tag: "Typed"; text: string }>
   type Command = Readonly<{ _tag: "Backup"; doc: Doc }>
@@ -106,15 +106,31 @@ describe("a recorded run that has passed its limit lets go of what came before i
       ? record({ ...editor, init }, { limit })
       : record(editor, { limit })
     const started = form === "recorded, then started elsewhere" ? { ...recorder.program, init } : recorder.program
-    const { app, run } = start(started as typeof editor, { flags: state })
-    return { app, run, latest: recorder.latest, first: [state, command].map((held) => new WeakRef<object>(held)) }
+    // Each state that the run comes to, and each command that its steps decide.
+    const states: Array<WeakRef<object>> = []
+    const commands: Array<WeakRef<object>> = []
+    const { app, run } = start(started as typeof editor, {
+      flags: state,
+      onApplied: ({ after, commands: decided }) => {
+        states.push(new WeakRef<object>(after))
+        for (const command of decided) commands.push(new WeakRef<object>(command))
+      }
+    })
+    return {
+      app,
+      states,
+      commands,
+      run,
+      latest: recorder.latest,
+      first: [state, command].map((held) => new WeakRef<object>(held))
+    }
   }
 
   for (
     const form of ["recorded", "recorded, then started elsewhere", "started elsewhere, then recorded"] as const
   ) {
     test(`of a program that is ${form}`, async () => {
-      const { app, first, latest, run } = starting(form)
+      const { app, commands, first, latest, run, states } = starting(form)
       const fiber = Effect.runFork(run)
       const sent: Array<WeakRef<object>> = []
       const type = (text: string) => {
@@ -124,11 +140,20 @@ describe("a recorded run that has passed its limit lets go of what came before i
       }
       for (let typed = 1; typed <= 100; typed++) type(`${typed}`)
       const left = (held: ReadonlyArray<WeakRef<object>>) => held.filter((ref) => ref.deref() !== undefined).length
-      await collectUntil(() => left([...first, ...sent.slice(0, -limit)]) === 0)
+      // The current state is the run's own.
+      const isLetGo = () =>
+        left([...first, ...sent.slice(0, -limit), ...commands.slice(0, -limit)]) === 0 && left(states.slice(0, -1)) <= 2
+      await collectUntil(isLetGo)
       // The run goes on, and the program that `record` gave, and its flags, are held by nobody else.
       expect(fiber.pollUnsafe()).toBeUndefined()
       expect(Opt.getOrThrow(latest())).toMatchObject({ _tag: "FromState" })
-      expect({ first: left(first), sent: left(sent.slice(0, -limit)) }).toEqual({ first: 0, sent: 0 })
+      expect({
+        first: left(first),
+        sent: left(sent.slice(0, -limit)),
+        commands: left(commands.slice(0, -limit))
+      }).toEqual({ first: 0, sent: 0, commands: 0 })
+      expect(states).toHaveLength(100)
+      expect(left(states.slice(0, -1))).toBeLessThanOrEqual(2)
       await Effect.runPromise(Fiber.interrupt(fiber))
     })
   }
