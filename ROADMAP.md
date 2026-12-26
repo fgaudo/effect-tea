@@ -47,55 +47,87 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with one breaking change so far: a child's flags are no
-longer its identity. It goes out once steps 199 to 202 and 204 are done, so that users upgrade once. The steps come from
-a review of the whole API that the owner asked for on 26 December 2026. Step 199 was cut in two that day, before any
-code: its reading alone passed what a step may take.
+longer its identity. It goes out once steps 200 to 202 and 204 are done, so that users upgrade once. The steps come from
+a review of the whole API that the owner asked for on 26 December 2026.
 
-- **Step 199. A value of its parent that a child reads, tried in the composition** (Opus 5.6, `xhigh`; waits for
-  nothing). A parent reads its child's `output`, where a child keeps a copy of what a declared `tell` gives it. A child
-  that reads was rejected on 25 November 2026 (`docs/rejected/api.md`,
-  [`condition-down.md`](docs/records/condition-down.md)). What the entry does not weigh: `Host` hands conditions down
-  too; 0.13.0 fixed two bugs of the order of a declared `tell`; and the school's piece of work now copies its save.
-  Against it: `update` would no longer rest on its message and its state alone, which `applyAll`, `stateOf` and the
-  recorder do. It is tried on a local branch, `spike/child-input`, and changes no code of `main`. The spike of that day
-  (`79a984e`) is not on the owner's Linux machine: this one is written anew.
-  - **The form to try**, reasoned on 26 December 2026 from the code, and not run. The child names the type of the value
-    in `program`, as `input` for now, the mirror of `output`. Its `update` and `external` take the value after the
-    message, and after `children` in a parent; its `makeModel`, `subscriptions` and `output` take it last. A declaration
-    gives it, `input: (state) => …`, one value for all of its children, required exactly when the child names one.
-  - **Not in the place of the flags**, by the same reasoning: flags are read once, so a child alone that has them must
-    have a `key`, where a lock that is read live needs none. As one thing, the types would ask a `key` of every child
-    that has a lock, or of none. The trial confirms it on `school`, whose course has both, or finds otherwise.
-  - What the trial answers:
-    1. Which program must answer a change with a step. In the examples, `list`, the two pages of `school` and the
-       recipe of a customer only copy what they are told. The piece of work takes up its save, and may derive it: what
-       is typed as an `Option`, which `SaveClicked` empties.
-    2. What a condition forgotten does. `tell` is optional, in a declaration and in `Host`: a parent that leaves it out
-       compiles, and its child keeps the value that its `init` made up, as `Unlocked`.
-    3. A parent whose `there`, `ids`, `flags` or `key` must read its own value, as a role given from above. A change
-       then starts children with no step of that parent's, which its `external` makes today. To try: the composed
-       program reconciles again, from the top down, where the value is another by `Equal`.
-    4. What a change costs, with 1000 and 10,000 rows. The models, keys and outputs kept by instance (`keptByEntry` in
-       `src/compose.ts`) must be kept by the value too, so all are made anew where one row alone is concerned, as by a
-       save in `school`: with and without the model of before kept where the new one is equal to it.
-    5. What goes from `src/compose.ts`: `sync`, `takeTurn`, `waiting`, what `stateOf` tells, and the defect of an event
-       raised as the program starts, some hundred lines, with their invariant and their mutations.
-    6. The types, with TypeScript 5.9, 6.0 and 7.0. The readers of a program's types (`MessageOf` and its kin) refuse a
-       piece of two parameters as they are. To try: `(message: infer M, input: any) => any`.
-  - Done when `list` and the two levels of `school` pass their tests in this form on the branch, and step 204 holds what
-    was found for each of the six, with the commit.
-- **Step 204. The same value for whoever starts a program, and the decision** (Opus 5.6, `xhigh`, its design read by a
-  subagent on Fable 5.2, `high`; after 199, on its branch). It says whether a value that a child reads takes the place
-  of the declared `tell`, of the flags, or of neither. It comes before the steps that it may change, 200 to 202, since
-  breaking changes go out together.
-  - A program that reads starts only where it is given a value: `start`, `rehearse`, `drive` and `Host` take the first
-    one, as they take flags, and must change it as the run goes. A change is then a step with no message: the keys and
-    the model are made anew though the state is the same. The trial says what `onApplied` and the recorder hear of it.
-  - Under `Host`, tried on `examples/recipes/customer.tsx`, the first value would no longer be a part of the first step:
-    `hearEarly` and most of `begin`, in `bridges/react.ts`, and `toldKey` of `src/recording.ts` are there for that
-    alone.
-  - `applyAll` and `dispatchViolations` would be given `(message) => update(message, input)`: the trial writes the tests
-    of `list` and of the recipe so, and says what they lose.
+- **Step 204. A value of its parent that a child reads: whoever starts a program, and the decision** (Opus 5.6,
+  `xhigh`, its design read by a subagent on Fable 5.2, `high`; waits for nothing). A parent reads its child's `output`,
+  where a child keeps a copy of what a declared `tell` gives it. The step says whether a value that a child reads takes
+  the place of the declared `tell`, of the flags, or of neither. It comes before the steps that it may change, 200 to
+  202, since breaking changes go out together.
+  - **Why it is open again.** A child that reads was rejected on 25 November 2026 (`docs/rejected/api.md`,
+    [`condition-down.md`](docs/records/condition-down.md)). What the entry does not weigh: `Host` hands conditions down
+    too; 0.13.0 fixed two bugs of the order of a declared `tell`; and the school's piece of work copies its save.
+  - **What the entry holds against it, and the trial leaves standing**: a parameter on each piece, an option in `start`
+    and in three tools, and a program that no longer runs alone. That a condition goes down two ways is answered only
+    where reading takes the place of the declared `tell`, and that a child cannot answer a change is weighed in point 1
+    below. And the `update` of a child would no longer rest on its message and its state alone, where that of the
+    program started, which reads nothing, still does.
+  - **The trial in the composition**, run on 26 December 2026 on the local branch `spike/child-input` (`84c3e9e`), never
+    to be merged, where this step goes on. The child names an `input` in `program`. Its `update` and `external` take the
+    value after the message, and after `children` in a parent; `makeModel`, `subscriptions`, `output` and a handler of
+    `onEvent` take it last. A declaration gives it, `input: (state) => …`, one value for all of its children, and each
+    option of a declaration takes the parent's own value after its state. `list` and the two levels of `school` pass
+    their tests so. What it found:
+    1. **No program of the examples must answer a change with a step.** `list` and the pages of `school` only copied, as
+       does the recipe of a customer, which was read and not ported. The piece of work derives its grade: from its save
+       while that is under way, then from what is typed, from how the save ended, and from what the load gave. It rests
+       on its parent for it: `SaveClicked` empties what is typed, which is lost where the parent does not save in that
+       same step. A child that must answer can: a subscription whose key is listed under the value sends it a message.
+       It answers after the call, so a state is drawn between, where a child told answers in the same step.
+    2. **A condition forgotten does not compile**, in the three declarations, nor does one that a parent has no value
+       for. A `tell` left out compiles, and the child keeps the value of its `init`.
+    3. **A parent may list its children by its own value**, two levels down, and they start and go with no step of its
+       own. After each step of its own code, a parent compares what it gave each child that is a parent too, and that
+       child reconciles under the new value (`settleBelow`). Random histories hold it against a model written apart, on
+       the branch and in a review of its own. What comes of it:
+       - Only who gives a value knows that it changed. A parent folded alone under two values, or started from a state
+         kept under another (`{ ...program, init }`), reads a child that is not there, a `CompositionDefect`. So a test,
+         `start` and a declaration must settle it, which no export does.
+       - A parent without flags starts its children in `make`, before any value, and nothing at run time says that it
+         reads one. The trial asks it for an `init` that is a function, and its type still says a step. It is what would
+         reopen "The `init` of a parent without flags called by `start`" (`docs/rejected/composition.md`).
+       - `stateOf` takes the value, as the recorder must, which reads the children that an own state lists
+         (`ChildSaid`).
+    4. **The cost** is that of the models, of `update` and of the keys together, at 10,000 rows, in ms on Bun and on
+       Node (`bun tools/bench/child-input.ts`; a review ran it again, with the same order). To keep the model of
+       before where the new one is equal, as the branch does, costs more than to make such small ones, and more than
+       to tell, but for a lock on Bun. Not to keep it makes every row's model anew for a change of one, and a view
+       then draws each again. The choice is open. At 1000 rows each costs about a tenth or less. A step that leaves
+       the value as it was, and a message of one row, cost the same in all three.
+
+       | 10,000 rows                | A lock: every row changes | A save: one row changes | Models new for a save |
+       | -------------------------- | ------------------------- | ----------------------- | --------------------- |
+       | Told                       | 26 and 11                 | 5.7 and 4.6             | 1                     |
+       | Read, an equal model kept  | 12 and 17                 | 12 and 19               | 1                     |
+       | Read, each model made anew | 3.8 and 2.4               | 3.3 and 2.8             | 10,000                |
+
+    5. **What goes with the declared `tell`** (the branch `spike/child-input-no-tell`): `sync`, `takeTurn`, `waiting`
+       and `Turn`, what `stateOf` tells and refuses, and the defect of an event raised as the program starts. That is 82
+       lines of code of the engine and 15 of the types, 28 tests, with three more to rewrite, 22 mutations and an item
+       of `docs/invariants.md`. Reading brings 79 lines to the engine and 56 to the types, so `src/compose.ts` ends 38
+       lines of code longer than it is. But a value told interleaves with the steps that its answers bring, in turns,
+       and one read does not. **The two do not go together as they are**: a child that a value starts is not told what
+       its declaration gives, and to tell it would, by reasoning, bring the turns into `settle`.
+    6. **The types hold with TypeScript 5.9, 6.0 and 7.0**: the readers as `(message: infer M, input: any) => any`, the
+       smoke test, and the inference matrix, with no lead, whose programs read nothing. `InputOf` counts the parameters
+       of `makeModel`, since `infer` gives `unknown` for one that is not there.
+
+    The two bugs named in points 3 and 5 are each a `test.failing` of `src/child-input.test.ts` on the branch.
+  - **The flags are another thing**, as `school` shows, reasoned and not tried. A page there has both: its flags say
+    what it loads, and their `key` starts it again, while the saves change as it stays. As one value, the types could
+    ask for a `key` of neither, and a page whose `key` is forgotten would show the load of another course. A piece of
+    work reads its loaded score once, by design.
+  - What is left is whoever starts a program. One that reads starts only where it is given a value: `start`, `rehearse`,
+    `drive` and `Host` take the first one, as they take flags, and must change it as the run goes. A change is then a
+    step with no message: the program is settled, and the keys and the model are made anew though the state may be the
+    same. The trial says what `onApplied` and the recorder hear of it.
+  - `Host` is still to try, on `examples/recipes/customer.tsx`. By reasoning, the first value would no longer be a part
+    of the first step: `hearEarly` and most of `begin`, in `bridges/react.ts`, and `toldKey` of `src/recording.ts` are
+    there for that alone.
+  - A test gives `applyAll` and `dispatchViolations` `(message) => update(message, input)`, as one test of `list` does
+    on the branch for `applyAll`, with nothing lost there. The same is to be said of the recipe, of
+    `dispatchViolations`, and of a parent, which must be settled.
   - Done when a record holds what was run and the decision, and either the steps that apply it are written here, or the
     entry has its new reasons. No code of `main` changes.
 - **Step 200. One form for what the three declarations of a child take** (Opus 5.6, `high`; after 204, which may take
