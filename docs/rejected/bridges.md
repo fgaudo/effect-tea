@@ -42,9 +42,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   page's effects still run after its first paint. Reasoned, 25 December 2026: a second subscription, and an answer from
   outside an event would still be drawn a task later. _Reopen if_ a user measures a first paint held up by the effects
   of the page.
-- **`Draw` giving what its view throws to `app.die`.** Asked by the trial of 26 December 2026, whose program does it by
-  hand, in its error boundary. Reasoned: whoever starts a program owns its run, and a boundary may draw the view again.
-  The doc comment is to say that the run goes on. _Reopen if_ a user's program goes on unseen all the same.
+- **`Draw` or `Host` giving what its view throws to `app.die`**, so that such a crash has a session. For `Draw`,
+  reasoned: a boundary may draw the view again. For `Host`, tried on 26 December 2026. A boundary of the bridge's
+  (branch `lead-host-view-errors-tried`) loses the error where `<Suspense>` hides `Host`, then unmounted. One that
+  throws it again, for `Host` to give `die`, loses none, but writes in a render, and breaks a promise, for no
+  user's need. _Reopen if_ a user's program goes on unseen, or needs that session.
 - **`Host` wrapping its program in a parent of the library's own**, with the flags and the `tell` of `child`. Spiked in
   step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
   [`react-as-a-parent.md`](../records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a

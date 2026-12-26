@@ -42,12 +42,7 @@ the case of the inference matrix (`bun run inference --filter <case>`). A form t
 the library owes, and to whom" in `AGENTS.md`). None is a step of its own: they are weighed together before a release,
 and one not taken then goes to `docs/rejected.md`.
 
-- **`Host` gives what its view throws to `app.die`**, as the bridge to snabbdom does, so that such a crash has its
-  session: it has none now, and `latest()` may give another customer's. A prototype of twelve lines, on the local branch
-  `lead-host-view-errors`, gives it, and fails one test of the bridge, whose promise it changes: a `**Breaking**` change
-  of `./react`. StrictMode, `<Suspense>`, hydration, React Native and `Draw` alone are to be tried. The program of the
-  trial of 26 December 2026 did so by hand, with `Draw` (`trials/ferry-tickets/tea/main.tsx` of the local branch
-  `trials-2026-12-26`).
+None is open.
 
 ## Next, in order
 
@@ -57,22 +52,20 @@ owner asked for a hunt, and read ffda7b2. The next one of each kind starts from 
 that it reads what came of it too.
 
 The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6. It found no bug, and the guide
-has what came of it. No step is open.
+has what came of it. 0.13.1 is prepared and tagged ("For the owner"). No step is open.
 
 What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
 `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412` and
 `claude/hunt4-recorder-393180`. These four branches stay until no item of this file cites them.
 
-The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads weighed, where one has come
-since, and the points from the third on.
-
 ## For the owner
 
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
+- **0.13.1** is tagged `v0.13.1`, on the commit `release 0.13.1` of 26 December 2026, and waits for the owner to push
+  the commits and the tag, and to publish the package. The tag deploys the site.
 - **A bug of Effect that 4.2.2 mends**: `Effect.all` and `Effect.forEach` with `concurrency` start the branches that
   come after one that failed, in a rare order (`trial/hunt4-effect-all.test.ts` of `870d896`). It touches no promise of
   the library, only a scenario of `drive` that has already failed. To close it here would raise the peer range from
