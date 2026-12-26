@@ -81,6 +81,11 @@ the rest.
   what it follows from, so `makeModel` computes it. A value that depends on time is computed there too, from a `now`
   that a subscription keeps in the state, as the clock of [`pages`](../../examples/pages/clock.ts) does. It does not
   hold for a value fixed at a moment, such as the total that the user confirmed: that is a fact of its own.
+- **Load with a subscription, and save with a command.** A load whose key the state lists while it waits stops when the
+  page is left, and starts by itself in a program [started from that state](./running.md#rules), as in
+  [`school`](../../examples/school/course.ts). A save must end, even once nobody waits for it. It does not hold for a
+  load whose answer still matters once the state has moved on, nor for a save under `Host`, which cuts it: that one is
+  [the application's](./bridges.md#advice).
 - **Make a wait of what the program does once a time has gone by**: a subscription, as that of
   [a notice that goes by itself](./recipes.md#a-notice-that-goes-by-itself). A `now` in the state is for what the screen
   shows. It is the time of day, and a system clock that is set moves it: a deadline compared with it comes early, or

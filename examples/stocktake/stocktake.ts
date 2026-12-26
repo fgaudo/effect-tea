@@ -1,8 +1,9 @@
 // The stock-take of one aisle, as one program: the items are loaded from the server, a scanner feed adds to the item
-// it scans, and the counts are submitted once every item holds a whole number. What is typed into the count of an
-// item is a message of the sheet's, with the item's id: the model holds it without the text, where the count can be
-// typed into, and the view fills the text. An item is no child: the sheet adds to its count on a scan, and locks and
-// submits it.
+// it scans, and the counts are submitted once every item holds a whole number. The load and the feed, which the program
+// wants only in some states, are subscriptions, and the submit, which must end, a command. What is typed into the count
+// of an item is a message of the sheet's, with the item's id: the model holds it without the text, where the count can
+// be typed into, and the view fills the text. An item is no child: the sheet adds to its count on a scan, and locks
+// and submits it.
 import { defect, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"
@@ -89,12 +90,17 @@ export type Own = Data.TaggedEnum<{
 
 const Own = Data.taggedEnum<Own>()
 
-export type Command = Data.TaggedEnum<{
-  Load: { aisle: string }
-  Submit: { aisle: string; counts: ReadonlyArray<Counted> }
-}>
+export type Command = Data.TaggedEnum<{ Submit: { aisle: string; counts: ReadonlyArray<Counted> } }>
 
 export const Command = Data.taggedEnum<Command>()
+
+/** What the program listens to: the load of the items of an aisle, and the scanner. */
+export type Key = Data.TaggedEnum<{
+  Items: { aisle: string }
+  Scanner: object
+}>
+
+export const Key = Data.taggedEnum<Key>()
 
 /** What the text of a count says. */
 export type Count = Data.TaggedEnum<{
@@ -119,26 +125,24 @@ const scanned = (text: string): string => {
   return String(count._tag === "Valid" ? count.count + 1 : 1)
 }
 
-const runCommand = (command: Command) => {
-  switch (command._tag) {
-    case "Load":
-      return Effect.flatMap(Effect.service(Server), (server) => server.load(command.aisle)).pipe(
-        Effect.match({
-          onSuccess: (items): Own => Own.Loaded({ items }),
-          onFailure: (error): Own => Own.LoadFailed({ error: error.message })
-        }),
-        Effect.asSome
-      )
-    case "Submit":
-      return Effect.flatMap(Effect.service(Server), (server) => server.submit(command.aisle, command.counts)).pipe(
-        Effect.match({
-          onSuccess: (): Own => Own.SubmitSucceeded(),
-          onFailure: (error): Own => Own.SubmitFailed({ error: error.message })
-        }),
-        Effect.asSome
-      )
-  }
-}
+const runCommand = ({ aisle, counts }: Command) =>
+  Effect.flatMap(Effect.service(Server), (server) => server.submit(aisle, counts)).pipe(
+    Effect.match({
+      onSuccess: (): Own => Own.SubmitSucceeded(),
+      onFailure: (error): Own => Own.SubmitFailed({ error: error.message })
+    }),
+    Effect.asSome
+  )
+
+// The load, one effect, as a subscription whose end is its answer.
+const items = (aisle: string) =>
+  Effect.flatMap(Effect.service(Server), (server) => server.load(aisle)).pipe(
+    Effect.match({
+      onSuccess: (items): Own => Own.Loaded({ items }),
+      onFailure: (error): Own => Own.LoadFailed({ error: error.message })
+    }),
+    Channel.fromEffectDone
+  )
 
 // The feed, a stream, as a subscription whose end says that the scanner is gone.
 const scans = Channel.unwrap(Effect.map(Effect.service(Scanner), (scanner) =>
@@ -219,10 +223,10 @@ const editable = kept((line: Line) =>
 
 const readOnly = kept((line: Line) => itemOf(line, { _tag: "ReadOnly", text: line.text }))
 
-const { make } = program<{ state: State; command: Command; flags: Flags; message: Own; key: "scanner" }>()
+const { make } = program<{ state: State; command: Command; flags: Flags; message: Own; key: Key }>()
 
 export const stocktake = make({
-  init: ({ aisle }) => ({ state: { aisle, load: Load.Loading() }, commands: [Command.Load({ aisle })] }),
+  init: ({ aisle }) => ({ state: { aisle, load: Load.Loading() } }),
   update: (message) => (state) => {
     switch (message._tag) {
       // Only an open count can be typed into: what is typed over a locked one, or for an item that is not there, is
@@ -237,7 +241,7 @@ export const stocktake = make({
         })
       case "RetryClicked":
         return state.load._tag === "Failed"
-          ? { state: { ...state, load: Load.Loading() }, commands: [Command.Load({ aisle: state.aisle })] }
+          ? { state: { ...state, load: Load.Loading() } }
           : reject
       case "Loaded":
         return state.load._tag === "Loading"
@@ -303,8 +307,13 @@ export const stocktake = make({
     }
   },
   runCommand,
-  subscriptions: (state) => listens(state) ? ["scanner"] : [],
-  listen: () => scans,
+  subscriptions: (state) =>
+    state.load._tag === "Loading"
+      ? [Key.Items({ aisle: state.aisle })]
+      : listens(state)
+      ? [Key.Scanner()]
+      : [],
+  listen: (key) => key._tag === "Items" ? items(key.aisle) : scans,
   makeModel: (state): Model => {
     switch (state.load._tag) {
       case "Loading":

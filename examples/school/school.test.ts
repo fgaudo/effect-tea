@@ -1,9 +1,10 @@
 // The messages are built by the test: the programs' constructors are not exported. A page's are
 // `{ _tag: <page>, message }`, and a piece of work's `{ _tag: 'Course', message: { _tag: 'Submission', id, message } }`.
-import { InvariantDefect, reject, start } from "@fgaudo/effect-tea"
+import { InvariantDefect, type KeyOf, reject, start } from "@fgaudo/effect-tea"
 import { applyAll, dispatchViolations, drive, type Driver, stateOf } from "@fgaudo/effect-tea/testing"
 import { describe, expect, test } from "bun:test"
-import type * as Arr from "effect/Array"
+import * as Arr from "effect/Array"
+import * as Channel from "effect/Channel"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -20,6 +21,11 @@ import { Records, RecordsError } from "./services.ts"
 import * as Student from "./student.ts"
 import * as Work from "./submission.ts"
 import { view } from "./view.tsx"
+
+type Key = KeyOf<typeof school>
+
+/** A load or a save of the program, which gives the messages that it sends. */
+type Making = Effect.Effect<ReadonlyArray<Message>, never, Records>
 
 const courseIds = Object.keys(courses) as ReadonlyArray<CourseId>
 
@@ -317,9 +323,10 @@ describe("school", () => {
       const opened = stateOf(school, { route: Route.Course({ course: "physics" }), saves: [], saved: 0 })
       // By `Equal`: the course keeps its pieces of work in a `HashMap`.
       expect(Equal.equals(state, opened)).toBe(true)
-      expect({ commands, events }).toEqual({
-        commands: [{ _tag: "Course", instance: 1, command: Course.Command.LoadSubmissions({ course: "physics" }) }],
-        events: []
+      expect({ commands, events, keys: school.subscriptions(state) }).toEqual({
+        commands: [],
+        events: [],
+        keys: [{ _tag: "Course", instance: 1, key: { course: "physics" } }]
       })
     })
 
@@ -335,9 +342,10 @@ describe("school", () => {
       const { state, commands, events } = applyAll(school.update, [popped("?student=grace")], from)
       const opened = stateOf(school, { route: Route.Student({ student: "grace" }), saves: [], saved: 0 })
       expect(Equal.equals(state, opened)).toBe(true)
-      expect({ commands, events }).toEqual({
-        commands: [{ _tag: "Student", instance: 1, command: Student.Command.LoadGrades({ student: "grace" }) }],
-        events: []
+      expect({ commands, events, keys: school.subscriptions(state) }).toEqual({
+        commands: [],
+        events: [],
+        keys: [{ _tag: "Student", instance: 1, key: { student: "grace" } }]
       })
       expect(school.update(popped(""))(from)).toBe(reject)
     })
@@ -405,10 +413,12 @@ describe("school", () => {
         [inCourse({ _tag: "RetryClicked" })],
         atCourse(Course.Load.Failed())
       )
-      expect({ course: pagesOf(state).course, commands, events }).toEqual({
+      expect(school.subscriptions(atCourse(Course.Load.Failed()))).toEqual([])
+      expect({ course: pagesOf(state).course, commands, events, keys: school.subscriptions(state) }).toEqual({
         course: Opt.some({ own: { course: "algebra", load: Course.Load.Loading(), saves: [] }, works: [] }),
-        commands: [{ _tag: "Course", instance: 1, command: Course.Command.LoadSubmissions({ course: "algebra" }) }],
-        events: []
+        commands: [],
+        events: [],
+        keys: [{ _tag: "Course", instance: 1, key: { course: "algebra" } }]
       })
       expect(school.update(inCourse({ _tag: "RetryClicked" }))(atCourse(Course.Load.Loading()))).toBe(reject)
     })
@@ -456,10 +466,12 @@ describe("school", () => {
         [inStudent({ _tag: "RetryClicked" })],
         atStudent(Student.Load.Failed())
       )
-      expect({ student: pagesOf(state).student, commands, events }).toEqual({
+      expect(school.subscriptions(atStudent(Student.Load.Failed()))).toEqual([])
+      expect({ student: pagesOf(state).student, commands, events, keys: school.subscriptions(state) }).toEqual({
         student: Opt.some({ student: "ada", load: Student.Load.Loading(), saves: [] }),
-        commands: [{ _tag: "Student", instance: 1, command: Student.Command.LoadGrades({ student: "ada" }) }],
-        events: []
+        commands: [],
+        events: [],
+        keys: [{ _tag: "Student", instance: 1, key: { student: "ada" } }]
       })
       expect(school.update(inStudent({ _tag: "RetryClicked" }))(atStudent(Student.Load.Loading()))).toBe(reject)
     })
@@ -467,14 +479,15 @@ describe("school", () => {
     test("the link of a grade opens its course; a course with no grade is not linked", () => {
       const from = atStudent(Student.Load.Loaded({ grades: [{ course: "algebra", score: 92 }] }))
       const { commands, events, state } = applyAll(school.update, [inStudent(followed(algebra))], from)
-      expect({ pages: pagesOf(state), commands, events }).toEqual({
+      expect({ pages: pagesOf(state), commands, events, keys: school.subscriptions(state) }).toEqual({
         pages: {
           own: { route: algebra, saves: [], saved: 0 },
           course: Opt.some({ own: { course: "algebra", load: Course.Load.Loading(), saves: [] }, works: [] }),
           student: Opt.none()
         },
-        commands: [{ _tag: "Course", instance: 2, command: Course.Command.LoadSubmissions({ course: "algebra" }) }],
-        events: []
+        commands: [],
+        events: [],
+        keys: [{ _tag: "Course", instance: 2, key: { course: "algebra" } }]
       })
       expect(school.update(inStudent(followed(Route.Course({ course: "physics" }))))(from)).toBe(reject)
     })
@@ -487,14 +500,15 @@ describe("school", () => {
         [inWork("alan", followed(Route.Student({ student: "alan" })))],
         atAlgebra([["alan", editing("87")]], 1)
       )
-      expect({ pages: pagesOf(state), commands, events }).toEqual({
+      expect({ pages: pagesOf(state), commands, events, keys: school.subscriptions(state) }).toEqual({
         pages: {
           own: { route: Route.Student({ student: "alan" }), saves: [], saved: 1 },
           course: Opt.none(),
           student: Opt.some({ student: "alan", load: Student.Load.Loading(), saves: [] })
         },
-        commands: [{ _tag: "Student", instance: 2, command: Student.Command.LoadGrades({ student: "alan" }) }],
-        events: []
+        commands: [],
+        events: [],
+        keys: [{ _tag: "Student", instance: 2, key: { student: "alan" } }]
       })
       expect(
         school.update(inWork("alan", followed(Route.Student({ student: "ada" }))))(atAlgebra([["alan", editing("")]]))
@@ -842,6 +856,48 @@ describe("school", () => {
     })
   })
 
+  // The load says when it has started, and when it is interrupted, and never answers. Nothing else ends the wait for
+  // its interruption: the test runs into its timeout where a page left goes on loading.
+  test("a page left stops its load", async () => {
+    for (const query of ["?course=algebra", "?student=ada"]) {
+      await Effect.runPromise(Effect.gen(function*() {
+        const started = yield* Deferred.make<void>()
+        const stopped = yield* Deferred.make<void>()
+        const load = Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(stopped, undefined))
+        )
+        const records = Records.of({ submissions: () => load, grades: () => load, grade: () => Effect.void })
+        yield* drive(
+          school,
+          Effect.fnUntraced(function*(driver) {
+            yield* Deferred.await(started)
+            driver.dispatch(followed(Route.Courses()))
+            yield* Deferred.await(stopped)
+          }),
+          { flags: { query } }
+        ).pipe(Effect.provideService(Records, records))
+      }))
+    }
+  })
+
+  // As a run that died is started again: nothing of `init` runs, and the state says what it waits for.
+  test("a page started from a state that is loading loads by itself", async () => {
+    const { records } = heldRecords({})
+    const shownFrom = (state: State) =>
+      Effect.runPromise(
+        drive({ ...school, init: { state } }, (driver) =>
+          driver.waitFor(({ page }) =>
+            page._tag === "Course" && page.model.work._tag === "Loaded" ||
+              page._tag === "Student" && page.model.grades._tag === "NoGrades"
+              ? Opt.some(page._tag)
+              : Opt.none()
+          )).pipe(Effect.provideService(Records, records))
+      )
+    expect(await shownFrom(atCourse(Course.Load.Loading()))).toBe("Course")
+    expect(await shownFrom(atStudent(Student.Load.Loading()))).toBe("Student")
+  })
+
   test("a course opened again while a grade saves shows the grade once it is saved", async () => {
     const shown = await Effect.runPromise(Effect.gen(function*() {
       const saving = yield* Deferred.make<void>()
@@ -886,8 +942,9 @@ describe("school", () => {
     expect(kept).toEqual(Opt.some(90))
   })
 
-  // The commands are held, each made to act on the records at one moment, and answered at another, among what the
-  // teacher does: so a load may answer with what it read before a save, and a save end on any page, or fail.
+  // The saves and the loads are held, each made to act on the records at one moment, and answered at another, among what
+  // the teacher does: so a load may answer with what it read before a save, and a save end on any page, or fail. A load
+  // whose key the state no longer lists is stopped, wherever it had come to.
   test("whatever the order of the answers, the pages show the grades that the records hold", async () => {
     const pick = fc.nat({ max: 1000 })
     // A click is on a link or on Retry: a score is typed and saved by acts of their own, or few histories would save.
@@ -922,8 +979,18 @@ describe("school", () => {
         }
         const first = school.init({ query: "?course=algebra" })
         let state = first.state
-        let waiting = first.commands ?? []
-        let answers: ReadonlyArray<Message> = []
+        // A save has no key, and is never stopped.
+        type Held<A> = Readonly<{ key: Opt.Option<Key>; held: A }>
+        const loadOf = (key: Key): Held<Making> => ({
+          key: Opt.some(key),
+          held: Channel.runCollect(Channel.concatWith(school.listen(key), Channel.succeed))
+        })
+        const saveOf = (command: Command): Held<Making> => ({
+          key: Opt.none(),
+          held: Effect.map(school.runCommand(command), Opt.toArray)
+        })
+        let waiting: ReadonlyArray<Held<Making>> = school.subscriptions(state).map(loadOf)
+        let answers: ReadonlyArray<Held<Message>> = []
         // On the page shown: the students whose score was typed since, and the works left while their grade saved.
         const typed = new Set<StudentId>()
         const left = new Set<string>()
@@ -936,8 +1003,13 @@ describe("school", () => {
               if (save.status === "Saving") left.add(`${save.course}/${save.student}`)
             }
           }
+          const before = school.subscriptions(state)
           state = next.state
-          waiting = [...waiting, ...(next.commands ?? [])]
+          const keys = school.subscriptions(state)
+          const isWanted = ({ key }: Held<unknown>) => Opt.isNone(key) || Arr.contains(keys, key.value)
+          const started = keys.filter((key) => !Arr.contains(before, key))
+          answers = answers.filter(isWanted)
+          waiting = [...waiting.filter(isWanted), ...started.map(loadOf), ...(next.commands ?? []).map(saveOf)]
         }
         const typeInto = (student: StudentId, text: string) => {
           if (!Opt.exists(workOf(school.makeModel(state), student), ({ editor }) => editor._tag !== "Saving")) return
@@ -945,14 +1017,14 @@ describe("school", () => {
           send(inWork(student, { _tag: "ScoreTyped", value: text }))
         }
         const makeAct = (index: number, works: boolean) => {
-          const command = waiting[index]
-          if (command === undefined) return
+          const work = waiting[index]
+          if (work === undefined) return
           waiting = waiting.filter((_, other) => other !== index)
-          const answer = Effect.runSync(Effect.provideService(school.runCommand(command), Records, recordsThat(works)))
-          answers = [...answers, ...Opt.toArray(answer)]
+          const sent = Effect.runSync(Effect.provideService(work.held, Records, recordsThat(works)))
+          answers = [...answers, ...sent.map((held) => ({ key: work.key, held }))]
         }
         const makeAnswer = (index: number) => {
-          const answer = answers[index]
+          const answer = answers[index]?.held
           if (answer === undefined) return
           answers = answers.filter((_, other) => other !== index)
           if (answer._tag === "SaveEnded") {

@@ -16,6 +16,11 @@ rules and the advice that change how to write a program: nothing there changes w
   Where an id is a place in the list, a row dropped gives its state to the next: give each row an id of its own.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 
+### Guide
+
+- "Structuring a program": load with a subscription, which stops when the page is left, and starts by itself in a
+  program started from a state that waits for it.
+
 ## 0.13.1 (2026-12-26)
 
 ### Added

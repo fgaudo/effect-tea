@@ -23,7 +23,7 @@ const bar: AddressBar = {
   }
 }
 
-// Records kept in the page, slow to answer. The first three loads of physics fail, as many as one command tries, to
+// Records kept in the page, slow to answer. The first three loads of physics fail, as many as one load tries, to
 // show a failure where physics is opened once and waited for.
 const handedIn: Record<CourseId, ReadonlyArray<StudentId>> = { algebra: ["ada", "alan", "grace"], physics: ["ada"] }
 const scores = new Map<string, number>([["algebra/ada", 92]])

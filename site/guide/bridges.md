@@ -124,9 +124,9 @@ gets no new feature. Know it as you choose a renderer.
 - **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
   about, as the id of a customer. What must change while the program goes on is told.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`
-  interrupts the run, when it unmounts `Host`, and when `<Activity>` hides it. An effect in a later task starts the
-  program again from `init`, with the props of the last render. For a state that outlives a component, start the program
-  yourself, and draw it with `Draw`.
+  interrupts the run, with its commands, a save under way among them, when it unmounts `Host`, as for a new `key`, and
+  when `<Activity>` hides it. An effect in a later task starts the program again from `init`, with the props of the last
+  render. For a state that outlives a component, start the program yourself, and draw it with `Draw`.
 - **A run that dies is reported, and thrown to the nearest error boundary.** It is reported as it ends: with the
   browser's `reportError`, where there is one. While that effect lasts, `Host` throws it too as it renders, for a
   boundary to draw its page. Both get `Cause.squash` of what the run ended with, which keeps one defect. For the whole
@@ -175,11 +175,11 @@ Any other feature of a renderer is left to a bridge of your own.
 
 ## Advice
 
-**A save that must end is the application's.** `Host` interrupts the commands of its program as React unmounts it, and
-as its `key` changes. So the program raises an event that asks for the save, or for a report that nobody waits for, and
-is told how a save goes, as in [the example](#a-part-of-an-application-in-react). The application keeps the save going,
-in a component that outlives `Host`, and hears its end whatever is on the page. A command serves where a save that is
-cut does no harm, or where nothing unmounts `Host`, as where it is the whole page.
+**A save that must end is the application's**, since `Host` [interrupts a command](#with-react). The program raises an
+event that asks for the save, or for a report that nobody waits for, and is told how a save goes, as in
+[the example](#a-part-of-an-application-in-react). The application keeps the save going, in a component that outlives
+`Host`, and hears its end whatever is on the page. A command serves where a save that is cut does no harm, or where
+nothing unmounts `Host`, as where it is the whole page.
 
 **On Android, start a program that must outlive a change of configuration yourself.** Android makes an activity anew
 at a change of configuration that `android:configChanges`, in its manifest, does not list, as a change of the theme

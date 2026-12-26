@@ -13,6 +13,7 @@ import {
   type Counted,
   Counts,
   type ItemLine,
+  Key,
   Listening,
   Load,
   type Message,
@@ -78,18 +79,18 @@ const typed = (state: State, texts: Readonly<Record<string, string>>): State =>
 
 describe("update", () => {
   test("starts loading the aisle", () => {
-    expect(start.commands).toEqual([Command.Load({ aisle: "A3" })])
+    expect(start.commands ?? []).toEqual([])
+    expect(stocktake.subscriptions(start.state)).toEqual([Key.Items({ aisle: "A3" })])
     expect(stocktake.makeModel(start.state)._tag).toBe("Loading")
   })
 
   test("a failed load shows the error, and Retry loads again", () => {
-    const { state, commands } = applyAll(
-      update,
-      [{ _tag: "LoadFailed", error: "offline" }, { _tag: "RetryClicked" }],
-      start.state
-    )
+    const failed = stored([{ _tag: "LoadFailed", error: "offline" }], start.state)
+    expect(stocktake.makeModel(failed)).toMatchObject({ _tag: "LoadFailed", error: "offline" })
+    expect(stocktake.subscriptions(failed)).toEqual([])
+    const state = stored([{ _tag: "RetryClicked" }], failed)
     expect(state.load).toEqual(Load.Loading())
-    expect(commands).toEqual([Command.Load({ aisle: "A3" })])
+    expect(stocktake.subscriptions(state)).toEqual([Key.Items({ aisle: "A3" })])
     expect(update({ _tag: "RetryClicked" })(state)).toBe(reject)
   })
 
@@ -136,13 +137,12 @@ describe("update", () => {
   })
 
   test("the scanner is listened to while open, and its end shows Reconnect, which listens again", () => {
-    expect(stocktake.subscriptions(start.state)).toEqual([])
-    expect(stocktake.subscriptions(loaded)).toEqual(["scanner"])
+    expect(stocktake.subscriptions(loaded)).toEqual([Key.Scanner()])
     const ended = stored([{ _tag: "ScannerDisconnected" }], loaded)
     expect(stocktake.subscriptions(ended)).toEqual([])
     expect(counting(stocktake.makeModel(ended)).scanner._tag).toBe("Disconnected")
     const again = stored([{ _tag: "ReconnectClicked" }], ended)
-    expect(stocktake.subscriptions(again)).toEqual(["scanner"])
+    expect(stocktake.subscriptions(again)).toEqual([Key.Scanner()])
     expect(update({ _tag: "ReconnectClicked" })(again)).toBe(reject)
   })
 
@@ -268,7 +268,7 @@ const candidatesOf = (model: Model, text: string): ReadonlyArray<Message> =>
         ? model.items.map(({ id }) => ({ _tag: "CountTyped", id, value: text }) as const)
         : [],
       RetryClicked: [{ _tag: "RetryClicked" }],
-      // The answers of the server, to the commands.
+      // The answers of the server, to the load and, below, to the submit.
       Loaded: [],
       LoadFailed: [],
       // The scanner's feed, a subscription.
@@ -320,11 +320,13 @@ describe("the model", () => {
     }))
   })
 
-  test("the scanner is listened to exactly where the model shows it connected", async () => {
+  test("the load and the scanner are listened to exactly where the model shows them", async () => {
     await fc.assert(fc.property(states(), (state) => {
       const model = stocktake.makeModel(state)
       const connected = model._tag === "Counting" && model.scanner._tag === "Listening"
-      expect(stocktake.subscriptions(state)).toEqual(connected ? ["scanner"] : [])
+      expect(stocktake.subscriptions(state)).toEqual(
+        model._tag === "Loading" ? [Key.Items({ aisle: state.aisle })] : connected ? [Key.Scanner()] : []
+      )
     }))
   })
 })
@@ -359,18 +361,37 @@ const fed = [
   { _tag: "ScannerDisconnected" }
 ] satisfies ReadonlyArray<Message>
 
-describe("the scanner", () => {
-  test("sends each scan, then its end", async () => {
-    const scanner = Scanner.of({ scans: Stream.make("C-BOLT", "nope", "C-BOLT") })
-    // The subscription is a channel of Effect: the test runs it, with its end value as the last message.
-    const sent = await Effect.runPromise(
-      Channel.runCollect(stocktake.listen("scanner").pipe(Channel.concatWith(Channel.succeed))).pipe(
-        Effect.provideService(Scanner, scanner)
-      )
+const idle = Scanner.of({ scans: Stream.never })
+
+// What a subscription sends: a channel of Effect, which the test runs, with its end value as the last message.
+const heardOf = (key: Key, { scanner = idle, server = serverOf().server }: Readonly<{
+  scanner?: Scanner["Service"]
+  server?: Server["Service"]
+}>) =>
+  Effect.runPromise(
+    Channel.runCollect(stocktake.listen(key).pipe(Channel.concatWith(Channel.succeed))).pipe(
+      Effect.provideService(Scanner, scanner),
+      Effect.provideService(Server, server)
     )
-    expect(sent).toEqual(fed)
+  )
+
+describe("the subscriptions", () => {
+  test("the scanner sends each scan, then its end", async () => {
+    const scanner = Scanner.of({ scans: Stream.make("C-BOLT", "nope", "C-BOLT") })
+    expect(await heardOf(Key.Scanner(), { scanner })).toEqual(fed)
+  })
+
+  test("the load sends the items, or why it failed", async () => {
+    const { server } = serverOf({ loadFailures: 1 })
+    const load = Key.Items({ aisle: "A3" })
+    expect(await heardOf(load, { server })).toEqual([{ _tag: "LoadFailed", error: "the server is unreachable" }])
+    expect(await heardOf(load, { server })).toEqual([{ _tag: "Loaded", items }])
   })
 })
+
+const isItems = (key: unknown): boolean => Equal.equals(key, Key.Items({ aisle: "A3" }))
+
+const isScanner = (key: unknown): boolean => Equal.equals(key, Key.Scanner())
 
 describe("rehearse", () => {
   test("loads, takes the typed counts and submits them", async () => {
@@ -379,7 +400,7 @@ describe("rehearse", () => {
       rehearse(
         stocktake,
         Effect.fnUntraced(function*(rehearsal) {
-          yield* rehearsal.run((command) => command._tag === "Load")
+          yield* rehearsal.hear(isItems, { _tag: "Loaded", items })
           yield* rehearsal.send((model) => typing(model, "i1", "10"))
           yield* rehearsal.send((model) => typing(model, "i2", "3"))
           yield* rehearsal.send(submitOf)
@@ -395,19 +416,19 @@ describe("rehearse", () => {
   })
 
   test("a failed load, Retry, scans heard, an unplugged scanner, a failed submit, a closed stock-take", async () => {
-    const { server, submitted } = serverOf({ loadFailures: 1, submitFailures: 1 })
+    const { server, submitted } = serverOf({ submitFailures: 1 })
     const result = await Effect.runPromise(
       rehearse(
         stocktake,
         Effect.fnUntraced(function*(rehearsal) {
           expect((yield* rehearsal.model)._tag).toBe("Loading")
-          yield* rehearsal.run((command) => command._tag === "Load")
+          yield* rehearsal.hear(isItems, { _tag: "LoadFailed", error: "the server is unreachable" })
           const failed = yield* rehearsal.model
           expect(failed).toMatchObject({ _tag: "LoadFailed", error: "the server is unreachable" })
           yield* rehearsal.send((model) => model._tag === "LoadFailed" ? Opt.some(model.retry) : Opt.none())
-          yield* rehearsal.run((command) => command._tag === "Load")
+          yield* rehearsal.hear(isItems, { _tag: "Loaded", items })
           // The feed, as the test of the scanner shows it sends it, then its end.
-          for (const message of fed) yield* rehearsal.hear((key) => key === "scanner", message)
+          for (const message of fed) yield* rehearsal.hear(isScanner, message)
           const unplugged = counting(yield* rehearsal.model)
           expect(textOf(unplugged, "i1")).toBe("2")
           expect(unplugged.unknown).toEqual(Opt.some(["nope"]))
@@ -418,7 +439,7 @@ describe("rehearse", () => {
               : Opt.none()
           )
           // Plugged in again, the scanner reads one more code.
-          yield* rehearsal.hear((key) => key === "scanner", { _tag: "Scanned", code: "C-NUT" })
+          yield* rehearsal.hear(isScanner, { _tag: "Scanned", code: "C-NUT" })
           yield* rehearsal.send((model) => typing(model, "i1", "10"))
           yield* rehearsal.send((model) => typing(model, "i2", "4"))
           yield* rehearsal.send(submitOf)
@@ -447,6 +468,18 @@ describe("rehearse", () => {
 })
 
 describe("drive", () => {
+  // As a run that died is started again: nothing of `init` runs, and the state says what it waits for.
+  test("a stock-take started from a state that is loading loads by itself", async () => {
+    const { server } = serverOf()
+    const shown = await Effect.runPromise(
+      drive(
+        { ...stocktake, init: { state: { aisle: "A3", load: Load.Loading() } } },
+        (driver) => driver.waitFor((model) => model._tag === "Counting" ? Opt.some(model.items) : Opt.none())
+      ).pipe(Effect.provideService(Server, server), Effect.provideService(Scanner, idle))
+    )
+    expect(shown.map(({ id }) => id)).toEqual(["i1", "i2"])
+  })
+
   test("a counter scans, types, submits, and sees the summary", async () => {
     const { server } = serverOf()
     const summary = await Effect.runPromise(

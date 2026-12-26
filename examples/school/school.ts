@@ -1,9 +1,10 @@
 // A school's records, a page at each address. The route is the program's own state: it starts from the address the
 // page was opened at, and the address bar follows it, bound to the `App` (`address.ts`). A page that loads what it
-// shows is a child, there while the route names it, and started anew each time it opens. A link inside a page, even
-// two levels down, is the page's own message, and the event it raises passes up to the program. A save outlives the
-// page that asked for it, whose answer a page left no longer hears: so the program saves the grades, one save at a
-// time for each piece of work, tells the pages how each goes, and counts those saved in the header.
+// shows is a child, there while the route names it, and started anew each time it opens: its load is a subscription,
+// which stops where the page is left. A link inside a page, even two levels down, is the page's own message, and the
+// event it raises passes up to the program. A save outlives the page that asked for it, whose answer a page left no
+// longer hears: so the program saves the grades, one save at a time for each piece of work, tells the pages how each
+// goes, and counts those saved in the header.
 import {
   childWhen,
   defect,

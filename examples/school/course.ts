@@ -1,7 +1,9 @@
-// A course: the work handed in, loaded as the page opens, each a child by its student's id. What a piece of work asks
-// beyond itself, a student's page or a grade saved, the course asks of the school: the event passes on, as it is. The
-// school tells it the saves, those of an earlier visit among them.
+// A course: the work handed in, loaded as the page opens, each a child by its student's id. The load is a subscription,
+// so it stops where the page is left. What a piece of work asks beyond itself, a student's page or a grade saved, the
+// course asks of the school: the event passes on, as it is. The school tells it the saves, those of an earlier visit
+// among them.
 import { childById, defect, type MessageOf, type ModelOf, program, reject, type StateOf } from "@fgaudo/effect-tea"
+import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { type CourseId, courses, type StudentId } from "./route.ts"
@@ -31,9 +33,8 @@ export type OwnMessage = Data.TaggedEnum<{
 // Not exported, so that no view calls its constructors, as the guide's "Model" says.
 const OwnMessage = Data.taggedEnum<OwnMessage>()
 
-export type Command = Data.TaggedEnum<{ LoadSubmissions: { course: CourseId } }>
-
-export const Command = Data.taggedEnum<Command>()
+/** The load of the work of a course, listened to while the page waits for it. */
+export type Key = Readonly<{ course: CourseId }>
 
 /** What the page shows of the work: its load, or each piece of it, by student. */
 export type Shown = Data.TaggedEnum<{
@@ -45,7 +46,7 @@ export type Shown = Data.TaggedEnum<{
 const Shown = Data.taggedEnum<Shown>()
 
 export const course = program<
-  { state: Own; message: OwnMessage; external: SavesChanged; command: Command; event: Work.Event; flags: Flags }
+  { state: Own; message: OwnMessage; external: SavesChanged; key: Key; event: Work.Event; flags: Flags }
 >().withChildren({
   // A piece of work is there once the course has loaded, and starts from what the load gave of it. It is told the saves
   // as it starts, and at each change: so what a load read before a save ended is never shown as the grade.
@@ -59,10 +60,7 @@ export const course = program<
     tell: (state) => ({ _tag: "SavesChanged", saves: state.saves })
   })
 }).make({
-  init: ({ course }) => ({
-    state: { course, load: Load.Loading(), saves: [] },
-    commands: [Command.LoadSubmissions({ course })]
-  }),
+  init: ({ course }) => ({ state: { course, load: Load.Loading(), saves: [] } }),
   update: (message) => (state) => {
     switch (message._tag) {
       case "SubmissionsLoaded":
@@ -75,20 +73,21 @@ export const course = program<
           : defect("A load failed while nothing was loading")
       case "RetryClicked":
         return state.load._tag === "Failed"
-          ? { state: { ...state, load: Load.Loading() }, commands: [Command.LoadSubmissions({ course: state.course })] }
+          ? { state: { ...state, load: Load.Loading() } }
           : reject
     }
   },
   external: ({ saves }) => (state) => ({ state: { ...state, saves } }),
   onEvent: { Submission: (_, event) => (state) => ({ state, events: [event] }) },
-  runCommand: ({ course }) =>
+  subscriptions: ({ course, load }) => load._tag === "Loading" ? [{ course }] : [],
+  listen: ({ course }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.submissions(course)).pipe(
       Effect.retry({ times: 2 }),
       Effect.match({
         onSuccess: (submissions): OwnMessage => OwnMessage.SubmissionsLoaded({ submissions }),
         onFailure: (): OwnMessage => OwnMessage.LoadFailed()
       }),
-      Effect.asSome
+      Channel.fromEffectDone
     ),
   makeModel: (state, children) => {
     const { load } = state

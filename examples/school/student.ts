@@ -1,7 +1,9 @@
-// A student: the grades, loaded anew each time the page opens, each with a link to its course, which the page asks
-// the school to open with an event. The school tells it the saves: one may end while the page is open.
+// A student: the grades, loaded anew each time the page opens, by a subscription that stops where it is left, each with
+// a link to its course, which the page asks the school to open with an event. The school tells it the saves: one may
+// end while the page is open.
 import { defect, type MessageOf, type ModelOf, program, reject } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
+import * as Channel from "effect/Channel"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -41,9 +43,8 @@ export type Own = Data.TaggedEnum<{
 // Not exported, so that no view calls its constructors, as the guide's "Model" says.
 const Own = Data.taggedEnum<Own>()
 
-export type Command = Data.TaggedEnum<{ LoadGrades: { student: StudentId } }>
-
-export const Command = Data.taggedEnum<Command>()
+/** The load of the grades of a student, listened to while the page waits for it. */
+export type Key = Readonly<{ student: StudentId }>
 
 /** A grade as the page shows it: its course, as a link, and its score. */
 export type GradeShown = Readonly<{ course: Link; score: string }>
@@ -85,15 +86,12 @@ export const student = program<
     state: State
     message: Own | LinkFollowed
     external: SavesChanged
-    command: Command
+    key: Key
     event: Opened
     flags: Flags
   }
 >().make({
-  init: ({ student }) => ({
-    state: { student, load: Load.Loading(), saves: [] },
-    commands: [Command.LoadGrades({ student })]
-  }),
+  init: ({ student }) => ({ state: { student, load: Load.Loading(), saves: [] } }),
   update: (message) => (state) => {
     switch (message._tag) {
       // The page links only to the courses it shows a grade of.
@@ -111,19 +109,20 @@ export const student = program<
           : defect("A load failed while nothing was loading")
       case "RetryClicked":
         return state.load._tag === "Failed"
-          ? { state: { ...state, load: Load.Loading() }, commands: [Command.LoadGrades({ student: state.student })] }
+          ? { state: { ...state, load: Load.Loading() } }
           : reject
     }
   },
   external: ({ saves }) => (state) => ({ state: { ...state, saves } }),
-  runCommand: ({ student }) =>
+  subscriptions: ({ load, student }) => load._tag === "Loading" ? [{ student }] : [],
+  listen: ({ student }) =>
     Effect.flatMap(Effect.service(Records), (records) => records.grades(student)).pipe(
       Effect.retry({ times: 2 }),
       Effect.match({
         onSuccess: (grades): Own => Own.GradesLoaded({ grades }),
         onFailure: (): Own => Own.LoadFailed()
       }),
-      Effect.asSome
+      Channel.fromEffectDone
     ),
   makeModel: (state) => {
     const { load } = state

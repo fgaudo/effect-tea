@@ -268,6 +268,7 @@ does not hold.
   - Let a message sent twice from one model act once
   - Prefer one union for each concern to flags that combine
   - Compute what follows from the state, and do not keep it
+  - Load with a subscription, and save with a command
   - Make a wait of what the program does once a time has gone by
 - Model and view
   - Do not reject a message by its value
@@ -308,7 +309,7 @@ does not hold.
 - The renderer gets an `App`
 - A renderer reads the model when it draws
 - A program starts elsewhere from another first step
-- A state does not say what is under way, and a parent's is not plain data
+- A state does not say which commands are under way, and a parent's is not plain data
 - What is done does not pile up
 - Options
   - `flags`

@@ -47,18 +47,9 @@ None is open.
 ## Next, in order
 
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with one breaking change so far: a child's flags are no
-longer its identity. It goes out once steps 198 to 202 are done, so that users upgrade once. The steps come from a
+longer its identity. It goes out once steps 199 to 202 are done, so that users upgrade once. The steps come from a
 review of the whole API that the owner asked for on 26 December 2026.
 
-- **Step 198. Reads as subscriptions, writes as commands** (Opus 5.6, `medium`; waits for nothing). "Subscriptions" says
-  that work that should stop is one, and `examples/school` and `examples/stocktake` load by a command: a page left goes
-  on loading, for an answer that is rejected. A load becomes a subscription, whose key the state lists while it is
-  `Loading`. Run on 26 December 2026: a tree started again from its last state asks by itself for what a subscription
-  loads, and waits for ever for what a command did. "Running" and "Structuring a program" say so where they speak of
-  what a state waits for, and "Bridges" says among its rules, no more in its advice, that `Host` interrupts a save as it
-  unmounts. Nothing of the library changes.
-  - Done when a test of `school` fails where a page left goes on loading, one of each example starts it in `Loading` and
-    sees it loaded, and `typecheck`, `lint`, `test` and `comments` pass.
 - **Step 199. A value of its parent that a child reads, tried and decided** (Opus 5.6, `xhigh`, its design read by a
   subagent on Fable 5.2, `high`; waits for nothing). A parent reads its child's `output`, where a child keeps a copy of
   what a declared `tell` gives it. A child that reads was rejected on 25 November 2026 (`docs/rejected/api.md`,
@@ -88,7 +79,7 @@ review of the whole API that the owner asked for on 26 December 2026.
   which messages a view may write by itself, and what `dispatchViolations` and `messagesSentBy` then miss.
   - Done when "Model", "View", "Guarantees" and "Testing" say one thing, which an example shows, or
     `docs/rejected/documentation.md` says why it stays a rule.
-- **Step 203. A program with children starts again after a crash** (Opus 5.6, `high`; after 198). The recipe serves a
+- **Step 203. A program with children starts again after a crash** (Opus 5.6, `high`; waits for nothing). The recipe serves a
   program without children alone, since no state says which commands are still to answer. Run on 26 December 2026: a
   tree given its last state and those commands, as `init: { state, commands }`, goes on, and a `replay` finds the
   commands already (`pending`). Proposed: a run that dies gives both. The step decides where: in the defect, in the
