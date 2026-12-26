@@ -8,6 +8,11 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   counts that the page shows, and the scan that is lost is not among them: the page and the server agree, where a drag
   or a back that comes late leaves two things that do not. And the subscription is what starts the scanner, says that
   it is gone and starts it again, all from the state. _Reopen if_ a user loses a scan so.
+- **A drag of `volume` that Firefox ends out of its window.** A lead of the review of step 161, and no fault.
+  Playwright's Firefox makes a move out of the window by itself, at the corner and with no button. Firefox with a mouse
+  of the system (`xdotool`, on X11, 23 December 2026, on the local branch `leads-2026-12-23-browsers`) sends each move
+  with the button held, and the release too, and the slider follows. Not tried on Windows, on macOS or on Wayland.
+  _Reopen if_ a user sees the drag end.
 - **A scheduler of the example's own, for the bell of `timer` in a hidden tab.** Found and tried in the hunt of 24
   December 2026: with Effect 4.1.6, which resumes a fiber by `setTimeout` in a browser, the bell of a hidden tab of
   Chromium rang at the wake after the one that showed "Done", a minute later. With Effect 4.2.2, which a user installs
@@ -66,3 +71,15 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   fault of the test. A trial has one agent write its tests before its versions, and run them on each. _Reopen if_ a
   trial's own tests are found to pass a program that breaks its requirement. (In full:
   `git show 2aa42ed:.agents/skills/guide-reader/SKILL.md`.)
+- **An example of saving each state before its commands start**, by a queue that `onApplied` offers to, a fiber that
+  saves, and a wrapped `runCommand` that waits, as "Running" advised then. Weighed in step 196, 26 December 2026, on a
+  trial whose program saved in `onApplied` and caught the failure: the card was charged for a purchase that no store
+  held.
+  Reasoned: a wrap must learn which state a command came from, and answer in its place where the save fails. A save that
+  is a command, whose answer starts the payment, needs neither, and `rehearse` tests it (run: `trial/payment.test.ts` of
+  the local branch `step-196-prototypes`). _Reopen if_ a program must save every state, and not the few that a command
+  waits for.
+- **The code of each `{@includeCode}` written out in the guide that the package ships**, asked by the same trial, since
+  whoever reads a page as a file opens a second one. Reasoned: the page of the package would no longer be that of the
+  repository, for a step of the build to keep, and the example is in the package, whole and with its tests. _Reopen if_
+  a reader's program goes wrong for a region that they did not open.

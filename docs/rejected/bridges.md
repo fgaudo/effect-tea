@@ -42,6 +42,9 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   page's effects still run after its first paint. Reasoned, 25 December 2026: a second subscription, and an answer from
   outside an event would still be drawn a task later. _Reopen if_ a user measures a first paint held up by the effects
   of the page.
+- **`Draw` giving what its view throws to `app.die`.** Asked by the trial of 26 December 2026, whose program does it by
+  hand, in its error boundary. Reasoned: whoever starts a program owns its run, and a boundary may draw the view again.
+  The doc comment is to say that the run goes on. _Reopen if_ a user's program goes on unseen all the same.
 - **`Host` wrapping its program in a parent of the library's own**, with the flags and the `tell` of `child`. Spiked in
   step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
   [`react-as-a-parent.md`](../records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a
@@ -204,11 +207,6 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   three browsers with snabbdom, and not with React, nor with a `key` on the row. No page shows a control inside what a
   click opens another page by: their clicks are on buttons and links. _Reopen if_ a user's program meets it, or a page
   comes to show such a row.
-- **A drag of `volume` that Firefox ends out of its window.** A lead of the review of step 161, and no fault.
-  Playwright's Firefox makes a move out of the window by itself, at the corner and with no button. Firefox with a mouse
-  of the system (`xdotool`, on X11, 23 December 2026, on the same branch) sends each move with the button held, and the
-  release too, and the slider follows. Not tried on Windows, on macOS or on Wayland. _Reopen if_ a user sees the drag
-  end.
 - **The bridge to snabbdom working around a select of WebKit that sends no `change`**, WebKit's
   [bug 337316](https://bugs.webkit.org/show_bug.cgi?id=337316), seen in no Safari. The owner left the report unsent on
   22 December 2026, as the tracker asks for more than the bug is worth, and undid that the same day. The owner

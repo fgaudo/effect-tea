@@ -190,18 +190,17 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A value that an element reports, declared in `make` with the message made of it.** Reasoned, 23 November 2026: it
   holds nothing the held message does not, for a third way to send. _Reopen if_ a model cannot hold such a message as
   data, or a view cannot fill it without building the rest.
-- **An input declared in `make`, whose writes the library stores**, in any of its forms. Shipped in 0.8.0, and removed
+- **An input declared in `make`, whose writes the library stores**. Shipped in 0.8.0, and removed
   on 25 November 2026, as step 61 decided ([`decisions-weighed.md`](../records/decisions-weighed.md), point 4;
   [`registers.md`](../records/registers.md); [`stored-form.md`](../records/stored-form.md);
   [`application-report.md`](../records/application-report.md)): it did by a second concept what a message that the model
   holds without its value does, with a place declared in `make`, a write that no model held, a rule of `set` that
   nothing checked, and a tool for that rule. With it went a write followed by a message, for a fact that comes with a
-  value ([`value-in-message.md`](../records/value-in-message.md), "Decided"). An entry of each input in the model, which
-  a view wrote through, had been spiked and refused by the owner on 20 November
-  ([`input-in-the-model.md`](../records/input-in-the-model.md)): a type of the library's in every model, for what the
-  tests found already. _Reopen if_ a value of an element is found that a held message cannot carry, or programs lose
-  what is typed, or send a value that their model does not hold, where their tests with `dispatchViolations` pass. (In
-  full: `98c9168`.)
+  value ([`value-in-message.md`](../records/value-in-message.md), "Decided"). An entry of each input in the model
+  ([`input-in-the-model.md`](../records/input-in-the-model.md)) had been spiked, and refused by the owner: a type of the
+  library's in every model. _Reopen if_ a value of an element is found that a held message cannot carry, or programs
+  lose what is typed, or send a value that their model does not hold, where their tests with `dispatchViolations` pass.
+  (In full: `98c9168`.)
 - **A parent's `update` given its children's models**, or what a user writes in a child. Reasoned, 16 November 2026, and
   weighed again on 22 November when `output` was taken ([`kept-children.md`](../records/kept-children.md), "A value that
   a parent reads"): a parent gets no child's state, a model has one reader, and a parent keeps no copy. A value the user
@@ -312,23 +311,18 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   question that the field answers, as `on` is. _Reopen if_ a crash report or a test is found to take `'subscription'`
   for `'subscriptions'`, or a user must tell a defect of `makeModel` from one of the renderer where the `cause` does not
   say which it is. (In full: `98c9168`.)
-- **Other names in a `Rehearsal` and a `Driver`**: `listen`, for what was `hearNext` (gone in step 135); `dispatch`,
-  for `send`; and `model` as a function, as an `App` has it. Reasoned, in the same step: `send` goes through the model,
-  as a user does, and `dispatch` is a `Dispatch<Message>` wherever it appears, so a `Driver` has both. `hear` says what
-  was heard: `listen` would give the name of the piece to a function of another shape, as `runCommand` would for `run`
-  (above). `model` is the model of the current state in each: a function for plain code, which a renderer calls, and
-  an effect in a scenario, where it fails with the program's defect, as `state` and `pending` are effects. _Reopen if_
-  one object comes to give a model both ways.
+- **Other names in a `Rehearsal` and a `Driver`**: `dispatch`, for `send`; and `model` as a function, as an `App` has
+  it. Reasoned, in the same step: `send` goes through the model, as a user does, and `dispatch` is a `Dispatch<Message>`
+  wherever it appears, so a `Driver` has both. `model` is the model of the current state in each: a function for plain
+  code, which a renderer calls, and an effect in a scenario, where it fails with the program's defect, as `state` and
+  `pending` are effects. _Reopen if_ one object comes to give a model both ways.
 - **`timeout`, for the `patience` of `drive`.** Reasoned, in the same step: beside a scenario, a timeout reads as the
-  limit of the whole scenario, which the test runner has, and `patience` is that of each wait: how long the driver, a
-  user, waits for a model. _Reopen if_ a reader sets `patience` to bound a scenario, or looks for it under `timeout`
-  and does not find it.
+  limit of the whole scenario, which the test runner has, and `patience` is that of each wait. _Reopen if_ a reader sets
+  `patience` to bound a scenario, or looks for it under `timeout`.
 - **Another name for the `subscribe` of an `App`** (`watch`, `onChange`), since a subscription, in the glossary, is a
-  program's. Reasoned, in the same step, within value 3 of "Deciding", as for the `run` of a `Rehearsal` (above): it is
-  the word of the contract that it fills. A bridge gives it as it is to React,
-  `useSyncExternalStore(app.subscribe, app.model)`, and the writer of a bridge looks for a store's `subscribe`. The two
-  meanings share no object: an `App` has no key and no `listen`, and a program no `subscribe`. _Reopen if_ a reader
-  takes `app.subscribe` for a way to start a subscription of the program.
+  program's. Reasoned, in the same step: it is the word of the contract that it fills, and a bridge gives it as it is to
+  React's `useSyncExternalStore`. The two meanings share no object: an `App` has no key and no `listen`, and a program
+  no `subscribe`. _Reopen if_ a reader takes `app.subscribe` for a way to start a subscription of the program.
 - **`onExternal`, for `external`, beside `onEvent`; and a plural noun for the `tell` of a step**, beside `commands` and
   `events`. Reasoned, in the same step, where the owner's choice of `external`
   ([`external-handler.md`](../records/external-handler.md), "Decided") was weighed by the values: `external` has the
@@ -407,6 +401,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     load of two is under way keeps four steps for two. _Reopen if_ users get parts too long to read.
   - **A `session()` that takes nothing**, or a callback at a death: the record. _Reopen if_ a crash comes without its
     defect.
+  - **A log that goes on, with times.** Asked by the trial of 26 December 2026, whose log holds each request to a
+    service and its answer too, which are no messages. `onApplied` hears the messages, and a queue sends them
+    ("Running", "Advice"). _Reopen if_ a log needs of a run what `onApplied` cannot hear.
+- **`every(period, effect)`**, a subscription that asks again and again. Asked by the same trial. Run
+  (`trial/time.test.ts` of the local branch `step-196-prototypes`): `Channel.forever` over the request and a sleep does
+  it: a recipe. _Reopen if_ users get it wrong.
 - **A function that keeps what `makeModel` makes of a row**, as `kept(make)`. Measured on 24 December 2026
   (`trials/probes/rows.test.tsx` of the local branch `trials-2026-12-24`): 1000 rows are drawn at a key without it, and
   one with it. It is a `WeakMap` of JavaScript, and knows nothing of a program, so it is a recipe of the guide

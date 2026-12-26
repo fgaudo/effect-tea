@@ -45,7 +45,9 @@ and one not taken then goes to `docs/rejected.md`.
 - **`Host` gives what its view throws to `app.die`**, as the bridge to snabbdom does, so that such a crash has its
   session: it has none now, and `latest()` may give another customer's. A prototype of twelve lines, on the local branch
   `lead-host-view-errors`, gives it, and fails one test of the bridge, whose promise it changes: a `**Breaking**` change
-  of `./react`. StrictMode, `<Suspense>`, hydration, React Native and `Draw` alone are to be tried.
+  of `./react`. StrictMode, `<Suspense>`, hydration, React Native and `Draw` alone are to be tried. The program of the
+  trial of 26 December 2026 did so by hand, with `Draw` (`trials/ferry-tickets/tea/main.tsx` of the local branch
+  `trials-2026-12-26`).
 
 ## Next, in order
 
@@ -54,16 +56,40 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6.
+The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6, and its report is analysed: it
+found no bug, and asks for no change of the code. What it leaves is step 197, and the report is in
+`git show a0835d5:docs/reports/2026-12-26-trial.md`.
 
-- **Step 196. The report of the trial of 26 December 2026 is analysed**
-  ([`2026-12-26-trial.md`](docs/reports/2026-12-26-trial.md)). **It waits for the owner to name its model and effort**,
-  and no other step begins before it. Proposed: Opus 5.6, `high`. The trial found no bug, but it asks to weigh the
-  recorder and the recipe of a crash against a need that neither serves, a program that runs for days with no user to
-  ask, and a promise of "Running" against its own advice. The step does what
-  [`docs/reports/README.md`](docs/reports/README.md) says: it decides each finding, L1 to L6, D1 to D7 and A1 to A3,
-  plans by cause, and deletes the report. The local branch `trials-2026-12-26` holds the program and the tests. Done
-  when nothing of the report is left without a decision, and `bun run typecheck`, `lint`, `test` and `comments` pass.
+- **Step 197. The guide answers what the trial looked for and did not find, or got wrong** (Opus 5.6, `medium`). It
+  depends on nothing, and is for 0.13.1. It changes documents, doc comments and one recipe, and no other code. What it
+  teaches was run, on the local branch `step-196-prototypes`, whose paths are named here:
+  - **A command that waits for a save.** The trial's program saved in `onApplied`, since it is called "before the
+    message's commands start", and caught the failure of the save: the card was charged for a purchase that no store
+    held. A failure that is not caught ends the run, and charges nothing
+    (`trials/ferry-tickets/probes/throws.test.ts`). A recipe, from `examples/recipes/payment.ts` and
+    `trial/payment.test.ts`: the save is a command, its answer starts the payment, its failure is told to the user, and
+    a program started again from a saved order asks what became of it, and does not pay again. "Running", "Work that
+    must wait goes to the effects of the program", says so and links it, in the place of the wrapped `runCommand`.
+    "Options", and the doc comment of `onApplied`, say beside the order that a failure which the option catches holds
+    back no command. The entry "The command in the `Origin` of its answer", in `docs/rejected/api.md`, names the old
+    advice, and follows.
+  - **A program with nobody to start it again**, as a kiosk. The recipe "A program started again after a crash" says
+    "not by yourself", and the trial's did so all the same, for ever, on a saved value that `init` died on. The recipe
+    says how: after a wait, and from nothing saved once a few runs in a row have died of the same value, which is put
+    aside, since it may say what a customer has paid (`trials/ferry-tickets/probes/kiosk.test.ts`).
+  - **What a program does once a time has gone by is a wait of its own, a subscription**, and no comparison with a
+    `now`. The trial's program compared all its deadlines with the time of day, as the advice on `now` of "Structuring a
+    program" led it to, and a clock set back an hour kept a purchase open. That advice says that a `now` is for what the
+    screen shows, and links "A notice that goes by itself" for the rest (`trial/time.test.ts`).
+  - **A request that is asked again and again**: a recipe of a few lines, `Channel.forever` over the request and a
+    sleep, as the clock of `pages` ticks. Its failure is a message, or, where it says nothing, `Effect.retry` with the
+    same wait asks again (`trial/time.test.ts`).
+  - **A view that throws under `Draw`**: the doc comment says that the run goes on, and that an error boundary which
+    gives what it caught to `app.die` ends it.
+
+  "Recipes" and "Structuring a program" are at their ceilings of words: the commit raises them, and says why. The first
+  three are in the changelog, under "Guide". Done when a test of the recipe fails where the payment starts beside the
+  save, and `bun run typecheck`, `lint`, `test` and `comments` pass.
 
 What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
@@ -71,8 +97,8 @@ What the hunt of the premises left is under "For the owner" and "Any time", and 
 `claude/hunt4-recorder-393180`. These four branches stay until no item of this file cites them.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 196 and the steps that it leaves
-for this release, the leads weighed, where one has come since, and the points from the third on.
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 197, the leads weighed, where one
+has come since, and the points from the third on.
 
 ## For the owner
 
@@ -135,6 +161,3 @@ for Opus, `medium`, but where it says otherwise.
   module of its own) without showing. It says what it does with a kept state once a declaration changed, which the
   library leaves unspecified ("Guarantees", "What is left to you"): `stateOf` makes a state of the new program from an
   own state and its children's states, and is a testing tool today.
-- **An example of saving each state before its commands start**, which the guide names ("Running", "Work that must
-  wait goes to the effects of the program") without showing: `onApplied` offers the state to a queue, a fiber of
-  whoever runs the program saves it, and a wrapped `runCommand` waits until the state its step heard is saved.
