@@ -1,6 +1,7 @@
 # A condition that goes down from a parent to its children
 
-**Status:** decided on 25 November 2026, as step 79 of [`ROADMAP.md`](../../ROADMAP.md), by a session of Fable 5.2, by
+**Status:** reversed on 26 December 2026 ([`child-input.md`](child-input.md)): a child reads the condition, form 2 below.
+Decided on 25 November 2026, as step 79 of [`ROADMAP.md`](../../ROADMAP.md), by a session of Fable 5.2, by
 the values of "Deciding" in [`AGENTS.md`](../../AGENTS.md), and read by a session of Opus 5.5 that wrote none of it: a
 `tell` declared from the parent's own state is taken, as step 80, which holds its form. Nothing of the library was
 changed. The spike is `79a984e` on `spike/condition-down`, never to be merged. What follows was **run** there (Bun
