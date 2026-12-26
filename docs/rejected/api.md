@@ -140,22 +140,23 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A list of ids that refuses a string.** A string is an `Iterable<string>`, so `listening: (state) => state.focused`,
   meant for one row, compiles, and lists the rows whose ids are the characters of that id. Reasoned, 2 December 2026:
   what the run does is defined, so value 2 owes the mistake no refusal, and it shows as the program is first tried. The
-  types could refuse it only by a member that no program gives (a `charAt?: never`), which would print in the
-  declarations, and whose error would name a method of `String`, not the option or its rule. _Reopen if_ a user gives
-  one id where a list is taken, and finds the cause late. (In full: `98c9168`.)
+  types could refuse it only by a member that no program gives (a `charAt?: never`), whose error names no rule. _Reopen
+  if_ a user gives one id where a list is taken, and finds the cause late. (In full: `98c9168`.)
 - **A child's subscriptions paused by an external message, in place of `listening`.** Reasoned, 24 November 2026, in
   step 61: the two would do one job, but a parent says from its own state when a child listens, as it says when the
   child is there, and each child that can be hidden would keep a state and an external message for it. _Reopen if_ a
-  child must know that it does not listen, as one that waits for an end that its subscription sends.
+  child must know that it does not listen.
 - **A condition that a declaration, or `Host`, tells a program**, by a `tell` that gives an external message from the
-  state of the parent, or from the props, which the program's `external` copies. Shipped in 0.9.0 and 0.13.0, and taken
-  out on 26 December 2026 ([`child-input.md`](../records/child-input.md)), once a child that reads the value was tried
-  in the composition, the tools, the recorder and `Host`: a `tell` left out compiled, each child kept a copy of its
-  parent's state, and the order in which the children were told was one more thing to keep. The one form that it
-  had and reading has not is a child that answers a change in the same step. Refused there too: an option `input` in
-  each tool, the pieces as a function of the value, both forms at once, and a value in the place of the flags. _Reopen
-  if_ a program shows a child that must answer a change in the step that makes it, where what it stored cannot say the
-  answer, and its parent's step cannot tell it.
+  parent's state, or from the props, which its `external` copies. Shipped in 0.9.0 and 0.13.0, and taken out on 26
+  December 2026 ([`child-input.md`](../records/child-input.md)), once a child that reads the value was tried: a `tell`
+  left out compiled, each child kept a copy of its parent's state, and the order of telling was one more thing to keep.
+  _Reopen if_ a program shows a child that must answer a change in the step that makes it, where what it stored cannot
+  say the answer, and its parent's step cannot tell it.
+  - **A piece that hears the change**, `(input, was) => (state) => step`, for two programs under `Host`. Reasoned, 26
+    December 2026: it is that `tell` again, with its order. The state can keep the value last acted on, and the view
+    send a message in a layout effect, in the commit that gives the value (run: `bridges/review-react-order.test.ts` of
+    `2e28e16`). It keeps a copy too, and may loop through React, there alone. _Reopen if_ a program written so goes
+    wrong.
 - **`forEach`**, the n-ary `andThen`. Removed with the store, 22 November 2026: a parent lists what it tells in one
   `tell`, which `Arr.map` makes. `andThen` stays, the one place where two steps combine. _Reopen if_ a program must
   fold steps over items that each read the state before, and `andThen` in a reduce does not read well.
@@ -412,7 +413,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   - **A function that writes the source of a test.** Run (`recorder/write-test.ts`): a template, tied to a runner
     and to a project's paths. _Reopen if_ users get the guide's test wrong.
   - **`shrink` that keeps the command of a later answer from the others.** Run (step 190): a program that dies while one
-    load of two is under way keeps four steps for two. _Reopen if_ users get parts too long to read.
+    load of two is under way keeps four steps for two. Nor does it try each way to share equal commands out among their
+    answers. _Reopen if_ users get parts too long to read.
   - **A `session()` that takes nothing**, or a callback at a death: the record. _Reopen if_ a crash comes without its
     defect.
   - **A log that goes on, with times.** Asked by the trial of 26 December 2026, whose log holds each request to a

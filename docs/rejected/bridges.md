@@ -47,13 +47,12 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   (branch `lead-host-view-errors-tried`) loses the error where `<Suspense>` hides `Host`, then unmounted. One that
   throws it again, for `Host` to give `die`, loses none, but writes in a render, and breaks a promise, for no
   user's need. _Reopen if_ a user's program goes on unseen, or needs that session.
-- **`Host` wrapping its program in a parent of the library's own**, with the flags of `child`, and the `tell`
-  that it had. Spiked in step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
+- **`Host` wrapping its program in a parent of the library's own**, with the flags of `child`, and the `tell` that it
+  had. Spiked in step 176, 24 December 2026 (the first commit of the local branch `spike/react-as-a-parent`;
   [`react-as-a-parent.md`](../records/react-as-a-parent.md), 2). Such a parent gives its events to the application by a
   command, and a command that has not started as the run ends is not started: a click that chooses in a menu, and closes
-  it, raised an event that nobody heard. The wrapper shows in a defect's `on` and `key`, and the options hear it unless
-  the bridge takes it off. `start` tells a program and hears its events instead. _Reopen if_ `Host` needs of `child`
-  what `start` cannot give.
+  it, raised an event that nobody heard. `start` tells a program and hears its events instead. _Reopen if_ `Host` needs
+  of `child` what `start` cannot give.
 - **Flags of `Host` that are live**, so that other flags start the program again, as a child's then did, and a save
   under way ends. Spiked in the same step: what the user had typed was lost as the application rendered again with a
   customer fetched again, or a time read in the render, since a render makes its values anew where a parent's state
@@ -64,14 +63,18 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   waits for the fiber that `fork` returned would wait for it. `Effect.uninterruptible` says which command must end, and
   the run waits for that one alone. _Reopen if_ a user's save is cut so, where the guide says how it is not.
 - **A handle of `Host`, by a `ref`, to tell a program a moment**, as a press of back. Reasoned in the same step. Whoever
-  has a moment to tell starts the program, and draws it with `Draw`. _Reopen if_ a user's application needs it.
+  has a moment to tell starts the program, and draws it with `Draw`. A trial that needed one, on 26 December 2026, had a
+  component of its view give the page a handle, which sends a message of the view model. _Reopen if_ that does not
+  serve.
+- **`onDied` of `Host` hearing each death that `Host` reports**, that of a run which ends once `Host` has gone too.
+  Reasoned, 26 December 2026: it is heard where `Host` throws, so where a boundary draws a page that may offer to start
+  again. A part that the user has left would show a crash. _Reopen if_ a user needs the last state of such a part, and
+  cannot start the program themselves.
 - **A prop of `Host` that hears the program's `output`**. A trial asked for it on 24 December 2026: its program compared
   its states, to raise an event for each change. Spiked (branch `spike/output-in-the-view`): a component of the view
   that gives the page what the view model holds, in a layout effect, passes the trial's tests with no such event, where
   the page keeps a state. "Recipes" shows it. A prop would promise when the first value is heard, which values are the
-  same, and what is heard at its end. The cost: where a page suspends on the value, under a `<Suspense>` around the part
-  too, hiding the part takes the value back, again and again, until React throws. _Reopen if_ users meet it, or a page
-  must know what React has not drawn.
+  same, and what is heard at its end. _Reopen if_ users meet it, or a page must know what React has not drawn.
 - **A death of `Host`'s run told once**, thrown to the nearest error boundary or given to `reportError`, never both. So
   it was until step 157, 23 December 2026, by a mark of what React had done with a render, and each mark lost a death,
   by a test of `bridges/react.test.ts`:
@@ -80,8 +83,7 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
     remove;
   - a layout effect that asked for the render that throws: React rendered at once again, without `Host`.
 
-  React tells a component of none of these. So a death is reported where the run ends, and thrown too. The cost: an
-  application hears it twice where it has a boundary and listens to the reports, or has no boundary. _Reopen if_ React
+  React tells a component of none of these. So a death is reported where the run ends, and thrown too. _Reopen if_ React
   tells a component that a render of its own was dropped, or a user's crash reports count a death twice and cannot tell
   it for one. (In full: `98c9168`.)
 - **Other ways for `Host` to let go of a program as its effect ends.** Each tried in step 190, 25 December 2026, and
@@ -92,8 +94,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **A `Host` that sets no state while React renders**, so that React does not warn, in development, that it "cannot
   update a component while rendering a different component". A lead, 23 December 2026: the first command of a program
   that `<Activity>` starts anew answers before React has drawn it, its view model throws, and the first read of it, in
-  the render of `Draw`, ends the run on that stack. It is reported once and thrown once. A wait before `Host` sets it
-  would delay the page of error in every program. _Reopen if_ React does more than warn, or a user meets it.
+  the render of `Draw`, ends the run on that stack. A wait before `Host` sets it would delay the page of error in every
+  program. _Reopen if_ React does more than warn, or a user meets it.
 - **`Host` giving React the view model as the program makes it**, with no last view model kept, so that a
   `makeViewModel` that throws is thrown as `Draw` renders, as for a program that the application starts. Written and
   dropped in step 157, 23 December 2026, once each death was reported: `<Activity>` keeps the program of a `Host` that
@@ -110,8 +112,8 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
 - **The bridges under `src/`**, since they are entries of the package. Proposed by the owner on 25 November 2026.
   Reasoned: `src/` is what is generic and only Effect, and four globs say so with no exception: the root
   `tsconfig.json`, oxlint's refusal of a renderer, `test:node`, and `files` in `package.json`, which packs every test of
-  the bridges. The move changes nothing that a user imports. _Reopen if_ a bridge needs a module that `src/` keeps to
-  itself, or the package stops shipping the bridges' tests.
+  the bridges. _Reopen if_ a bridge needs a module that `src/` keeps to itself, or the package stops shipping the
+  bridges' tests.
 - **An entry `./react-native`.** Decided against in step 82, 25 November 2026
   ([`react-native.md`](../records/react-native.md), 1): the bridge to React imports `react` alone, and `Host` and `Draw`
   draw with React Native as they are, run under its jest preset. An entry that exports again what `./react` exports

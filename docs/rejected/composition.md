@@ -61,3 +61,21 @@ How a parent and its children are put together (`compose.ts`). An entry is writt
 - **The rows whose program has no `listen` left out as a parent lists its keys**, which costs a message some 60 µs for
   1000 of them. Run, 25 December 2026: three tests fail, since the `CompositionDefect` of a child whose keys nothing
   listens to goes, and a defect in its `listening` too. _Reopen if_ a user's program meets the cost.
+- **Children settled with no value of before**, so that no child can be asked for under a value that it never had, as
+  one was that the step had just started (C1 of the audits before 0.14.0). Run on 26 December 2026
+  (`spike/audit-0.14-refused`): with nothing to compare, a step walks every level below, though the values there stay
+  the same: 1.28 ms for 0.02 at three levels of 20 children, and 4.75 for 0.03 at three of 30. The children that the
+  step started are left out instead. _Reopen if_ another such pair is found.
+- **The value that a child read held weakly**, by a `WeakRef`, so that a run lets go of the last value that each child
+  read (C2 and C4 of the same audits). Run the same day. V8 keeps what a `WeakRef` was made of until the task ends: 2000
+  messages in one call, each with a value of 160 kB, hold 334 MB, and 15 as it is. A value made anew at each call is
+  collected, and every child is then made again: 3.0 ms a message for 1.6, at 10,000 rows on Node. And a string is held
+  as before. What is kept is bounded by the children, and grows with no message. _Reopen if_ a user's program holds too
+  much so.
+- **An instance replaced as the value that it reads changes**, and not only with the child's state, which mends C2, C3
+  and C4 at once. Run the same day: a step that gives 1000 rows another value takes 1.9 ms for 0.3, and 10,000 of them
+  23 for 4 (Bun; 28 for 8 on Node), which is the very case that it is for. _Reopen if_ as above.
+- **Instances of its own for each start of a parent without flags**, for C3 alone: two rows that started from one first
+  state, and give a child other values, take its kept view model from each other. Reasoned, the same day: a thousand
+  rows would each make their children anew, to save a draw of a child as its parent changes. _Reopen if_ a user's view
+  is slow for it.

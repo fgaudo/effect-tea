@@ -46,22 +46,115 @@ None is open.
 
 ## Next, in order
 
-0.13.1 was published on 26 December 2026. 0.14.0 is under way, with five breaking changes so far: a child's flags are
-no longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`,
-as a program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
+0.13.1 was published on 26 December 2026. 0.14.0 is under way, with five breaking changes so far: a child's flags are no
+longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`, as a
+program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
 were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is step 209 with the steps that it leaves for 0.14.0, the leads weighed, and the points from the third on.
+left is steps 210 to 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the
+third on.
 
-- **Step 209. The report of the audits before 0.14.0 is analysed**
-  ([`2026-12-26-before-0.14.0.md`](docs/reports/2026-12-26-before-0.14.0.md)). Opus 5.6, `xhigh`, as the owner named it
-  on 26 December 2026, and no other step begins before it. A program written as the guide teaches dies (C1), what an
-  instance keeps is questioned (C2 to C4), and so is the `input` of `Host` for a program that acts as it changes (U1,
-  V1), which may change the API before it goes out. The step does what
-  [`docs/reports/README.md`](docs/reports/README.md) says: it decides each finding, lead, gap and difference, plans by
-  cause, and deletes the report. The tests are on the local branches `review-0.14-engine`, `-composition`, `-testing`,
-  `-recorder`, `-react` and `-examples`, and the trial on `trials-2026-12-26`. Done when nothing of the report is left
-  without a decision, and `bun run typecheck`, `lint`, `test` and `comments` pass.
+The report of the audits was analysed in step 209, on 26 December 2026. It is `docs/reports/2026-12-26-before-0.14.0.md`
+as of `7d43ff1`. The steps below name its findings as it does (C1, F2, …), and say what was decided of each: they decide
+nothing again. The failing tests are on the local branches `review-0.14-engine`, `-composition`, `-testing`,
+`-recorder`, `-react` and `-examples`, and the fixes tried are on `spike/audit-0.14`, never to be merged: they have no
+comment and no mutation of their own. What was refused is on `spike/audit-0.14-refused`, with what measured it. A review
+by Fable 5.2 changed the answers to C1, C2, T1 and U1.
+
+- **Step 210. The engine, the composition and the recorder: C1, C5, S2, T1, L1, F9 and F10.** Opus 5.6, `high`, by
+  `change-engine`, and `change-api` for T1. No API is added. All of it but L1 is on `spike/audit-0.14`, where the whole
+  suite passes but for the tests of C2, C3, C4, H1 and S1, which become sentences in 212.
+  - **C1. `settleBelow` leaves out a child that the step started** (`entry.instance > starts`), which began under the
+    new value and never had that of before. The value of before stays: without it a step walks the whole tree
+    ([`composition.md`](docs/rejected/composition.md), "Children settled with no value of before").
+  - **C5. `onDied` is told in the thunk that reads the register** (`run.ts`), so that no defect comes between the two.
+  - **S2. `keyed` keeps the children in the order of the map that it is given.**
+  - **T1. Where the library takes an `update`, or `subscriptions`, their shape is written out**, in `make`, `applyAll`
+    and `dispatchViolations`. TypeScript compares two uses of the alias `Update` by the variance of its parameters, and
+    so takes an `update` that reads a value where nobody gives it one, in a `make` that names no `input` too. A comment
+    there says it. `in out Input` on the alias closes it too, but refuses an `update` typed apart that reads nothing, in
+    a program whose view model alone reads. `src/update-shape.spike.ts` of the branch has the cases for the test of the
+    types.
+  - **L1. `input` is asked once for each own state**, for all the children of the declaration that a step starts,
+    settles or tells, and once for each declaration by `keyed`. A handler of `onEvent` changes the own state in the
+    middle of a call, so what was asked goes with it, and it is asked only where a child is there. Its test counts the
+    calls.
+  - **The histories of `src/composition.test.ts` get what `src/review-histories.test.ts` (`a39b5ea`) has and they
+    lack**: a fourth level, and an `input` and a `key` that throw where no child is there. C1 is found only so.
+  - `docs/invariants.md` follows, with each sentence of F10. What is kept of a child holds the value that it was last
+    made under, one at most for each of the three, for as long as the child's state stays. F9: the stop of the fiber of
+    effects gets its mutation.
+
+  Done when the tests of C1, C5 and S2 pass on Bun and on Node, each check has its mutation, and the checks of
+  `change-engine` pass, with `bun run inference` and the smoke test for T1.
+- **Step 211. A program that must act as its `input` changes, and one started again after a crash: U1, V1, V3, X1, X2,
+  L2 and E1 to E6.** Opus 5.6, `high`, by `add-example`. After 210. Two forms of the guide, and no API.
+  - **U1 and V1. The form that a program under `Host` has.** Its state keeps the value that it last acted on. While the
+    `input` is another, its view model holds a message, where `update` takes it, and a component of its view sends that
+    message in a layout effect: `update` then changes the state, runs commands and raises events, in the commit that
+    gives the value, before the browser paints. `bridges/review-react-order.test.ts` (`2e28e16`) shows when each way is
+    heard. An example of `examples/recipes`, with its tests, keeps to what the review found (`bridges/zz-form.test.ts`
+    of `spike/audit-0.14-refused`):
+    - the component that sends is outside each `<Suspense>` of the view, or a view that suspends sends nothing;
+    - the message carries the value, so that a second value in the same commit is another message;
+    - `update` rejects it once it has acted, since StrictMode sends it twice, and one test runs under StrictMode;
+    - `init` is given no `input`: the example says what the program does about the first value, and that it does it
+      again each time `<Activity>` shows it;
+    - a page that gives another value at each event never ends, and React stops it.
+
+    "A child that must act on a change" says which way serves whom: the parent's step where the parent is a program,
+    this one under `Host`, and a subscription where the view may show the new value first. "Bridges", the doc comment of
+    `Host` and the changelog's entry on `tell` link it. Why no piece that hears a change:
+    [`api.md`](docs/rejected/api.md), "A condition that a declaration, or `Host`, tells a program".
+  - **V3.** "Bridges" says that a page which has a moment to tell may also be given a handle by a component of the view,
+    which sends a message that the view model holds.
+  - **X1. "Running" gets the rule**, and "Recipes" links it where a program is started again and where a part holds a
+    seat: the step of `onDied` says what held in the run that died. What the state says of anything that ended with that
+    run, as a seat that its layer held, a filter told to a connection, or a pointer held down, is made anew in the step
+    before it is started. A user writes no child's state, so where a child says it, the program is told once it has
+    started, and tells the child; or the service outlives the runs; or the program starts from its own `init`. One test
+    is of a parent, since the three that fail have no children: those, of `examples/recipes` and `test/review.test.ts`,
+    come in with the example mended. L3 and L4 are cases of that rule in examples that never start again: nothing else
+    is done of them.
+  - **L2.** The recipe of the payment says to start again from `init`, which asks whether the order was paid.
+  - **X2.** `recorded.tsx` runs one save at a time, and holds only the two bugs that it says. **E1 to E5** are mended as
+    the report says, but **E3**, whose reason holds. Of **E6**, `recorded.tsx` says to hide what a user typed.
+
+  Done when the tests of X1 and X2 pass, the new example is drawn in the three browsers, and `comments` passes.
+- **Step 212. The sentences: F1 to F8, F11, C2 to C4, H1, H2, S1, U2 to U6, and the report's lists from "Too broad" to
+  "Sentences that no reader could sort".** Opus 5.6, `medium`, by `promise-reading` and `release`. After 211. In each
+  finding from F1 to F11 the code is right, and the sentence is mended.
+  - **F1, with C3.** A child's view model is the very same object while the child keeps the very same state and reads an
+    equal value. The doc comment of `ViewModels` alone adds the corner of C3: of two parents that started from one first
+    state, and give the child other values, each may have it made anew.
+  - **C2 and C4.** "What is done does not pile up" says that a child which reads an `input` may keep the last value that
+    it was read under. It is bounded by the children, and each way to let go of it costs more
+    ([`composition.md`](docs/rejected/composition.md), "The value that a child read held weakly").
+  - **F2.** The effects of the next state wait for the release of a subscription that it stops, and not of a command.
+  - **H1 and H2.** `onDied` hears a run that has ended of a defect while `Host`'s effect lasts, which is where `Host`
+    throws it. One that ends later is reported alone, though it met its defect before; and whether one that ends in the
+    very task in which the effect does is heard is unspecified ([`bridges.md`](docs/rejected/bridges.md), "`onDied` of
+    `Host` hearing each death"). The tests of `7bc96ae` come in, turned to say so.
+  - **S1.** `shrink` may leave a step that could go where several commands are equal. "Some seconds for a part of two
+    thousand" goes: no test may hold it.
+  - **A lock** is a case of the state where the program itself locks, and is read from the `input` where its parent
+    does: "What an element gives" says both.
+  - **The changelog**: rename first, then compile (U2); tests of `external` and of `init.state` take `standalone` (U3);
+    the fifth parameter of `Update` (U4); the first view model is made of the first `input` (U5); whether the compiler
+    names the `tell` of `Host`, once tried (U6); and the two errors of `stateOf` that went.
+  - **The trial.** "Testing" shows `(message) => update(message, input)` (V5). Nothing is done of the rest: V2 is said
+    by "Bridges", and V4 is one trial's, which its closure served.
+  - The rest is mended as the report words it, by the test of "What belongs here": a sentence that no user would build
+    on goes. A sentence that no reader could sort stays where it is true and short.
+
+  Done when each item has its line in the commit, and `typecheck`, `lint`, `test` and `comments` pass.
+- **Step 213. The tests: the report's "Gaps", T2, and "Tests whose name says more than they check".** Opus 5.6,
+  `medium`. After 212, whose sentences they hold. Each row gets the test of its last column, but these: the time of
+  `shrink`, gone in 212; a `tell` in a declaration, a form that no page shows now; and the number of an instance refused
+  in the four other pieces, since one type serves the five. The `input` of a declaration dies in `'render'` where the
+  child's `listening` is false: that is its row. A test whose name says more than it checks gets the name of what it
+  checks, or the assertion. What the search never draws, and other tests hold in one order, stays so. Done when each row
+  has a test seen to fail with its promise broken, and `test`, `test:node` and `interleavings` pass.
 
 The three audits read a79ed44: the next one of each kind starts from it, so that it reads what came of it too. The trial
 and the check of an upgrade were of the package at a79ed44.
@@ -92,7 +185,7 @@ owner does it.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
   2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`). Those before 0.14.0 were
   run, as the owner asked for the release with all that it entails, so the answer is of the releases after it. They
-  found a bug that kills a program of the guide's forms, which no test had met (C1 of the report).
+  found a bug that kills a program of the guide's forms, which no test had met (C1, step 210).
 
 ## Any time
 
