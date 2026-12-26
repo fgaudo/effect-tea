@@ -1,6 +1,6 @@
 // A student: the grades, loaded anew each time the page opens, by a subscription that stops where it is left, each with
-// a link to its course, which the page asks the school to open with an event. The school tells it the saves: one may
-// end while the page is open.
+// a link to its course, which the page asks the school to open with an event. The page reads the saves as its `input`:
+// one may end while the page is open.
 import { defect, type MessageOf, program, reject, type ViewModelOf } from "@fgaudo/effect-tea"
 import * as Arr from "effect/Array"
 import * as Channel from "effect/Channel"

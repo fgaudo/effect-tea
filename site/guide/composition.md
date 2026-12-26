@@ -86,9 +86,9 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 - **The child reads the value as it is now** (see [guarantees](./guarantees.md#what-you-can-rely-on)). So it keeps no
   copy, and no message says that the value changed (see
   [a child that must act on a change](./events-and-external-messages.md#a-child-that-must-act-on-a-change)).
-- **A parent may read a value too.** Its own pieces take it last, after `children`, and each option of its declarations
-  after its state: `input: (_, lock) => lock` hands it down. Another value may start and drop its children. Its `init`
-  is a function, `() => ({ state })`, even with no flags.
+- **A parent may read a value too.** Its own functions of a state take it last, after `children`, and each option of its
+  declarations after its state: `input: (_, lock) => lock` hands it down. Another value starts and drops its children as
+  a step does. Its `init` is a function, `() => ({ state })`, even with no flags.
 - **Where there is no parent**, as in a test, [`standalone`](./running.md#rules) gives the program its value.
 
 ### How a parent and its children start
@@ -99,7 +99,7 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 - **A step that lists a child anew starts it** in the same way, once the step is taken.
 - **The order of the starts.** The children that one state lists anew start in the order of their names in
   `withChildren`, then in the order in which `ids`, or `flags`, lists their ids. Each start takes the next number,
-  from 1. A test reads these numbers (see [the number of an instance](./testing.md#the-number-of-an-instance)).
+  from 1 (see [the number of an instance](./testing.md#the-number-of-an-instance)).
 
 ### The parent's own pieces
 
@@ -126,8 +126,9 @@ A parent declares each child by name, in `withChildren`, with functions of the p
   started again starts its subscriptions again (see [guarantees](./guarantees.md#what-you-can-rely-on)). A message of
   the child's view names an instance only where its dispatch is given one (see
   [children's views](#childrens-views)): otherwise it reaches the instance that is there.
-- **A child's view model is kept.** `children.Clock()` is the same object while the child keeps the very same state. So
-  a renderer can skip redrawing it (see `memo` in [`pages`](../../examples/pages/view.tsx)).
+- **A child's view model is kept.** `children.Clock()` is the very same object while the child keeps the very same state
+  and reads an equal value. So a renderer can skip redrawing it (see `memo` in
+  [`pages`](../../examples/pages/view.tsx)).
 
 ### Children's views
 
@@ -137,7 +138,7 @@ A parent declares each child by name, in `withChildren`, with functions of the p
 - **That dispatch is the same function in every draw**, for the same dispatch, name, id and instance. So a view
   [memoized](./glossary.md#what-the-user-sees) on its view model and its dispatch is drawn again only when its view
   model changes. A lambda that wraps the message, `(message) => dispatch({ _tag: 'Clock', message })`, sends the same
-  messages. But it is a new function in every draw, so a view memoized on it is drawn every time.
+  messages, but is a new function in every draw: a view memoized on it is drawn every time.
 
 ```tsx
 // Both made with `memo`; snabbdom has `thunk`.

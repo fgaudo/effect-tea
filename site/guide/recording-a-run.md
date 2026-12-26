@@ -65,7 +65,7 @@ value too, `input`.
 
 **Ask for a session with what the run died of**: the cause that it ended with, or the `ProgramDefect` that an error
 boundary is given. It is that very run's, whatever has started since. Under `Host`, ask in `fork`, around the run, and
-in the error boundary, which alone hears of a first step that throws. Both hear of a run that dies, of one defect
+in the error boundary, which alone hears of a first step that throws. Both may hear of a run that dies, of one defect
 (`examples/recipes/recorded.tsx`):
 
 {@includeCode ../../examples/recipes/recorded.tsx#panel}

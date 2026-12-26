@@ -27,7 +27,7 @@ Then `update` is tested with `applyAll`, a rejection with `toBe(reject)`, and th
 
 ### How a program is tested
 
-The tests of a program follow its shape, in four steps:
+A program is tested in four steps:
 
 1. **Generate its states** with a property-testing library (fast-check in the examples). One arbitrary produces only
    valid states, and every case of each state machine is among them.
@@ -67,8 +67,9 @@ await fc.assert(fc.property(fc.clone(states, 2), ([one, other]) => {
 
 ### A program that reads a value
 
-Its pieces take the value last in a test too: `stopwatch.makeViewModel(state, lock)`. A tool takes the program as
-[`standalone`](./running.md#rules) makes it, whose state is `{ input, state }`:
+Its functions take the value last in a test too: `stopwatch.makeViewModel(state, lock)`. Give `applyAll` and
+`dispatchViolations` its `update` under a value, `(message) => stopwatch.update(message, lock)`. The other tools take
+the program as [`standalone`](./running.md#rules) makes it, whose state is `{ input, state }`:
 
 - the first one is `standalone(stopwatch).init({ input: lock }).state`;
 - one of a parent is `stateOf(standalone(course), { input: saves, state: own })`. Where that parent is a child, its own
@@ -90,7 +91,7 @@ count of the starts: `(key) => Predicate.isTagged(key, 'Clock')`.
 ### The reader
 
 **The reader is the test's own**: a function from a view model to the messages that the view model holds (`messagesOf`
-above), written one case of the view model at a time.
+above).
 
 **A message held without its value.** The reader takes the value as a parameter, `messagesOf(viewModel, offset)`, and
 fills it into each message that the view model holds without it, as the view does (see

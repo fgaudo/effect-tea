@@ -1,9 +1,10 @@
 // `Host` under React's own scheduler, with no `act`, which runs the microtasks before each render: React may end the
 // effect of a `Host` that `<Activity>` hides and render it again with no microtask between the two. And when React runs
 // an effect and its cleanup, which `Host` rests on (`docs/premises.md`), with React alone.
-import { program, reject } from "@fgaudo/effect-tea"
+import { program, reject, type Step } from "@fgaudo/effect-tea"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
+import * as Channel from "effect/Channel"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -442,6 +443,66 @@ test.each([
     await rendered()
     shown.push(into.textContent)
   })
+  expect(reported).toMatchObject([{ where: "update" }])
+  expect(shown).toEqual([page])
+})
+
+// The run meets its defect while the effect of `Host` lasts, and ends once what it holds is released: by then `Host` has
+// gone, and draws no page that could offer to start the program again.
+test.each<[string, ReadonlyArray<Mode | "gone">, Readonly<{ heard: number; page: string }>]>([
+  ["while the effect of Host lasts is heard by onDied, and thrown", [], { heard: 1, page: "Crashed" }],
+  ["once Activity has hidden Host is reported alone", ["hidden"], { heard: 0, page: "" }],
+  ["once Activity has hidden Host and shown it again is reported alone", ["hidden", "visible"], {
+    heard: 0,
+    page: "Shown 0"
+  }],
+  ["once Host has been unmounted is reported alone", ["gone"], { heard: 0, page: "Gone" }]
+])("a run that has met a defect, and ends %s", async (_, modes, { heard, page }) => {
+  const left = Deferred.makeUnsafe<void>()
+  // It holds a line, which each run gives back once `left` is done.
+  const holding = program<{ state: number; message: "Counted" | "Broke"; key: "line" }>().make({
+    init: { state: 0 },
+    update: frail.update,
+    subscriptions: () => ["line"],
+    listen: () =>
+      Channel.unwrap(Effect.as(Effect.acquireRelease(Effect.void, () => Deferred.await(left)), Channel.never)),
+    makeViewModel: (state) => state
+  })
+  const steps: Array<Step<number>> = []
+  let send = (_: "Counted" | "Broke") => {}
+  let show = (_: Mode | "gone") => {}
+  const Tab = (): ReactNode => {
+    const [mode, setMode] = useState<Mode | "gone">("visible")
+    show = setMode
+    return mode === "gone" ? "Gone" : createElement(Activity, {
+      mode,
+      children: createElement(bridge.Host<number, number, "Counted" | "Broke", never, never, never, never, "line">, {
+        program: holding,
+        options: { onDied: (step) => void steps.push(step) },
+        view: (state, dispatch) => {
+          send = dispatch
+          return `Shown ${state}`
+        }
+      })
+    })
+  }
+  const shown: Array<string | null> = []
+  const reported = await drawing(createElement(Boundary, null, createElement(Tab)), async (into) => {
+    await rendered()
+    send("Counted")
+    send("Broke")
+    await rendered()
+    // Not ended yet: nothing is heard or thrown.
+    expect([steps, into.textContent]).toEqual([[], "Shown 1"])
+    for (const mode of modes) {
+      flushSync(() => show(mode))
+      await rendered()
+    }
+    Deferred.doneUnsafe(left, Exit.void)
+    await rendered()
+    shown.push(into.textContent)
+  })
+  expect(steps).toEqual(Array.from({ length: heard }, () => ({ state: 1, commands: [] })))
   expect(reported).toMatchObject([{ where: "update" }])
   expect(shown).toEqual([page])
 })

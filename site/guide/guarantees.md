@@ -26,9 +26,10 @@ is each bridge's to promise (see [view](./view.md#rules)).
     commands may not have started yet.
 - **Outdated clicks are harmless.** A message that `update` rejects is ignored: the state stays as it was, however many
   messages came in between.
-- **A parent's children are those its own state lists.** The library keeps them, starts each one that a step lists anew,
-  with its first commands, and drops each one that the state no longer lists. It gives the parent's functions no child's
-  state. When a child is there, and when it starts again, is in [composition](./composition.md#when-a-child-is-there).
+- **A parent's children are those its own state lists.** The library keeps them, starts each one that a step, or another
+  value of its `input`, lists anew, with its first commands, and drops each one no longer listed. It gives the parent's
+  functions no child's state. When a child is there, and when it starts again, is in
+  [composition](./composition.md#when-a-child-is-there).
 - **An answer reaches the instance that asked for it, or is rejected.** Each start of a child is an instance of its
   own, and its commands and its subscriptions name it. Where that instance is no longer there, its answer is rejected,
   even when the child, or a child at the same id, is there again. So is a message of a view whose dispatch names the
@@ -45,8 +46,8 @@ is each bridge's to promise (see [view](./view.md#rules)).
 - **Nothing outlives what acquired it.** Each command and each subscription has a scope of its own. What one of them
   acquires is released when it ends, and never while it still runs. When the run ends, what it acquires is released
   once it has been interrupted.
-  - The next message does not wait for a release. The subscriptions and the commands of the next state do, so keep
-    releases quick.
+  - The next message waits for no release. The effects of the next state wait for that of a subscription that it stops,
+    not for that of a command: keep releases quick.
 - **Logs do not pile up in a span.** What the run's fibers log is not kept by the span of whoever runs it, which Effect
   would keep until that span ends. That span is still the parent of the spans that commands and subscriptions open.
 - **Nothing ends in silence.** A subscription that ends sends one last message, and a defect anywhere in the program
@@ -81,14 +82,13 @@ is each bridge's to promise (see [view](./view.md#rules)).
     [what you can rely on](#what-you-can-rely-on)). So a listener that answers each new state with a message that makes
     another never lets the call return, and no defect says so. Only code that calls `app.subscribe` itself, as a bridge
     does, and an option that sends can loop so within one call.
-  - The run waits for each release for as long as it takes, as it ends too (see
-    [how the run ends](./running.md#how-the-run-ends)). One that never ends holds up the program, and the defects that
-    the run would die with, and no defect says so.
-- **The program runs on the stack of whoever sends the message.** `update`, `external`, `subscriptions`, the options and
-  the listeners of the `App` run in the call that sends the message: a handler of the view, a command's fiber, or a
-  subscription's. So does `makeViewModel`, where a renderer reads the view model in that call, as the bridge to React
-  may. A slow one holds up the event that sent the message, and nothing bounds it. An element that reports at each of
-  its events, as a scroll does, runs a step at each, in its handler (see
+  - No release is bounded. One that never ends holds up the effects that wait for it, or the end of the run and the
+    defects that it would die with (see [how the run ends](./running.md#how-the-run-ends)), and no defect says so.
+- **The program runs on the stack of whoever sends the message.** `update`, `external`, `subscriptions`, the options but
+  `onDied`, and the listeners of the `App` run in the call that sends the message: a handler of the view, a command's
+  fiber, or a subscription's. So does `makeViewModel`, where a renderer reads the view model in that call, as the bridge
+  to React may. A slow one holds up the event that sent the message, and nothing bounds it. An element that reports at
+  each of its events, as a scroll does, runs a step at each, in its handler (see
   [what an element gives](./what-an-element-gives.md#advice)).
 - **A subscription that sends faster than the screen refreshes holds the run back.** The bridge to snabbdom draws once
   for each task, or listener that the browser calls, that brings a new state, and React renders a store's new states
@@ -101,8 +101,7 @@ is each bridge's to promise (see [view](./view.md#rules)).
   [view model](./view-model.md#rules) says. The library does not enforce it.
 - **The advice of [structuring a program](./structuring-a-program.md).** The library enforces none of it: the shape of
   the state, a view that draws and does not decide, a value that the user writes held by the program whose rules use
-  it. What it does enforce is that a parent is given no child's state (see
-  [composition](./composition.md#the-parents-own-pieces)).
+  it.
 - **What `key` gives, made of values that `Equal` compares by value.** A function made anew there is another value each
   time, since `Equal` compares a function by reference. Nothing says so: the child starts again, and loses its state
   (see [composition](./composition.md#when-a-child-is-there)).
@@ -111,7 +110,8 @@ is each bridge's to promise (see [view](./view.md#rules)).
     answer each time, and neither throws. Nothing checks them. Where one breaks them, what the library does with that
     value is undefined: which subscriptions and children it keeps, which dispatch it gives a child, what it draws of a
     child, and whether the run dies.
-- **What changes in a child's flags is its `input`.** It starts from its flags, and takes no others: no error says so.
+- **What changes in a child's flags is its `input`.** It starts from its flags, and
+  [takes no others](./composition.md#when-a-child-is-there): no error says so.
 - **A parent starts elsewhere from a state that it made.** A parent's state given as `init: { state }` is one that this
   program made, by every function of its declarations, or one that `stateOf` made for it. What the library does with
   another, as one made before a declaration changed, or read back from JSON, is unspecified. A program without children
@@ -125,14 +125,14 @@ is each bridge's to promise (see [view](./view.md#rules)).
   when it chooses. No value that a program or a test gives the library, or that the library gives back, is mutated
   once it is made, nested objects included: a state, a message, a command, an event, flags, a key, a view model, an
   output, and what a testing tool returns.
-- **A function of the program never interrupts the fiber it runs in.** It runs where the library calls it: an `init`
-  that takes flags, and the first `subscriptions`, in the call of `start`; the `init` of the children of a parent
-  without flags in the call of `make`; `update`, `external`, `subscriptions` and the options where the message was sent;
-  `makeViewModel` where the view model is read. That may be the fiber of whoever starts the program, a command's, a
-  subscription's, one that calls the dispatch, or no fiber at all. A function could reach that fiber
-  (`Fiber.getCurrent`). One that interrupts the fiber of a command or of a subscription is a defect of that command or
-  subscription, not of the function (see [what you can rely on](#what-you-can-rely-on)). The run cannot tell an
-  interruption of another fiber from one by whoever runs the program, so no defect says that one happened.
+- **A function of the program never interrupts the fiber it runs in.** It runs where the library calls it. What starts
+  the program runs in the call of `start`, but the first children of a parent with neither flags nor an `input` start in
+  that of `make`. What applies a message runs where it was sent, the options and the functions of a declaration among
+  it. `makeViewModel` runs where the view model is read, and `onDied` as the run ends. That may be the fiber of whoever
+  starts the program, a command's, a subscription's, one that calls the dispatch, or no fiber at all. A function could
+  reach that fiber (`Fiber.getCurrent`). One that interrupts the fiber of a command or of a subscription is a defect of
+  that command or subscription, not of the function (see [what you can rely on](#what-you-can-rely-on)). The run cannot
+  tell an interruption of another fiber from one by whoever runs the program, so no defect says that one happened.
 
 ## How the tests check them
 

@@ -74,7 +74,7 @@ type ProgramTypes = Readonly<{
   flags?: unknown
   /** What its parent reads of it: what its `output` returns. */
   output?: unknown
-  /** What it reads of its parent: the value that its pieces take last. */
+  /** What it reads of its parent: the value that its functions of a state take last. */
   input?: unknown
 }>
 
@@ -111,8 +111,8 @@ export type Field<T, K extends string> = T extends { readonly [P in K]: infer V 
  *   `subscriptions(state)` as the run does, on any state, and `listen(key)` for the subscription of a key.
  * - `update`, `external`, `makeViewModel`, `subscriptions` and `output` are pure, and so is an `init` that takes flags.
  *   No value given to the library, or taken from it, is mutated once made, nested objects included. The library
- *   reuses a child's view model, and the keys of its subscriptions, while the child keeps the very same state: a child
- *   started again makes its own.
+ *   reuses a child's view model, and the keys of its subscriptions, while the child keeps the very same state and reads
+ *   an equal value: a child started again makes its own.
  *
  * @example
  * ```ts
@@ -373,8 +373,8 @@ export type ExternalOf<P> = P extends { readonly external: (message: infer E, in
  */
 export type OutputOf<P> = P extends { readonly output: (state: any, input: any) => infer O } ? O : never
 /**
- * What a program reads of its parent: the value that its pieces take last. It is `never` for a program that names no
- * `input`.
+ * What a program reads of its parent: the value that its functions of a state take last. It is `never` for a program
+ * that names no `input`.
  *
  * @example
  * ```ts

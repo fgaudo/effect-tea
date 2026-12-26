@@ -106,9 +106,9 @@ Or keep the service outside the runs, or start from the program's own `init`.
 **What is done does not pile up.** While the run goes on, it lets go of what a finished step used: its message and what
 `onApplied` or `onIgnored` heard of it, the state it replaced and that state's view model, a command or a subscription
 that ended or was stopped, what they acquired, a listener that was removed, and a child that the parent's state no
-longer lists. The JavaScript engine then frees them when it chooses. What waits is still kept, and so is what your
-program holds. A program that is [recorded](./recording-a-run.md) keeps the last messages of its run, with their
-commands, and two of its states.
+longer lists. The JavaScript engine then frees them when it chooses. What waits is kept, and so is what your program
+holds. A child may keep the last value of its `input`. A program that is [recorded](./recording-a-run.md) keeps the last
+messages of its run, with their commands, and two of its states.
 
 ### Options
 
@@ -124,13 +124,14 @@ commands, and two of its states.
   It only watches: the message stays ignored. It is for devtools, or to count the taps that did nothing.
 - **`onDied`** hears, once a run has died, the step to
   [start the program again](./recipes.md#a-program-started-again-after-a-crash) from: its last state, and the commands
-  that have no answer in it. A run that is interrupted, and meets no defect, is not heard.
+  that have no answer in it, but those that ended with no message. A run that is interrupted, and meets no defect, is
+  not heard.
 
-**The run calls `onApplied` and `onIgnored` as it calls `update`.** They are functions, not effects, and return
-nothing. The run calls them in the step of each message, before the next one, before the listeners of the `App` are
-told, and before the message's commands start. So they hear every message in order, and a slow one holds up the whole
-program, and the call that sent the message. A defect in one of them ends the run, as one in `onEvent` does. A failure
-that one catches holds back no command: do not save there what a command must wait for (see [advice](#advice)).
+**The run calls `onApplied` and `onIgnored` as it calls `update`.** It calls them in the step of each message, before
+the next one, before the listeners of the `App` are told, and before the message's commands start. So they hear every
+message in order, and a slow one holds up the whole program, and the call that sent the message. A defect in one of them
+ends the run, as one in `onEvent` does. A failure that one catches holds back no command: do not save there what a
+command must wait for (see [advice](#advice)).
 
 ### When a defect happens
 

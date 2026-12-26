@@ -27,21 +27,26 @@ rules and the advice that change how to write a program: nothing there changes w
   them in `flags`. Its `there` is for a program without flags, and gives a boolean.
   Upgrade: for a program with flags, rename `there` to `flags`. The compiler finds each.
 - **Breaking**: the `tell` of a declaration is gone: a child names an `input`, which its declaration gives from the
-  parent's state, and which each of its functions of a state takes last. The `tell` of a step stays.
+  parent's state, and which each of its functions of a state takes last: the type `Update` names it in a fifth
+  parameter. The `tell` of a step stays. The two errors of `stateOf` that came of a declaration's `tell` are gone.
   Upgrade: `childById(row, { ids, tell: (s) => ({ _tag: 'LockChanged', lock: s.lock }) })` becomes
   `childById(row, { ids, input: (s) => s.lock })`, and the child loses the external message and the field that kept it.
-  A parent that names an `input` gives its `init` as a function. The compiler finds each.
+  A parent that names an `input` gives its `init` as a function. The compiler finds each. A test takes the `external`
+  and the first state of such a program from `standalone(row)`: `standalone(row).init({ input }).state`.
 - **Breaking**: `Host`, of `./react`, takes `input` in the place of `tell`: the value that the program reads, made in
-  each render, and required where the program names one. Its `options` hear the program as `standalone` makes it.
+  each render, and required where the program names one. Its `options` hear the program as `standalone` makes it. The
+  first view model is still made of the first value, which can start no command and raise no event any more.
   Upgrade: `tell={{ _tag: 'RoleChanged', canEdit }}` becomes `input={{ canEdit }}`, and the program loses the external
-  message and the field that kept it. To act on another value, see "Recipes", "A part that acts as its `input` changes".
+  message and the field that kept it. The compiler finds each `tell`, once the `program` beside it compiles. To act on
+  another value, see "Recipes", "A part that acts as its input changes".
   For a moment, `start` the program, tell it, and draw it with `Draw`.
 - **Breaking**: what a view reads is called the view model, no longer the model: `makeModel` is `makeViewModel`,
   `ModelOf` is `ViewModelOf`, and `model`, as a program names it and an `App`, a `Rehearsal` and a `Driver` give it, is
   `viewModel`.
-  Upgrade: rename each. The compiler does not find two: `model` in `program<{ … }>`, which it takes for a type not
-  named, so the view model is inferred and no longer checked; and `makeModel` in a program spread anew, as
-  `{ ...program, makeModel }`, which is left unused. Search for both.
+  Upgrade: rename each first, and compile after: one `makeModel` left makes many errors elsewhere. The compiler does not
+  find two: `model` in `program<{ … }>`, which it takes for a type not named, so the view model is inferred and no
+  longer checked; and `makeModel` in a program spread anew, as `{ ...program, makeModel }`, which is left unused. Search
+  for both.
 - **Breaking**: `DefectSite` gains `'onDied'`. Upgrade: a `switch` over it, with no default, needs the new case.
 - With children by id whose `flags` are made anew at each call, a step of the parent costs up to twenty times less.
 

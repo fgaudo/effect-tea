@@ -7,8 +7,8 @@ title: Recipes
 ## In short
 
 This page answers questions that many programs ask, such as how a search waits for the last key. A recipe puts together
-what the other pages teach, and adds no rule. The code is that of [`examples/recipes`](../../examples/recipes), with its
-tests.
+what the other pages teach, and adds no rule. Most of the code is that of [`examples/recipes`](../../examples/recipes),
+with its tests.
 
 ## Recipes
 
@@ -113,12 +113,13 @@ The program asks again for what was under way, the command that it died in inclu
 held, is [made anew in the step](./running.md#rules) first. To see how a run died,
 [play its session again](./recording-a-run.md).
 
-Under `Host`, `onDied` is among the `options`: give `Host` the program `{ ...program, init: step }`, and the error
-boundary around it another `key`, or it keeps its page. A step is not for the disk.
+Under `Host`, `onDied` is among the `options`: give `Host` the program `{ ...program, init: step }`, or, where it names
+an `input`, `init: { ...step, state: step.state.state }`. Give the error boundary around it another `key`, or it keeps
+its page.
 
-Start again when the user asks for it, with a button of the crash screen, and not by yourself: the last state may be the
-very one that the program dies on, as where `makeViewModel` throws, and it would die for ever. Beside it, offer to start
-from the program's own `init`.
+Start again when the user asks for it, with a button of the crash screen: the last state may be the very one that the
+program dies on, as where `makeViewModel` throws, and it would die for ever. Beside it, offer to start from the
+program's own `init`.
 
 Where nobody is there to ask, as at a ticket machine, start again by yourself, after a wait. Count the runs in a row
 that died with the same value saved: after a few, start from nothing saved. Put that value aside first, since it may say
@@ -180,7 +181,7 @@ The page keeps it in a state, `<Part client={client} onSeat={setSeat} />`, drawn
 what suspends on the seat, as its price, a `<Suspense>` of its own. One around the part would hide it, and so take the
 seat back, again and again, until React throws. What the page must do once is still an event.
 
-### A part that acts as its `input` changes
+### A part that acts as its input changes
 
 A page gives the question of a quiz to a part under `Host`. As another question comes, the page must get what the user
 has written, which a new `key` would lose. So the state keeps the question that the part last acted on. While the

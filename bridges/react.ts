@@ -238,14 +238,18 @@ const report = (error: unknown): void => {
  *   A later one that is another by `Equal` is read once React has drawn the render that gives it, before the browser
  *   paints, and before the user's next act. It changes no state: where the program must act on it, a component of the
  *   view sends a message of the view model in a layout effect.
+ * - It tells the program none of its external messages. To tell it one, start the program yourself, and draw it with
+ *   `Draw`.
  * - The `options` hear a program that names an `input` as `standalone` makes it: its state is `{ input, state }`, and a
  *   later value is a message, `{ _tag: 'InputChanged', input }`. Its `flags` stay those of the program.
  * - `onEvent` is that of the last render that React kept, and hears each event as the `onEvent` of `start` does.
- * - `onDied`, of the `options`, hears a run that dies while `Host`'s effect lasts, before `Host` throws what it died of.
- *   To start the program again, give `Host` the program `{ ...program, init: step }`, and another `key` to `Host` and its
- *   error boundary together, which otherwise keeps its page. For a program that names an `input`, `init` is
- *   `{ ...step, state: step.state.state }`. A program whose run never begins is not heard, as where its first view model
- *   throws.
+ * - `onDied`, of the `options`, hears a run that has ended of a defect while `Host`'s effect lasts, before `Host`
+ *   throws what it died of. One that ends later is reported alone, though it met its defect before. Whether it hears
+ *   one that ends in the very task in which the effect does is unspecified. A program whose run never begins is not
+ *   heard, as where its first view model throws.
+ * - To start the program again from the step of `onDied`, give `Host` the program `{ ...program, init: step }`, and
+ *   another `key` to `Host` and its error boundary together, which otherwise keeps its page. For a program that names
+ *   an `input`, `init` is `{ ...step, state: step.state.state }`.
  * - The run lives as long as `Host`'s effect: React's `<Activity>` ends it, and the program starts again from `init`,
  *   with the props of the last render. A start that throws then is reported, and thrown to the nearest error boundary.
  *   Where `<Activity>` hides `Host` and shows it again at once, before any microtask, the run goes on instead. The

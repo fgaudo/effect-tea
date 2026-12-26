@@ -17,10 +17,10 @@ program is tested with them.
 | `rehearse`           | a user's scenario without running the program, the test deciding when each message arrives                               |
 | `drive`              | a user's scenario on the running program, subscriptions included                                                         |
 
-`applyAll` and `dispatchViolations` call `update` alone, and fail with its defect itself. `rehearse` does not call
-`start`: it calls the program's functions itself, in the order that the test decides, and is an effect that the test
-runs, with the services of the commands it runs. A defect of the program fails `rehearse` and `drive` with the
-`ProgramDefect` that the run dies with.
+`dispatchViolations` calls `update` alone, and `applyAll` the `update` or the `external` that it is given. Both fail
+with its defect itself. `rehearse` does not call `start`: it calls the program's functions itself, in the order that the
+test decides, and is an effect that the test runs, with the services of the commands it runs. A defect of the program
+fails `rehearse` and `drive` with the `ProgramDefect` that the run dies with.
 
 ## An example
 

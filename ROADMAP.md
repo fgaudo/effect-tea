@@ -51,51 +51,24 @@ longer its identity, `childWhen` takes them in `flags`, a child reads an `input`
 program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
 breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
 were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
-left is steps 212 and 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the
-third on.
+left is step 213, which the report of the audits leaves for 0.14.0, the leads weighed, and the points from the third on.
 
 The report of the audits was analysed in step 209, on 26 December 2026. It is `docs/reports/2026-12-26-before-0.14.0.md`
-as of `7d43ff1`. The steps below name its findings as it does (C1, F2, …), and say what was decided of each: they decide
+as of `7d43ff1`. Step 213 names its findings as it does (C1, F2, …), and says what was decided of each: it decides
 nothing again. The failing tests are on the local branches `review-0.14-engine`, `-composition`, `-testing`,
 `-recorder`, `-react` and `-examples`, and the fixes tried are on `spike/audit-0.14`, never to be merged: they have no
 comment and no mutation of their own. What was refused is on `spike/audit-0.14-refused`, with what measured it. A review
 by Fable 5.2 changed the answers to C1, C2, T1 and U1.
 
-- **Step 212. The sentences: F1 to F8, F11, C2 to C4, H1, H2, S1, U2 to U6, and the report's lists from "Too broad" to
-  "Sentences that no reader could sort".** Opus 5.6, `medium`, by `promise-reading` and `release`. In each finding from
-  F1 to F11 the code is right, and the sentence is mended.
-  - **F1, with C3.** A child's view model is the very same object while the child keeps the very same state and reads an
-    equal value. The doc comment of `ViewModels` alone adds the corner of C3: of two parents that started from one first
-    state, and give the child other values, each may have it made anew.
-  - **C2 and C4.** "What is done does not pile up" says that a child which reads an `input` may keep the last value that
-    it was read under. It is bounded by the children, and each way to let go of it costs more
-    ([`composition.md`](docs/rejected/composition.md), "The value that a child read held weakly").
-  - **F2.** The effects of the next state wait for the release of a subscription that it stops, and not of a command.
-  - **H1 and H2.** `onDied` hears a run that has ended of a defect while `Host`'s effect lasts, which is where `Host`
-    throws it. One that ends later is reported alone, though it met its defect before; and whether one that ends in the
-    very task in which the effect does is heard is unspecified ([`bridges.md`](docs/rejected/bridges.md), "`onDied` of
-    `Host` hearing each death"). The tests of `7bc96ae` come in, turned to say so.
-  - **S1.** `shrink` may leave a step that could go, as where several commands are equal. The sentence promises no case
-    where it never does: the order of the keys of two ids with one `Hash` rests on an open premise ("A `HashMap` that
-    `fromIterable`…"). "Some seconds for a part of two thousand" goes: no test may hold it.
-  - **A lock** is a case of the state where the program itself locks, and is read from the `input` where its parent
-    does: "What an element gives" says both.
-  - **The changelog**: rename first, then compile (U2); tests of `external` and of `init.state` take `standalone` (U3);
-    the fifth parameter of `Update` (U4); the first view model is made of the first `input` (U5); whether the compiler
-    names the `tell` of `Host`, once tried (U6); and the two errors of `stateOf` that went.
-  - **The trial.** "Testing" shows `(message) => update(message, input)` (V5). Nothing is done of the rest: V2 is said
-    by "Bridges", and V4 is one trial's, which its closure served.
-  - The rest is mended as the report words it, by the test of "What belongs here": a sentence that no user would build
-    on goes. A sentence that no reader could sort stays where it is true and short.
-
-  Done when each item has its line in the commit, and `typecheck`, `lint`, `test` and `comments` pass.
 - **Step 213. The tests: the report's "Gaps", T2, and "Tests whose name says more than they check".** Opus 5.6,
-  `medium`. After 212, whose sentences they hold. Each row gets the test of its last column, but these: the time of
-  `shrink`, gone in 212; a `tell` in a declaration, a form that no page shows now; and the number of an instance refused
-  in the four other pieces, since one type serves the five. The `input` of a declaration dies in `'render'` where the
-  child's `listening` is false: that is its row. A test whose name says more than it checks gets the name of what it
-  checks, or the assertion. What the search never draws, and other tests hold in one order, stays so. Done when each row
-  has a test seen to fail with its promise broken, and `test`, `test:node` and `interleavings` pass.
+  `medium`. They hold the sentences as step 212 left them. Each row gets the test of its last column, but these: the
+  time of `shrink`, gone in 212; that `onDied` of `Host` hears a run "while `Host`'s effect lasts", held since 212 by "a
+  run that has met a defect, and ends …" of `bridges/react-scheduler.test.ts`; a `tell` in a declaration, a form that no
+  page shows now; and the number of an instance refused in the four other pieces, since one type serves the five. The
+  `input` of a declaration dies in `'render'` where the child's `listening` is false: that is its row. A test whose name
+  says more than it checks gets the name of what it checks, or the assertion. What the search never draws, and other
+  tests hold in one order, stays so. Done when each row has a test seen to fail with its promise broken, and `test`,
+  `test:node` and `interleavings` pass.
 
 The three audits read a79ed44: the next one of each kind starts from it, so that it reads what came of it too. The trial
 and the check of an upgrade were of the package at a79ed44.
@@ -120,9 +93,10 @@ owner does it.
 - **The owner's applications on 0.14.0.** The compiler finds each `child` and `childWhen` with flags that lacks a `key`,
   and each `there` that gave flags, which becomes `flags`. It does not find `childById` with `flags`: there, each row
   that must follow its flags, and each id that is a place in the list, is found by reading. Each `tell` of a declaration
-  or of `Host` becomes an `input`, and the compiler finds them all. `makeModel`, `ModelOf` and `model` become
-  `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone finds `model` in each `program<{ … }>`, and
-  `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs the case `'onDied'`.
+  or of `Host` becomes an `input`, and the compiler finds them all, that of `Host` once the program beside it compiles.
+  `makeModel`, `ModelOf` and `model` become `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone
+  finds `model` in each `program<{ … }>`, and `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs
+  the case `'onDied'`.
 - **One more trial before 0.14.0 goes out.** Proposed on 26 December 2026, and not answered yet. An agent that never saw
   the library writes the delivery slot of `trials/upgrade-0.14.0` (`trials-2026-12-26`) anew, from the guide as it is
   since step 211, whose example is a quiz, and so gives nothing of it away: it is the part that `input` under `Host`

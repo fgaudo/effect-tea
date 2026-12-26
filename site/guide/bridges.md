@@ -120,10 +120,10 @@ gets no new feature. Know it as you choose a renderer.
   [running](./running.md#rules)), and draws it with `Draw`. Or a component of the view gives the page a handle, by
   `useImperativeHandle`, that sends a message of the view model.
 - **`onEvent` hears each event of the program** as the `onEvent` of `start` does (see [running](./running.md#options)).
-  It is that of the last render. What holds in the program goes up from its view model (see
+  It is that of the last render that React kept. What holds in the program goes up from its view model (see
   [recipes](./recipes.md#a-page-that-must-know-what-a-part-holds)). What happens once goes up as an event: `onEvent`
   gives the page a new value for what the page holds, which `input` then brings back, or moves the focus to an element
-  that is on the page already, since the step that raised the event is not drawn yet.
+  that is on the page already, since the step is not drawn yet.
 - **A new `key` starts the program again, and other `flags` do not.** So give `Host` a `key` made of what the program is
   about, as the id of a customer. What must change while the program goes on is its `input`.
 - **The run lives as long as the effect that starts it.** That is the effect of `Host`. React ends it, and `Host`

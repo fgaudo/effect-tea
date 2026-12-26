@@ -89,8 +89,9 @@ export interface App<ViewModel, Message> {
  * - Nothing checks that `run` runs. Until it does, no defect is reported: from a defect on, the program applies no
  *   message, and `run` dies of it once it runs.
  * - An `init` that takes flags and throws is a defect in `'init'`: the handle is made all the same, `viewModel()`
- *   throws the defect, and `run` dies of it. The `init` of a parent without flags runs as `make` makes the parent. A
- *   defect in `subscriptions` on the first state is recorded as the program starts too, and `run` dies of it.
+ *   throws the defect, and `run` dies of it. The first children of a parent with neither flags nor an `input` start as
+ *   `make` makes the parent. A defect in `subscriptions` on the first state is recorded as the program starts too, and
+ *   `run` dies of it.
  *
  * @example
  * ```ts
@@ -381,15 +382,15 @@ export const readEach = <ViewModel, Message>(
  *   a defect: from the defect on, the program applies no message.
  * - A program started is run once. Whoever runs it ends it by interrupting `run`. Nothing checks that it is run.
  * - An `init` that takes flags and throws gives a handle whose `viewModel()` throws the defect, and whose `run` dies of
- *   it. The `init` of a parent without flags runs as `make` makes the parent.
+ *   it. The first children of a parent with neither flags nor an `input` start as `make` makes the parent.
  * - One message at a time, in the order they were sent. A message is applied in the call that sends it. The
  *   subscriptions it stops and starts, and the start of its commands, follow in the run, in the order of the states.
  *   So the state is ahead of its effects.
  * - The run writes no log of its own.
  * - A message that `update` rejects is ignored, and the state stays as it was.
  * - Each command and each subscription has a scope of its own. What one acquires is released when it ends, never
- *   while it still runs. The next message does not wait for a release, but the effects of the next state do. So keep
- *   releases quick.
+ *   while it still runs. The next message waits for no release. The effects of the next state wait for that of a
+ *   subscription that it stops, and not for that of a command. So keep releases quick.
  * - The span of whoever runs it does not keep what the run's fibers log.
  * - A defect anywhere in the program ends the run, which dies with a `ProgramDefect`. A command or a subscription that
  *   the program interrupts is a defect too. Reporting the crash is the job of the app around the run.

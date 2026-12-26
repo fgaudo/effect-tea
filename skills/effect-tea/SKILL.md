@@ -306,7 +306,7 @@ does not hold.
 - A command that takes too long, and whose late answer still matters
 - What a part holds is given up as it leaves
 - A page that must know what a part holds
-- A part that acts as its `input` changes
+- A part that acts as its input changes
 
 ### [Running](../../site/guide/running.md), "Rules"
 

@@ -151,8 +151,8 @@ Stopwatch: childById(Stopwatch.stopwatch, {
 
 ### A child that must act on a change
 
-A change of the `input` runs nothing in the child. Most often nothing has to: what the child shows and accepts
-follows from the value and its state. Where the child must change its state, or ask for something:
+A change of the `input` tells the child nothing. Most often nothing has to: what the child shows and accepts follows
+from the value and its state. Where the child must change its state, or ask for something:
 
 - Where its parent is a program, the step that changes the value tells the child too, in its `tell`. The child's
   `external` is given the new value.

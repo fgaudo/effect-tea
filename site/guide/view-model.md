@@ -50,8 +50,8 @@ value.
   [`pages`](../../examples/pages/clock.ts) picks its format so: each case of its view model holds the message that picks
   the other format.
 - The message of a control that is always there is held too, as the "+" of
-  [`counter`](../../examples/counter/counter.ts). If `update` comes to reject it in some state, the view model no longer
-  holds it there, and the compiler finds each view that still sends it.
+  [`counter`](../../examples/counter/counter.ts). If `update` comes to reject it in some state, take it out of that case
+  of the view model's type: the compiler then finds each view that still sends it.
 - Nothing enforces it (see [what is left to you](./guarantees.md#what-is-left-to-you)), and the testing tools rest on
   it: they read the messages of a program from its view model. Only a test of the view finds a message that a view
   builds.

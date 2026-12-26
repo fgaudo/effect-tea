@@ -80,14 +80,15 @@ const sameDefect = (one: unknown, other: unknown) =>
  * Finds a shorter part of a session that dies of the same defect: a few steps to read, and to make a test of.
  *
  * It leaves steps out, and plays the rest on the program as `replay` does, with no effect. Each step of the part that it
- * gives plays as it is written: `replay` of it is `alike`. None can be left out alone: the rest would not die of that
- * defect, or would have an answer to a command, or a message of a key, that holds other data than it did in the run.
+ * gives plays as it is written: `replay` of it is `alike`. A step stays where the rest would not die of that defect,
+ * or would have an answer to a command, or a message of a key, that holds other data than it did in the run. One that
+ * could go may stay too, as where several commands are equal.
  *
  * - Give it the program that died, not the mended one. It gives `None` where a replay of the session dies of nothing,
  *   as after a defect of a command, of a subscription, of an option or of a renderer.
  * - Two defects are the same where they have the same `name` and the same `message`.
  * - It is quick where few steps are needed, however long the session is. Its time grows with the square of the steps that
- *   are, in most programs: some seconds for a part of two thousand whose steps are quick.
+ *   are, in most programs.
  * - The part begins where the session does, with its `flags` or its `state`. The instances of the children, and the
  *   steps that the origins name, have the numbers of the part.
  * - The mended program may die of the part too, where the session begins at a state and the cause came before it.

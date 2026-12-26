@@ -84,7 +84,7 @@ Its `update` is on the page [update](./update.md). Here is the program itself:
   flags, from its own state (see [composition](./composition.md)), and `start` gives the root its own (see
   [running](./running.md)).
 - **A program that reads a value of its parent names its `input`**, as a part of a page that the page may lock. Its
-  pieces take the value last (see [what a child reads](./composition.md#what-a-child-reads)).
+  functions of a state take the value last (see [what a child reads](./composition.md#what-a-child-reads)).
 - **The types need `strict`.** The library's types are checked under the compiler option `strict` alone. Without
   `strictFunctionTypes`, which `strict` turns on, the compiler accepts programs that it should refuse.
 

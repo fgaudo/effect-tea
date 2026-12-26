@@ -61,9 +61,10 @@ input: (event) => dispatch({ ...editor.typed, value: (event.target as HTMLInputE
     of another type, does not compile.
 - **A message that an element fills is a plain tagged one.** A message that is a class, as a `Data.TaggedClass`, is no
   plain object: a spread of it is not an instance of the class, nor equal to one.
-- **A lock is a case of the state** in which `update` rejects the message, and the view model holds none. So the view
-  draws no handler there, and a message sent from a view model drawn before the lock is rejected, as any message is that
-  does not apply.
+- **A lock is a case of the state** where the program itself locks. Where its parent locks, the program reads the lock
+  as its [`input`](./events-and-external-messages.md#a-child-that-must-wait-for-its-parent). There, `update` rejects the
+  message, and the view model holds none. So the view draws no handler, and a message sent from a view model drawn
+  before the lock is rejected.
 
 ### The element on screen
 
@@ -91,7 +92,7 @@ point of a press.
 
 A value that the user types into each row, such as the count of each item, is a message that names the row, held with
 its id: `{ _tag: 'CountTyped', id }`. The view fills the text. `update` stores it in the row, and rejects it for a row
-that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
+that is not there.
 
 ## Advice
 
@@ -117,10 +118,11 @@ that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
   }>
   ```
 
-  A text field that the state locks is drawn `readOnly`, not `disabled`, so that it keeps the focus: a browser takes
-  the focus from an element disabled as the screen refreshes, as the view of [`form`](../../examples/form) shows. A
-  checkbox, a radio, a select and a range have no `readOnly`, and need neither: drawn with no handler, each shows the
-  view model again once the user has changed it.
+  It does not hold for a lock read from the parent: what was typed stays where it is.
+
+  A text field that the state locks is drawn `readOnly`, not `disabled`, so that it keeps the focus: a browser takes the
+  focus from an element disabled as the screen refreshes. A checkbox, a radio, a select and a range have no `readOnly`,
+  and need neither: drawn with no handler, each shows the view model again once the user has changed it.
 
 - **Store the text as it is typed, and say what it means where the program reads it.** The element already shows the
   text as it is typed. A function of the program says what the text means, to `update` and to `makeViewModel`:
@@ -132,11 +134,9 @@ that is not there. See [`stocktake`](../../examples/stocktake/stocktake.ts).
 
   A limit that the element keeps by itself, such as `maxlength`, needs nothing: the element reports the value that it
   holds. A mask changes the element's own value, and the bridges promise nothing of a value that an element changes by
-  itself (see [what is left out](./bridges.md#what-is-left-out)). The package's bridges show no mask.
+  itself (see [what is left out](./bridges.md#what-is-left-out)).
 
 ## More examples
-
-This section explains, and adds no rule.
 
 **A fact that comes with a value**, as the end of a scroll with its offset, is held and filled as any other. `update`
 decides what the offset means:

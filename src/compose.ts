@@ -225,8 +225,9 @@ type HeardServices<Heard> = Heard extends Subscription<any, infer R> ? R : never
  * - Each child gives the number of its instance, read in the same way: `children.Row.instance(id)`. A view may give
  *   it to `forwardTo`, so that its messages name the instance, and to its renderer, as the key of what it draws.
  *
- * A child's view model is the same object while the child keeps the very same state. A child started again is another
- * instance, with a view model and a number of its own.
+ * A child's view model is the very same object while the child keeps the very same state and reads an equal value.
+ * Where two parents started from one first state, as two rows without flags, and give the child other values, each may
+ * have it made anew. A child started again is another instance, with a view model and a number of its own.
  *
  * @example
  * ```ts
@@ -256,7 +257,7 @@ type ReadOutput<C> = C extends ChildByIdOf<infer Id, infer P> ? (id: Id) => Outp
 
 /**
  * The outputs of the children `C` that declare one, by name: the `children` that a parent's `update`, `external`,
- * `onEvent`, `output` and `subscriptions` take last, for a function written apart from `make`.
+ * `onEvent`, `output` and `subscriptions` take, for a function written apart from `make`.
  *
  * `C` is the type of the children that `withChildren` takes, declared apart from it. It holds no view model, and no
  * child without `output`. What `makeViewModel` is given has the outputs too, so a function of `OutputsOf` serves it as
@@ -304,8 +305,8 @@ type OnEventOf<State, C, Command, Event, Input> = [keyof OnEvents<State, C, Comm
      *
      * It is there exactly when a child has events: required then, and refused by the compiler otherwise. A handler
      * takes the event, and returns the parent's step as a function of its own state. For children by id, it takes the
-     * id first. It takes the children's outputs last, as the child's step and the handlers of its earlier events left
-     * them. A handler is pure, as `update` is: it runs in the parent's `update`.
+     * id first. After the event, it takes the children's outputs, as the child's step and the handlers of its earlier
+     * events left them. A handler is pure, as `update` is: it runs in the parent's `update`.
      *
      * Its step has no `reject`, which would take back the child's step: a handler that does not apply answers
      * `{ state }`, and adds nothing to the child's step. Where that step kept the child's state too, the parent's
@@ -319,8 +320,8 @@ type OnEventOf<State, C, Command, Event, Input> = [keyof OnEvents<State, C, Comm
 
 // Each piece below is required exactly when its type is named, and absent when it is not, so that the compiler refuses
 // it as a property that does not exist: the rule is written once, for a program without children and for a parent,
-// which give it the function it is. A parent's functions take its children's outputs last, and a program without
-// children's take nothing more.
+// which give it the function it is. A parent's functions take its children's outputs, and a program without children's
+// do not. The value that a program reads comes last in both.
 
 /** `update` is required exactly when the program names messages of its own, and absent when it names none. */
 type UpdateOf<Own, Piece> = [Own] extends [never] ? unknown
@@ -329,7 +330,8 @@ type UpdateOf<Own, Piece> = [Own] extends [never] ? unknown
      * What the program's own messages do: the step, as a function of its own state, or `reject`.
      *
      * It is required exactly when the program names messages of its own, in `program`. A parent's step tells its
-     * children what to do in `tell`. A parent takes its children's outputs last, as they were before the step.
+     * children what to do in `tell`. After the message, a parent takes its children's outputs, as they were before the
+     * step.
      *
      * @see The guide, "Anatomy of a program".
      */
@@ -347,8 +349,8 @@ type ExternalHandlerOf<External, Piece> = [External] extends [never] ? unknown
      *
      * It is required exactly when the program names external messages, in `program`. It returns a step, never
      * `reject`: the program answers in every state, with its state or with an event. A parent passes an external
-     * message on to a child in the `tell` of its step, and takes its children's outputs last, as they were before the
-     * step.
+     * message on to a child in the `tell` of its step. After the message, it takes its children's outputs, as they were
+     * before the step.
      *
      * @see The guide, "Events and external messages".
      */
@@ -364,7 +366,7 @@ type OutputHandlerOf<Output, Piece> = [Output] extends [never] ? unknown
      * It is required exactly when the program names an `output`, in `program`. A parent reads it as
      * `children.Row.output(id)`, in its `update`, `external`, `onEvent`, `makeViewModel`, `output` and `subscriptions`.
      * An event says that something happened, and an output says what holds in a state. A parent's own `output` takes
-     * its children's outputs last.
+     * its children's outputs after its state.
      *
      * @see The guide, "Anatomy of a program".
      * @see The guide, "Events and external messages".
@@ -409,8 +411,8 @@ type NoKeyClash<OwnKey, C> = [TagsTaken<OwnKey, keyof C & string>] extends [neve
 type ListenOf<OwnKey, Piece, Message, Heard> = [OwnKey] extends [never] ? unknown
   : Readonly<{
     /**
-     * The keys of the program's own subscriptions in a state, as data, from its own state. A parent takes its
-     * children's outputs last, as they are in that state.
+     * The keys of the program's own subscriptions in a state, as data, from its own state. After the state, a parent
+     * takes its children's outputs, as they are in that state.
      */
     subscriptions: Piece
     /**
@@ -486,11 +488,11 @@ type ParentConfig<State, C, Own, OwnCommand, Event, ViewModel, Ran, Heard, OwnKe
      * flags, and reads the rest by its `input`. The program's own flags are declared with its other types, in
      * `program`.
      *
-     * A parent without flags starts its children as `make` makes it. So what a child's `init`, or a function of its
-     * declaration, throws there, `make` throws. An id listed twice is one such case.
+     * A parent with neither flags nor an `input` starts its children as `make` makes it. So what a child's `init`, or a
+     * function of its declaration, throws there, `make` throws. An id listed twice is one such case.
      *
      * The `init` of a parent that names an `input` is a function, `() => ({ state: … })` where it has no flags: its
-     * children start under the value that it is given. It is not given that value.
+     * children start as it does, under the value that it reads then. `init` is not given that value.
      *
      * @see The guide, "Composition".
      */
@@ -1235,7 +1237,7 @@ type DeclaredTypes = Readonly<{
   flags?: unknown
   /** What its parent reads of it, if anything: what its `output` returns. */
   output?: unknown
-  /** What it reads of its parent, if anything: the value that its pieces take last, and that a declaration gives. */
+  /** What it reads of its parent, if anything: its functions of a state take it last, and a declaration gives it. */
   input?: unknown
   /** What it listens to, as data, if anything: the keys of its own subscriptions, which its `listen` takes. */
   key?: unknown

@@ -52,7 +52,9 @@ export const notes = program<{ state: Own; message: OwnMessage }>().withChildren
             Opt.isSome(Arr.get(state.notes, message.index))
           ? { state: { ...state, open: Opt.some(message.index) } }
           : reject
-      // A tap on the header drawn before an edit began, or before the page closed, changes nothing.
+      // A tap on the header drawn before an edit began changes nothing, and neither does one drawn before the page
+      // closed, while no other is open. One of an earlier visit would close the page open now: the views send none,
+      // since a `Pressable` taken off the screen calls no handler.
       case "CloseClicked":
         return Opt.exists(children.Note.output(), closes) ? { state: { ...state, open: Opt.none() } } : reject
       // A press is sent from the view model, which holds it only while the page is there. A message of the view model
