@@ -65,10 +65,10 @@ An entry is written, kept and reopened as [`rejected.md`](../rejected.md) says.
   its own message takes away finds nothing on four seeds, and a model of the composition that draws every form of a
   declaration nothing in some 80,000 histories. Weighed again on 26 December, for the programs of the hunt of the day
   before: of the run (`528806f`), the testing tools (`870d896`), and the recorder (`1037876`), under `Host` too
-  (`f99e27e`). What it found has tests, and more to draw is more to keep (value 7). Left as it is too: that no row waits
-  for its answer is checked in few of the search's scenarios, but twelve tests fail where answers are lost. _Reopen if_
-  a bug is found in a form that the histories do not draw: that form is then drawn. (In full: `98c9168`, and
-  `ROADMAP.md` of `7c660e2`.)
+  (`f99e27e`). What it found has tests, and more to draw is more to keep (value 7). Nor did `compose.ts`, rewritten for
+  `input`, fail in 60,000 histories of the three kinds of children (`f08be35`). Few scenarios check that no answer is
+  lost, but twelve tests do. _Reopen if_ a bug is found in a form that the histories do not draw: that form is then
+  drawn. (In full: `98c9168`, and `ROADMAP.md` of `7c660e2`.)
 - **A scheduler of the tests that reads Effect's loop**, by `currentOpCount`, as the one before step 129 did. Spiked, 2
   December 2026: Effect 4.2.0 asks the scheduler less often (Effect-TS/effect#11051), and two of the rules it read fell.
   The scheduler of today asks the strategy each time a fiber asks `shouldYield`, and reads nothing of a task. It found

@@ -57,11 +57,11 @@ The last reading of the promises read 3dbcea8. That of the premises, done over a
 hunt, read ffda7b2. The next one of each kind starts from the commit that the last one read, so that it reads what came
 of it too. The last trial, of 26 December 2026, was of the package at 15d4ea6.
 
-What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
+What the hunt of the premises left is under "For the owner", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits of the hunt that this file and
 [`docs/rejected/checks.md`](docs/rejected/checks.md) cite are on the local branches `claude/hunt4-engine-9f1e23`,
-`claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412` and `claude/hunt4-recorder-393180`. Each branch stays while
-one of the two cites a commit of it.
+`claude/hunt4-testing-a92412` and `claude/hunt4-recorder-393180`. Each branch stays while one of the two cites a commit
+of it.
 
 ## For the owner
 
@@ -93,16 +93,6 @@ for Opus, `medium`, but where it says otherwise.
   left some ninety branches on the owner's machine, and thirteen worktrees under `.claude/worktrees`, of 3.7 GB. The
   agent lists those that neither this file nor `docs/` names, by the branch or by a commit that is on it alone, with
   what each holds that `main` does not, and the owner says which go.
-- **The composition checked once more over parents of any shape** (Opus 5.6, `high`). `6a70701`, which gave a child its
-  `input`, wrote much of `src/compose.ts` again, after the hunt had checked it so. `src/composition.test.ts` draws one
-  shape of a parent, a `childById` with `flags` and then a `childWhen`. `src/hunt4-compose-shapes.ts` of `2e1a17c`, not
-  typed, draws one to four children of the three kinds, at three levels, and plays each history by `start` too. It is of
-  the API before 0.14.0, with the declared `tell`, and with flags that start a child again. It is done once the program
-  is brought to the API of today, has failed under a fault put in by hand, and has played as many histories as the hunt
-  did: 3000 for each property at the first two levels, and 1000 at the third. A bug that it finds goes to "Open
-  problems", and `src/composition.test.ts` then draws the form that hid it. Where it finds none, nothing of it comes to
-  `main`, and [`rejected/checks.md`](docs/rejected/checks.md), "More forms of the guide in the random histories", says
-  so.
 - **An example of hot module reloading** that keeps the state. It takes no change of the API: `replay` of the edited
   program, on the session that `latest()` gives of the run under way, gives its `state` and the commands with no answer,
   `pending`, and `{ ...edited, init: { state, commands: pending } }` goes on from there. Tried on 26 December 2026, in
