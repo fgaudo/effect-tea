@@ -49,13 +49,22 @@ None is open.
 0.13.1 was published on 26 December 2026. 0.14.0 is under way, with five breaking changes so far: a child's flags are
 no longer its identity, `childWhen` takes them in `flags`, a child reads an `input` in the place of a declared `tell`,
 as a program under `Host` does, the model is the view model, and `DefectSite` has one more site, `'onDied'`. No other
-breaking change is planned, so it may go out as soon as the owner has answered on the audits ("For the owner").
+breaking change is planned. The owner asked for the release on 26 December 2026, with all that it entails, so the audits
+were run: a review of the premises, a reading of the promises, a trial and a check of an upgrade. Of `release`, what is
+left is step 209 with the steps that it leaves for 0.14.0, the leads weighed, and the points from the third on.
 
-No step is open.
+- **Step 209. The report of the audits before 0.14.0 is analysed**
+  ([`2026-12-26-before-0.14.0.md`](docs/reports/2026-12-26-before-0.14.0.md)). **It waits for the owner to name its
+  model and effort**, and no other step begins before it. Proposed: Opus 5.6, `xhigh`. A program written as the guide
+  teaches dies (C1), what an instance keeps is questioned (C2 to C4), and so is the `input` of `Host` for a program that
+  acts as it changes (U1, V1), which may change the API before it goes out. The step does what
+  [`docs/reports/README.md`](docs/reports/README.md) says: it decides each finding, lead, gap and difference, plans by
+  cause, and deletes the report. The tests are on the local branches `review-0.14-engine`, `-composition`, `-testing`,
+  `-recorder`, `-react` and `-examples`, and the trial on `trials-2026-12-26`. Done when nothing of the report is left
+  without a decision, and `bun run typecheck`, `lint`, `test` and `comments` pass.
 
-The last reading of the promises read 3dbcea8. That of the premises, done over all of the code as the owner asked for a
-hunt, read ffda7b2. The next one of each kind starts from the commit that the last one read, so that it reads what came
-of it too. The last trial, of 26 December 2026, was of the package at 15d4ea6.
+The three audits read a79ed44: the next one of each kind starts from it, so that it reads what came of it too. The trial
+and the check of an upgrade were of the package at a79ed44.
 
 What the hunt of the premises left is under "For the owner", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits of the hunt that this file and
@@ -81,8 +90,9 @@ owner does it.
   `makeViewModel`, `ViewModelOf` and `viewModel`: of these, a search alone finds `model` in each `program<{ … }>`, and
   `makeModel` in a program spread anew. A `switch` over a `DefectSite` needs the case `'onDied'`.
 - **No more audits until people who do not know the library use it.** Proposed in the review of the API of 26 December
-  2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`), and `release` asks for
-  them before 0.14.0.
+  2026, and not answered yet: the audits are the owner's to decide ("Deciding" in `AGENTS.md`). Those before 0.14.0 were
+  run, as the owner asked for the release with all that it entails, so the answer is of the releases after it. They
+  found a bug that kills a program of the guide's forms, which no test had met (C1 of the report).
 
 ## Any time
 
