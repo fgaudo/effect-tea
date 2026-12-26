@@ -54,14 +54,25 @@ That of the promises read 3dbcea8. That of the premises was done again on the sa
 owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
 that it reads what came of it too.
 
-No step is open here. What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
+The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6.
+
+- **Step 196. The report of the trial of 26 December 2026 is analysed**
+  ([`2026-12-26-trial.md`](docs/reports/2026-12-26-trial.md)). **It waits for the owner to name its model and effort**,
+  and no other step begins before it. Proposed: Opus 5.6, `high`. The trial found no bug, but it asks to weigh the
+  recorder and the recipe of a crash against a need that neither serves, a program that runs for days with no user to
+  ask, and a promise of "Running" against its own advice. The step does what
+  [`docs/reports/README.md`](docs/reports/README.md) says: it decides each finding, L1 to L6, D1 to D7 and A1 to A3,
+  plans by cause, and deletes the report. The local branch `trials-2026-12-26` holds the program and the tests. Done
+  when nothing of the report is left without a decision, and `bun run typecheck`, `lint`, `test` and `comments` pass.
+
+What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
 `claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412` and
 `claude/hunt4-recorder-393180`. These four branches stay until no item of this file cites them.
 
 The entry `./recorder` ([`src/recorder/`](src/recorder)) is done, and is no part of 0.13.0: the changelog has it under
-0.13.1, which comes out once the owner asks for it. Of `release`, it still needs the leads weighed, where one has come
-since, the trial by an agent that never saw the library (`guide-reader`), and the points from the third on.
+0.13.1, which comes out once the owner asks for it. Of `release`, it still needs step 196 and the steps that it leaves
+for this release, the leads weighed, where one has come since, and the points from the third on.
 
 ## For the owner
 
