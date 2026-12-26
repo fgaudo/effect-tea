@@ -46,13 +46,11 @@ None is open.
 
 ## Next, in order
 
-0.13.0 was published on 25 December 2026. The readings of the premises and of the promises due before 0.13.1 are done.
-That of the promises read 3dbcea8. That of the premises was done again on the same day, over all of the code, as the
-owner asked for a hunt, and read ffda7b2. The next one of each kind starts from the commit that the last one read, so
-that it reads what came of it too.
+0.13.1 was published on 26 December 2026. No step is open.
 
-The trial due before 0.13.1 is done too, on 26 December 2026, of the package at 15d4ea6. It found no bug, and the guide
-has what came of it. 0.13.1 is prepared and tagged ("For the owner"). No step is open.
+The last reading of the promises read 3dbcea8. That of the premises, done over all of the code as the owner asked for a
+hunt, read ffda7b2. The next one of each kind starts from the commit that the last one read, so that it reads what came
+of it too. The last trial, of 26 December 2026, was of the package at 15d4ea6.
 
 What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
 `git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
@@ -64,8 +62,6 @@ What the hunt of the premises left is under "For the owner" and "Any time", and 
 What leaves this machine, or decides what the project is ("Deciding" in `AGENTS.md`): an agent prepares it, and the
 owner does it.
 
-- **0.13.1** is tagged `v0.13.1`, on the commit `release 0.13.1` of 26 December 2026, and waits for the owner to push
-  the commits and the tag, and to publish the package. The tag deploys the site.
 - **A bug of Effect that 4.2.2 mends**: `Effect.all` and `Effect.forEach` with `concurrency` start the branches that
   come after one that failed, in a rare order (`trial/hunt4-effect-all.test.ts` of `870d896`). It touches no promise of
   the library, only a scenario of `drive` that has already failed. To close it here would raise the peer range from
