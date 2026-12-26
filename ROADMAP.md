@@ -58,9 +58,10 @@ hunt, read ffda7b2. The next one of each kind starts from the commit that the la
 of it too. The last trial, of 26 December 2026, was of the package at 15d4ea6.
 
 What the hunt of the premises left is under "For the owner" and "Any time", and its report is in
-`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits that this file cites are on the local branches
-`claude/hunt4-engine-9f1e23`, `claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412` and
-`claude/hunt4-recorder-393180`. These four branches stay until no item of this file cites them.
+`git show 7a3f9cf:docs/reports/2026-12-25-premise-review.md`. The commits of the hunt that this file and
+[`docs/rejected/checks.md`](docs/rejected/checks.md) cite are on the local branches `claude/hunt4-engine-9f1e23`,
+`claude/hunt4-compose-eb8ab9`, `claude/hunt4-testing-a92412` and `claude/hunt4-recorder-393180`. Each branch stays while
+one of the two cites a commit of it.
 
 ## For the owner
 
@@ -89,48 +90,25 @@ None of these waits for the steps above, nor holds them up, and "proceed with th
 for Opus, `medium`, but where it says otherwise.
 
 - **The local branches and worktrees that nothing needs any more** (Sonnet 5.6, `medium`). The hunts and the reviews
-  left some sixty branches on the owner's machine, and nine worktrees under `.claude/worktrees`, of 3.3 GB. The agent
-  lists those that neither this file nor `docs/` names, by the branch or by a commit that is on it alone, with what each
-  holds that `main` does not, and the owner says which go.
-- **What a real browser has not run of the bridges.** An IME is driven in Chromium alone, through its protocol:
-  Playwright drives none in Firefox or WebKit, so a composition there is not run. On the owner's Windows machine,
-  Playwright's Firefox does not start ("side-by-side configuration is incorrect"): there `bun run test:browsers` runs
-  the other two, and Firefox runs in the CI, and on the owner's Linux machine.
-- **The composition checked over parents of any shape** (Opus 5.6, `high`). `src/composition.test.ts` draws one shape of
-  a parent, and never calls the `external` of the root. `src/hunt4-compose-shapes.ts` of `2e1a17c`, not typed, draws one
-  to four children of the three kinds, at three levels, and plays each history by `start` too. It found nothing on the
-  code as it is, and fails under six faults and on each of the two bugs of the order of `tell` that 0.13.0 fixes. It
-  would take the place of the model there, typed, or go to `docs/rejected/checks.md`.
-- **The recorder checked over histories of any shape** (Opus 5.6, `high`).
-  `src/recorder/hunt-machines.test.ts` of `1037876`, not typed, plays random trees of three levels under a recorder,
-  with limits and through JSON, against an oracle written apart. It fails under each of the eight faults tried, and on
-  the bug of `shrink`. Beside it, `src/recorder/hunt-starts.test.ts` starts one recorder several times at once, and
-  `bridges/hunt-recorder.test.ts` of `f99e27e` mounts it under `Host`, by the `tell` that is now an `input`. Each
-  takes the place of a property of `main`, typed, or goes to `docs/rejected/checks.md`.
-- **What the search does not draw** (Opus 5.6, `high`). `src/interleaving.test.ts` draws no first step with
-  commands, no two commands in one step, no command that answers as it starts, no option that sends, and in 1091
-  scenarios that went quiet no step that stops one subscription and starts another. And its property on lost answers
-  checks little: of 60 scenarios, 0 to 6 go quiet with a command started, so it passes on 17 seeds of 20 where every
-  second answer is dropped. Twelve other tests hold that. `hunt4/histories.ts` of `528806f` draws all but the last,
-  against a model written apart. Each form goes into the generator, and is counted in the test of what the scenarios
-  reach. Two more are weighed with it: a recorder in the search (`trial/search-recorder.patch` of
-  `review-0.13.1-engine`), and the tools against the run over random programs, with states of `stateOf` and schedules
-  that preempt (`src/testing/hunt4-plays.test.ts`, `hunt4-drive.test.ts` and `hunt4-state-of.test.ts` of `870d896`).
-- **A benchmark that runs in the CI.** Many children, many messages per second, to keep what a message costs the event
-  that sends it, and a view model made only when it is read, from regressing. `bun run bench`
-  (`tools/bench/subscriptions.ts`) measures a parent's subscriptions only, and `tools/bench/writes.ts`, run by hand,
-  what a message that an element fills costs as a program stores its value, by its own `update`, through the `update`
-  that `make` composes, and through a dispatch with its view model read, and `tools/bench/children.ts`, run by hand too,
-  what a step of a parent's own costs its children by id, by the form of `flags`; none runs in the CI. A CI machine's
-  times vary, so what fails is a count that does not: how often `makeViewModel` runs, how many keys one message
-  reconciles. What one step with many keys costs was measured by hand ([`left-points.md`](docs/records/left-points.md),
-  the last item): a start for its cases. What a level above a list adds to a message was measured by hand too
-  ([`rejected/api.md`](docs/rejected/api.md), "A declaration of the composition of a large program").
-- **A devtools bridge over `onApplied`** (e.g. Redux DevTools), with time travel through `init: { state }`, and a run
-  played again by `record` and `replay`.
-- **An example of hot module reloading** that keeps the state, which the guide hints at (the view lives in a
-  module of its own) without showing. It says what it does with a kept state once a declaration changed, which the
-  library leaves unspecified ("Guarantees", "What is left to you"): `stateOf` makes a state of the new program from an
-  own state and its children's states, and is a testing tool today. A kept state waits for the commands under way too:
-  the engine knows them (`unanswered`), and `onDied` gives them of a run that died alone
-  ([`rejected/api.md`](docs/rejected/api.md), "What a run that died leaves, given otherwise than by `onDied`").
+  left some ninety branches on the owner's machine, and thirteen worktrees under `.claude/worktrees`, of 3.7 GB. The
+  agent lists those that neither this file nor `docs/` names, by the branch or by a commit that is on it alone, with
+  what each holds that `main` does not, and the owner says which go.
+- **The composition checked once more over parents of any shape** (Opus 5.6, `high`). `6a70701`, which gave a child its
+  `input`, wrote much of `src/compose.ts` again, after the hunt had checked it so. `src/composition.test.ts` draws one
+  shape of a parent, a `childById` with `flags` and then a `childWhen`. `src/hunt4-compose-shapes.ts` of `2e1a17c`, not
+  typed, draws one to four children of the three kinds, at three levels, and plays each history by `start` too. It is of
+  the API before 0.14.0, with the declared `tell`, and with flags that start a child again. It is done once the program
+  is brought to the API of today, has failed under a fault put in by hand, and has played as many histories as the hunt
+  did: 3000 for each property at the first two levels, and 1000 at the third. A bug that it finds goes to "Open
+  problems", and `src/composition.test.ts` then draws the form that hid it. Where it finds none, nothing of it comes to
+  `main`, and [`rejected/checks.md`](docs/rejected/checks.md), "More forms of the guide in the random histories", says
+  so.
+- **An example of hot module reloading** that keeps the state. It takes no change of the API: `replay` of the edited
+  program, on the session that `latest()` gives of the run under way, gives its `state` and the commands with no answer,
+  `pending`, and `{ ...edited, init: { state, commands: pending } }` goes on from there. Tried on 26 December 2026, in
+  code not typed: a list of rows kept its state and its command under way, though the edit changed `update` and declared
+  one more child. Playing the messages again makes the state by the edited program, so neither `stateOf` nor `onDied` is
+  needed. The example says what this costs: each command under way starts a second time, and past the `limit` of
+  `record` a session begins at a state, on which a program with other declarations dies. `latest()` is said to be for a
+  test, in its doc comment and in "Recording a run": the step says there that it is for this too. It is done once a test
+  edits the module of a program as it runs, and finds the state and the command under way in the edited one.

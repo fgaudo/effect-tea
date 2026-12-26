@@ -24,12 +24,12 @@ reopened goes back there; one decided against becomes an entry of the file of wh
   later, it breaks nothing. _Reopen if_ a program must run a child's subscriptions only while another child's output
   says so.
 - **A child whose program is loaded as the run goes**, so that a bundler may split its code from its parent's. Deferred
-  on 2 December 2026, reasoned, on no report: `child`, `childWhen` and `childById` take the program itself, so the code
-  of a parent holds its children's. A declaration that took an effect giving the program would have the library run the
-  load, keep a child that is not loaded yet, and tell the parent of a load that failed, which every tool and every
-  reading of `children` would learn. Until then an application loads the code before `start`, or runs the piece as a
-  program of its own. Added later, it breaks nothing. _Reopen if_ a user's application is too large to load whole before
-  its first draw, and the piece to load later must be a child, for what its parent tells it or reads of it. (In full:
-  `98c9168`.)
+  on 2 December 2026, reasoned, on no report: the library would run the load, keep a child not loaded yet, and tell the
+  parent of a load that failed, which every tool and every reading of `children` would learn. Until then an application
+  loads the code before `start`, or runs the piece as a program of its own. _Reopen if_ a user's application is too
+  large to load whole before its first draw, and that piece must be a child. (In full: `98c9168`.)
+- **A devtools bridge over `onApplied`**, with time travel. Deferred on 26 December 2026, reasoned: "Running" shows how
+  to send each step to a devtools, and `replay` plays a run again. A new bridge is the owner's to decide. _Reopen if_ a
+  user asks for one.
 - **The bridge to snabbdom, and the recorder, out of this package.** Proposed by an agent on 26 December 2026, for what
   each costs to keep, and left by the owner the same day: not now. _Reopen if_ the owner says so.
