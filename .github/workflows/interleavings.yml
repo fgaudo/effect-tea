@@ -1,7 +1,7 @@
 name: Interleavings
 
-# `src/interleaving.test.ts` searches random histories for an order that breaks a guarantee, from a seed fast-check
-# draws at random on each run, so it is kept out of `bun run test`: a failure here is a finding to reproduce with the
+# `src/interleaving.test.ts` searches random histories for an order that breaks a guarantee, from a seed drawn
+# at random on each run, so it is kept out of `bun run test`: a failure here is a finding to reproduce with the
 # seed and the path it prints (ROADMAP.md), not a red commit.
 on:
   schedule:

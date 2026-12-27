@@ -1050,8 +1050,7 @@ const runScenario = Effect.fnUntraced(function*(fates: Fates, acts: ReadonlyArra
   // A key typed into the element of the field, which shows what the current view model holds, as a controlled element
   // does: it sends the message that the view model holds, filled with that value with the key, from a plain callback.
   // Tapped twice, it is a key and its undo, which gives back the text the field held before: so a key of the search
-  // comes back while its earlier start still sends in enough scenarios for the test of what they reach to meet one on
-  // every seed.
+  // comes back while its earlier start still sends in enough scenarios for the test of what they reach to meet some.
   const typing = (pick: number): Control => {
     let before: string | undefined
     return (dispatch) =>
@@ -1372,8 +1371,8 @@ const firstStop = (events: ReadonlyArray<Event>) => {
 
 const depth = 3
 
-// A search that checks a lead or a change names its seed and its runs (`change-engine`): each property then runs that
-// seed, at least that many runs. Otherwise fast-check draws the seed.
+// A search that checks a lead or a change names its seed and its runs (`change-engine`): each property then runs from
+// that seed, at least that many runs. Otherwise the seed is drawn on each run.
 const chosen = {
   seed: Opt.map(Opt.fromUndefinedOr(process.env["INTERLEAVINGS_SEED"]), Number),
   runs: Opt.map(Opt.fromUndefinedOr(process.env["INTERLEAVINGS_RUNS"]), Number)
@@ -1398,12 +1397,32 @@ const property = async (
     }),
     {
       numRuns: Math.max(numRuns, Opt.getOrElse(chosen.runs, () => 0)),
-      ...Opt.match(Opt.orElse(chosen.seed, () => Opt.fromUndefinedOr(seed)), {
+      ...Opt.match(Opt.orElse(Opt.fromUndefinedOr(seed), () => chosen.seed), {
         onNone: () => ({}),
         onSome: (seed) => ({ seed })
       })
     }
   )
+}
+
+// A property that must also reach each of `cases`, or it would check nothing of them. How many scenarios reach a rare
+// one is chance, so no number of runs is enough on every seed: it runs again, on the next seed, until each is reached,
+// and fails on one that so many runs never reach.
+const reaching = async (
+  cases: ReadonlyArray<string>,
+  check: (outcome: Outcome, reached: Set<string>) => void,
+  options: Readonly<{ numRuns: number; schedules?: number }>
+) => {
+  const times = 10
+  const first = Opt.getOrElse(chosen.seed, () => Math.floor(Math.random() * 2 ** 31))
+  const reached = new Set<string>()
+  const missing = () => cases.filter((which) => !reached.has(which))
+  for (let time = 0; time === 0 || (time < times && missing().length > 0); time += 1) {
+    await property((outcome) => check(outcome, reached), { ...options, seed: first + time })
+  }
+  if (missing().length > 0) {
+    throw new Error(`No scenario of the ${times} seeds from ${first} reached ${missing().join(", ")}`)
+  }
 }
 
 const sinceFirstDefect = (events: ReadonlyArray<Event>, tags: ReadonlyArray<Event["_tag"]>) => {
@@ -1412,12 +1431,69 @@ const sinceFirstDefect = (events: ReadonlyArray<Event>, tags: ReadonlyArray<Even
 }
 
 test("the scenarios reach every message, every way of dying, and what each property checks", async () => {
-  const seed = Opt.getOrElse(chosen.seed, () => Math.floor(Math.random() * 2 ** 31))
-  const reached = new Set<string>()
-  // The two rarest cases, a defect after a stop asked in its step and a run that ends on the stack of the read whose
-  // view model throws, come some 3 times each in 2000 scenarios, and 2000 missed the first on a seed in 25: 6000 meet
-  // each some 10 times, and miss it on a seed in some 20000.
-  await property(({ events, first, made: viewModels }) => {
+  const places: ReadonlyArray<Where> = ["command", "subscription"]
+  const cases = [
+    "Add",
+    "Clear",
+    "Done",
+    "Finished",
+    "Found",
+    "ListenClicked",
+    "MuteClicked",
+    "Poked",
+    "Remove",
+    "Swap",
+    "Tick",
+    "Typed",
+    "WorkClicked",
+    ...places.flatMap((where) =>
+      (["defect", "interrupts", "joins", "isInterrupted"] as const).map((how) => `${where} ${how}`)
+    ),
+    "a defect a listener throws",
+    "a defect given to die",
+    "a view model that throws",
+    "a run that ends on the stack of the read whose view model throws",
+    "onApplied defect",
+    "onIgnored defect",
+    "onEvent defect",
+    "Told",
+    "Swapped heard",
+    "Heard heard",
+    "Answered heard",
+    "a message told from onEvent",
+    "a view model that throws, read in onEvent",
+    "rejected",
+    "a text typed into a field that is gone",
+    "a text replaced",
+    "a text typed into the element",
+    "a search stopped",
+    "two waiting releases",
+    "the very same state",
+    "an answer after its release",
+    "an answer for a row added again at its id",
+    "Panel",
+    "the answer of a cover that is gone, with another there",
+    "the answer of a cover that is gone, with none there",
+    "a tap for a row added again at its id",
+    "a new state once the renderer stopped",
+    "a message applied before the run began",
+    "a state whose view model was never read",
+    "a view model read twice for one state",
+    "a span of the program",
+    "a release overtaken",
+    "a message a listener sends",
+    "a message applied while a release is under way",
+    "a subscription started once its key had gone",
+    "a message of an earlier start of a key that came back",
+    "a stop between two acts",
+    "a stop in notice",
+    "a stop in onApplied",
+    "a stop in onIgnored",
+    "a stop in onEvent",
+    "a message a listener sends after a stop asked in its step",
+    "a defect after a stop asked in its step"
+  ]
+  await reaching(cases, ({ events, first, made: viewModels }, reached) => {
     events.forEach((event, index) => {
       if (Opt.isSome(answerOf(event)) && given(events.slice(0, index)).has(Opt.getOrThrow(answerOf(event)))) {
         reached.add("an answer after its release")
@@ -1541,70 +1617,7 @@ test("the scenarios reach every message, every way of dying, and what each prope
     if (reads.some((viewModel, index) => index > 0 && reads[index - 1] === viewModel)) {
       reached.add("a view model read twice for one state")
     }
-  }, { numRuns: 6000, seed })
-  const places: ReadonlyArray<Where> = ["command", "subscription"]
-  const missing = [
-    "Add",
-    "Clear",
-    "Done",
-    "Finished",
-    "Found",
-    "ListenClicked",
-    "MuteClicked",
-    "Poked",
-    "Remove",
-    "Swap",
-    "Tick",
-    "Typed",
-    "WorkClicked",
-    ...places.flatMap((where) =>
-      (["defect", "interrupts", "joins", "isInterrupted"] as const).map((how) => `${where} ${how}`)
-    ),
-    "a defect a listener throws",
-    "a defect given to die",
-    "a view model that throws",
-    "a run that ends on the stack of the read whose view model throws",
-    "onApplied defect",
-    "onIgnored defect",
-    "onEvent defect",
-    "Told",
-    "Swapped heard",
-    "Heard heard",
-    "Answered heard",
-    "a message told from onEvent",
-    "a view model that throws, read in onEvent",
-    "rejected",
-    "a text typed into a field that is gone",
-    "a text replaced",
-    "a text typed into the element",
-    "a search stopped",
-    "two waiting releases",
-    "the very same state",
-    "an answer after its release",
-    "an answer for a row added again at its id",
-    "Panel",
-    "the answer of a cover that is gone, with another there",
-    "the answer of a cover that is gone, with none there",
-    "a tap for a row added again at its id",
-    "a new state once the renderer stopped",
-    "a message applied before the run began",
-    "a state whose view model was never read",
-    "a view model read twice for one state",
-    "a span of the program",
-    "a release overtaken",
-    "a message a listener sends",
-    "a message applied while a release is under way",
-    "a subscription started once its key had gone",
-    "a message of an earlier start of a key that came back",
-    "a stop between two acts",
-    "a stop in notice",
-    "a stop in onApplied",
-    "a stop in onIgnored",
-    "a stop in onEvent",
-    "a message a listener sends after a stop asked in its step",
-    "a defect after a stop asked in its step"
-  ].filter((tag) => !reached.has(tag))
-  if (missing.length > 0) throw new Error(`No scenario of seed ${seed} reached ${missing.join(", ")}`)
+  }, { numRuns: 2000 })
 }, Infinity)
 
 describe("One message at a time, in the order they were sent", () => {
@@ -1985,8 +1998,15 @@ describe("Nothing ends in silence", () => {
   test(
     "what a renderer gives die is in the cause of the run once, or is thrown back, never both nor neither",
     async () => {
-      const reached = new Set<string>()
-      await property(({ exit, events }) => {
+      const cases = [
+        "a draw's, held, before the end",
+        "a draw's, thrown back, before the end",
+        "a draw's, thrown back, after the end",
+        "a view model's defect, held, before the end",
+        "a view model's defect, held, after the end",
+        "a view model's defect, thrown back, after the end"
+      ]
+      await reaching(cases, ({ exit, events }, reached) => {
         const died = Exit.isFailure(exit)
           ? exit.cause.reasons.flatMap((reason) => Cause.isDieReason(reason) ? [reason.defect] : [])
           : []
@@ -2001,15 +2021,6 @@ describe("Nothing ends in silence", () => {
           expect({ what, held: held.length }).toEqual({ what, held: event.back ? 0 : 1 })
         })
       }, { numRuns: 1500, schedules: 2 })
-      const missing = [
-        "a draw's, held, before the end",
-        "a draw's, thrown back, before the end",
-        "a draw's, thrown back, after the end",
-        "a view model's defect, held, before the end",
-        "a view model's defect, held, after the end",
-        "a view model's defect, thrown back, after the end"
-      ].filter((which) => !reached.has(which))
-      expect(missing).toEqual([])
     },
     Infinity
   )
@@ -2031,7 +2042,6 @@ describe("Nothing ends in silence", () => {
   }, Infinity)
 
   test("a run that died gives, once and as it ends, its last state and the commands with no answer in it", async () => {
-    const reached = new Set<string>()
     // What the program does, and what it lets go of.
     const doings: ReadonlyArray<string> = [
       "Updated",
@@ -2045,7 +2055,7 @@ describe("Nothing ends in silence", () => {
       "SearchStopped",
       "Gave"
     ]
-    await property(({ events, exit, first }) => {
+    await reaching(["several", "a cover's", "of a row that is gone"], ({ events, exit, first }, reached) => {
       const left = events.flatMap((event) => event._tag === "Left" ? [event.step] : [])
       expect(left).toHaveLength(defects(exit).length === 0 ? 0 : 1)
       const [step] = left
@@ -2068,7 +2078,6 @@ describe("Nothing ends in silence", () => {
         reached.add("of a row that is gone")
       }
     }, { numRuns: 1500 })
-    expect(["several", "a cover's", "of a row that is gone"].filter((which) => !reached.has(which))).toEqual([])
   }, Infinity)
 
   test("a subscription that ends while its key stays is heard ending", async () => {
